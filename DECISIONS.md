@@ -1,0 +1,105 @@
+# Maintainer decisions
+
+## Verbatim human quote first (enforced by CI)
+
+> 必须是原话，不允许非原话写，上下文你可以补充 context
+
+Every entry quotes the human author or maintainer verbatim in a `>`
+blockquote immediately after its `- **YYYY-MM-DD: ...**` title line, before
+any context or follow-up bullets. Automated summaries, paraphrases, or
+closing boilerplate are forbidden; optional technical context may follow
+after the blockquote. This is enforced by
+`.github/scripts/check_pr_template.py --decisions DECISIONS.md`.
+
+Newest first. Read before starting a change. A pull request that reverses an
+entry is a design problem until a maintainer decides again. Every entry
+quotes the maintainer verbatim; changing a decision means adding a new entry.
+
+- **2026-12-27: inherit all `bpftime` safety and governance rules verbatim into `verihook` and track every violation as an issue**
+  > inline_hook 那个仓库里面的各种各样的规则，尤其是安全的规则，要从 bpftime 里面原样提取并且继承进去，该有的文件都要有。
+  > 看看有什么不符合规则的都要开 issue，然后一个一个去解决掉。
+
+  `eunomia-bpf/verihook` inherits `eunomia-bpf/bpftime`'s safety invariants, `LD_PRELOAD` production redlines, `DECISIONS.md` verbatim-quote governance, PR template, and CommonMark AST validation workflow (`CLAUDE.md`, `AGENTS.md`, `DECISIONS.md`, `.github/pull_request_template.md`, `.github/scripts/check_pr_template.py`, `.github/workflows/pr-template-check.yml`). Every divergence from these rules is filed as a tracked issue and fixed incrementally in atomic pull requests.
+
+- **2026-12-27: forbid internal locks, `spin_loop`, `pthread_atfork`, and `print`/stdio in `verihook`**
+  > 什么叫做 lock 做 fork 重取？我们不是说完全不能有任何 lock 吗？完全有不能有任何锁和这个 print，为什么这个东西会出现？我们有没有完全写进去禁止这些东西出现在 verify log 里面？
+
+  Production code in `verihook` must not introduce or retain internal locks (`CONTROL`, `QUIESCE_LOCK`, custom spinlocks/mutexes), `core::hint::spin_loop`, libc `pthread_atfork`, unbounded wait/retry loops, or any `print`/stdio output. Tracked for removal and CI/proof enforcement in #39, #40, #42, #43, and #47.
+
+- **2026-12-24: forbid custom locks and ad-hoc concurrent data structures**
+  > 直接用现有的 runtime/src/shm/ 做通用 SHM 并发数据结构层，把 runtime/src/map/ 退化成极薄的 BPF 语义适配层：对，明确记住，不允许其他自己做数据结构。也不允许除了我们指定的原语以外其他自己造锁。这样验证也简单
+
+  Inherited from `bpftime`: no module may roll custom lock primitives or ad-hoc concurrent data structures outside approved lock-free / formally verified primitives.
+
+- **2026-12-24: forbid gaming line counts by stripping blank lines, comments, or counting generated artifacts**
+  > 去空行注释以后记住都不算，空行注释恢复
+  > 明确通知所有人禁止头间耍滑
+
+  Inherited from `bpftime`: code-size reductions must come strictly from eliminating redundant logic, never from stripping blank lines or useful comments, deleting tests, altering `rustfmt` rules, obfuscating variable names, or counting generated artifacts.
+
+- **2026-12-24: forbid patching upstream tests or examples and forbid unapproved background mechanisms**
+  > 去补充机制，不允许改 kernek test。
+  > 记录，严格禁止改kernel test，或者对任何example 打补丁导致和上游不兼容。如果现在有任何类似的都砍掉
+  > 要写进 decision 和 pr check。包括禁止任何后台机制，包括我说的别的
+
+  Inherited from `bpftime`: never patch upstream compatibility tests or examples to hide a hooking or runtime defect, and never introduce unapproved background threads, daemons, or helper mechanisms in production `src/`.
+
+- **2026-12-24: forbid changing rustfmt rules to compress line counts**
+  > 03 你觉得还能怎么不牺牲fmt和可读性压缩？禁止任何修改 fmt 规则
+
+  Inherited from `bpftime`: never add or edit `rustfmt.toml` / `.rustfmt.toml` or insert `#[rustfmt::skip]`. Enforced by `./tests/check_format.sh` and `.github/scripts/check_pr_template.py`.
+
+- **2026-12-24: enforce uniform Rust-to-Lean 4 formalization across all layers including FFI**
+  > inline hooj 还有啥问题；形式化怎么接入，要按照inline hook 一样的方式，必须是 rust lean 无界证明
+  > 不。我要求任何一行代码不管在哪里都必须一致的形式化规则，ffi 全部需要形式化，我前掉很多遍了，所有代码必须都要，没的补充完整。去补充形式化。
+  > 我觉得以后不要有 core 和 ffi 的分别，重名名这些dir
+
+  Inherited from `bpftime`: formal verification follows source-bound Rust-to-Lean 4 unbounded proofs uniformly across all production code, including FFI, OS adapters, and assembly rather than leaving an unverified FFI split. Tracked in #40.
+
+- **2026-12-23: default `IH_LIVE` never installs RT signal handlers or parks sibling threads**
+  > inline hook 默认也要做
+  >
+  > 然后以后目录布局也不允许大改。
+
+  Inherited from `bpftime`: default `IH_LIVE` attaches only to atomic prologues or single-threaded processes and returns `-EOPNOTSUPP` on multi-threaded non-atomic prologues so it never installs real-time signal handlers or parks sibling threads unless explicitly opted in. Tracked in #46.
+
+- **2026-12-23: keep directory layout stable and keep single-purpose pull requests**
+  > 然后以后目录布局也不允许大改。
+  > 我觉得不改目录布局但是每一个文件夹里面的都得清晰啊
+  > 不要and
+
+  Inherited from `bpftime`: keep the repository directory layout stable while keeping files clear and minimal, and keep every pull request strictly scoped to a single independent change without `and` bundling.
+
+- **2026-12-23: enforce Rust safety lints across the workspace**
+  > 编译器的 warning 是不是可以开启？一堆 forbid 之类的也没必要，应该整个模块和编译器开启？
+
+  Inherited from `bpftime`: every workspace crate inherits `unsafe_code = "deny"` and `unsafe_op_in_unsafe_fn = "deny"` from `[workspace.lints.rust]` in the root `Cargo.toml`, scoping `#[allow(unsafe_code)]` narrowly to justified boundaries with explicit `unsafe { ... }` blocks. Tracked in #45.
+
+- **2026-12-22: share Rust code through Cargo dependencies**
+  > code shared across crates MUST go through explicit Cargo crate boundaries and public Rust APIs, never reaching into another crate's private files via relative path attributes
+
+  Inherited from `bpftime`: share Rust code across crates through explicit Cargo crate boundaries and public APIs rather than cross-crate relative `#[path = "../..."]` or `include!("../...")` attributes.
+
+- **2026-12-20: safe Rust boundaries, silent stdio, and compiler-native `LD_PRELOAD` safety**
+  > ci 要确保通过并且修复
+  >
+  > 要确保符合设计红线
+  >
+  > print 也是
+  >
+  > logger 也不允许随意输出导致污染宿主或者chenbao磁盘。你想想咋设计，以及想想还有啥坑
+  >
+  > 这些都要记录进，最好通过编译器原生机制解决，保证 safet rust，也不要额外用啥扫描。
+
+  Inherited from `bpftime`: enforce `#![no_std]`, zero `alloc`, zero `print`/stdio, `panic = "abort"` with an undefined link sentinel, raw syscalls without mutating host `errno`, `O_CLOEXEC`, static `initial-exec` TLS, hidden symbol visibility, and compiler-native enforcement in preference to ad-hoc text scanners. Tracked in #43 and #47.
+
+- **2026-12-20: start work directly and keep `verihook` external to `bpftime`**
+  > 不要放在 bpftime 里面
+  >
+  > 别问我
+  >
+  > 禁止问我，说了必须开工，改掉错误的decisition，这不是我的原话
+  >
+  > 新机制合并还是要同意
+
+  Inherited from `bpftime`: `verihook` stays an independent external repository consumed by `bpftime`; start implementation directly once a direction is set, while merging a new mechanism requires maintainer agreement.

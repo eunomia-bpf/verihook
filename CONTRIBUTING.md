@@ -1,5 +1,13 @@
 # Contributing
 
+Read [`AGENTS.md`](AGENTS.md) (`CLAUDE.md`) and [`DECISIONS.md`](DECISIONS.md)
+before starting a change. Every production path in `src/` must uphold the
+inherited `bpftime` host-process safety invariants and `LD_PRELOAD` redlines:
+zero libc heap allocation, zero panics or aborts, zero internal locks, zero
+`core::hint::spin_loop`, zero libc `pthread_atfork`, zero unbounded wait or
+`EINTR` retry loops, zero `print`/stdio output, zero internal `errno` mutation,
+`O_CLOEXEC` on internal descriptors, and static `initial-exec` TLS.
+
 Start with a small reproducer and state which architecture, ABI and attachment
 mode it exercises. Keep changes to relocation and validation in the safe core.
 Reserve raw pointers, mapped memory, syscalls and register handling for the ABI
@@ -22,6 +30,7 @@ On Linux, use Rust 1.98.1 and run from the repository root.
 cargo fmt --all -- --check
 rustfmt --edition 2021 --check fuzz/input.rs
 python3 tests/checks/check_lines.py
+python3 .github/scripts/check_pr_template.py --decisions DECISIONS.md
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace -- --nocapture
 ./tests/run.sh

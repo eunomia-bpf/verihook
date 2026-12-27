@@ -29,12 +29,6 @@ mod safe_ops {
     pub fn enable<H: Handler<T>, T: Sync + 'static>(hook: &Hook<H, T>) -> Result<(), i32> {
         hook.enable()
     }
-    pub fn set_leave<H: Handler<T>, T: Sync + 'static>(
-        hook: &Hook<H, T>,
-        on: bool,
-    ) -> Result<(), i32> {
-        hook.set_leave(on)
-    }
 }
 
 struct ProbeState {
@@ -265,12 +259,12 @@ fn safe_hook_lifecycle_and_override() {
     assert_eq!(STATE.leaves.load(Relaxed), 1);
 
     // Dynamic leave toggle (safe).
-    safe_ops::set_leave(&hook, false).unwrap();
+    unsafe { hook.set_leave(false) }.unwrap();
     assert_eq!(call(target_lifecycle, 10, 5), baseline);
     assert_eq!(STATE.entries.load(Relaxed), 3);
     assert_eq!(STATE.leaves.load(Relaxed), 1);
 
-    safe_ops::set_leave(&hook, true).unwrap();
+    unsafe { hook.set_leave(true) }.unwrap();
     assert_eq!(call(target_lifecycle, 10, 5), baseline);
     assert_eq!(STATE.leaves.load(Relaxed), 2);
 
@@ -404,7 +398,7 @@ fn safe_concurrent_control_plane() {
         let h = Arc::clone(&shared);
         handles.push(thread::spawn(move || {
             for iter in 0..10usize {
-                let _ = safe_ops::set_leave(&h, (tid + iter) % 2 == 0);
+                let _ = unsafe { h.set_leave((tid + iter) % 2 == 0) };
                 let _ = safe_ops::detach(&h);
                 let _ = safe_ops::enable(&h);
                 assert_eq!(
@@ -435,7 +429,7 @@ fn safe_concurrent_control_plane() {
                     unsafe { Hook::<UnitHandler>::attach(f as *const () as usize, &(), cfg) }
                         .unwrap_or_else(|(_, e)| panic!("concurrent attach {i} failed: {e}"));
                 let _ = call(f, i as u64, 1);
-                safe_ops::set_leave(&hook, false).unwrap();
+                unsafe { hook.set_leave(false) }.unwrap();
                 safe_ops::detach(&hook).unwrap();
                 safe_ops::enable(&hook).unwrap();
                 safe_ops::detach(&hook).unwrap();

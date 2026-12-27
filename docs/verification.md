@@ -646,17 +646,19 @@ atomic retries and supplies raw loader slices. Debug formatting is excluded. The
 - [StackArgs](../verification/InlineHookCore/Verification/StackArgs.lean) checks
   the conservative `stack_args::register_only` static analyzer used to
   automatically select `IH_STACK_FRAME` on inline return-probe attaches. It
-  proves panic-freedom of all 38 extracted `stack_args.*` functions,
-  overflow-checked stack-interval containment (`range_ok_sound`), SIB-index and
-  segment-override rejection (`mem_access_sound`), spilled caller-FP isolation
-  and overwrite rules (`mem_load_sound`, `mem_store_sound` for both FP and
-  non-FP stores), monotone red-zone disabling after calls (`x86_min_off_spec`,
-  `step_x86_sound`, `step_arm_sound`), worklist and seen-table invariants
-  (`push_target_sound`), full multi-step inductive worklist exhaustion from the
-  exact entry state `z` (`register_only_loop_sound` and `register_only_sound`
-  witnessing `1 <= steps <= 256` `AcceptedRun` steps to `wl = 0` and
-  `cont = false`, wired into `BoundaryGuarantees`), and 15 adversarial rejection
-  theorems directly on the extracted Rust code (including universal rejection of
+  proves panic-freedom of the trivial predicates and the partial-correctness
+  lemmas (the step lemmas take `f ... = ok ...` as a hypothesis), overflow-checked
+  stack-interval containment (`range_ok_sound`), SIB-index and segment-override
+  rejection (`mem_access_sound`), spilled caller-FP isolation and overwrite rules
+  (`mem_load_sound`, `mem_store_sound` for both FP and non-FP stores), monotone
+  red-zone disabling after calls (`x86_min_off_spec`, `step_x86_sound`,
+  `step_arm_sound`), worklist and seen-table invariants (`push_target_sound`),
+  multi-step worklist exhaustion from the exact entry state `z`
+  (`register_only_loop_sound` and `register_only_sound` witnessing
+  `1 <= steps <= 256` `AcceptedRun` steps to `wl = 0` and `cont = false`, a
+  chain of `SafeStep`s constraining state well-formedness, position advance and
+  branch targets, not memory accesses), and 15 adversarial rejection theorems
+  directly on the extracted Rust code (including universal rejection of
   EVEX compressed `disp8*N` and non-`/1` `0x0f 0xc7` memory forms, plus concrete
   witnesses for `BT`/`BTS`/`BTR`/`BTC`, `PRFM`/`PRFUM`, register-offset
   `STR X29`, `PRFM (literal)`, PAC `XPACI`, MTE `SUBP`/`IRG`, `CASP`, and

@@ -803,7 +803,14 @@ unsafe fn pop(t: &Tls, c: &mut Context, p: &mut u64, d: &mut usize, r: bool) -> 
     let (frames, sp) = (unsafe { &*t.frames.get() }, c.sp as usize);
     let base = frames.returns.as_ptr() as usize;
     while let Some((idx, saved)) = frames.peek_top(*d) {
-        let s = unsafe { &*RETURN_SITES.get_unchecked(idx as usize).load(Acquire) };
+        // A reclaimed site clears its slot while a pending frame can still name it.
+        let Some(s) =
+            (RETURN_SITES.get(idx as usize)).and_then(|p| unsafe { p.load(Acquire).as_ref() })
+        else {
+            let _ = t.depth.try_update(AcqRel, Acquire, release_step);
+            *d -= 1;
+            continue;
+        };
         let tls_owns = base.wrapping_add(*d * 8).wrapping_sub(8) == *p as usize;
         let owns = owns_frame(s.plan.stack_frame, r, saved, sp, tls_owns);
         let Some((f, resume)) = frames.top(*d, sp, r, owns) else {

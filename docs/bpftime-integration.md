@@ -257,9 +257,18 @@ return frame (`[sp-8] = caller_fp`, `[sp-16] = stub` on x86-64;
 (`CFA = sp + 16`, `FP = CFA - 16`, `RA = CFA - 8`, no `.cfi_signal_frame`, no
 `DW_CFA_expression`, zero `r15`/`x28` dependence). This preserves `PT_TLS` at
 592 bytes and supports PAC/BTI/CET, recursion, `longjmp`, and C++ exception
-unwinding. Because it pushes 16 bytes below the caller's frame, use
-`IH_STACK_FRAME` for targets whose parameters are passed in registers; keep the
-default mode for targets that read stack-passed arguments above entry `SP`.
+unwinding. Because it pushes 16 bytes below the caller's frame, `IH_STACK_FRAME` is only
+valid for targets that do not read stack-passed arguments above entry `SP`.
+When `IH_STACK_FRAME` is omitted, `ih_attach` runs the conservative static
+analyzer (`stack_args::register_only`, whose interval, slot-isolation,
+state-invariant, and multi-step worklist properties are checked in Lean 4; see
+[verification.md](verification.md#extracted-core) for the ISA-semantics and
+SysV/AAPCS64 balanced-call ABI TCB boundary) over the target code window and
+automatically selects `IH_STACK_FRAME` when the bounded CFG pass accepts all
+reachable paths; targets that may read above entry `SP`, take variadic/stack
+arguments, escape `SP`/`FP`, or contain unmodeled instructions fail closed to
+the default zero-delta TLS-carrier mode. Explicit `IH_STACK_FRAME` skips the analyzer and
+forces the 16-byte frame mode unconditionally.
 
 ## Pre-entry padding and GOT callbacks
 

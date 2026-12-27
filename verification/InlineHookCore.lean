@@ -10,6 +10,7 @@ import InlineHookCore.Verification.Pages
 import InlineHookCore.Verification.ArmMemoryModel
 import InlineHookCore.Verification.Interleaving
 import InlineHookCore.Verification.Probes
+import InlineHookCore.Verification.StackArgs
 import InlineHookCore.Isa.X86Relocation
 import InlineHookCore.Isa.Thunks
 import InlineHookCore.Isa.X86Dispatcher
@@ -72,7 +73,11 @@ run_cmd do
       ``Retention.owns_frame_spec,``Retention.peek_top_saved,
       ``inline_hook_core.mode_valid,``AArch64Dispatcher.stack_return_modifier,
       ``X86Dispatcher.stack_frame_stubs_decoded,``AArch64Dispatcher.stack_frame_stubs_decoded,
-      ``inline_hook_core.parse_line_spec,``inline_hook_core.push_line_spec] do
+      ``inline_hook_core.parse_line_spec,``inline_hook_core.push_line_spec,
+      ``inline_hook_core.read_disp_spec,``inline_hook_core.decode_meta_length,
+      ``inline_hook_core.StackArgs.range_ok_sound,``inline_hook_core.StackArgs.mem_access_sound,
+      ``inline_hook_core.StackArgs.step_x86_sound,``inline_hook_core.StackArgs.step_arm_sound,
+      ``inline_hook_core.StackArgs.push_target_sound,``inline_hook_core.StackArgs.register_only_sound] do
     unless seen.contains n do throwError "Missing trace proof dependency {n}"
 
 open Lean in
@@ -108,5 +113,5 @@ run_cmd do
   let indirect := functions.toArray.filter fun n => !mentioned.contains n
   let missing := functions.toArray.filter fun n => !reachable.contains n
   logInfo m!"Audited {count} declarations. Extraction: {functions.size - indirect.size}/{functions.size} named in theorem statements, {functions.size - missing.size}/{functions.size} reachable. Missing: {missing}. No direct reference: {indirect}"
-  unless functions.size ≥ 128 && missing.isEmpty && indirect.isEmpty do
+  unless functions.size ≥ 202 && missing.isEmpty && indirect.isEmpty do
     throwError "Extracted function coverage decreased"

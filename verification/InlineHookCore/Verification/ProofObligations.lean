@@ -423,30 +423,135 @@ private theorem residual_fails {α : Type} {v : α}
   cases r <;> simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
     core.panicking.internal.panic, core.convert.From.Blanket.from] at h
 
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 8000000 in
-theorem decode_length (b : Slice U8) (i : x86.Instruction)
-    (h : x86.decode b = ok (.Ok i)) :
-    0 < i.len.val ∧ i.len.val ≤ 15 ∧ i.len.val ≤ b.length := by
-  simp only [x86.decode, core.slice.Slice.len, rust_primitives.slice.slice_length,
+private theorem slice_get_some {b : Slice U8} {i : Usize} {v : U8}
+    (h : core.slice.Slice.get (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT U8) b i = ok (some v)) :
+    i.val < b.length := by
+  simp only [core.slice.Slice.get, core.Usize.Insts.CoreSliceIndexSliceIndexSliceT.get,
+    rust_primitives.slice.slice_length, bind_ok] at h
+  split at h
+  · scalar_tac
+  · simp at h
+
+private theorem read_byte_ok {b : Slice U8} {i : Usize} {k : U8 → RustM (core.result.Result I32 Error)}
+    {d : I32}
+    (h : (do
+      let o ← core.slice.Slice.get (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT U8) b i
+      let r ← o.ok_or Error.Invalid
+      let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+      match cf with
+      | .Continue val => k val
+      | .Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+          I32 (core.convert.From.Blanket Error) residual) = ok (.Ok d)) :
+    ∃ val, i.val < b.length ∧ k val = ok (.Ok d) := by
+  obtain ⟨o, ho, h⟩ := unbind h
+  cases o with
+  | none =>
+    simp [core.option.Option.ok_or,
+      core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+      core.convert.From.Blanket.from] at h
+  | some val =>
+    simp only [core.option.Option.ok_or,
+      core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+      bind_ok] at h
+    exact ⟨val, slice_get_some ho, h⟩
+
+theorem read_disp_spec (b : Slice U8) (off len : Usize) (d : I32)
+    (h : x86.read_disp b off len = ok (.Ok d)) :
+    (len = 0#usize → d = 0#i32) ∧
+    (len = 1#usize → off.val < b.length) ∧
+    (len ≠ 0#usize → len ≠ 1#usize → off.val + 4 ≤ b.length) := by
+  unfold x86.read_disp at h
+  split at h
+  · rename_i h0
+    simp only [ok.injEq, core.result.Result.Ok.injEq] at h
+    subst h0 h
+    refine ⟨fun _ => rfl, fun h1 => ?_, fun hne _ => (hne rfl).elim⟩
+    cases h1
+  · rename_i h0
+    split at h
+    · rename_i h1
+      obtain ⟨val, hlt, _⟩ := read_byte_ok h
+      subst h1
+      refine ⟨fun h0' => ?_, fun _ => hlt, fun _ hne => (hne rfl).elim⟩
+      cases h0'
+    · rename_i h1
+      obtain ⟨_, _, h⟩ := read_byte_ok h
+      obtain ⟨_, _, h⟩ := unbind h
+      obtain ⟨i1, hi1, h⟩ := unbind h
+      obtain ⟨_, _, h⟩ := read_byte_ok h
+      obtain ⟨_, _, h⟩ := unbind h
+      obtain ⟨i2, hi2, h⟩ := unbind h
+      obtain ⟨_, _, h⟩ := read_byte_ok h
+      obtain ⟨_, _, h⟩ := unbind h
+      obtain ⟨i3, hi3, h⟩ := unbind h
+      obtain ⟨_, hlt3, _⟩ := read_byte_ok h
+      have h3 : off.val + 3 = i3.val := by
+        have := value Usize.add_spec hi3; scalar_tac
+      exact ⟨fun hz => (h0 hz).elim, fun ho => (h1 ho).elim, fun _ _ => by omega⟩
+
+private theorem finish_ins_length {b : Slice U8} {i : x86.Instruction} {p imm : Usize} {map : U8}
+    {w : core.result.Result x86.Instruction Error} {val : x86.Instruction}
+    (hf : x86.finish i p imm map b.len = ok w)
+    (hb : core.result.Result.Insts.CoreOpsTry_traitTry.branch w = ok (.Continue val)) :
+    0 < val.len.val ∧ val.len.val ≤ 15 ∧ val.len.val ≤ b.length := by
+  cases w with
+  | Err _ =>
+    simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch] at hb
+  | Ok v =>
+    simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch] at hb
+    subst hb
+    have hl := (instruction_length _ _ _ _ _ _ hf).2
+    exact ⟨hl.1, hl.2.1, (UScalar.le_equiv ..).mp hl.2.2⟩
+
+set_option linter.unusedTactic false in
+set_option maxRecDepth 16384 in
+set_option maxHeartbeats 16000000 in
+theorem decode_meta_length (b : Slice U8) (allow_lock : Bool) (m : x86.Meta)
+    (h : x86.decode_meta b allow_lock = ok (.Ok m)) :
+    0 < m.ins.len.val ∧ m.ins.len.val ≤ 15 ∧ m.ins.len.val ≤ b.length := by
+  simp only [x86.decode_meta, core.slice.Slice.len, rust_primitives.slice.slice_length,
     bind_ok] at h
   repeat' first
     | exact False.elim (residual_fails h)
     | obtain ⟨_,_,h⟩ := unbind h
     | split at h
-    | simp only [ok.injEq, reduceCtorEq] at h
+    | simp only [ok.injEq] at h
     | (conv at h => lhs; whnf)
       split at h
   all_goals
-    rename_i ops _
-    obtain ⟨_,(_|_),_⟩ := (ops : x86.Instruction × Bool × Usize)
+    try
+      rename_i ops _
+      obtain ⟨_,(_|_),_⟩ := (ops : x86.Instruction × Bool × Usize)
   all_goals
     repeat' first
       | exact False.elim (residual_fails h)
-      | have hl := (instruction_length _ _ _ _ _ _ h).2
-        exact ⟨hl.1, hl.2.1, (UScalar.le_equiv ..).mp hl.2.2⟩
       | obtain ⟨_,_,h⟩ := unbind h
+      | simp only [ok.injEq] at h
+      | (rename_i adr _
+         obtain ⟨_,_,_,_,_,_,_⟩ := (adr : x86.Instruction × Usize × U8 × U8 × Usize × Usize × Usize))
       | split at h
+  all_goals
+    cases h
+  all_goals
+    exact finish_ins_length (by assumption) (by assumption)
+
+theorem decode_length (b : Slice U8) (i : x86.Instruction)
+    (h : x86.decode b = ok (.Ok i)) :
+    0 < i.len.val ∧ i.len.val ≤ 15 ∧ i.len.val ≤ b.length := by
+  unfold x86.decode at h
+  obtain ⟨r, hr, h⟩ := unbind h
+  cases r with
+  | Err e =>
+    simp only [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+      bind_ok] at h
+    exact False.elim (residual_fails h)
+  | Ok m =>
+    simp only [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+      bind_ok, ok.injEq, core.result.Result.Ok.injEq] at h
+    subst h
+    exact decode_meta_length b false m hr
 
 theorem relocation_capacity (src : Slice U8) (pc dst : U64) (minimum : Usize) (b : x86.Block)
     (nonzero : minimum ≠ 0#usize)
@@ -465,10 +570,9 @@ theorem relocation_capacity (src : Slice U8) (pc dst : U64) (minimum : Usize) (b
     obtain ⟨n,pos,out⟩ := data
     refine ⟨plan,plan',n,pos,out,hr,?_⟩
     simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch] at h
-    obtain ⟨_,_,h⟩ := unbind h
     split at h
+    · scalar_tac
     · simp at h
-    scalar_tac
 
 private theorem masked_insert (x m v : U32) :
     ((x &&& ~~~m) ||| (v &&& m)) &&& ~~~m = x &&& ~~~m := by

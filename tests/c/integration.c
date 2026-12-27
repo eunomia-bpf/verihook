@@ -90,8 +90,9 @@ static void resolve_entry(ih_context *c, void *user) {
     res_entered++;
     if (res_entered == 3) {
         uintptr_t fp1 = frame_pointer(c);
-        uintptr_t fp0 = ((uintptr_t *)fp1)[0];
         uintptr_t raw1 = ((uintptr_t *)fp1)[1];
+        uintptr_t next_fp = ((uintptr_t *)fp1)[0];
+        uintptr_t fp0 = (((uintptr_t *)next_fp)[1] != raw1) ? ((uintptr_t *)next_fp)[0] : next_fp;
         uintptr_t raw0 = ((uintptr_t *)fp0)[1];
         assert(raw1 != res_callers[1] && raw0 != res_callers[0]);
         res_stub = raw1;
@@ -125,8 +126,9 @@ static void resolve_leave(ih_context *c, void *user) {
     if (index < 2) assert(expected == res_resolved[index]);
     if (res_left == 0) {
         uintptr_t fp1 = frame_pointer(c);
-        uintptr_t fp0 = ((uintptr_t *)fp1)[0];
         uintptr_t raw1 = ((uintptr_t *)fp1)[1];
+        uintptr_t next_fp = ((uintptr_t *)fp1)[0];
+        uintptr_t fp0 = (((uintptr_t *)next_fp)[1] != raw1) ? ((uintptr_t *)next_fp)[0] : next_fp;
         uintptr_t raw0 = ((uintptr_t *)fp0)[1];
         assert(raw1 != res_callers[1] && raw0 != res_callers[0]);
         size_t cur = SIZE_MAX;
@@ -174,6 +176,7 @@ static void *res_sig_sender(void *arg) {
     (void)arg;
     while (!atomic_load(&res_sig_stop)) {
         pthread_kill(res_main_tid, SIGUSR2);
+        for (int w = 0; w < 1024; ++w) __asm__ volatile("");
         sched_yield();
     }
     return 0;

@@ -10,7 +10,7 @@ readme = "README.md"
 description = "In-process entry and return callbacks for Linux and macOS on x86-64 and AArch64"
 keywords = ["instrumentation", "tracing", "hooks", "no-std"]
 categories = ["no-std", "development-tools::profiling"]
-include = ["/src/**", "/build.rs", "/tests/*.rs", "/tests/linux/*.rs", "/README.md", "/LICENSE"]
+include = ["/src/**", "/build.rs", "/tests/*.rs", "/tests/linux/*.rs", "/tests/unit/*.rs", "/README.md", "/LICENSE"]
 
 [dev-dependencies]
 iced-x86 = { version = "1", default-features = false, features = ["std", "decoder"] }

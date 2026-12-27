@@ -616,22 +616,27 @@ fn auto_frame(t: usize, rx: (usize, usize), p: &mut Plan) {
     p.stack_frame = engine::stack_args::register_only(b, t - lo, ARM);
 }
 
-fn return_stub(plan: &Plan) -> (usize, usize) {
+fn return_offset(stack_frame: bool) -> (usize, usize) {
     #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-    let off = if plan.stack_frame {
+    let off = if stack_frame {
         abi::RETURN_PC
     } else {
         unsafe { ih_return_offset() }
     };
     #[cfg(not(all(target_os = "linux", target_arch = "x86_64")))]
     let off = abi::RETURN_PC;
+    (off, if stack_frame { 0 } else { bias(off) })
+}
+
+fn return_stub(plan: &Plan) -> (usize, usize) {
+    let (off, ret_bias) = return_offset(plan.stack_frame);
     let (a, b, c) = (ih_stack_return, ih_stack_fast_return, ih_stack_int_return);
     let base = if plan.stack_frame {
         dispatcher!(plan.mode, a, b, c)
     } else {
         dispatcher!(plan.mode, ih_return, ih_fast_return, ih_int_return)
     };
-    (base + off, if plan.stack_frame { 0 } else { bias(off) })
+    (base + off, ret_bias)
 }
 
 unsafe fn prepare(
@@ -798,39 +803,49 @@ unsafe extern "C" fn ih_dispatch_fast(
 }
 
 #[inline(always)]
-unsafe fn pop(t: &Tls, c: &mut Context, p: &mut u64, d: &mut usize, r: bool) -> Option<usize> {
+unsafe fn pop(
+    t: &Tls,
+    c: &mut Context,
+    p: &mut u64,
+    d: &mut usize,
+    r: Option<bool>,
+) -> Option<usize> {
     // SAFETY: `t.guard` is held exclusively on the current thread during `pop`.
-    let (frames, sp) = (unsafe { &*t.frames.get() }, c.sp as usize);
+    let (frames, sp, returning) = (unsafe { &*t.frames.get() }, c.sp as usize, r.is_some());
     let base = frames.returns.as_ptr() as usize;
     while let Some((idx, saved)) = frames.peek_top(*d) {
-        // A reclaimed site clears its slot while a pending frame can still name it.
-        let Some(s) =
-            (RETURN_SITES.get(idx as usize)).and_then(|p| unsafe { p.load(Acquire).as_ref() })
-        else {
-            let _ = t.depth.try_update(AcqRel, Acquire, release_step);
-            *d -= 1;
-            continue;
-        };
+        // Reclaimed sites clear `RETURN_SITES[idx]`; fall back to the saved return PC.
+        let s = RETURN_SITES
+            .get(idx as usize)
+            .and_then(|slot| unsafe { slot.load(Acquire).as_ref() });
         let tls_owns = base.wrapping_add(*d * 8).wrapping_sub(8) == *p as usize;
-        let owns = owns_frame(s.plan.stack_frame, r, saved, sp, tls_owns);
-        let Some((f, resume)) = frames.top(*d, sp, r, owns) else {
+        let stack_frame = s.map_or_else(|| r.unwrap_or(!tls_owns), |s| s.plan.stack_frame);
+        let owns = owns_frame(stack_frame, returning, saved, sp, tls_owns);
+        let Some((f, resume)) = frames.top(*d, sp, returning, owns) else {
             break;
         };
-        let destination = f.pc.wrapping_add(s.ret.1);
+        let destination =
+            f.pc.wrapping_add(s.map_or_else(|| return_offset(stack_frame).1, |s| s.ret.1));
         if resume {
-            (c.ip, c.sp) = (s.target as u64, f.sp as u64);
-            if !s.plan.stack_frame {
+            c.sp = f.sp as u64;
+            if !stack_frame {
                 *p = f.carrier as u64;
             }
-            // SAFETY: `s.leave` only ever stores null or a `Callback` pointer.
-            if let Some(cb) = unsafe { function_ptr!(s.leave.load(Acquire), Option<Callback>) } {
-                t.guard.store(destination.max(1), Release);
-                unsafe { cb(c, s.opts.user) };
-                t.guard.store(1, Release);
+            if let Some(s) = s {
+                c.ip = s.target as u64;
+                // SAFETY: `s.leave` only ever stores null or a `Callback` pointer.
+                if let Some(cb) = unsafe { function_ptr!(s.leave.load(Acquire), Option<Callback>) }
+                {
+                    t.guard.store(destination.max(1), Release);
+                    unsafe { cb(c, s.opts.user) };
+                    t.guard.store(1, Release);
+                }
             }
         }
         let _ = t.depth.try_update(AcqRel, Acquire, release_step);
-        s.active.fetch_sub(1, Release);
+        if let Some(s) = s {
+            s.active.fetch_sub(1, Release);
+        }
         if resume {
             return Some(destination);
         }
@@ -891,7 +906,8 @@ unsafe fn route(
     }
     let entry_sp = c.sp as usize;
     let mut depth = tls.depth.load(Acquire);
-    if let Some(dest) = unsafe { pop(tls, c, p, &mut depth, returning) } {
+    let ret_mode = returning.then(|| abi::is_stack_return(s as usize));
+    if let Some(dest) = unsafe { pop(tls, c, p, &mut depth, ret_mode) } {
         return Some(dest);
     }
     let s = unsafe { &*s };
@@ -1010,3 +1026,7 @@ unsafe fn replace(at: usize, from: usize, to: usize, ro: bool, retry: bool) -> R
         }
     }
 }
+
+#[cfg(all(test, not(miri)))]
+#[path = "../tests/unit/reclaimed_pop.rs"]
+mod reclaimed_pop_tests;

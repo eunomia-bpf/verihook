@@ -39,6 +39,25 @@ fn late_delivery_and_masked_exit() {
 }
 
 #[test]
+fn finish_keeps_host_handler_installed_during_window() {
+    let _guard = SIGNAL_TEST.lock().unwrap();
+    let (sig, old) = install(64).unwrap();
+    let host = [park as *const () as usize + 4, 0, 0, usize::MAX];
+    action(sig, Some(&host)).unwrap();
+    let mut round = Round {
+        pid: 0,
+        me: 0,
+        sig,
+        deadline: 0,
+        used: 0,
+        masked: false,
+    };
+    assert_eq!(round.finish(old, Ok(0), false), Ok(0));
+    assert_eq!(action(sig, None).unwrap()[0], host[0]);
+    action(sig, Some(&old)).unwrap();
+}
+
+#[test]
 fn publish_during_thread_churn() {
     let _guard = SIGNAL_TEST.lock().unwrap();
     let old = action(64, None).unwrap();

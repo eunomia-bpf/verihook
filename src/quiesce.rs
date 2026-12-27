@@ -277,9 +277,14 @@ impl Round {
     }
 
     fn finish(&mut self, old: SigAction, result: Result<i32>, keep_lock: bool) -> Result<i32> {
-        // Serialized disposition changes let us restore directly. Keep the lock
-        // poisoned unless both drain and disposition restore succeed.
-        let clean = self.release().is_ok() && action(self.sig, Some(&old)).is_ok();
+        // A host thread may install its own handler on the borrowed signal while
+        // the window is open. Restore only the `park` handler we installed;
+        // leave the host's own disposition alone. Keep the lock poisoned unless
+        // both drain and disposition restore succeed.
+        let clean = self.release().is_ok()
+            && action(self.sig, None).is_ok_and(|cur| {
+                cur[0] != park as *const () as usize || action(self.sig, Some(&old)).is_ok()
+            });
         let (poison, status) = lifecycle::finish(clean, result);
         QUIESCE_LOCK.store(poison || keep_lock, Release);
         status

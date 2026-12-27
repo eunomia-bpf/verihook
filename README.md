@@ -177,13 +177,13 @@ For AArch64 cross-builds, pass `-DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc -DINLIN
 
 ## Core Features & Primitives
 
-- **Formally Verified Safe Core (Lean 4)**: All instruction decoding, PC-relative relocation, trampoline layout, ELF64/GOT parsing, near-page planning, return-stack reservation, and lifecycle rules live in `#![forbid(unsafe_code)]` Rust (`src/engine/`) extracted directly to Lean 4 (`202/202` extracted functions referenced in theorem statements, `0 sorry`/`0 admit`/`0 axiom`/`0 bv_decide`, standard axioms only). The x86 decoder rejects LOCK and indirect calls (`FF /2`, `FF /3`) before patching. [Public instruction proofs](docs/verification.md#public-instruction-rules) cover a subset of the relocation language.
+- **Formally Verified Safe Core (Lean 4)**: All instruction decoding, PC-relative relocation, trampoline layout, ELF64/GOT parsing, near-page planning, return-stack reservation, and lifecycle rules live in `#![forbid(unsafe_code)]` Rust (`src/engine/`) extracted directly to Lean 4 (`202/202` extracted functions referenced in theorem statements — a syntactic dependency audit that includes hypotheses and trivial lemmas for some helpers, not full behavioral proofs for every function — with `0 sorry`/`0 admit`/`0 axiom`/`0 bv_decide` and standard axioms only; see [verification scope](docs/verification.md)). The x86 decoder rejects LOCK and indirect calls (`FF /2`, `FF /3`) before patching. [Public instruction proofs](docs/verification.md#public-instruction-rules) cover a subset of the relocation language.
 - **Production Hot-Path Safety**: Zero heap allocations, zero locks, zero syscalls, zero worker threads, and zero logging on the Linux hit path. Preserves host `errno`, bounds recursive return probes at 22 frames/thread, routes callback-induced reentry cleanly to the original target, and supports async signals and `fork()`.
 - **Three ABI Speed Tiers**:
   - `Full` *(default)*: Saves the documented register state (including 2,688-byte `XSAVE` on x86-64 and full NEON/FP state on AArch64) for nonstandard conventions or arbitrary instruction sites.
   - `IH_FAST_ABI`: Saves standard SysV / AAPCS64 integer + FP/SIMD argument/result registers (`XMM0–7`/`XMM0–1` or `Q0–7`/`Q0–3`); callbacks may use SIMD freely.
   - `IH_INT_ONLY`: Pure-integer fast path omitting vector saves (callbacks and callees must leave FP/SIMD untouched).
-- **`IH_STACK_FRAME` (eBPF DWARF Stack-Delta Unwinder Mode)**: Optional return-probe mode (`IH_STACK_FRAME = 32`, combinable with `Full`, `IH_FAST_ABI`, or `IH_INT_ONLY` on both x86-64 and AArch64, Linux ELF & Darwin Mach-O) that allocates a standard 16-byte ABI frame with plain `CFA = sp + 16, FP = CFA - 16, RA = CFA - 8` `.eh_frame` metadata — zero `.cfi_signal_frame`, zero `DW_CFA_expression`, and zero `r15`/`x28` carrier dependence — so CFA/FP/RA-only eBPF unwinders traverse nested active return probes without truncating stacks. When `IH_STACK_FRAME` is not explicitly set, `ih_attach` runs a conservative static analyzer (`stack_args::register_only`, whose interval bounds, spilled-FP slot isolation, state invariants, and multi-step worklist exhaustion are checked in Lean 4; ISA-opcode correspondence and SysV/AAPCS64 balanced-call ABI remain in the documented [TCB](docs/verification.md#extracted-core)) on the target prologue/body and automatically selects `IH_STACK_FRAME` for accepted register-only targets, falling back to the default zero-delta TLS-carrier mode for functions that may read stack-passed arguments, escape `SP`/`FP`, or exceed the bounded CFG window.
+- **`IH_STACK_FRAME` (eBPF DWARF Stack-Delta Unwinder Mode)**: Optional return-probe mode (`IH_STACK_FRAME = 32`, combinable with `Full`, `IH_FAST_ABI`, or `IH_INT_ONLY` on both x86-64 and AArch64, Linux ELF & Darwin Mach-O) that allocates a standard 16-byte ABI frame with plain `CFA = sp + 16, FP = CFA - 16, RA = CFA - 8` `.eh_frame` metadata — zero `.cfi_signal_frame`, zero `DW_CFA_expression`, and zero `r15`/`x28` carrier dependence — so CFA/FP/RA-only eBPF unwinders traverse nested active return probes without truncating stacks. When `IH_STACK_FRAME` is not explicitly set, `ih_attach` runs a conservative static analyzer (`stack_args::register_only`, which fails closed on direct `call`/`bl` and has partial-correctness helper lemmas plus `AcceptedRun`/`SafeStep` worklist-exhaustion proofs in Lean 4; memory-access bounds are not asserted inside `SafeStep`, and ISA-opcode correspondence remains in the documented [TCB](docs/verification.md#extracted-core)) on the target prologue/body and automatically selects `IH_STACK_FRAME` for accepted register-only targets, falling back to the default zero-delta TLS-carrier mode for functions that may read stack-passed arguments, escape `SP`/`FP`, or exceed the bounded CFG window.
 - **Tiny Embeddable Footprint**: Builds as `.so`, `.a`, `.dylib`, or a `no_std` Rust dependency with zero C++ compiler or runtime requirements, designed as the drop-in userspace hook backend for [bpftime](https://github.com/eunomia-bpf/bpftime/issues/1419) and production profilers.
 
 ### Choosing a Hook Primitive
@@ -201,7 +201,7 @@ Control plane notes: `ih_detach` logically disables callbacks in ~45 ns while re
 
 ## Security & Trusted Computing Base
 
-[`universal_non_destruction`](docs/verification.md#what-the-top-level-theorem-guarantees) covers each step of a retained-slot trace. It connects extracted Rust decisions to byte containment, saved return links, callback visibility and quiescent reclamation. The graph construction checks RC11 and Arm order constraints for linearized observations. Full binary refinement and arbitrary hardware reorderings remain open. Executing CPUs need [synchronization after code changes](docs/verification.md#publication-instruction-fetch-and-nesting).
+[`universal_non_destruction`](docs/verification.md#what-the-top-level-theorem-guarantees) covers each step of a retained-slot trace (connecting extracted Rust decisions to byte containment, saved return links, callback visibility and quiescent reclamation) and conjoins standalone `BoundaryGuarantees` module invariants alongside it. The graph construction checks RC11 and Arm order constraints for linearized observations. Full binary refinement and arbitrary hardware reorderings remain open. Executing CPUs need [synchronization after code changes](docs/verification.md#publication-instruction-fetch-and-nesting).
 
 Linux CI runs C, C++, Rust, Go, Python, Node and OpenJDK across all three ABI modes on x86-64. QEMU AArch64 repeats the C++ unwind checks. Exceptions may leave observed functions. C callbacks must return normally. Darwin CI checks Mach-O text, `__eh_frame`, `__compact_unwind`, TLS, and C++ exception / `longjmp` unwinding across arm64 and Rosetta x86-64.
 
@@ -213,13 +213,13 @@ Linux CI runs C, C++, Rust, Go, Python, Node and OpenJDK across all three ABI mo
 |  - Return-stack reservation, generation & lifecycle state rules   |
 |             │  hax / Aeneas extraction (CI diff-checked)          |
 |             ▼                                                     |
-|  Lean 4 Proofs (202/202 extracted fns, 0 sorry, 3 standard axioms)|
+|  Lean 4 Proofs (202/202 fns referenced, 0 sorry, 3 std axioms)    |
 +-------------------------------------------------------------------+
                                │
                                ▼
 +-------------------------------------------------------------------+
 |  Platform and ABI code (src/, 10 C11 exports, no heap)            |
-|  - Charon control flow and call-order proofs for all Rust modules |
+|  - Charon CFG call-order proofs (call dominance, not lock/value)  |
 |  - Raw syscalls / Mach VM, cache flush, initial-exec TLS          |
 |  - x86_64.S / aarch64.S dispatchers (35 Linux FDE ranges checked) |
 +-------------------------------------------------------------------+

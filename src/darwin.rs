@@ -128,9 +128,14 @@ pub unsafe fn perms(addr: usize, len: usize) -> Result<usize> {
     vm()?.perms(addr, len)
 }
 
-pub unsafe fn candidates(pc: usize, len: usize, page: usize) -> Result<([usize; 64], usize)> {
+pub unsafe fn candidates(pc: usize, len: usize, page: usize) -> Result<super::Cands> {
     let vm = vm()?;
     ensure!(vm.perms(pc, len)? == abi::RX, abi::EOPNOTSUPP);
+    let rx = vm
+        .region(pc)
+        .ok()
+        .filter(|&(lo, hi, p)| lo <= pc && pc < hi && p == abi::RX)
+        .map_or((pc, pc), |(lo, hi, _)| (lo, hi));
     let (mut low, end) = layout::search(pc, ARM);
     let (mut out, mut count) = ([0; 64], 0);
     while low < end {
@@ -139,7 +144,7 @@ pub unsafe fn candidates(pc: usize, len: usize, page: usize) -> Result<([usize; 
         ensure!(next > low, abi::EOPNOTSUPP);
         low = next;
     }
-    Ok((out, count))
+    Ok((out, count, rx))
 }
 
 pub unsafe fn single_threaded() -> bool {

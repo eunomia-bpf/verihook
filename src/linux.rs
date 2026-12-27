@@ -228,19 +228,22 @@ pub unsafe fn perms(addr: usize, len: usize) -> Result<usize> {
     found.ok_or(abi::EOPNOTSUPP)
 }
 
-pub unsafe fn candidates(target: usize, len: usize, page: usize) -> Result<([usize; 64], usize)> {
-    let (mut out, mut n, mut low, mut cov) = ([0; 64], 0, 0, target);
+pub unsafe fn candidates(target: usize, len: usize, page: usize) -> Result<super::Cands> {
+    let (mut out, mut n, mut low, mut cov, mut rx) = ([0; 64], 0, 0, target, (target, target));
     let end = target.checked_add(len).ok_or(abi::EOPNOTSUPP)?;
     each_line(c"/proc/self/maps", |line, _| {
         if let Some((a, z, p)) = maps::parse_line(line) {
             cov = maps::cover(cov, end, a, z, p, abi::RX);
+            if p == abi::RX && a <= target && target < z {
+                rx = (a, z);
+            }
             n = layout::candidate(&mut out, n, target, page, ARM, low, a);
             low = layout::larger(low, z);
         }
         Ok(false)
     })?;
     ensure!(target < end && cov == end, abi::EOPNOTSUPP);
-    Ok((out, n))
+    Ok((out, n, rx))
 }
 
 unsafe fn aux_value(key: usize) -> Result<usize> {

@@ -586,23 +586,32 @@ unsafe fn page_size() -> Result<usize> {
     layout::valid_page(p).then_some(p).ok_or(abi::EOPNOTSUPP)
 }
 
-unsafe fn alloc_site_pages(plan: &Plan, page: usize) -> Result<(usize, *mut Site)> {
-    let (cand, n) = unsafe { os::candidates(plan.start, plan.window, page)? };
+type Cands = ([usize; 64], usize, (usize, usize));
+unsafe fn alloc_site_pages(plan: &Plan, page: usize) -> Result<(usize, *mut Site, (usize, usize))> {
+    let (cand, n, rx) = unsafe { os::candidates(plan.start, plan.window, page)? };
     let ok = |a| unsafe { os::map(a, page, true) }.ok();
     let code = cand.into_iter().take(n).find_map(ok).ok_or(abi::ENOMEM)?;
     let drop = |_: &_| unsafe { os::unmap(code, page) };
     let data = unsafe { os::map(0, page, false) }.inspect_err(drop)?;
-    Ok((code, data as *mut Site))
+    Ok((code, data as *mut Site, rx))
 }
 
-unsafe fn prepare(target: usize, o: &Options, got_slot: usize, plan: Plan) -> Result<*mut Site> {
-    #[cfg(target_arch = "x86_64")]
-    {
-        let c = core::arch::x86_64::__cpuid(1);
-        let xcr0 = abi::osxsave(c.ecx).then(|| unsafe { core::arch::x86_64::_xgetbv(0) as u32 });
-        IH_XSAVE_MASK.store(abi::xsave_mask(c.ecx, xcr0.unwrap_or(0)), Release);
+// Run even when `leave` is initially null so later `ih_set_leave` inherits the safe frame mode.
+fn auto_frame(t: usize, rx: (usize, usize), p: &mut Plan) {
+    if p.stack_frame || t < rx.0 || t >= rx.1 {
+        return;
     }
-    unsafe { check_leave(o.leave)? };
+    let lo = t.saturating_sub(65536).max(rx.0);
+    let hi = t.saturating_add(65536).min(rx.1);
+    if lo == 0 || lo >= hi {
+        return;
+    }
+    // SAFETY: `rx` is a verified RX VMA containing `t`, clamped to non-null `[lo, hi)`.
+    let b = unsafe { from_raw_parts(lo as *const u8, hi - lo) };
+    p.stack_frame = engine::stack_args::register_only(b, t - lo, ARM);
+}
+
+fn return_stub(plan: &Plan) -> (usize, usize) {
     #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
     let off = if plan.stack_frame {
         abi::RETURN_PC
@@ -617,13 +626,32 @@ unsafe fn prepare(target: usize, o: &Options, got_slot: usize, plan: Plan) -> Re
     } else {
         dispatcher!(plan.mode, ih_return, ih_fast_return, ih_int_return)
     };
-    let bias = if plan.stack_frame { 0 } else { bias(off) };
+    (base + off, if plan.stack_frame { 0 } else { bias(off) })
+}
+
+unsafe fn prepare(
+    target: usize,
+    o: &Options,
+    got_slot: usize,
+    mut plan: Plan,
+) -> Result<*mut Site> {
+    #[cfg(target_arch = "x86_64")]
+    {
+        let c = core::arch::x86_64::__cpuid(1);
+        let xcr0 = abi::osxsave(c.ecx).then(|| unsafe { core::arch::x86_64::_xgetbv(0) as u32 });
+        IH_XSAVE_MASK.store(abi::xsave_mask(c.ecx, xcr0.unwrap_or(0)), Release);
+    }
+    unsafe { check_leave(o.leave)? };
     let relro = got_slot != 0 && unsafe { pointer_perms(got_slot)? };
     let page = unsafe { page_size()? };
     if got_slot == 0 {
         protection(target, 1, abi::RW, page)?;
     }
-    let (vm, (code, s)) = (os::vm()?, unsafe { alloc_site_pages(&plan, page)? });
+    let (vm, (code, s, rx)) = (os::vm()?, unsafe { alloc_site_pages(&plan, page)? });
+    if got_slot == 0 {
+        auto_frame(target, rx, &mut plan);
+    }
+    let ret = return_stub(&plan);
     // SAFETY: `s` points to a fresh page-aligned anonymous RW allocation.
     unsafe {
         s.write(Site {
@@ -639,7 +667,7 @@ unsafe fn prepare(target: usize, o: &Options, got_slot: usize, plan: Plan) -> Re
             index: 0,
             arm: (false, false),
             got: (got_slot, relro),
-            ret: (base + off, bias),
+            ret,
             plan,
         });
     }

@@ -1,4 +1,5 @@
 import InlineHookCore.Verification.Probes
+import InlineHookCore.Verification.StackArgs
 import InlineHookCore.Verification.Boundary
 import InlineHookCore.Verification.WeakMemory
 import InlineHookCore.Verification.Registry
@@ -474,7 +475,55 @@ def BoundaryGuarantees : Prop :=
     cov.val ≤ r.val ∧
       (cov.val ≤ stop.val → r.val ≤ stop.val) ∧
       (cov.val < r.val ↔ cov.val < stop.val ∧ perms = want ∧ a.val ≤ cov.val ∧ cov.val < z.val) ∧
-      (cov.val < r.val → r.val = Nat.min z.val stop.val))
+      (cov.val < r.val → r.val = Nat.min z.val stop.val)) ∧
+  (∀ b off len d, x86.read_disp b off len = ok (.Ok d) →
+    (len = 0#usize → d = 0#i32) ∧
+    (len = 1#usize → off.val < b.length) ∧
+    (len ≠ 0#usize → len ≠ 1#usize → off.val + 4 ≤ b.length)) ∧
+  (∀ b allow_lock m, x86.decode_meta b allow_lock = ok (.Ok m) →
+    0 < m.ins.len.val ∧ m.ins.len.val ≤ 15 ∧ m.ins.len.val ≤ b.length) ∧
+  (∀ base disp width min_off lo hi, stack_args.range_ok base disp width min_off = ok (some (lo, hi)) →
+    0 < width.val ∧ lo.val = base.val + disp.val ∧ hi.val = lo.val + width.val ∧
+    min_off.val ≤ lo.val ∧ lo.val < hi.val ∧ hi.val ≤ 0) ∧
+  (∀ st base index disp width sp_reg fp_reg min_off seg lo hi,
+    stack_args.mem_access st base index disp width sp_reg fp_reg min_off seg = ok (some (lo, hi)) →
+    0 < width.val ∧
+    (∀ i, index = some i → i ≠ sp_reg ∧ (i = fp_reg → st.fp = 2#i32)) ∧
+    (base = some sp_reg →
+      seg = false ∧ index = none ∧
+      lo.val = st.sp.val + disp.val ∧ hi.val = lo.val + width.val ∧
+      min_off.val ≤ lo.val ∧ lo.val < hi.val ∧ hi.val ≤ 0) ∧
+    (base = some fp_reg → base ≠ some sp_reg →
+      (st.fp = 2#i32 ∧ lo = 0#i32 ∧ hi = 0#i32) ∨
+      (seg = false ∧ index = none ∧ st.fp.val ≤ 0 ∧
+        lo.val = st.fp.val + disp.val ∧ hi.val = lo.val + width.val ∧
+        min_off.val ≤ lo.val ∧ lo.val < hi.val ∧ hi.val ≤ 0)) ∧
+    ((lo = 0#i32 ∧ hi = 0#i32) ∨ (min_off.val ≤ lo.val ∧ lo.val < hi.val ∧ hi.val ≤ 0))) ∧
+  (∀ tail st st' cont tgt, StackArgs.StWf st →
+    stack_args.step_x86 tail st = ok (some (st', cont, tgt)) →
+    StackArgs.StWf st' ∧ (st.called = true → st'.called = true) ∧
+    (cont = true → st.pos.val < st'.pos.val)) ∧
+  (∀ tail st st' cont tgt, StackArgs.StWf st →
+    stack_args.step_arm tail st = ok (some (st', cont, tgt)) →
+    StackArgs.StWf st' ∧ (st.called = true → st'.called = true) ∧
+    (cont = true → st.pos.val + 4 = st'.pos.val)) ∧
+  (∀ pos st code_len work work' seen seen' wl wl' sl sl',
+    StackArgs.StWf st → StackArgs.WorkWf code_len.val work wl → StackArgs.SeenWf code_len.val seen sl →
+    stack_args.push_target pos st code_len work seen wl sl = ok (true, work', seen', wl', sl') →
+    pos.val < code_len.val ∧
+    StackArgs.WorkWf code_len.val work' wl' ∧ StackArgs.SeenWf code_len.val seen' sl' ∧ sl.val ≤ sl'.val) ∧
+  (∀ code entry arm, stack_args.register_only code entry arm = ok true →
+    entry.val < code.length ∧
+    ∃ start, stack_args.entry_start code entry arm = ok (some start) ∧
+      (start = entry ∨ (arm = false ∧ start.val = entry.val + 4)) ∧
+      ∃ init tail next cont tgt,
+        init.pos.val < code.length ∧
+        core.slice.Slice.get
+          (core.ops.range.RangeFromUsize.Insts.CoreSliceIndexSliceIndexSliceSlice U8)
+          code { start := init.pos } = ok (some tail) ∧
+        0 < tail.length ∧
+        stack_args.step_one tail init arm = ok (some (next, cont, tgt)) ∧
+        (∀ pos, tgt = some pos → pos.val < code.length))
 
 theorem boundary_guarantees : BoundaryGuarantees := by
   refine ⟨OS.resource_abi, @OS.exchange_disjoint, @OS.boundary_trace, @OS.verified_protect, @OS.relro_restored, @OS.read_safe,
@@ -494,7 +543,11 @@ theorem boundary_guarantees : BoundaryGuarantees := by
     fun f g i d site sp pc carrier bias push save =>
       (Retention.peek_top_saved f g i d site sp pc carrier bias false push save).2.1,
     parse_line_spec,
-    push_line_spec, cover_spec⟩
+    push_line_spec, cover_spec,
+    read_disp_spec, decode_meta_length,
+    StackArgs.range_ok_sound, StackArgs.mem_access_sound,
+    StackArgs.step_x86_sound, StackArgs.step_arm_sound,
+    StackArgs.push_target_sound, StackArgs.register_only_sound⟩
 
 def NonDestruction (sys : SystemAssumptions) (xs : WeakMemory.History) (s : World) :=
   Pinned s ∧ Visible s.log ∧ RC11 (graph s.log) ∧ ArmOrder (graph s.log) ∧

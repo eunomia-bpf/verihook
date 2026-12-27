@@ -177,7 +177,7 @@ inductive got.SlotAction where
 | Exchange : got.SlotAction
 
 /-- [inline_hook_core::x86::Relative]
-    Source: 'src/engine/x86.rs', lines 14:0-20:1
+    Source: 'src/engine/x86.rs', lines 19:0-25:1
     Visibility: public -/
 @[discriminant isize]
 inductive x86.Relative where
@@ -188,7 +188,7 @@ inductive x86.Relative where
 | Cond : Std.U8 → x86.Relative
 
 /-- [inline_hook_core::x86::Instruction]
-    Source: 'src/engine/x86.rs', lines 23:0-32:1
+    Source: 'src/engine/x86.rs', lines 28:0-37:1
     Visibility: public -/
 structure x86.Instruction where
   len : Std.Usize
@@ -196,6 +196,26 @@ structure x86.Instruction where
   width : Std.Usize
   relative : x86.Relative
   terminal : Bool
+
+/-- [inline_hook_core::x86::ModRm]
+    Source: 'src/engine/x86.rs', lines 40:0-45:1 -/
+structure x86.ModRm where
+  mb : Std.U8
+  sib : Std.U8
+  disp : Std.I32
+  ioff : Std.Usize
+
+/-- [inline_hook_core::x86::Meta]
+    Source: 'src/engine/x86.rs', lines 48:0-57:1 -/
+structure x86.Meta where
+  ins : x86.Instruction
+  op : Std.U8
+  map : Std.U8
+  rex : Std.U8
+  vvvv : Std.U8
+  vex : Std.U8
+  flags : Std.U8
+  modrm : core.option.Option x86.ModRm
 
 /-- [inline_hook_core::hotpatch::validate::{closure}]
     Source: 'src/engine/hotpatch.rs', lines 7:30-7:58 -/
@@ -251,11 +271,11 @@ structure patch.Patch where
 def thunk.validate.closure := Unit
 
 /-- [inline_hook_core::x86::Step]
-    Source: 'src/engine/x86.rs', lines 272:0-272:26 -/
+    Source: 'src/engine/x86.rs', lines 286:0-286:26 -/
 def x86.Step := Std.Usize × Std.Usize
 
 /-- [inline_hook_core::x86::Block]
-    Source: 'src/engine/x86.rs', lines 264:0-268:1
+    Source: 'src/engine/x86.rs', lines 278:0-282:1
     Visibility: public -/
 structure x86.Block where
   bytes : Array Std.U8 256#usize
@@ -263,7 +283,7 @@ structure x86.Block where
   consumed : Std.Usize
 
 /-- [inline_hook_core::x86::target::{closure}]
-    Source: 'src/engine/x86.rs', lines 255:53-255:71 -/
+    Source: 'src/engine/x86.rs', lines 269:53-269:71 -/
 @[reducible]
 def x86.target.closure := Unit
 
@@ -361,5 +381,15 @@ structure return_stack.Frames where
   saving : Std.U8
   previous : Array Std.Usize 22#usize
   stack : Array Std.Usize 22#usize
+
+/-- [inline_hook_core::stack_args::St]
+    Source: 'src/engine/stack_args.rs', lines 17:0-23:1
+    Visibility: public -/
+structure stack_args.St where
+  pos : Std.Usize
+  sp : Std.I32
+  fp : Std.I32
+  saved : Std.I32
+  called : Bool
 
 end inline_hook_core

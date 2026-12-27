@@ -19066,10 +19066,7 @@ def stack_args.step_x86
                   x86.Relative.Insts.CoreCmpPartialEqRelative.eq r1
                     x86.Relative.Call
                 if b
-                then
-                  ok (core.option.Option.Some
-                    ({ st with pos := val2, called := true }, true,
-                    core.option.Option.None))
+                then ok core.option.Option.None
                 else
                   let i4 ← lift (UScalar.cast .U64 st.pos)
                   let r2 ←
@@ -19920,10 +19917,7 @@ def stack_args.step_arm
           else
             let i10 ← lift (val &&& 4227858432#u32)
             if i10 = 2483027968#u32
-            then
-              ok (core.option.Option.Some
-                ({ st with pos := val1, called := true }, true,
-                core.option.Option.None))
+            then ok core.option.Option.None
             else
               let i11 ← lift (val &&& 2080374784#u32)
               let i12 ← lift (val &&& 4278190096#u32)

@@ -1009,7 +1009,7 @@ theorem step_x86_sound (tail : Slice U8) (st st' : stack_args.St)
     · ok_cases h
     obtain ⟨_, _, h⟩ := unbind h
     rcases ite_eq_ok h with ⟨_, h⟩ | ⟨_, h⟩
-    · ok_cases h; exact ⟨hwf1, fun _ => rfl, fun _ => hpos_lt⟩
+    · ok_cases h
     · obtain ⟨_, _, h⟩ := unbind h
       obtain ⟨_, _, h⟩ := unbind h
       opt_step tv htv h
@@ -1497,7 +1497,6 @@ theorem step_arm_sound (tail : Slice U8) (st st' : stack_args.St)
   obtain ⟨_, _, h⟩ := unbind h
   rcases ite_eq_ok h with ⟨_, h⟩ | ⟨_, h⟩
   · ok_cases h
-    exact ⟨hwf1, fun _ => rfl, fun _ => hp1_val.symm⟩
   obtain ⟨_, _, h⟩ := unbind h
   obtain ⟨_, _, h⟩ := unbind h
   rcases ite_eq_ok h with ⟨_, h⟩ | ⟨_, h⟩

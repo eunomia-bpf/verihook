@@ -511,9 +511,9 @@ fn stack_args_adversarial_soundness() {
         0,
         false,
     ));
-    // Fast-path / slow-path merge across direct call (monotone `called` join):
+    // A direct call can read the caller's stack arguments from inside the callee: fail closed.
     // push rbp; sub rsp, 16; test rdi, rdi; je +5; call +0; add rsp, 16; pop rbp; ret
-    assert!(register_only(
+    assert!(!register_only(
         &[
             0x55, 0x48, 0x83, 0xec, 0x10, 0x48, 0x85, 0xff, 0x74, 0x05, 0xe8, 0x00, 0x00, 0x00,
             0x00, 0x48, 0x83, 0xc4, 0x10, 0x5d, 0xc3,
@@ -524,6 +524,14 @@ fn stack_args_adversarial_soundness() {
 
     // --- x86-64 adversarial negative cases (ALL must return false) ---
     let x86_bad: &[&[u8]] = &[
+        // call +1; ret; mov rax, [rsp+0x10]; ret (callee reads the target's stack argument)
+        &[
+            0xe8, 0x01, 0x00, 0x00, 0x00, 0xc3, 0x48, 0x8b, 0x44, 0x24, 0x10, 0xc3,
+        ],
+        // call +2; ud2; mov rax, [rsp+0x10]; ret (call target is never visited)
+        &[
+            0xe8, 0x02, 0x00, 0x00, 0x00, 0x0f, 0x0b, 0x48, 0x8b, 0x44, 0x24, 0x10, 0xc3,
+        ],
         // Direct stack arg read: mov rax, [rsp+8]; ret
         &[0x48, 0x8b, 0x44, 0x24, 0x08, 0xc3],
         // Frame-pointer stack arg read: push rbp; mov rbp, rsp; mov rax, [rbp+16]; pop rbp; ret
@@ -609,7 +617,8 @@ fn stack_args_adversarial_soundness() {
         true
     ));
     // stp x29, x30, [sp, #-32]!; mov x29, sp; str x0, [sp, #16]; bl +4; ldr x0, [sp, #16]; ldp x29, x30, [sp], #32; ret
-    assert!(register_only(
+    // A direct `bl` callee may read the caller's stack, so fail closed.
+    assert!(!register_only(
         &arm_bytes(&[
             0xa9be7bfd, 0x910003fd, 0xf9000be0, 0x94000001, 0xf9400be0, 0xa8c27bfd, 0xd65f03c0,
         ]),
@@ -631,6 +640,10 @@ fn stack_args_adversarial_soundness() {
 
     // --- AArch64 adversarial negative cases (ALL must return false) ---
     let arm_bad: &[&[u32]] = &[
+        // str x30, [sp, #-16]!; bl OUT; ldr x30, [sp], #16; ret; OUT: ldr x0, [sp, #16]; ret
+        &[
+            0xf81f0ffe, 0x94000003, 0xf84107fe, 0xd65f03c0, 0xf9400be0, 0xd65f03c0,
+        ],
         // Direct stack arg read: ldr x0, [sp, #0]; ret
         &[0xf94003e0, 0xd65f03c0],
         // Frame-pointer stack arg read: stp x29, x30, [sp, #-16]!; mov x29, sp; ldr x0, [x29, #16]; ldp x29, x30, [sp], #16; ret

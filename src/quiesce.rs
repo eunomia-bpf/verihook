@@ -1,6 +1,6 @@
 //! Linux live text publication. The writer already masks signals. Only static
 //! storage, lock-free atomics and raw syscalls are reachable from the handler.
-use super::{abi, sys, with_proc, Result, Sys::*, ARM};
+use super::{abi, now, sys, with_proc, yield_now, Result, Sys::*, ARM};
 use crate::engine::{lifecycle, maps};
 use core::ffi::CStr;
 use core::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering::*};
@@ -75,16 +75,9 @@ fn install(top: usize) -> Result<(usize, SigAction)> {
     Err(abi::EOPNOTSUPP)
 }
 
-fn now() -> Result<usize> {
-    let mut ts = [0usize; 2];
-    let args = [1, ts.as_mut_ptr() as usize, 0, 0, 0, 0];
-    ensure!(unsafe { sys(Clock, args) } == 0, abi::EOPNOTSUPP);
-    Ok(ts[0].wrapping_mul(1_000_000_000).wrapping_add(ts[1]))
-}
-
 fn pause(deadline: usize) -> Result<()> {
     ensure!(now()? < deadline, abi::EBUSY);
-    unsafe { sys(Yield, [0; 6]) };
+    yield_now();
     Ok(())
 }
 

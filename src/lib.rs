@@ -128,7 +128,9 @@ unsafe extern "C" {
     fn ih_tls_address() -> Ptr;
     #[cfg(target_arch = "x86_64")]
     fn ih_stack_int_enter();
+    fn pthread_atfork(prepare: ForkHook, parent: ForkHook, child: ForkHook) -> i32;
 }
+type ForkHook = Option<unsafe extern "C" fn()>;
 extern_fns! {
     ih_entry ih_return ih_override ih_fast_entry ih_fast_return ih_int_entry ih_int_return
     ih_fast_override ih_stack_return ih_stack_enter ih_stack_fast_return ih_stack_int_return ih_stack_fast_enter
@@ -270,13 +272,17 @@ pub unsafe fn got_find(module: &CStr, symbol: &CStr) -> Result<GotSlot> {
     slot.map(GotSlot).ok_or(abi::EINVAL)
 }
 
-// Non-reentrant cold-plane control lock serializes registry and RELRO updates.
-// Hot-path dispatch sees only immutable site data and atomics.
+// Bounded, non-reentrant cold-plane control lock serializing registry and RELRO updates.
+// Stores 0 when free or the owning thread's TLS address (| 1) when held; reset in forked children.
 static RETURN_SITES: [AtomicPtr<Site>; registry::CAPACITY] =
     [const { AtomicPtr::new(ptr::null_mut()) }; registry::CAPACITY];
-struct Control(AtomicBool, UnsafeCell<registry::Registry>);
+struct Control(AtomicUsize, UnsafeCell<registry::Registry>);
 unsafe impl Sync for Control {}
-static CONTROL: Control = Control(AtomicBool::new(false), UnsafeCell::new(registry::INITIAL));
+static CONTROL: Control = Control(AtomicUsize::new(0), UnsafeCell::new(registry::INITIAL));
+static ATFORK_DONE: AtomicBool = AtomicBool::new(false);
+unsafe extern "C" fn after_fork() {
+    CONTROL.0.store(0, Release);
+}
 struct SlotGuard(());
 impl SlotGuard {
     fn get(&mut self) -> &mut registry::Registry {
@@ -285,14 +291,44 @@ impl SlotGuard {
 }
 impl Drop for SlotGuard {
     fn drop(&mut self) {
-        CONTROL.0.store(false, Release);
+        CONTROL.0.store(0, Release);
     }
 }
-fn slots() -> SlotGuard {
-    while CONTROL.0.swap(true, Acquire) {
-        core::hint::spin_loop();
+fn lock_control(lock: &AtomicUsize, owner: usize) -> Result<()> {
+    ensure!(lock.load(Acquire) != owner, abi::EBUSY);
+    let mut started = None;
+    for attempt in 0..10_000_000usize {
+        if lock.compare_exchange(0, owner, Acquire, Relaxed).is_ok() {
+            return Ok(());
+        }
+        if attempt < 64 {
+            core::hint::spin_loop();
+        } else {
+            match os::now() {
+                Ok(now) => {
+                    let start = *started.get_or_insert(now);
+                    ensure!(now.wrapping_sub(start) < 500_000_000, abi::EBUSY);
+                }
+                Err(_) => ensure!(attempt < 1_000_000, abi::EBUSY),
+            }
+            os::yield_now();
+        }
     }
-    SlotGuard(())
+    Err(abi::EBUSY)
+}
+
+fn slots() -> Result<SlotGuard> {
+    let owner = (unsafe { ih_tls_address() as usize }) | 1;
+    ensure!(CONTROL.0.load(Acquire) != owner, abi::EBUSY);
+    if ATFORK_DONE
+        .compare_exchange(false, true, AcqRel, Acquire)
+        .is_ok()
+        && unsafe { pthread_atfork(None, None, Some(after_fork)) } != 0
+    {
+        ATFORK_DONE.store(false, Release);
+    }
+    lock_control(&CONTROL.0, owner)?;
+    Ok(SlotGuard(()))
 }
 fn set_return(index: usize, site: *mut Site) {
     if let Some(slot) = RETURN_SITES.get(index) {
@@ -312,7 +348,7 @@ unsafe fn attach(target: usize, got: usize, opts: *const Options, out: *mut Hand
     // SAFETY: `out` and `opts` are validated non-null and owned by the caller.
     let o = unsafe { (*out = ptr::null_mut(), &*opts).1 };
     let plan = lifecycle::plan(target, o.flags, got != 0, ARM).map_err(errno)?;
-    let mut slots = slots();
+    let mut slots = slots()?;
     let (index, _) = slots.get().plan(target, got).map_err(errno)?;
     let site = unsafe { prepare(target, o, got, plan)? };
     let drop = |_: &_| unsafe { release(site) };
@@ -338,7 +374,7 @@ unsafe fn attach(target: usize, got: usize, opts: *const Options, out: *mut Hand
 }
 
 unsafe fn toggle(handle: Handle, event: Option<Event>) -> Result<i32> {
-    let mut slots = slots();
+    let mut slots = slots()?;
     let (_, e) = slots.get().find(handle as usize).map_err(errno)?;
     // SAFETY: `slots` lock serializes reclamation against concurrent control calls.
     let s = unsafe { &*(e.site as *const Site) };
@@ -568,7 +604,7 @@ pub unsafe extern "C" fn ih_resolve_return_pc(pc: usize, min_sp: usize, c: *mut 
 #[no_mangle]
 pub unsafe extern "C" fn ih_set_leave(handle: Handle, leave: Option<Callback>) -> i32 {
     let go = || {
-        let mut slots = slots();
+        let mut slots = slots()?;
         let (_, e) = slots.get().find(handle as usize).map_err(errno)?;
         unsafe { check_leave(leave)? };
         let f = leave.map_or(ptr::null_mut(), |f| f as *mut ());
@@ -997,9 +1033,8 @@ pub unsafe extern "C" fn ih_got_attach(slot: Slot, opts: *const Options, out: *m
 /// Replacement and original functions are owned by the embedding application.
 #[no_mangle]
 pub unsafe extern "C" fn ih_pointer_replace(slot: Slot, from: Ptr, to: Ptr) -> i32 {
-    let _guard = slots();
     let go = |ro| unsafe { replace(slot as usize, from as usize, to as usize, ro, false) };
-    let r = unsafe { pointer_perms(slot as usize) }.and_then(go);
+    let r = slots().and_then(|_guard| unsafe { pointer_perms(slot as usize) }.and_then(go));
     r.unwrap_or_else(|e| e)
 }
 
@@ -1030,3 +1065,7 @@ unsafe fn replace(at: usize, from: usize, to: usize, ro: bool, retry: bool) -> R
 #[cfg(all(test, not(miri)))]
 #[path = "../tests/unit/reclaimed_pop.rs"]
 mod reclaimed_pop_tests;
+
+#[cfg(all(test, not(miri)))]
+#[path = "../tests/unit/control_lock.rs"]
+mod control_lock_tests;

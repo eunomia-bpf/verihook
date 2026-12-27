@@ -21,7 +21,7 @@ for file in "$lib.so" "$lib.a"; do
 done
 tool=
 size=592
-versions='GLIBC_2\.(2\.5|14)'
+versions='GLIBC_2\.(2\.5|3\.2|14)'
 if [ "$loader" = ld-linux-aarch64.so.1 ]; then
   tool=aarch64-linux-gnu-
   versions='GLIBC_2\.17'

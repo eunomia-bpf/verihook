@@ -260,12 +260,12 @@ return frame (`[sp-8] = caller_fp`, `[sp-16] = stub` on x86-64;
 unwinding. Because it pushes 16 bytes below the caller's frame, `IH_STACK_FRAME` is only
 valid for targets that do not read stack-passed arguments above entry `SP`.
 When `IH_STACK_FRAME` is omitted, `ih_attach` runs the conservative static
-analyzer (`stack_args::register_only`, whose interval, slot-isolation,
-state-invariant, and multi-step worklist properties are checked in Lean 4; see
-[verification.md](verification.md#extracted-core) for the ISA-semantics and
-SysV/AAPCS64 balanced-call ABI TCB boundary) over the target code window and
-automatically selects `IH_STACK_FRAME` when the bounded CFG pass accepts all
-reachable paths; targets that may read above entry `SP`, take variadic/stack
+analyzer (`stack_args::register_only`, which has partial-correctness helper
+lemmas plus `AcceptedRun`/`SafeStep` worklist-exhaustion proofs in Lean 4; see
+[verification.md](verification.md#extracted-core) for what is proved vs. the
+TCB) over the target code window and automatically selects `IH_STACK_FRAME`
+when the bounded CFG pass accepts all reachable paths; targets that contain
+direct `call`/`bl` instructions, may read above entry `SP`, take variadic/stack
 arguments, escape `SP`/`FP`, or contain unmodeled instructions fail closed to
 the default zero-delta TLS-carrier mode. Explicit `IH_STACK_FRAME` skips the analyzer and
 forces the 16-byte frame mode unconditionally.

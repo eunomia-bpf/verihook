@@ -239,7 +239,12 @@ impl<H: Handler<T>, T: Sync + 'static> Hook<H, T> {
     pub fn enable(&self) -> Result<()> {
         checked(unsafe { ih_enable(self.0.get() as Handle) })
     }
-    pub fn set_leave(&self, on: bool) -> Result<()> {
+    /// Toggle the return callback.
+    ///
+    /// # Safety
+    /// Same return-frame contract as [`Hook::attach`]: the target must keep normal
+    /// return-frame invariants (no `setjmp`/`vfork` targets) while leave is on.
+    pub unsafe fn set_leave(&self, on: bool) -> Result<()> {
         checked(unsafe { ih_set_leave(self.0.get() as Handle, on.then_some(cb::<H, T, 1>)) })
     }
     /// Restore original code and unmap trampoline pages, returning ownership on error.

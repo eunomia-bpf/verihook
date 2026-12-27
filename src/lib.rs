@@ -294,10 +294,12 @@ impl Drop for SlotGuard {
         CONTROL.0.store(0, Release);
     }
 }
-fn lock_control(lock: &AtomicUsize, owner: usize) -> Result<()> {
+const CONTROL_TIMEOUT_NS: usize = 5_000_000_000;
+
+fn lock_control(lock: &AtomicUsize, owner: usize, timeout_ns: usize) -> Result<()> {
     ensure!(lock.load(Acquire) != owner, abi::EBUSY);
     let mut started = None;
-    for attempt in 0..10_000_000usize {
+    for attempt in 0..100_000_000usize {
         if lock.compare_exchange(0, owner, Acquire, Relaxed).is_ok() {
             return Ok(());
         }
@@ -307,7 +309,7 @@ fn lock_control(lock: &AtomicUsize, owner: usize) -> Result<()> {
             match os::now() {
                 Ok(now) => {
                     let start = *started.get_or_insert(now);
-                    ensure!(now.wrapping_sub(start) < 500_000_000, abi::EBUSY);
+                    ensure!(now.wrapping_sub(start) < timeout_ns, abi::EBUSY);
                 }
                 Err(_) => ensure!(attempt < 1_000_000, abi::EBUSY),
             }
@@ -327,7 +329,7 @@ fn slots() -> Result<SlotGuard> {
     {
         ATFORK_DONE.store(false, Release);
     }
-    lock_control(&CONTROL.0, owner)?;
+    lock_control(&CONTROL.0, owner, CONTROL_TIMEOUT_NS)?;
     Ok(SlotGuard(()))
 }
 fn set_return(index: usize, site: *mut Site) {

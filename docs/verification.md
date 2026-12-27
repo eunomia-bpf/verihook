@@ -4,7 +4,7 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
 
 * [Runtime](../verification/InlineHookCore/Runtime.lean) contains Charon control
   flow for the entire Rust library on Linux and macOS, x86-64 and AArch64.
-  All 21 Rust source files contribute. Each of the 733 distinct bodies carries
+  All 21 Rust source files contribute. Each of the 734 distinct bodies carries
   a kernel-checked proof that its entry exists and all successor indices are
   in bounds. Identical bodies share a definition across targets.
   [Flow](../verification/InlineHookCore/Verification/Flow.lean) permits every
@@ -40,12 +40,12 @@ The fuzz driver is compiled directly with rustc, so it needs its own format chec
 | Tracked production files | Physical lines | SLOC |
 | --- | ---: | ---: |
 | Safe core (`src/engine/*.rs`) | 4,038 | 3,615 |
-| ABI Rust (`src/*.rs`) | 1,972 | 1,681 |
+| ABI Rust (`src/*.rs`) | 1,974 | 1,682 |
 | Assembly and macros (`src/*.S`, `src/dispatch.h`) | 658 | 598 |
 | Build script (`build.rs`) | 36 | 34 |
 | Public header (`bindings/c/inline_hook.h`) | 86 | 33 |
-| Total | 6,790 | 5,961 |
-| Safe core share | 59.47% | 60.64% |
+| Total | 6,792 | 5,962 |
+| Safe core share | 59.45% | 60.63% |
 
 CI prints this per-file breakdown on every run and enforces structural safety
 and complexity invariants rather than a tight total line cap:

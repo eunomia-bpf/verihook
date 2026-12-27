@@ -11,10 +11,10 @@ fn control_lock_reentry_and_bounded_contention() {
     assert_ne!(foreign, mine);
 
     // 1. Initial acquire sets owner and same-thread re-entry fails immediately with -EBUSY.
-    assert_eq!(lock_control(&local, mine), Ok(()));
+    assert_eq!(lock_control(&local, mine, 100_000_000), Ok(()));
     assert_eq!(local.load(Acquire), mine);
     let t0 = Instant::now();
-    assert_eq!(lock_control(&local, mine), Err(abi::EBUSY));
+    assert_eq!(lock_control(&local, mine, 100_000_000), Err(abi::EBUSY));
     assert!(
         t0.elapsed().as_millis() < 100,
         "same-thread re-entry should fail immediately"
@@ -22,16 +22,16 @@ fn control_lock_reentry_and_bounded_contention() {
 
     // 2. Unlock allows clean re-acquire.
     local.store(0, Release);
-    assert_eq!(lock_control(&local, mine), Ok(()));
+    assert_eq!(lock_control(&local, mine, 100_000_000), Ok(()));
 
     // 3. Foreign-thread contention must time out cleanly with -EBUSY (bounded wait).
     local.store(foreign, Release);
     let t1 = Instant::now();
-    let res = lock_control(&local, mine);
+    let res = lock_control(&local, mine, 100_000_000);
     let elapsed_ms = t1.elapsed().as_millis();
     assert_eq!(res, Err(abi::EBUSY));
     assert!(
-        elapsed_ms < 10_000,
+        elapsed_ms < 5_000,
         "expected bounded contention timeout, got {elapsed_ms} ms"
     );
 }

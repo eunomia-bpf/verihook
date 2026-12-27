@@ -11,8 +11,13 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   branch and unwind edge. [RuntimeOrder](../verification/InlineHookCore/Verification/RuntimeOrder.lean)
   proves call ordering on arbitrary paths, including loops, in the actual
   graphs. Statements and operands are recorded as disassembly. This semantics
-  tracks control transfers and calls only. It does not interpret the operand
-  strings or establish raw-pointer validity, kernel behavior or atomic effects.
+  tracks control transfers and calls only: `Flow.Requires` establishes that a
+  named call event (for example `verihook::slots`) occurs earlier on every CFG
+  path before the target call, but does not interpret operand strings, track
+  whether a guard remains held (`SlotGuard` drops appear only as generic `Drop`
+  events), or establish raw-pointer validity, lock ordering (or absence of
+  lock-order inversion), reentrancy safety, fork safety, deadlock freedom,
+  kernel behavior or atomic effects.
 * Aeneas gives executable Rust value semantics to the safe functions in
   `src/engine/`. The extraction manifest points at the production module.
   [Quiesce](../verification/InlineHookCore/Verification/Quiesce.lean) derives
@@ -94,7 +99,11 @@ The only logical dependencies reported for this theorem are `propext`,
   overlap with active code on every page touched. Both modes run the same
   preflight on install and reclaim. `IH_LIVE` keeps execute permission (RWX)
   during both writes, while `IH_QUIESCENT` uses RW.
-  `BoundaryGuarantees` includes the protection and resource invariants below.
+  `BoundaryGuarantees` is conjoined into `NonDestruction` as a standalone
+  bundle of separate protection, resource, and helper invariants alongside
+  the trace proof; it is not derived dynamically from the trace transitions,
+  so conjoining it packages those independent lemmas under one top-level
+  theorem without strengthening the trace proof itself.
 * A non-null leave must pass the extracted `abi::check_leave` on attach and
   callback replacement. With a faithful kernel status query an enabled
   shadow stack rules out that selection. Embedders must keep the status
@@ -356,8 +365,11 @@ through dependencies. It counts extracted functions after filtering generated tr
 match and loop helpers. It counts names in theorem types separately from
 functions reached through the extracted definitions they reference. It
 requires 100% direct references and complete transitive reach.
-A name can occur only in a hypothesis. These counts measure dependencies,
-not total correctness, termination or coverage of individual branches.
+A function counts as referenced if its name appears anywhere in a theorem's
+type — including in hypotheses or trivial existence lemmas (such as
+`∃ b, f x = ok b := ⟨_, rfl⟩`). These counts measure syntactic extraction
+dependencies, not full behavioral specification, total correctness, termination
+or coverage of individual branches.
 
 ## Instructions and control flow
 
@@ -644,19 +656,23 @@ atomic retries and supplies raw loader slices. Debug formatting is excluded. The
   reservations cannot succeed. The conflict key is a target for inline
   requests and a slot address for GOT requests.
 - [StackArgs](../verification/InlineHookCore/Verification/StackArgs.lean) checks
-  the conservative `stack_args::register_only` static analyzer used to
-  automatically select `IH_STACK_FRAME` on inline return-probe attaches. It
-  proves panic-freedom of all 38 extracted `stack_args.*` functions,
-  overflow-checked stack-interval containment (`range_ok_sound`), SIB-index and
-  segment-override rejection (`mem_access_sound`), spilled caller-FP isolation
-  and overwrite rules (`mem_load_sound`, `mem_store_sound` for both FP and
-  non-FP stores), monotone red-zone disabling after calls (`x86_min_off_spec`,
-  `step_x86_sound`, `step_arm_sound`), worklist and seen-table invariants
-  (`push_target_sound`), full multi-step inductive worklist exhaustion from the
-  exact entry state `z` (`register_only_loop_sound` and `register_only_sound`
-  witnessing `1 <= steps <= 256` `AcceptedRun` steps to `wl = 0` and
-  `cont = false`, wired into `BoundaryGuarantees`), and 15 adversarial rejection
-  theorems directly on the extracted Rust code (including universal rejection of
+  selected properties of the conservative `stack_args::register_only` static
+  analyzer used to automatically select `IH_STACK_FRAME` on inline return-probe
+  attaches. It proves totality/panic-freedom only for trivial helper predicates;
+  the substantive lemmas are partial-correctness statements taking
+  `f ... = ok ...` as a hypothesis: overflow-checked stack-interval containment
+  (`range_ok_sound`), SIB-index and segment-override rejection
+  (`mem_access_sound`), spilled caller-FP isolation and overwrite rules
+  (`mem_load_sound`, `mem_store_sound` for both FP and non-FP stores),
+  red-zone/step invariants (`x86_min_off_spec`, `step_x86_sound`,
+  `step_arm_sound`; direct `call`/`bl` instructions fail closed in both step
+  functions), worklist and seen-table invariants (`push_target_sound`),
+  multi-step worklist exhaustion from the exact entry state `z`
+  (`register_only_loop_sound` and `register_only_sound` witnessing
+  `1 <= steps <= 256` `AcceptedRun` steps to `wl = 0` and `cont = false` — note
+  that `SafeStep` constrains state well-formedness, position advance and branch
+  targets, and does not itself assert memory-access bounds across the run), and
+  15 adversarial rejection theorems directly on the extracted Rust code (including universal rejection of
   EVEX compressed `disp8*N` and non-`/1` `0x0f 0xc7` memory forms, plus concrete
   witnesses for `BT`/`BTS`/`BTR`/`BTC`, `PRFM`/`PRFUM`, register-offset
   `STR X29`, `PRFM (literal)`, PAC `XPACI`, MTE `SUBP`/`IRG`, `CASP`, and

@@ -653,7 +653,7 @@ pub fn step_x86(tail: &[u8], st: St) -> Option<(St, bool, Option<usize>)> {
             return None;
         }
         if m.ins.relative == x86::Relative::Call {
-            return Some((St { called: true, ..st }, true, None));
+            return None;
         }
         let tgt = x86::target(tail, p as u64, m.ins).ok()? as usize;
         return Some((st, !m.ins.terminal, Some(tgt)));
@@ -1048,7 +1048,7 @@ pub fn step_arm(tail: &[u8], st: St) -> Option<(St, bool, Option<usize>)> {
         return Some((st, false, Some(aarch64::target(w, p as u64)? as usize)));
     }
     if w & 0xfc000000 == 0x94000000 {
-        return Some((St { called: true, ..st }, true, None));
+        return None;
     }
     let is_cbz = w & 0x7c000000 == 0x34000000;
     if (w & 0xff000010 == 0x54000000) | is_cbz {

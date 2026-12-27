@@ -591,7 +591,8 @@ int main(void) {
     }
 
     /* 5. Auto IH_STACK_FRAME (flags omit IH_STACK_FRAME):
-     *    - register-only hooked_target auto-upgrades to plain CFA/FP/RA eBPF unwind
+     *    - hooked_target has a direct call, so the register-only proof fails closed and it
+     *      keeps the 0-byte SP shift (a callee may read caller stack arguments)
      *    - 9-arg stack_arg_target & variadic_target stay in 0-byte SP shift with intact args
      *    - real libc malloc works cleanly under auto analysis. */
     for (size_t m = 0; m < 3; ++m) {
@@ -602,9 +603,7 @@ int main(void) {
         assert(ih_attach((void *)(uintptr_t)hooked_target, &opts, &site) == 0);
         assert(outer_caller(1) == 72);
         assert(g_entry_hits == 1 && g_leave_hits == 1);
-        assert(g_plain_stub_hits >= 1);
-        assert(pc_in_fn(g_unwind_pcs, g_unwind_count, (const void *)(uintptr_t)outer_caller, 256));
-        assert(pc_in_fn(g_unwind_pcs, g_unwind_count, (const void *)(uintptr_t)main, 4096));
+        assert(g_plain_stub_hits == 0);
         assert(ih_detach(site) == 0 && ih_reclaim_quiescent(site) == 0);
 
         site = NULL;

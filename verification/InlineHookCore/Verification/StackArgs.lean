@@ -184,6 +184,44 @@ private theorem i32_div_const_ok (a b r : I32) (hb : b.val ≠ 0)
   rw [ite_eq_left h1, ite_eq_left h2]
   exact congrArg ok (IScalar.eq_of_val_eq (congrArg BitVec.toInt heq))
 
+private theorem u32_shr_i32_ok (a : U32) (s : I32) (h0 : 0 ≤ s.val) (h32 : s.val < 32) :
+    ∃ r : U32, (a >>> s) = ok r := by
+  change ∃ r, UScalar.shiftRight_IScalar a s = ok r
+  refine ⟨⟨a.bv >>> s.val.toNat⟩, ?_⟩
+  simp [UScalar.shiftRight_IScalar, UScalar.shiftRight, h0, h32]
+
+private theorem u32_shr_i32_val (a : U32) (s : I32) (r : U32)
+    (h0 : 0 ≤ s.val) (h32 : s.val < 32) (hb : a.bv >>> s.val.toNat = r.bv) :
+    (a >>> s) = ok r := by
+  change UScalar.shiftRight_IScalar a s = ok r
+  simp [UScalar.shiftRight_IScalar, UScalar.shiftRight, h0, h32]
+  exact UScalar.eq_of_val_eq (congrArg BitVec.toNat hb)
+
+private theorem u8_shr_i32_val (a : U8) (s : I32) (r : U8)
+    (h0 : 0 ≤ s.val) (h8 : s.val < 8) (hb : a.bv >>> s.val.toNat = r.bv) :
+    (a >>> s) = ok r := by
+  change UScalar.shiftRight_IScalar a s = ok r
+  simp [UScalar.shiftRight_IScalar, UScalar.shiftRight, h0, h8]
+  exact UScalar.eq_of_val_eq (congrArg BitVec.toNat hb)
+
+private theorem u8_shl_i32_val (a : U8) (s : I32) (r : U8)
+    (h0 : 0 ≤ s.val) (h8 : s.val < 8) (hb : a.bv <<< s.val.toNat = r.bv) :
+    (a <<< s) = ok r := by
+  change UScalar.shiftLeft_IScalar a s = ok r
+  simp [UScalar.shiftLeft_IScalar, UScalar.shiftLeft, h0, h8]
+  exact UScalar.eq_of_val_eq (congrArg BitVec.toNat hb)
+
+private theorem st_repeat_eq (N : Usize) (z : stack_args.St) (a : Array stack_args.St N)
+    (h : core.array.repeat N stack_args.St.Insts.CoreCloneClone z = ok a) :
+    a = Array.repeat N z := by
+  have hspec := core.array.repeat_spec N stack_args.St.Insts.CoreCloneClone
+    (fun y => by
+      simp [stack_args.St.Insts.CoreCloneClone.clone, Std.Do.Triple, Std.Do.SPred.entails,
+        Std.Do.wp, Std.Do.PredTrans.apply, Std.Do.PostCond.noThrow]) z
+  rw [h] at hspec
+  simpa [Std.Do.Triple, Std.Do.SPred.entails, Std.Do.wp, Std.Do.PredTrans.apply,
+    Std.Do.PostCond.noThrow] using hspec
+
 /-! ### 1. Core state helpers, intervals, and stack-memory access control -/
 
 theorem with_sp_spec (st st' : stack_args.St) (v : Option I32)
@@ -417,10 +455,18 @@ theorem mem_store_sound (st st' : stack_args.St) (lo hi : I32) (is_fp w8 : Bool)
     StWf st' ∧ st'.sp = st.sp ∧ st'.fp = st.fp ∧ st'.called = st.called ∧ st'.pos = st.pos ∧
     (is_fp = true → st.fp ≠ 2#i32 →
       st.fp = 1#i32 ∧ w8 = true ∧ lo.val < hi.val ∧ hi.val = lo.val + 8 ∧
-      (st.saved = 0#i32 ∨ st.saved = lo) ∧ st'.saved = lo) := by
+      (st.saved = 0#i32 ∨ st.saved = lo) ∧ st'.saved = lo) ∧
+    ((is_fp = false ∨ st.fp = 2#i32) →
+      (lo.val < hi.val ∧ st.saved.val < 0 ∧ lo.val < st.saved.val + 8 ∧ st.saved.val < hi.val →
+        lo.val ≤ st.saved.val ∧ st.saved.val + 8 ≤ hi.val ∧ st'.saved = 0#i32) ∧
+      (¬(lo.val < hi.val ∧ st.saved.val < 0 ∧ lo.val < st.saved.val + 8 ∧ st.saved.val < hi.val) →
+        st'.saved = st.saved)) := by
   unfold stack_args.mem_store at h
   split at h
   · rename_i hfp
+    have hfp_and : is_fp = true ∧ st.fp ≠ 2#i32 := by
+      simp only [Bool.and_eq_true, bne_iff_ne] at hfp
+      exact hfp
     obtain ⟨o, ho, h⟩ := unbind h
     simp only [opt_i32_eq_spec, bind_ok] at h
     split at h
@@ -432,24 +478,38 @@ theorem mem_store_sound (st st' : stack_args.St) (lo hi : I32) (is_fp w8 : Bool)
       have hadd := i32_checked_add_some ho
       have hhi0 := hhi (by scalar_tac)
       have hlo8 : lo.val ≤ -8 := by scalar_tac
-      exact ⟨⟨hwf.1, hwf.2.1, Or.inr hlo8⟩, rfl, rfl, rfl, rfl,
-        (fun _ _ => ⟨hfp1, hw8, by scalar_tac, hadd, hsav, rfl⟩)⟩
+      refine ⟨⟨hwf.1, hwf.2.1, Or.inr hlo8⟩, rfl, rfl, rfl, rfl,
+        (fun _ _ => ⟨hfp1, hw8, by scalar_tac, hadd, hsav, rfl⟩), ?_⟩
+      intro hdis
+      rcases hdis with hf | hf
+      · rw [hf] at hfp_and; cases hfp_and.1
+      · exact (hfp_and.2 hf).elim
     · ok_cases h
   · rename_i hnotfp
-    obtain ⟨hit, hhit_eq, _⟩ := hits_saved_spec st lo hi hwf
+    obtain ⟨hit, hhit_eq, hhit_iff⟩ := hits_saved_spec st lo hi hwf
     rw [hhit_eq] at h
     simp only [bind_ok] at h
     have hnot : ¬(is_fp = true ∧ st.fp ≠ 2#i32) := by
       intro ⟨h1, h2⟩; apply hnotfp; simp [h1, h2]
     split at h
-    · obtain ⟨s8, _, h⟩ := unbind h
+    · rename_i hhit_t
+      obtain ⟨s8, hs8, h⟩ := unbind h
+      have hs8v := value I32.add_spec hs8
       split at h
+      · rename_i hcov
+        ok_cases h
+        simp only [Bool.and_eq_true, decide_eq_true_eq] at hcov
+        refine ⟨⟨hwf.1, hwf.2.1, Or.inl rfl⟩, rfl, rfl, rfl, rfl,
+          (fun h1 h2 => (hnot ⟨h1, h2⟩).elim), ?_⟩
+        intro _
+        exact ⟨fun _ => ⟨by scalar_tac, by scalar_tac, rfl⟩,
+          fun hno => (hno (hhit_iff.mp hhit_t)).elim⟩
       · ok_cases h
-        exact ⟨⟨hwf.1, hwf.2.1, Or.inl rfl⟩, rfl, rfl, rfl, rfl,
-          (fun h1 h2 => (hnot ⟨h1, h2⟩).elim)⟩
-      · ok_cases h
-    · ok_cases h
-      exact ⟨hwf, rfl, rfl, rfl, rfl, (fun h1 h2 => (hnot ⟨h1, h2⟩).elim)⟩
+    · rename_i hhit_f
+      ok_cases h
+      refine ⟨hwf, rfl, rfl, rfl, rfl, (fun h1 h2 => (hnot ⟨h1, h2⟩).elim), ?_⟩
+      intro _
+      exact ⟨fun hov => (hhit_f (hhit_iff.mpr hov)).elim, fun _ => rfl⟩
 
 theorem read_u32_bounds (b : Slice U8) (off : Usize) (v : U32)
     (h : stack_args.read_u32 b off = ok (some v)) :
@@ -490,7 +550,9 @@ theorem x86_access_width_spec (map op rex : U8) (op16 : Bool) (vex : U8) :
       0 ≤ w.val ∧ w.val ≤ 64 ∧
       (vex = 2#u8 → w = 64#i32) ∧
       (vex = 1#u8 → w = 32#i32) ∧
-      (vex = 0#u8 → map = 1#u8 → op = 174#u8 → w = 0#i32) := by
+      (vex = 0#u8 → map = 1#u8 →
+        (op = 174#u8 ∨ op = 163#u8 ∨ op = 171#u8 ∨ op = 178#u8 ∨
+         op = 179#u8 ∨ op = 180#u8 ∨ op = 181#u8 ∨ op = 187#u8) → w = 0#i32) := by
   unfold stack_args.x86_access_width
   split
   · rename_i hv2
@@ -530,7 +592,8 @@ theorem x86_access_width_spec (map op rex : U8) (op16 : Bool) (vex : U8) :
             | exact ⟨0#i32, rfl, by decide, by decide, (fun h2 => (hv2 h2).elim),
                 (fun h1 => (hv1 h1).elim), (fun _ _ _ => rfl)⟩
             | refine ⟨_, rfl, by scalar_tac, by scalar_tac, (fun h2 => (hv2 h2).elim),
-                (fun h1 => (hv1 h1).elim), (fun _ _ hop => by contradiction)⟩
+                (fun h1 => (hv1 h1).elim), (fun _ _ hop => by
+                  rcases hop with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp_all)⟩
         · rename_i hm1
           exact ⟨16#i32, rfl, by decide, by decide, (fun h2 => (hv2 h2).elim),
             (fun h1 => (hv1 h1).elim), (fun _ hm => (hm1 hm).elim)⟩
@@ -980,7 +1043,9 @@ theorem step_x86_sound (tail : Slice U8) (st st' : stack_args.St)
           exact ⟨hl.1, fun hc => by rw [hl.2.2.1]; exact hc,
             fun _ => by rw [hl.2.2.2.1]; exact hpos_lt⟩
       · rcases ite_eq_ok h with ⟨_, h⟩ | ⟨_, h⟩
-        · obtain ⟨_, _, h⟩ := unbind h
+        · rcases ite_eq_ok h with ⟨_, h⟩ | ⟨_, h⟩
+          · ok_cases h
+          obtain ⟨_, _, h⟩ := unbind h
           opt_step lohi hlohi h
           rcases lohi with ⟨lo, hi⟩
           have hhi : lo.val < hi.val → hi.val ≤ 0 := by
@@ -1330,6 +1395,8 @@ theorem arm_single_op_sound (st st' : stack_args.St) (w : U32) (rd rn : U8) (uim
 theorem is_arm_reg_alu_spec (w : U32) :
     ∃ b, stack_args.is_arm_reg_alu w = ok b := by
   unfold stack_args.is_arm_reg_alu
+  obtain ⟨r, hr⟩ := u32_shr_i32_ok w 10#i32 (by decide) (by decide)
+  rw [hr]
   simp [lift]
 
 theorem arm_alu_op_sound (st st' : stack_args.St) (w : U32) (rd rn rm rt2 : U8)
@@ -1345,15 +1412,17 @@ theorem arm_alu_op_sound (st st' : stack_args.St) (w : U32) (rd rn rm rt2 : U8)
       exact ⟨⟨hwf.1, Or.inr (Or.inr rfl), hwf.2.2⟩, rfl, rfl⟩
     · ok_cases hf; exact ⟨hwf, rfl, rfl⟩
   delta stack_args.arm_alu_op at h
-  obtain ⟨_, _, h⟩ := unbind h
-  rcases ite_eq_ok h with ⟨_, h⟩ | ⟨_, h⟩
-  · obtain ⟨⟨_, _, _, _⟩, _, h⟩ := unbind h
-    rcases ite_eq_ok h with ⟨_, h⟩ | ⟨_, h⟩
-    · ok_cases h
-    · obtain ⟨_, _, h⟩ := unbind h; obtain ⟨_, _, h⟩ := unbind h; exact finish_fp h
   obtain ⟨_, _, h⟩ := unbind h; obtain ⟨_, _, h⟩ := unbind h
   rcases ite_eq_ok h with ⟨_, h⟩ | ⟨_, h⟩
-  · obtain ⟨_, _, h⟩ := unbind h; obtain ⟨_, _, h⟩ := unbind h; obtain ⟨_, _, h⟩ := unbind h
+  · obtain ⟨⟨_, _, _, _⟩, _, h⟩ := unbind h
+    obtain ⟨_, _, h⟩ := unbind h; obtain ⟨_, _, h⟩ := unbind h
+    rcases ite_eq_ok h with ⟨_, h⟩ | ⟨_, h⟩
+    · ok_cases h
+    · exact finish_fp h
+  obtain ⟨_, _, h⟩ := unbind h; obtain ⟨_, _, h⟩ := unbind h
+  rcases ite_eq_ok h with ⟨_, h⟩ | ⟨_, h⟩
+  · iterate 6
+      obtain ⟨_, _, h⟩ := unbind h
     exact finish_fp h
   obtain ⟨_, _, h⟩ := unbind h
   rcases ite_eq_ok h with ⟨_, h⟩ | ⟨_, h⟩
@@ -1385,12 +1454,13 @@ theorem arm_alu_op_sound (st st' : stack_args.St) (w : U32) (rd rn rm rt2 : U8)
     rcases ite_eq_ok h with ⟨_, h⟩ | ⟨_, h⟩
     · ok_cases h
     · exact finish_fp h
-  obtain ⟨_, _, h⟩ := unbind h
+  obtain ⟨_, _, h⟩ := unbind h; obtain ⟨_, _, h⟩ := unbind h; obtain ⟨_, _, h⟩ := unbind h
   rcases ite_eq_ok h with ⟨_, h⟩ | ⟨_, h⟩
   · rcases ite_eq_ok h with ⟨_, h⟩ | ⟨_, h⟩
     · ok_cases h; exact ⟨hwf, rfl, rfl⟩
     · ok_cases h
-  obtain ⟨_, _, h⟩ := unbind h; obtain ⟨_, _, h⟩ := unbind h
+  iterate 7
+    obtain ⟨_, _, h⟩ := unbind h
   rcases ite_eq_ok h with ⟨_, h⟩ | ⟨_, h⟩
   · rcases ite_eq_ok h with ⟨_, h⟩ | ⟨_, h⟩
     · ok_cases h; exact ⟨hwf, rfl, rfl⟩
@@ -1715,113 +1785,215 @@ theorem push_target_sound
       st.sp st.fp st.saved st.called code_len.val hlt hst hwork hseen h
     exact ⟨hlt, hlp⟩
 
-/-- Full worklist-loop soundness: starting from any well-formed state, worklist, and seen table,
-    every accepted transition executes strictly inside `code`, succeeds under `step_one`,
-    preserves `StWf`, and ensures every branch target is in `code`. -/
-theorem register_only_loop_sound
-    (code : Slice U8) (arm : Bool)
-    (work : Array stack_args.St 32#usize) (seen : Array stack_args.St 64#usize)
-    (wl sl n : Usize) (st : stack_args.St) (cont : Bool)
-    (hwf : StWf st) (hwork : WorkWf code.length work wl) (_hseen : SeenWf code.length seen sl)
-    (h : stack_args.register_only_loop code arm work seen wl sl n st cont = ok true) :
-    (cont = false ∧ wl = 0#usize) ∨
-    (n.val < 256 ∧ ∃ cur tail next c tgt,
-      StWf cur ∧ cur.pos.val < code.length ∧
-      core.slice.Slice.get
-        (core.ops.range.RangeFromUsize.Insts.CoreSliceIndexSliceIndexSliceSlice U8)
-        code { start := cur.pos } = ok (some tail) ∧
-      0 < tail.length ∧
-      stack_args.step_one tail cur arm = ok (some (next, c, tgt)) ∧
-      StWf next ∧
-      (c = true → cur.pos.val < next.pos.val) ∧
-      (∀ pos, tgt = some pos → pos.val < code.length)) := by
-  unfold stack_args.register_only_loop loop at h
-  obtain ⟨step, hstep, h⟩ := unbind h
-  dsimp only at hstep
-  unfold stack_args.register_only_loop.body at hstep
-  split at hstep
-  · split at hstep
-    · ok_cases hstep; simp at h
-    rename_i hn
-    have hnlt : n.val < 256 := by scalar_tac
-    obtain ⟨n1, _, hstep⟩ := unbind hstep
-    obtain ⟨ot, hot, hstep⟩ := unbind hstep
-    cases ot with
-    | none => ok_cases hstep; simp at h
-    | some tail =>
-      have ⟨hle, hlen⟩ := slice_range_from_some hot
-      simp only [core.slice.Slice.is_empty, core.slice.Slice.len,
-        rust_primitives.slice.slice_length, bind_ok] at hstep
-      split at hstep
+/-- A single validated analyzer transition strictly inside `code`: preserves `StWf`,
+    preserves monotone `called`, advances `pos` on fallthrough, and keeps any branch target
+    strictly inside `code`. Note: correspondence between per-opcode abstract transfers and
+    hardware ISA semantics remains part of the documented TCB. -/
+def SafeStep (code : Slice U8) (arm : Bool)
+    (cur next : stack_args.St) (c : Bool) (tgt : Option Usize) : Prop :=
+  StWf cur ∧ cur.pos.val < code.length ∧
+  ∃ tail,
+    core.slice.Slice.get
+      (core.ops.range.RangeFromUsize.Insts.CoreSliceIndexSliceIndexSliceSlice U8)
+      code { start := cur.pos } = ok (some tail) ∧
+    0 < tail.length ∧
+    stack_args.step_one tail cur arm = ok (some (next, c, tgt)) ∧
+    StWf next ∧
+    (cur.called = true → next.called = true) ∧
+    (c = true → cur.pos.val < next.pos.val) ∧
+    (∀ pos, tgt = some pos → pos.val < code.length)
+
+/-- Inductive multi-step worklist trace proving that `register_only_loop` explored every
+    step up to worklist exhaustion (`cont = false ∧ wl = 0#usize`), with every explored
+    instruction satisfying `SafeStep` and every enqueued target accepted by `push_target`
+    (preserving `WorkWf` and `SeenWf`). -/
+inductive AcceptedRun (code : Slice U8) (arm : Bool) :
+    stack_args.St → Bool →
+    Array stack_args.St 32#usize → Array stack_args.St 64#usize →
+    Usize → Usize → Nat → Prop where
+  | done (st work seen sl) :
+      AcceptedRun code arm st false work seen 0#usize sl 0
+  | step_cont (st next : stack_args.St) (c : Bool) (tgt : Option Usize)
+      (work work' : Array stack_args.St 32#usize)
+      (seen seen' : Array stack_args.St 64#usize)
+      (wl wl' sl sl' : Usize) (steps : Nat) :
+      SafeStep code arm st next c tgt →
+      (match tgt with
+       | none => work' = work ∧ seen' = seen ∧ wl' = wl ∧ sl' = sl
+       | some pos =>
+           stack_args.push_target pos next code.len work seen wl sl =
+             ok (true, work', seen', wl', sl')) →
+      WorkWf code.length work' wl' →
+      SeenWf code.length seen' sl' →
+      AcceptedRun code arm next c work' seen' wl' sl' steps →
+      AcceptedRun code arm st true work seen wl sl (steps + 1)
+  | step_pop (st init next : stack_args.St) (c : Bool) (tgt : Option Usize)
+      (work work' : Array stack_args.St 32#usize)
+      (seen seen' : Array stack_args.St 64#usize)
+      (wl wl1 wl' sl sl' : Usize) (steps : Nat) :
+      wl1.val + 1 = wl.val →
+      (hidx : wl1.val < work.val.length) →
+      init = work.val[wl1.val]'hidx →
+      SafeStep code arm init next c tgt →
+      (match tgt with
+       | none => work' = work ∧ seen' = seen ∧ wl' = wl1 ∧ sl' = sl
+       | some pos =>
+           stack_args.push_target pos next code.len work seen wl1 sl =
+             ok (true, work', seen', wl', sl')) →
+      WorkWf code.length work' wl' →
+      SeenWf code.length seen' sl' →
+      AcceptedRun code arm next c work' seen' wl' sl' steps →
+      AcceptedRun code arm st false work seen wl sl (steps + 1)
+
+private theorem register_only_loop_ind (code : Slice U8) (arm : Bool) :
+    ∀ (k : Nat) (work : Array stack_args.St 32#usize) (seen : Array stack_args.St 64#usize)
+      (wl sl n : Usize) (st : stack_args.St) (cont : Bool),
+    256 - n.val ≤ k →
+    StWf st → WorkWf code.length work wl → SeenWf code.length seen sl →
+    stack_args.register_only_loop code arm work seen wl sl n st cont = ok true →
+    ∃ steps, steps ≤ 256 - n.val ∧ AcceptedRun code arm st cont work seen wl sl steps := by
+  intro k
+  induction k with
+  | zero =>
+    intro work seen wl sl n st cont hk hwf hwork hseen h
+    have hn256 : 256 ≤ n.val := by omega
+    unfold stack_args.register_only_loop loop at h
+    obtain ⟨step, hstep, h⟩ := unbind h
+    dsimp only at hstep
+    unfold stack_args.register_only_loop.body at hstep
+    cases cont with
+    | true =>
+      simp only [ite_true] at hstep
+      rcases ite_eq_ok hstep with ⟨_, hstep⟩ | ⟨hge, _⟩
       · ok_cases hstep; simp at h
-      rename_i hne
-      have htpos : 0 < tail.length := by
-        have : tail.length ≠ 0 := by
-          intro hz; apply hne
-          simp [show tail.len = 0#usize from UScalar.eq_of_val_eq (by scalar_tac)]
-        omega
-      have hposlt : st.pos.val < code.length := by omega
-      obtain ⟨ost, host, hstep⟩ := unbind hstep
-      cases ost with
-      | none => ok_cases hstep; simp at h
-      | some res =>
-        obtain ⟨next, c, tgt⟩ := res
-        have hs1 := step_one_sound tail st next arm c tgt hwf host
-        refine Or.inr ⟨hnlt, st, tail, next, c, tgt, hwf, hposlt, hot, htpos, host,
-          hs1.1, hs1.2.2, ?_⟩
-        intro pos htgt
-        rw [htgt] at hstep
-        obtain ⟨⟨b1, _, _, _, _⟩, hpt, hstep⟩ := unbind hstep
-        rcases ite_eq_ok hstep with ⟨hb1, _⟩ | ⟨_, hstep⟩
-        · unfold stack_args.push_target at hpt
-          rcases ite_eq_ok hpt with ⟨_, hpt⟩ | ⟨hge, _⟩
-          · ok_cases hpt; cases hb1
-          · scalar_tac
-        · ok_cases hstep; simp at h
-  · rename_i hncont
-    have hcf : cont = false := by cases cont <;> simp_all
-    split at hstep
-    · rename_i hwl0; exact Or.inl ⟨hcf, hwl0⟩
-    · rename_i hwlne
+      · exfalso; apply hge; scalar_tac
+    | false =>
+      simp only [Bool.false_eq_true, ite_false] at hstep
+      rcases ite_eq_ok hstep with ⟨hwl0, _⟩ | ⟨_, hstep⟩
+      · subst hwl0; exact ⟨0, Nat.zero_le _, AcceptedRun.done st work seen sl⟩
+      · obtain ⟨wl1, _, hstep⟩ := unbind hstep
+        obtain ⟨_, _, hstep⟩ := unbind hstep
+        obtain ⟨o, _, hstep⟩ := unbind hstep
+        cases o with
+        | none => ok_cases hstep; simp at h
+        | some init =>
+          rcases ite_eq_ok hstep with ⟨_, hstep⟩ | ⟨hge, _⟩
+          · ok_cases hstep; simp at h
+          · exfalso; apply hge; scalar_tac
+  | succ k ih =>
+    intro work seen wl sl n st cont hk hwf hwork hseen h
+    unfold stack_args.register_only_loop loop at h
+    obtain ⟨step, hstep, hrest⟩ := unbind h
+    dsimp only at hstep
+    unfold stack_args.register_only_loop.body at hstep
+    cases cont with
+    | true =>
+      simp only [ite_true] at hstep
+      rcases ite_eq_ok hstep with ⟨_, hstep⟩ | ⟨hn, hstep⟩
+      · simp only [ok.injEq] at hstep; rw [← hstep] at hrest; simp at hrest
+      have hnlt : n.val < 256 := by scalar_tac
+      obtain ⟨n1, hn1, hstep⟩ := unbind hstep
+      have hn1v : n1.val = n.val + 1 := by have := value Usize.add_spec hn1; scalar_tac
+      obtain ⟨ot, hot, hstep⟩ := unbind hstep
+      cases ot with
+      | none => simp only [ok.injEq] at hstep; rw [← hstep] at hrest; simp at hrest
+      | some tail =>
+        have ⟨hle, hlen⟩ := slice_range_from_some hot
+        simp only [core.slice.Slice.is_empty, core.slice.Slice.len,
+          rust_primitives.slice.slice_length, bind_ok] at hstep
+        rcases ite_eq_ok hstep with ⟨_, hstep⟩ | ⟨hne, hstep⟩
+        · simp only [ok.injEq] at hstep; rw [← hstep] at hrest; simp at hrest
+        have htpos : 0 < tail.length := by
+          have : tail.length ≠ 0 := by
+            intro hz; apply hne
+            simp [show tail.len = 0#usize from UScalar.eq_of_val_eq (by scalar_tac)]
+          omega
+        have hposlt : st.pos.val < code.length := by omega
+        obtain ⟨ost, host, hstep⟩ := unbind hstep
+        cases ost with
+        | none => simp only [ok.injEq] at hstep; rw [← hstep] at hrest; simp at hrest
+        | some res =>
+          obtain ⟨next, c, tgt⟩ := res
+          have hs1 := step_one_sound tail st next arm c tgt hwf host
+          dsimp only at hstep
+          cases tgt with
+          | none =>
+            have hstep' : ok (ControlFlow.cont (work, seen, wl, sl, n1, next, c)) = ok step := hstep
+            simp only [ok.injEq] at hstep'
+            rw [← hstep'] at hrest
+            obtain ⟨steps, hle_s, hrun⟩ := ih work seen wl sl n1 next c (by omega) hs1.1 hwork hseen hrest
+            have hss : SafeStep code arm st next c none :=
+              ⟨hwf, hposlt, tail, hot, htpos, host, hs1.1, hs1.2.1, hs1.2.2, fun _ hp => by cases hp⟩
+            exact ⟨steps + 1, by omega,
+              AcceptedRun.step_cont st next c none work work seen seen wl wl sl sl steps
+                hss ⟨rfl, rfl, rfl, rfl⟩ hwork hseen hrun⟩
+          | some pos =>
+            obtain ⟨⟨b1, work1, seen1, wl1, sl1⟩, hpt, hstep⟩ := unbind hstep
+            rcases ite_eq_ok hstep with ⟨hb1, hstep⟩ | ⟨_, hstep⟩
+            · subst hb1
+              have hstep' : ok (ControlFlow.cont (work1, seen1, wl1, sl1, n1, next, c)) = ok step := hstep
+              simp only [ok.injEq] at hstep'
+              rw [← hstep'] at hrest
+              have hclen : code.len.val = code.length := by scalar_tac
+              have hwork_l : WorkWf code.len.val work wl := by simpa [hclen] using hwork
+              have hseen_l : SeenWf code.len.val seen sl := by simpa [hclen] using hseen
+              have hpts := push_target_sound pos next code.len work work1 seen seen1 wl wl1 sl sl1
+                hs1.1 hwork_l hseen_l hpt
+              have hpos_in : pos.val < code.length := by omega
+              have hwork1 : WorkWf code.length work1 wl1 := by simpa [hclen] using hpts.2.1
+              have hseen1 : SeenWf code.length seen1 sl1 := by simpa [hclen] using hpts.2.2.1
+              obtain ⟨steps, hle_s, hrun⟩ := ih work1 seen1 wl1 sl1 n1 next c (by omega) hs1.1 hwork1 hseen1 hrest
+              have hss : SafeStep code arm st next c (some pos) :=
+                ⟨hwf, hposlt, tail, hot, htpos, host, hs1.1, hs1.2.1, hs1.2.2,
+                  fun p hp => by cases hp; exact hpos_in⟩
+              exact ⟨steps + 1, by omega,
+                AcceptedRun.step_cont st next c (some pos) work work1 seen seen1 wl wl1 sl sl1 steps
+                  hss hpt hwork1 hseen1 hrun⟩
+            · simp only [ok.injEq] at hstep; rw [← hstep] at hrest; simp at hrest
+    | false =>
+      simp only [Bool.false_eq_true, ite_false] at hstep
+      rcases ite_eq_ok hstep with ⟨hwl0, _⟩ | ⟨hwlne, hstep⟩
+      · subst hwl0; exact ⟨0, Nat.zero_le _, AcceptedRun.done st work seen sl⟩
       obtain ⟨wl1, hwl1, hstep⟩ := unbind hstep
       have hwl1v : wl1.val = wl.val - 1 := by
         have := value Usize.sub_spec hwl1; scalar_tac
       have hwl1lt : wl1.val < wl.val := by scalar_tac
+      have hwl1_add : wl1.val + 1 = wl.val := by omega
+      have hidx : wl1.val < work.val.length := by have := work.property; have := hwork.1; scalar_tac
+      have hwork_pop : WorkWf code.length work wl1 :=
+        ⟨by have := hwork.1; omega, fun j hj hl => hwork.2 j (by omega) hl⟩
       obtain ⟨s, hs, hstep⟩ := unbind hstep
       obtain ⟨o, ho, hstep⟩ := unbind hstep
       cases o with
-      | none => ok_cases hstep; simp at h
+      | none => simp only [ok.injEq] at hstep; rw [← hstep] at hrest; simp at hrest
       | some init =>
-        dsimp only at hstep
-        have hinit_wf : StWf init := by
+        have hinit_eq : init = work.val[wl1.val]'hidx := by
           simp only [core.array.Array.as_slice, rust_primitives.slice.array_as_slice] at hs
           ok_cases hs
           simp only [core.slice.Slice.get,
             core.Usize.Insts.CoreSliceIndexSliceIndexSliceT.get,
             rust_primitives.slice.slice_length, bind_ok] at ho
           split at ho
-          · have hidx : wl1.val < work.val.length := by have := work.property; have := hwork.1; scalar_tac
-            have hget : work.to_slice.index_usize wl1 = ok (work.val[wl1.val]'hidx) := by
+          · have hget : work.to_slice.index_usize wl1 = ok (work.val[wl1.val]'hidx) := by
               simp [Slice.index_usize, Array.to_slice, List.getElem?_eq_getElem hidx]
             simp only [rust_primitives.slice.slice_index, hget, bind_ok] at ho
-            ok_cases ho
-            exact (hwork.2 wl1.val hwl1lt hidx).1
+            ok_cases ho; rfl
           · ok_cases ho
-        split at hstep
-        · ok_cases hstep; simp at h
-        rename_i hn
+        have hinit_wf : StWf init := by rw [hinit_eq]; exact (hwork.2 wl1.val hwl1lt hidx).1
+        rcases ite_eq_ok hstep with ⟨_, hstep⟩ | ⟨hn, hstep⟩
+        · simp only [ok.injEq] at hstep; rw [← hstep] at hrest; simp at hrest
         have hnlt : n.val < 256 := by scalar_tac
-        obtain ⟨n1, _, hstep⟩ := unbind hstep
+        obtain ⟨n1, hn1, hstep⟩ := unbind hstep
+        have hn1v : n1.val = n.val + 1 := by have := value Usize.add_spec hn1; scalar_tac
         obtain ⟨ot, hot, hstep⟩ := unbind hstep
         cases ot with
-        | none => ok_cases hstep; simp at h
+        | none => simp only [ok.injEq] at hstep; rw [← hstep] at hrest; simp at hrest
         | some tail =>
           have ⟨hle, hlen⟩ := slice_range_from_some hot
           simp only [core.slice.Slice.is_empty, core.slice.Slice.len,
             rust_primitives.slice.slice_length, bind_ok] at hstep
-          split at hstep
-          · ok_cases hstep; simp at h
-          rename_i hne
+          rcases ite_eq_ok hstep with ⟨_, hstep⟩ | ⟨hne, hstep⟩
+          · simp only [ok.injEq] at hstep; rw [← hstep] at hrest; simp at hrest
           have htpos : 0 < tail.length := by
             have : tail.length ≠ 0 := by
               intro hz; apply hne
@@ -1830,97 +2002,176 @@ theorem register_only_loop_sound
           have hposlt : init.pos.val < code.length := by omega
           obtain ⟨ost, host, hstep⟩ := unbind hstep
           cases ost with
-          | none => ok_cases hstep; simp at h
+          | none => simp only [ok.injEq] at hstep; rw [← hstep] at hrest; simp at hrest
           | some res =>
             obtain ⟨next, c, tgt⟩ := res
             have hs1 := step_one_sound tail init next arm c tgt hinit_wf host
-            refine Or.inr ⟨hnlt, init, tail, next, c, tgt, hinit_wf, hposlt, hot, htpos, host,
-              hs1.1, hs1.2.2, ?_⟩
-            intro pos htgt
-            rw [htgt] at hstep
-            obtain ⟨⟨b1, _, _, _, _⟩, hpt, hstep⟩ := unbind hstep
-            rcases ite_eq_ok hstep with ⟨hb1, _⟩ | ⟨_, hstep⟩
-            · unfold stack_args.push_target at hpt
-              rcases ite_eq_ok hpt with ⟨_, hpt⟩ | ⟨hge, _⟩
-              · ok_cases hpt; cases hb1
-              · scalar_tac
-            · ok_cases hstep; simp at h
+            dsimp only at hstep
+            cases tgt with
+            | none =>
+              have hstep' : ok (ControlFlow.cont (work, seen, wl1, sl, n1, next, c)) = ok step := hstep
+              simp only [ok.injEq] at hstep'
+              rw [← hstep'] at hrest
+              obtain ⟨steps, hle_s, hrun⟩ := ih work seen wl1 sl n1 next c (by omega) hs1.1 hwork_pop hseen hrest
+              have hss : SafeStep code arm init next c none :=
+                ⟨hinit_wf, hposlt, tail, hot, htpos, host, hs1.1, hs1.2.1, hs1.2.2, fun _ hp => by cases hp⟩
+              exact ⟨steps + 1, by omega,
+                AcceptedRun.step_pop st init next c none work work seen seen wl wl1 wl1 sl sl steps
+                  hwl1_add hidx hinit_eq hss ⟨rfl, rfl, rfl, rfl⟩ hwork_pop hseen hrun⟩
+            | some pos =>
+              obtain ⟨⟨b1, work1, seen1, wl2, sl1⟩, hpt, hstep⟩ := unbind hstep
+              rcases ite_eq_ok hstep with ⟨hb1, hstep⟩ | ⟨_, hstep⟩
+              · subst hb1
+                have hstep' : ok (ControlFlow.cont (work1, seen1, wl2, sl1, n1, next, c)) = ok step := hstep
+                simp only [ok.injEq] at hstep'
+                rw [← hstep'] at hrest
+                have hclen : code.len.val = code.length := by scalar_tac
+                have hwork_l : WorkWf code.len.val work wl1 := by simpa [hclen] using hwork_pop
+                have hseen_l : SeenWf code.len.val seen sl := by simpa [hclen] using hseen
+                have hpts := push_target_sound pos next code.len work work1 seen seen1 wl1 wl2 sl sl1
+                  hs1.1 hwork_l hseen_l hpt
+                have hpos_in : pos.val < code.length := by omega
+                have hwork1 : WorkWf code.length work1 wl2 := by simpa [hclen] using hpts.2.1
+                have hseen1 : SeenWf code.length seen1 sl1 := by simpa [hclen] using hpts.2.2.1
+                obtain ⟨steps, hle_s, hrun⟩ := ih work1 seen1 wl2 sl1 n1 next c (by omega) hs1.1 hwork1 hseen1 hrest
+                have hss : SafeStep code arm init next c (some pos) :=
+                  ⟨hinit_wf, hposlt, tail, hot, htpos, host, hs1.1, hs1.2.1, hs1.2.2,
+                    fun p hp => by cases hp; exact hpos_in⟩
+                exact ⟨steps + 1, by omega,
+                  AcceptedRun.step_pop st init next c (some pos) work work1 seen seen1 wl wl1 wl2 sl sl1 steps
+                    hwl1_add hidx hinit_eq hss hpt hwork1 hseen1 hrun⟩
+              · simp only [ok.injEq] at hstep; rw [← hstep] at hrest; simp at hrest
 
-/-- End-to-end soundness of `stack_args.register_only`:
-    Whenever `register_only code entry arm = ok true`, `entry` is strictly inside `code`,
-    `entry_start` resolves to `start` (either `entry` or `entry + 4` past x86 `endbr64`),
-    and the explored entry block executes inside `code` with a valid `step_one` transition
-    whose branch target (if any) lies strictly inside `code`. -/
+/-- Full multi-step worklist-loop soundness: by strong induction on `256 - n.val`,
+    whenever `register_only_loop` returns `ok true`, there is a finite `AcceptedRun`
+    of at most `256 - n.val` steps terminating at worklist exhaustion (`cont = false ∧ wl = 0`),
+    with every executed step satisfying `SafeStep` and preserving `StWf`, `WorkWf`, and `SeenWf`. -/
+theorem register_only_loop_sound
+    (code : Slice U8) (arm : Bool)
+    (work : Array stack_args.St 32#usize) (seen : Array stack_args.St 64#usize)
+    (wl sl n : Usize) (st : stack_args.St) (cont : Bool)
+    (hwf : StWf st) (hwork : WorkWf code.length work wl) (hseen : SeenWf code.length seen sl)
+    (h : stack_args.register_only_loop code arm work seen wl sl n st cont = ok true) :
+    ∃ steps, steps ≤ 256 - n.val ∧ AcceptedRun code arm st cont work seen wl sl steps :=
+  register_only_loop_ind code arm (256 - n.val) work seen wl sl n st cont (le_refl _) hwf hwork hseen h
+
+/-- End-to-end multi-step worklist soundness of `stack_args.register_only`:
+    Whenever `register_only code entry arm = ok true`, `entry` and `start` lie strictly inside
+    `code`, `entry_start` resolves to `start` (either `entry` or `entry + 4` past x86 `endbr64`),
+    and starting from the exact initial state `z = { pos := start, sp := 0, fp := 1, saved := 0, called := false }`,
+    the entire worklist run terminates in `1 ≤ steps ≤ 256` validated `SafeStep` transitions ending
+    at empty worklist (`wl = 0 ∧ cont = false`). -/
 theorem register_only_sound (code : Slice U8) (entry : Usize) (arm : Bool)
     (h : stack_args.register_only code entry arm = ok true) :
     entry.val < code.length ∧
     ∃ start, stack_args.entry_start code entry arm = ok (some start) ∧
       (start = entry ∨ (arm = false ∧ start.val = entry.val + 4)) ∧
-      ∃ init tail next cont tgt,
-        init.pos.val < code.length ∧
-        core.slice.Slice.get
-          (core.ops.range.RangeFromUsize.Insts.CoreSliceIndexSliceIndexSliceSlice U8)
-          code { start := init.pos } = ok (some tail) ∧
-        0 < tail.length ∧
-        stack_args.step_one tail init arm = ok (some (next, cont, tgt)) ∧
-        (∀ pos, tgt = some pos → pos.val < code.length) := by
+      start.val < code.length ∧
+      let z : stack_args.St :=
+        { pos := start, sp := 0#i32, fp := 1#i32, saved := 0#i32, called := false }
+      ∃ steps, 1 ≤ steps ∧ steps ≤ 256 ∧
+        AcceptedRun code arm z false (Array.repeat 32#usize z) (Array.repeat 64#usize z)
+          1#usize 1#usize steps := by
   unfold stack_args.register_only at h
   obtain ⟨os, hos, h⟩ := unbind h
   cases os with
   | none => ok_cases h
   | some start =>
     have ⟨hent, hst_eq⟩ := entry_start_spec code entry start arm hos
-    obtain ⟨work, _, h⟩ := unbind h
-    obtain ⟨seen, _, h⟩ := unbind h
-    unfold stack_args.register_only_loop loop at h
-    obtain ⟨step, hstep, h⟩ := unbind h
-    dsimp only at hstep
-    unfold stack_args.register_only_loop.body at hstep
-    simp only [Bool.false_eq_true, ite_false, show (1#usize = 0#usize) = false by decide] at hstep
-    obtain ⟨wl1, _, hstep⟩ := unbind hstep
-    obtain ⟨_, _, hstep⟩ := unbind hstep
-    obtain ⟨o, _, hstep⟩ := unbind hstep
-    cases o with
-    | none => ok_cases hstep; simp at h
-    | some init =>
+    let z : stack_args.St :=
+      { pos := start, sp := 0#i32, fp := 1#i32, saved := 0#i32, called := false }
+    obtain ⟨work, hwork_r, h⟩ := unbind h
+    obtain ⟨seen, hseen_r, h⟩ := unbind h
+    have hwork_eq : work = Array.repeat 32#usize z := st_repeat_eq 32#usize z work hwork_r
+    have hseen_eq : seen = Array.repeat 64#usize z := st_repeat_eq 64#usize z seen hseen_r
+    subst hwork_eq; subst hseen_eq
+    have hz_wf : StWf z := ⟨by change (0#i32).val ≤ 0; decide, Or.inr (Or.inl rfl), Or.inl rfl⟩
+    have hstart_lt : start.val < code.length := by
+      have h1 := h
+      unfold stack_args.register_only_loop loop at h1
+      obtain ⟨step, hstep, h1⟩ := unbind h1
+      dsimp only at hstep
+      unfold stack_args.register_only_loop.body at hstep
+      simp only [Bool.false_eq_true, ite_false, show (1#usize = 0#usize) = false by decide] at hstep
+      obtain ⟨wl1, hwl1, hstep⟩ := unbind hstep
+      have hwl1_0 : wl1 = 0#usize := UScalar.eq_of_val_eq (by have := value Usize.sub_spec hwl1; scalar_tac)
+      subst hwl1_0
+      obtain ⟨s, hs, hstep⟩ := unbind hstep
+      obtain ⟨o, ho, hstep⟩ := unbind hstep
+      have ho_eq : o = some z := by
+        simp only [core.array.Array.as_slice, rust_primitives.slice.array_as_slice] at hs
+        ok_cases hs
+        simp only [core.slice.Slice.get, core.Usize.Insts.CoreSliceIndexSliceIndexSliceT.get,
+          rust_primitives.slice.slice_length, bind_ok] at ho
+        have hlt0 : (0#usize : Usize) < (Array.repeat 32#usize z).to_slice.len := by
+          have : (Array.repeat 32#usize z).to_slice.len.val = 32 := by simp [Array.to_slice, Slice.len, Array.repeat]
+          scalar_tac
+        simp only [hlt0, ite_true] at ho
+        have hget : (Array.repeat 32#usize z).to_slice.index_usize 0#usize = ok z := by
+          simp [Slice.index_usize, Array.to_slice, Array.repeat]
+        simp only [rust_primitives.slice.slice_index, hget, bind_ok] at ho
+        ok_cases ho; rfl
+      subst ho_eq
       simp only [show ¬((0#usize : Usize) ≥ 256#usize) by scalar_tac, ite_false] at hstep
       obtain ⟨_, _, hstep⟩ := unbind hstep
       obtain ⟨ot, hot, hstep⟩ := unbind hstep
       cases ot with
-      | none => ok_cases hstep; simp at h
+      | none => ok_cases hstep; simp at h1
       | some tail =>
         have ⟨hle, hlen⟩ := slice_range_from_some hot
+        dsimp only [z] at hle hlen
         simp only [core.slice.Slice.is_empty, core.slice.Slice.len,
           rust_primitives.slice.slice_length, bind_ok] at hstep
-        split at hstep
-        · ok_cases hstep; simp at h
-        rename_i hne
-        have htpos : 0 < tail.length := by
-          have : tail.length ≠ 0 := by
+        rcases ite_eq_ok hstep with ⟨_, hstep⟩ | ⟨hne, _⟩
+        · ok_cases hstep; simp at h1
+        · have : tail.length ≠ 0 := by
             intro hz; apply hne
             simp [show tail.len = 0#usize from UScalar.eq_of_val_eq (by scalar_tac)]
           omega
-        have hposlt : init.pos.val < code.length := by omega
-        obtain ⟨ost, host, hstep⟩ := unbind hstep
-        cases ost with
-        | none => ok_cases hstep; simp at h
-        | some res =>
-          obtain ⟨next, cont, tgt⟩ := res
-          refine ⟨hent, start, hos, hst_eq, init, tail, next, cont, tgt,
-            hposlt, hot, htpos, host, ?_⟩
-          intro pos htgt
-          rw [htgt] at hstep
-          obtain ⟨⟨b1, _, _, _, _⟩, hpt, hstep⟩ := unbind hstep
-          rcases ite_eq_ok hstep with ⟨hb1, _⟩ | ⟨_, hstep⟩
-          · unfold stack_args.push_target at hpt
-            rcases ite_eq_ok hpt with ⟨_, hpt⟩ | ⟨hge, _⟩
-            · ok_cases hpt; cases hb1
-            · scalar_tac
-          · ok_cases hstep; simp at h
+    have hwork_wf : WorkWf code.length (Array.repeat 32#usize z) 1#usize := by
+      refine ⟨by decide, fun j hj hl => ?_⟩
+      have hj0 : j = 0 := by scalar_tac
+      subst hj0
+      have hrep : (Array.repeat 32#usize z).val[0]'hl = z := by simp [Array.repeat]
+      rw [hrep]; exact ⟨hz_wf, hstart_lt⟩
+    have hseen_wf : SeenWf code.length (Array.repeat 64#usize z) 1#usize := by
+      refine ⟨by decide, fun j hj hl => ?_⟩
+      have hj0 : j = 0 := by scalar_tac
+      subst hj0
+      have hrep : (Array.repeat 64#usize z).val[0]'hl = z := by simp [Array.repeat]
+      rw [hrep]; exact ⟨hz_wf, hstart_lt⟩
+    obtain ⟨steps, hle, hrun⟩ :=
+      register_only_loop_sound code arm (Array.repeat 32#usize z) (Array.repeat 64#usize z)
+        1#usize 1#usize 0#usize z false hz_wf hwork_wf hseen_wf h
+    have hpos_steps : 1 ≤ steps := by
+      cases hrun with
+      | step_pop => omega
+    exact ⟨hent, start, hos, hst_eq, hstart_lt, steps, hpos_steps, by simpa using hle, hrun⟩
 
-/-! ### 5. Concrete adversarial rejection witnesses directly on extracted Rust code -/
+/-- Corollary: the initial worklist entry popped by `register_only` is strictly the entry state
+    `z` at `start`, taking a validated `SafeStep`. -/
+theorem register_only_first_step (code : Slice U8) (entry : Usize) (arm : Bool)
+    (h : stack_args.register_only code entry arm = ok true) :
+    ∃ start next c tgt,
+      stack_args.entry_start code entry arm = ok (some start) ∧
+      SafeStep code arm
+        { pos := start, sp := 0#i32, fp := 1#i32, saved := 0#i32, called := false }
+        next c tgt := by
+  obtain ⟨_, start, hos, _, _, steps, _, _, hrun⟩ := register_only_sound code entry arm h
+  let z : stack_args.St :=
+    { pos := start, sp := 0#i32, fp := 1#i32, saved := 0#i32, called := false }
+  cases hrun with
+  | step_pop _ init next c tgt _ _ _ _ _ wl1 _ _ _ _ hadd hidx hinit hsafe =>
+    have hwl1 : wl1.val = 0 := by scalar_tac
+    have hrep : (Array.repeat 32#usize z).val[wl1.val]'hidx = z := by
+      simp [hwl1, Array.repeat]
+    rw [hrep] at hinit
+    subst hinit
+    exact ⟨start, next, c, tgt, hos, hsafe⟩
 
-/-- Reading a caller stack argument (`[rsp + 8]` at `sp = 0`) is rejected. -/
+/-! ### 5. Adversarial rejection theorems directly on extracted Rust code (15 witnesses) -/
+
+/-- 1. Reading a caller stack argument (`[rsp + 8]` at `sp = 0`) is rejected. -/
 theorem reject_caller_stack_read :
     stack_args.mem_access
       { pos := 0#usize, sp := 0#i32, fp := 1#i32, saved := 0#i32, called := false }
@@ -1933,14 +2184,14 @@ theorem reject_caller_stack_read :
     h1, h2, opt_try_some]
   decide
 
-/-- Using `RSP` as a SIB index register (`[rax + rsp]`) is rejected. -/
+/-- 2. Using `RSP` as a SIB index register (`[rax + rsp]`) is rejected. -/
 theorem reject_sp_in_sib_index :
     stack_args.mem_access
       { pos := 0#usize, sp := 0#i32, fp := 1#i32, saved := 0#i32, called := false }
       (some 0#u8) (some 4#u8) 0#i32 8#i32 4#u8 5#u8 (-128)#i32 false = ok none := by
   simp [stack_args.mem_access]
 
-/-- Loading the spilled synthetic caller FP into a non-FP register (`push rbp; mov rax, [rsp]`) is rejected. -/
+/-- 3. Loading the spilled synthetic caller FP into a non-FP register (`push rbp; mov rax, [rsp]`) is rejected. -/
 theorem reject_saved_fp_leak :
     stack_args.mem_load
       { pos := 0#usize, sp := (-8)#i32, fp := 1#i32, saved := (-8)#i32, called := false }
@@ -1951,19 +2202,19 @@ theorem reject_saved_fp_leak :
     rwa [this] at hz
   simp [stack_args.mem_load, stack_args.hits_saved, stack_args.overlap, hadd]
 
-/-- `0x0f 0xae` (FXSAVE/XSAVE) reports access width 0 and is rejected by `mem_access`. -/
+/-- 4. `0x0f 0xae` (FXSAVE/XSAVE) reports access width 0 and is rejected by `mem_access`. -/
 theorem reject_fxsave_width :
     stack_args.x86_access_width 1#u8 174#u8 0#u8 false 0#u8 = ok 0#i32 := by
   simp [stack_args.x86_access_width, lift]
 
-/-- Escaping `RSP` into a general-purpose register (`mov rax, rsp`) is rejected. -/
+/-- 5. Escaping `RSP` into a general-purpose register (`mov rax, rsp`) is rejected. -/
 theorem reject_sp_escape_mov :
     stack_args.x86_mov_rr
       { pos := 0#usize, sp := 0#i32, fp := 1#i32, saved := 0#i32, called := false }
       0#u8 4#u8 true false = ok none := by
   simp [stack_args.x86_mov_rr]
 
-/-- Red-zone access after a `call` (`called = true`) is disabled (`min_off = sp = 0`) and rejected. -/
+/-- 6. Red-zone access after a `call` (`called = true`) is disabled (`min_off = sp = 0`) and rejected. -/
 theorem reject_redzone_after_call :
     stack_args.x86_min_off
       { pos := 0#usize, sp := 0#i32, fp := 1#i32, saved := 0#i32, called := true } = ok 0#i32 ∧
@@ -1979,6 +2230,241 @@ theorem reject_redzone_after_call :
       rust_primitives.arithmetic.overflowing_add_i32, IScalar.overflowing_add,
       h1, h2, opt_try_some]
     decide
+
+/-- 7 (X86-1, universal). Any EVEX instruction (`m.vex = 2`) with compressed `disp8*N` (`md = 1`)
+    is rejected by `step_x86` for all `tail` and `st`. -/
+theorem step_x86_rejects_evex_disp8 (tail : Slice U8) (st : stack_args.St)
+    (m : x86.Meta) (mm : x86.ModRm) (res : stack_args.St × Bool × Option Usize)
+    (hnotrap : stack_args.x86_is_trap tail = ok (some false))
+    (hdec : x86.decode_meta tail true = ok (.Ok m))
+    (hnobr : m.ins.relative = x86.Relative.None ∨ m.ins.relative = x86.Relative.Rip)
+    (hmod : m.modrm = some mm)
+    (hevex : m.vex = 2#u8)
+    (hmd1 : (mm.mb >>> 6#i32) = ok 1#u8) :
+    stack_args.step_x86 tail st ≠ ok (some res) := by
+  intro h
+  delta stack_args.step_x86 at h
+  rw [hnotrap] at h
+  simp only [opt_try_some, bind_ok, Bool.false_eq_true, ite_false, hdec,
+    core.result.Result.ok] at h
+  iterate 4
+    obtain ⟨_, _, h⟩ := unbind h
+  rcases ite_eq_ok h with ⟨_, h⟩ | ⟨_, h⟩
+  · ok_cases h
+  obtain ⟨_, _, h⟩ := unbind h
+  opt_step p1 hp1 h
+  obtain ⟨⟨r1, is_br⟩, hbr, h⟩ := unbind h
+  have hbr_f : is_br = false := by
+    rcases hnobr with hr | hr <;> (rw [hr] at hbr; simp only [ok.injEq, Prod.mk.injEq] at hbr; exact hbr.2.symm)
+  subst hbr_f
+  rcases ite_eq_ok h with ⟨hbr_t, _⟩ | ⟨_, h⟩
+  · cases hbr_t
+  rw [hmod] at h
+  dsimp only at h
+  obtain ⟨md, hmd', h⟩ := unbind h
+  rw [hmd1] at hmd'
+  ok_cases hmd'
+  iterate 9
+    obtain ⟨_, _, h⟩ := unbind h
+  rcases ite_eq_ok h with ⟨_, h⟩ | ⟨_, h⟩
+  · ok_cases h
+  rcases ite_eq_ok h with ⟨hnop, _⟩ | ⟨_, h⟩
+  · simp [hevex] at hnop
+  obtain ⟨_, _, h⟩ := unbind h
+  rcases ite_eq_ok h with ⟨hlea, _⟩ | ⟨_, h⟩
+  · simp [hevex] at hlea
+  rcases ite_eq_ok h with ⟨_, h⟩ | ⟨hmd_f, _⟩
+  · rcases ite_eq_ok h with ⟨_, h⟩ | ⟨hev_f, _⟩
+    · ok_cases h
+    · exfalso; apply hev_f; simp [hevex]
+  · exfalso; apply hmd_f; decide
+
+/-- 8 (X86-2). `BT`/`BTS`/`BTR`/`BTC` (`0F A3/AB/B3/BB`) register bit-offset instructions report
+    width 0 and are rejected on memory operands. -/
+theorem reject_x86_bt_mem_widths :
+    stack_args.x86_access_width 1#u8 163#u8 72#u8 false 0#u8 = ok 0#i32 ∧
+    stack_args.x86_access_width 1#u8 171#u8 72#u8 false 0#u8 = ok 0#i32 ∧
+    stack_args.x86_access_width 1#u8 179#u8 72#u8 false 0#u8 = ok 0#i32 ∧
+    stack_args.x86_access_width 1#u8 187#u8 72#u8 false 0#u8 = ok 0#i32 := by
+  refine ⟨?_, ?_, ?_, ?_⟩ <;> simp [stack_args.x86_access_width, lift]
+
+/-- 9 (X86-3, universal). Any `0x0f 0xc7` memory instruction (`md ≠ 3`) with opcode extension
+    `rf ≠ 1` (including `REX.R + /4` `XSAVEC`) is rejected by `step_x86`. -/
+theorem step_x86_rejects_c7_non_cmpxchg (tail : Slice U8) (st : stack_args.St)
+    (m : x86.Meta) (mm : x86.ModRm) (md rf0 : U8) (res : stack_args.St × Bool × Option Usize)
+    (hnotrap : stack_args.x86_is_trap tail = ok (some false))
+    (hdec : x86.decode_meta tail true = ok (.Ok m))
+    (hnobr : m.ins.relative = x86.Relative.None ∨ m.ins.relative = x86.Relative.Rip)
+    (hmod : m.modrm = some mm)
+    (hmap : m.map = 1#u8) (hvex : m.vex = 0#u8) (hop : m.op = 199#u8)
+    (hmd_eq : (mm.mb >>> 6#i32) = ok md) (hmd_ne : md ≠ 3#u8)
+    (hrf_eq : (mm.mb >>> 3#i32) = ok rf0) (hrf_ne : (rf0 &&& 7#u8) ≠ 1#u8) :
+    stack_args.step_x86 tail st ≠ ok (some res) := by
+  intro h
+  delta stack_args.step_x86 at h
+  rw [hnotrap] at h
+  simp only [opt_try_some, bind_ok, Bool.false_eq_true, ite_false, hdec,
+    core.result.Result.ok] at h
+  iterate 4
+    obtain ⟨_, _, h⟩ := unbind h
+  rcases ite_eq_ok h with ⟨_, h⟩ | ⟨_, h⟩
+  · ok_cases h
+  obtain ⟨_, _, h⟩ := unbind h
+  opt_step p1 hp1 h
+  obtain ⟨⟨r1, is_br⟩, hbr, h⟩ := unbind h
+  have hbr_f : is_br = false := by
+    rcases hnobr with hr | hr <;> (rw [hr] at hbr; simp only [ok.injEq, Prod.mk.injEq] at hbr; exact hbr.2.symm)
+  subst hbr_f
+  rcases ite_eq_ok h with ⟨hbr_t, _⟩ | ⟨_, h⟩
+  · cases hbr_t
+  rw [hmod] at h
+  dsimp only at h
+  obtain ⟨md', hmd', h⟩ := unbind h
+  rw [hmd_eq] at hmd'
+  ok_cases hmd'
+  obtain ⟨rf0', hrf0', h⟩ := unbind h
+  rw [hrf_eq] at hrf0'
+  ok_cases hrf0'
+  obtain ⟨rf, hrf_def, h⟩ := unbind h
+  simp only [lift, ok.injEq] at hrf_def
+  subst hrf_def
+  iterate 7
+    obtain ⟨_, _, h⟩ := unbind h
+  rcases ite_eq_ok h with ⟨_, h⟩ | ⟨_, h⟩
+  · ok_cases h
+  rcases ite_eq_ok h with ⟨hnop, _⟩ | ⟨_, h⟩
+  · simp [hop] at hnop
+  obtain ⟨_, _, h⟩ := unbind h
+  rcases ite_eq_ok h with ⟨hlea, _⟩ | ⟨_, h⟩
+  · simp [hmap] at hlea
+  rcases ite_eq_ok h with ⟨_, h⟩ | ⟨hmd_f, _⟩
+  · rcases ite_eq_ok h with ⟨_, h⟩ | ⟨hc7_f, _⟩
+    · ok_cases h
+    · exfalso; apply hc7_f; simp [hmap, hvex, hop, hrf_ne]
+  · exfalso; apply hmd_f; simp [hmd_ne]
+
+/-- 10 (Extra-X86). `IMUL rbp, [rsp - 16], 1` (`0x6b`) loading from the stack (`lo < hi`)
+    does not promote `st.fp = 1` to `fp = 2`. -/
+theorem reject_x86_stack_imul_fp (tail : Slice U8) :
+    stack_args.x86_plain_modrm
+      { pos := 0#usize, sp := 0#i32, fp := 1#i32, saved := 0#i32, called := false }
+      { ins := { len := 6#usize, displacement := 0#usize, width := 0#usize,
+                 relative := x86.Relative.None, terminal := false },
+        op := 107#u8, map := 0#u8, rex := 72#u8, vvvv := 0#u8, vex := 0#u8, flags := 0#u8,
+        modrm := none }
+      { mb := 108#u8, sib := 36#u8, disp := (-16)#i32, ioff := 5#usize }
+      tail (-16)#i32 (-8)#i32 = ok none := by
+  have hmd : ((108#u8 : U8) >>> 6#i32) = ok 1#u8 :=
+    u8_shr_i32_val 108#u8 6#i32 1#u8 (by decide) (by decide) (by decide)
+  have hrf : ((108#u8 : U8) >>> 3#i32) = ok 13#u8 :=
+    u8_shr_i32_val 108#u8 3#i32 13#u8 (by decide) (by decide) (by decide)
+  have h72_4 : (72#u8 &&& 4#u8) = 0#u8 := by decide
+  have h72_1 : (72#u8 &&& 1#u8) = 0#u8 := by decide
+  have hsh1 : ((0#u8 : U8) <<< 1#i32) = ok 0#u8 :=
+    u8_shl_i32_val 0#u8 1#i32 0#u8 (by decide) (by decide) (by decide)
+  have hsh3 : ((0#u8 : U8) <<< 3#i32) = ok 0#u8 :=
+    u8_shl_i32_val 0#u8 3#i32 0#u8 (by decide) (by decide) (by decide)
+  have h13_7 : (13#u8 &&& 7#u8) = 5#u8 := by decide
+  simp [stack_args.x86_plain_modrm, stack_args.hits_saved, stack_args.is_x86_grp,
+    lift, hmd, hrf, h72_4, h72_1, hsh1, hsh3, h13_7]
+
+/-- 11 (ARM-1). `PRFM` (`0xf98003e0`) and `PRFUM` (`0xf88003e0`) are rejected (`valid = false`)
+    so they never route through `mem_store` or clear `st.saved`. -/
+theorem reject_arm_prfm :
+    stack_args.arm_single_info 4185916384#u32 = ok (0#i32, 0#i32, false, false) ∧
+    stack_args.arm_single_info 4169139168#u32 = ok (0#i32, 0#i32, false, false) := by
+  constructor
+  · rw [stack_args.arm_single_info]
+    rw [u32_shr_i32_val 4185916384#u32 30#i32 3#u32 (by decide) (by decide) (by decide)]
+    rw [u32_shr_i32_val 4185916384#u32 26#i32 62#u32 (by decide) (by decide) (by decide)]
+    rw [u32_shr_i32_val 4185916384#u32 22#i32 998#u32 (by decide) (by decide) (by decide)]
+    simp [lift]
+  · rw [stack_args.arm_single_info]
+    rw [u32_shr_i32_val 4169139168#u32 30#i32 3#u32 (by decide) (by decide) (by decide)]
+    rw [u32_shr_i32_val 4169139168#u32 26#i32 62#u32 (by decide) (by decide) (by decide)]
+    rw [u32_shr_i32_val 4169139168#u32 22#i32 994#u32 (by decide) (by decide) (by decide)]
+    simp [lift]
+
+/-- 12 (ARM-2). Register-offset store `STR X29, [X0, X1]` (`0xf821681d`) is rejected when `st.fp ≠ 2`. -/
+theorem reject_arm_str_reg_x29 :
+    stack_args.arm_alu_op
+      { pos := 0#usize, sp := 0#i32, fp := 1#i32, saved := 0#i32, called := false }
+      4162938909#u32 29#u8 0#u8 1#u8 26#u8 = ok none := by
+  have hs : stack_args.arm_single_info 4162938909#u32 = ok (3#i32, 8#i32, false, true) := by
+    rw [stack_args.arm_single_info]
+    rw [u32_shr_i32_val 4162938909#u32 30#i32 3#u32 (by decide) (by decide) (by decide)]
+    rw [u32_shr_i32_val 4162938909#u32 26#i32 62#u32 (by decide) (by decide) (by decide)]
+    rw [u32_shr_i32_val 4162938909#u32 22#i32 992#u32 (by decide) (by decide) (by decide)]
+    have h3 : (3#u32 &&& 3#u32) = 3#u32 := by decide
+    have h62 : (62#u32 &&& 1#u32) = 0#u32 := by decide
+    have h992 : (992#u32 &&& 3#u32) = 0#u32 := by decide
+    simp only [lift, bind_ok, h3, h62, h992]
+    rw [i32_shl_u32_ok 1#i32 3#u32 8#i32 (by decide) (by decide)]
+    have hc3 : UScalar.hcast IScalarTy.I32 3#u32 = 3#i32 := by decide
+    simp [hc3]
+  have ha1 : (4162938909#u32 &&& 991955968#u32) = 941623296#u32 := by decide
+  have ha2 : (4162938909#u32 &&& 16384#u32) = 16384#u32 := by decide
+  have h62 : (62#u32 &&& 1#u32) = 0#u32 := by decide
+  rw [stack_args.arm_alu_op]
+  simp only [lift, bind_ok, ha1, ha2, hs]
+  rw [u32_shr_i32_val 4162938909#u32 26#i32 62#u32 (by decide) (by decide) (by decide)]
+  simp [h62]
+
+/-- 13 (ARM-3). `PRFM (literal) #29` (`0xd800001d`) never promotes live stack `x29` (`fp = -16`) to `fp = 2`. -/
+theorem reject_arm_prfm_lit_fp :
+    stack_args.arm_alu_op
+      { pos := 0#usize, sp := (-16)#i32, fp := (-16)#i32, saved := (-16)#i32, called := false }
+      3623878685#u32 29#u8 0#u8 0#u8 0#u8 =
+      ok (some { pos := 0#usize, sp := (-16)#i32, fp := (-16)#i32, saved := (-16)#i32, called := false }) := by
+  rw [stack_args.arm_alu_op]
+  simp only [lift, bind_ok]
+  rw [u32_shr_i32_val 3623878685#u32 26#i32 54#u32 (by decide) (by decide) (by decide)]
+  rw [u32_shr_i32_val 3623878685#u32 30#i32 3#u32 (by decide) (by decide) (by decide)]
+  simp
+
+/-- 14 (ARM-4). PAC `XPACI X29` (`0xdac143fd`) and MTE `SUBP X0, SP, X1` (`0x9ac103e0`) /
+    `IRG X0, SP, XZR` (`0x9adf13e0`) are excluded by `is_arm_reg_alu`. -/
+theorem reject_arm_xpaci_and_mte :
+    stack_args.is_arm_reg_alu 3670098941#u32 = ok false ∧
+    stack_args.is_arm_reg_alu 2596340704#u32 = ok false ∧
+    stack_args.is_arm_reg_alu 2598310880#u32 = ok false := by
+  refine ⟨?_, ?_, ?_⟩
+  · rw [stack_args.is_arm_reg_alu]
+    rw [u32_shr_i32_val 3670098941#u32 10#i32 3584080#u32 (by decide) (by decide) (by decide)]
+    simp [lift]
+  · rw [stack_args.is_arm_reg_alu]
+    rw [u32_shr_i32_val 2596340704#u32 10#i32 2535488#u32 (by decide) (by decide) (by decide)]
+    simp [lift]
+  · rw [stack_args.is_arm_reg_alu]
+    rw [u32_shr_i32_val 2598310880#u32 10#i32 2537412#u32 (by decide) (by decide) (by decide)]
+    simp [lift]
+
+/-- 15 (ARM-5). Multi-register LSE `CASP X0, X1, X28, X29, [X2]` (`0x48207c5c`) and FEAT_LS64
+    `ST64B X22, [X0]` (`0xf8209016`) are rejected by `arm_alu_op`. -/
+theorem reject_arm_casp_and_st64b :
+    stack_args.arm_alu_op
+      { pos := 0#usize, sp := 0#i32, fp := 1#i32, saved := 0#i32, called := false }
+      1210088540#u32 28#u8 2#u8 0#u8 31#u8 = ok none ∧
+    stack_args.arm_alu_op
+      { pos := 0#usize, sp := 0#i32, fp := 1#i32, saved := 0#i32, called := false }
+      4162883606#u32 22#u8 0#u8 0#u8 4#u8 = ok none := by
+  constructor
+  · have hno : stack_args.is_arm_reg_alu 1210088540#u32 = ok false := by
+      rw [stack_args.is_arm_reg_alu]
+      rw [u32_shr_i32_val 1210088540#u32 10#i32 1181727#u32 (by decide) (by decide) (by decide)]
+      simp [lift]
+    rw [stack_args.arm_alu_op]
+    simp only [lift, bind_ok, hno]
+    rw [u32_shr_i32_val 1210088540#u32 12#i32 295431#u32 (by decide) (by decide) (by decide)]
+    simp
+  · have hno : stack_args.is_arm_reg_alu 4162883606#u32 = ok false := by
+      rw [stack_args.is_arm_reg_alu]
+      rw [u32_shr_i32_val 4162883606#u32 10#i32 4065316#u32 (by decide) (by decide) (by decide)]
+      simp [lift]
+    rw [stack_args.arm_alu_op]
+    simp only [lift, bind_ok, hno]
+    rw [u32_shr_i32_val 4162883606#u32 12#i32 1016329#u32 (by decide) (by decide) (by decide)]
+    simp
 
 end StackArgs
 end inline_hook_core

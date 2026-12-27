@@ -34,13 +34,13 @@ The fuzz driver is compiled directly with rustc, so it needs its own format chec
 
 | Tracked production files | Physical lines | SLOC |
 | --- | ---: | ---: |
-| Safe core (`src/engine/*.rs`) | 4,005 | 3,582 |
-| ABI Rust (`src/*.rs`) | 1,855 | 1,580 |
+| Safe core (`src/engine/*.rs`) | 4,038 | 3,615 |
+| ABI Rust (`src/*.rs`) | 1,859 | 1,583 |
 | Assembly and macros (`src/*.S`, `src/dispatch.h`) | 658 | 598 |
 | Build script (`build.rs`) | 36 | 34 |
 | Public header (`bindings/c/inline_hook.h`) | 86 | 33 |
-| Total | 6,640 | 5,827 |
-| Safe core share | 60.32% | 61.47% |
+| Total | 6,677 | 5,863 |
+| Safe core share | 60.48% | 61.66% |
 
 CI caps production at **5,900 SLOC** and the FFI at 2,250 SLOC including
 assembly, macros and the build script. The safe core must contribute at least
@@ -643,18 +643,31 @@ atomic retries and supplies raw loader slices. Debug formatting is excluded. The
   be found or removed again. Occupancy is bounded by 64 and conflicting
   reservations cannot succeed. The conflict key is a target for inline
   requests and a slot address for GOT requests.
-- [StackArgs](../verification/InlineHookCore/Verification/StackArgs.lean) proves
-  soundness of the conservative `stack_args::register_only` static analyzer used
-  to automatically upgrade eligible return-probe targets to `IH_STACK_FRAME`.
-  It proves overflow-checked stack-interval containment (`range_ok_sound`),
-  SIB-index and segment-override rejection (`mem_access_sound`), spilled caller-FP
-  isolation (`mem_load_sound`, `mem_store_sound`), monotone red-zone disabling
-  after calls (`x86_min_off_spec`, `step_x86_sound`, `step_arm_sound`), worklist
-  and seen-table invariants (`push_target_sound`, `register_only_sound`), and
-  six concrete adversarial rejection witnesses directly on the extracted Rust
-  code. [RuntimeOrder](../verification/InlineHookCore/Verification/RuntimeOrder.lean)
+- [StackArgs](../verification/InlineHookCore/Verification/StackArgs.lean) checks
+  the conservative `stack_args::register_only` static analyzer used to
+  automatically select `IH_STACK_FRAME` on inline return-probe attaches. It
+  proves panic-freedom of all 38 extracted `stack_args.*` functions,
+  overflow-checked stack-interval containment (`range_ok_sound`), SIB-index and
+  segment-override rejection (`mem_access_sound`), spilled caller-FP isolation
+  and overwrite rules (`mem_load_sound`, `mem_store_sound` for both FP and
+  non-FP stores), monotone red-zone disabling after calls (`x86_min_off_spec`,
+  `step_x86_sound`, `step_arm_sound`), worklist and seen-table invariants
+  (`push_target_sound`), full multi-step inductive worklist exhaustion from the
+  exact entry state `z` (`register_only_loop_sound` and `register_only_sound`
+  witnessing `1 <= steps <= 256` `AcceptedRun` steps to `wl = 0` and
+  `cont = false`, wired into `BoundaryGuarantees`), and 15 adversarial rejection
+  theorems directly on the extracted Rust code (including universal rejection of
+  EVEX compressed `disp8*N` and non-`/1` `0x0f 0xc7` memory forms, plus concrete
+  witnesses for `BT`/`BTS`/`BTR`/`BTC`, `PRFM`/`PRFUM`, register-offset
+  `STR X29`, `PRFM (literal)`, PAC `XPACI`, MTE `SUBP`/`IRG`, `CASP`, and
+  `ST64B`). [RuntimeOrder](../verification/InlineHookCore/Verification/RuntimeOrder.lean)
   additionally proves `alloc_site_pages` precedes `auto_frame` across all
-  platform `prepare` graphs.
+  platform `prepare` graphs. **Trusted boundary**: correspondence between the
+  per-opcode abstract decode/transfer rules in `step_x86`/`step_arm` and
+  hardware x86-64/AArch64 execution semantics, together with the standard
+  SysV/AAPCS64 balanced-`SP` `call`/`bl` ABI assumption (excluding non-ABI
+  `call +0; pop` thunks), sits outside the Lean proof and is validated by
+  adversarial unit and live tests.
 - `remap_checked` reconstructs a paired path of whole decoded instructions
   from offset zero to the exact requested internal boundary. Internal
   RIP-relative data references cannot pass this remapping check.

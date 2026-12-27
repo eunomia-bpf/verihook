@@ -138,6 +138,26 @@ core::arch::global_asm!(
     "VH_TARGET target_c1, 20",
     "VH_TARGET target_c2, 30",
     "VH_TARGET target_c3, 40",
+    ".p2align 14",
+    ".globl _stack_args_target",
+    "_stack_args_target:",
+    "nop",
+    "add x0, x0, x1",
+    "add x0, x0, x2",
+    "add x0, x0, x3",
+    "add x0, x0, x4",
+    "add x0, x0, x5",
+    "mov x9, #10",
+    "madd x0, x6, x9, x0",
+    "mov x9, #100",
+    "madd x0, x7, x9, x0",
+    "ldr x10, [sp, #0]",
+    "mov x9, #1000",
+    "madd x0, x10, x9, x0",
+    "ldr x10, [sp, #8]",
+    "mov x9, #10000",
+    "madd x0, x10, x9, x0",
+    "ret",
     ".space 16384",
     ".text",
 );
@@ -162,6 +182,25 @@ core::arch::global_asm!(
     "VH_TARGET target_c1, 20",
     "VH_TARGET target_c2, 30",
     "VH_TARGET target_c3, 40",
+    ".p2align 12",
+    ".globl _stack_args_target",
+    "_stack_args_target:",
+    ".byte 0x0f, 0x1f, 0x84, 0x00, 0x00, 0x00, 0x00, 0x00",
+    "mov rax, rdi",
+    "add rax, rsi",
+    "add rax, rdx",
+    "add rax, rcx",
+    "add rax, r8",
+    "add rax, r9",
+    "imul r10, qword ptr [rsp + 8], 10",
+    "add rax, r10",
+    "imul r10, qword ptr [rsp + 16], 100",
+    "add rax, r10",
+    "imul r10, qword ptr [rsp + 24], 1000",
+    "add rax, r10",
+    "imul r10, qword ptr [rsp + 32], 10000",
+    "add rax, r10",
+    "ret",
     ".space 16384",
     ".text",
 );
@@ -175,6 +214,19 @@ unsafe extern "C" {
     safe fn target_c1(a: u64, b: u64) -> u64;
     safe fn target_c2(a: u64, b: u64) -> u64;
     safe fn target_c3(a: u64, b: u64) -> u64;
+    #[allow(clippy::too_many_arguments)]
+    safe fn stack_args_target(
+        a: u64,
+        b: u64,
+        c: u64,
+        d: u64,
+        e: u64,
+        f: u64,
+        g: u64,
+        h: u64,
+        i: u64,
+        j: u64,
+    ) -> u64;
 }
 
 fn call(f: extern "C" fn(u64, u64) -> u64, a: u64, b: u64) -> u64 {
@@ -399,6 +451,7 @@ fn safe_concurrent_control_plane() {
     }
 }
 
+#[cfg(not(target_os = "macos"))]
 #[inline(never)]
 extern "C" fn stack_args_target(
     a: u64,
@@ -519,6 +572,25 @@ fn stack_args_adversarial_soundness() {
         ],
         // Segment override on SP: mov rax, fs:[rsp-8]; ret
         &[0x64, 0x48, 0x8b, 0x44, 0x24, 0xf8, 0xc3],
+        // X86-1: EVEX compressed disp8*N: sub rsp, 128; vmovdqu64 zmm0, [rsp+128]; add rsp, 128; ret
+        &[
+            0x48, 0x81, 0xec, 0x80, 0x00, 0x00, 0x00, 0x62, 0xf1, 0xfe, 0x48, 0x6f, 0x44, 0x24,
+            0x02, 0x48, 0x81, 0xc4, 0x80, 0x00, 0x00, 0x00, 0xc3,
+        ],
+        // X86-2: BT memory bit-offset crosses entry_sp: bt qword ptr [rsp-8], rdi; setc al; ret
+        &[0x48, 0x0f, 0xa3, 0x7c, 0x24, 0xf8, 0x0f, 0x92, 0xc0, 0xc3],
+        // X86-2: BTS/BTR/BTC memory bit-offset
+        &[0x48, 0x0f, 0xab, 0x7c, 0x24, 0xf8, 0xc3],
+        &[0x48, 0x0f, 0xb3, 0x7c, 0x24, 0xf8, 0xc3],
+        &[0x48, 0x0f, 0xbb, 0x7c, 0x24, 0xf8, 0xc3],
+        // X86-3: REX.R + 0F C7 /4 (XSAVEC [rsp]) writes >=576B over entry_sp
+        &[
+            0x48, 0x83, 0xec, 0x40, 0x44, 0x0f, 0xc7, 0x24, 0x24, 0x48, 0x83, 0xc4, 0x40, 0xc3,
+        ],
+        // Extra-X86: IMUL rbp, [rsp-16], 1 must not promote stack load to fp=2
+        &[
+            0x48, 0x6b, 0x6c, 0x24, 0xf0, 0x01, 0x48, 0x8b, 0x45, 0x00, 0xc3,
+        ],
     ];
     for (idx, code) in x86_bad.iter().enumerate() {
         assert!(
@@ -547,6 +619,12 @@ fn stack_args_adversarial_soundness() {
     // Non-stack x29 + load: stp x29, x30, [sp, #-16]!; mov x29, x0; ldr x0, [x29, #16]; ldp x29, x30, [sp], #16; ret
     assert!(register_only(
         &arm_bytes(&[0xa9bf7bfd, 0xaa0003fd, 0xf9400ba0, 0xa8c17bfd, 0xd65f03c0]),
+        0,
+        true,
+    ));
+    // csinc + udiv + rbit + ldaddal (valid register/LSE ops)
+    assert!(register_only(
+        &arm_bytes(&[0x9a820420, 0x9ac20820, 0xdac00020, 0xf8e10000, 0xd65f03c0]),
         0,
         true,
     ));
@@ -579,6 +657,32 @@ fn stack_args_adversarial_soundness() {
         &[0xb400003d, 0xd65f03c0],
         // Saved synthetic x29 loaded into x0: stp x29, x30, [sp, #-16]!; ldr x0, [sp]; ldp x29, x30, [sp], #16; ret
         &[0xa9bf7bfd, 0xf94003e0, 0xa8c17bfd, 0xd65f03c0],
+        // ARM-1: PRFM [sp] must not clear saved caller x29 slot
+        &[
+            0xa9bf7bfd, 0xf98003e0, 0xf94003e0, 0xf9400800, 0xa8c17bfd, 0xd65f03c0,
+        ],
+        // ARM-1: PRFUM [sp] must not clear saved caller x29 slot
+        &[
+            0xa9bf7bfd, 0xf88003e0, 0xf94003e0, 0xf9400800, 0xa8c17bfd, 0xd65f03c0,
+        ],
+        // ARM-2: Register-offset store STR X29, [X0, X1] escapes synthetic x29
+        &[0xf821681d, 0xf8616800, 0xf9400800, 0xd65f03c0],
+        // ARM-3: PRFM (literal) #29 must not promote live stack x29 to fp=2
+        &[
+            0xa9bf7bfd, 0x910003fd, 0xd800001d, 0xf94013a0, 0xa8c17bfd, 0xd65f03c0,
+        ],
+        // ARM-4: XPACI X29 must not promote live stack x29 to fp=2
+        &[
+            0xa9bf7bfd, 0x910003fd, 0xdac143fd, 0xf94013a0, 0xa8c17bfd, 0xd65f03c0,
+        ],
+        // ARM-4: MTE SUBP X0, SP, X1 escapes SP
+        &[0x9ac103e0, 0xd65f03c0],
+        // ARM-4: MTE IRG X0, SP, XZR escapes SP
+        &[0x9adf13e0, 0xd65f03c0],
+        // ARM-5: LSE CASP X0, X1, X28, X29, [X2] escapes implicit X29 via Rt=28
+        &[0x48207c5c, 0xf9400440, 0xf9400800, 0xd65f03c0],
+        // ARM-5: FEAT_LS64 ST64B X22, [X0] escapes implicit X29 via Rt=22
+        &[0xf8209016, 0xd65f03c0],
     ];
     for (idx, words) in arm_bad.iter().enumerate() {
         assert!(

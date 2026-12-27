@@ -516,14 +516,12 @@ def BoundaryGuarantees : Prop :=
     entry.val < code.length ∧
     ∃ start, stack_args.entry_start code entry arm = ok (some start) ∧
       (start = entry ∨ (arm = false ∧ start.val = entry.val + 4)) ∧
-      ∃ init tail next cont tgt,
-        init.pos.val < code.length ∧
-        core.slice.Slice.get
-          (core.ops.range.RangeFromUsize.Insts.CoreSliceIndexSliceIndexSliceSlice U8)
-          code { start := init.pos } = ok (some tail) ∧
-        0 < tail.length ∧
-        stack_args.step_one tail init arm = ok (some (next, cont, tgt)) ∧
-        (∀ pos, tgt = some pos → pos.val < code.length))
+      start.val < code.length ∧
+      let z : stack_args.St :=
+        { pos := start, sp := 0#i32, fp := 1#i32, saved := 0#i32, called := false }
+      ∃ steps, 1 ≤ steps ∧ steps ≤ 256 ∧
+        StackArgs.AcceptedRun code arm z false (Array.repeat 32#usize z) (Array.repeat 64#usize z)
+          1#usize 1#usize steps)
 
 theorem boundary_guarantees : BoundaryGuarantees := by
   refine ⟨OS.resource_abi, @OS.exchange_disjoint, @OS.boundary_trace, @OS.verified_protect, @OS.relro_restored, @OS.read_safe,

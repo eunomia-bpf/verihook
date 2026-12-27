@@ -596,13 +596,17 @@ unsafe fn alloc_site_pages(plan: &Plan, page: usize) -> Result<(usize, *mut Site
     Ok((code, data as *mut Site, rx))
 }
 
+// Run even when `leave` is initially null so later `ih_set_leave` inherits the safe frame mode.
 fn auto_frame(t: usize, rx: (usize, usize), p: &mut Plan) {
     if p.stack_frame || t < rx.0 || t >= rx.1 {
         return;
     }
     let lo = t.saturating_sub(65536).max(rx.0);
     let hi = t.saturating_add(65536).min(rx.1);
-    // SAFETY: `rx` is a verified RX VMA containing `t`, clamped to `[lo, hi)`.
+    if lo == 0 || lo >= hi {
+        return;
+    }
+    // SAFETY: `rx` is a verified RX VMA containing `t`, clamped to non-null `[lo, hi)`.
     let b = unsafe { from_raw_parts(lo as *const u8, hi - lo) };
     p.stack_frame = engine::stack_args::register_only(b, t - lo, ARM);
 }

@@ -18360,7 +18360,7 @@ def stack_args.is_x86_byte_op (op : Std.U8) : RustM Bool := do
     (op = 254#u8))
 
 /-- [inline_hook_core::stack_args::x86_access_width]:
-    Source: 'src/engine/stack_args.rs', lines 208:0-258:1
+    Source: 'src/engine/stack_args.rs', lines 208:0-268:1
     Visibility: public -/
 def stack_args.x86_access_width
   (map : Std.U8) (op : Std.U8) (rex : Std.U8) (op16 : Bool) (vex : Std.U8) :
@@ -18393,7 +18393,9 @@ def stack_args.x86_access_width
       else
         if map = 1#u8
         then
-          if op = 174#u8
+          if (((((((op = 174#u8) || (op = 163#u8)) || (op = 171#u8)) || (op =
+            178#u8)) || (op = 179#u8)) || (op = 180#u8)) || (op = 181#u8)) ||
+            (op = 187#u8)
           then ok 0#i32
           else
             if (((((op >= 144#u8) && (op <= 159#u8)) || (op = 176#u8)) || (op =
@@ -18403,15 +18405,15 @@ def stack_args.x86_access_width
               if (op = 183#u8) || (op = 191#u8)
               then ok 2#i32
               else
-                if (((((op >= 64#u8) && (op <= 79#u8)) || ((op >= 163#u8) &&
-                  (op <= 175#u8))) || (op = 177#u8)) || ((op >= 186#u8) && (op
-                  <= 189#u8))) || (op = 193#u8)
+                if (((((((op >= 64#u8) && (op <= 79#u8)) || ((op >= 164#u8) &&
+                  (op <= 175#u8))) || (op = 177#u8)) || (op = 186#u8)) || (op =
+                  188#u8)) || (op = 189#u8)) || (op = 193#u8)
                 then ok gpr
                 else ok 16#i32
         else ok 16#i32
 
 /-- [inline_hook_core::stack_args::x86_sib]:
-    Source: 'src/engine/stack_args.rs', lines 260:0-276:1 -/
+    Source: 'src/engine/stack_args.rs', lines 270:0-286:1 -/
 def stack_args.x86_sib
   (md : Std.U8) (rmf : Std.U8) (rm : Std.U8) (sib : Std.U8) (rex : Std.U8) :
   RustM ((core.option.Option Std.U8) × (core.option.Option Std.U8))
@@ -18446,7 +18448,7 @@ def stack_args.x86_sib
       else ok (core.option.Option.Some rm, core.option.Option.None)
 
 /-- [inline_hook_core::stack_args::x86_lea]:
-    Source: 'src/engine/stack_args.rs', lines 278:0-326:1 -/
+    Source: 'src/engine/stack_args.rs', lines 288:0-336:1 -/
 def stack_args.x86_lea
   (st : stack_args.St) (reg : Std.U8) (base : core.option.Option Std.U8)
   (index : core.option.Option Std.U8) (disp : Std.I32) (rw : Bool)
@@ -18530,7 +18532,7 @@ def stack_args.x86_lea
       else ok (core.option.Option.Some st)
 
 /-- [inline_hook_core::stack_args::x86_mov_rr]:
-    Source: 'src/engine/stack_args.rs', lines 328:0-360:1 -/
+    Source: 'src/engine/stack_args.rs', lines 338:0-370:1 -/
 def stack_args.x86_mov_rr
   (st : stack_args.St) (dst : Std.U8) (src : Std.U8) (rw : Bool) (op16 : Bool)
   :
@@ -18575,7 +18577,7 @@ def stack_args.x86_mov_rr
         else ok (core.option.Option.Some st)
 
 /-- [inline_hook_core::stack_args::x86_nomodrm]:
-    Source: 'src/engine/stack_args.rs', lines 362:0-435:1 -/
+    Source: 'src/engine/stack_args.rs', lines 372:0-445:1 -/
 def stack_args.x86_nomodrm
   (st : stack_args.St) (m : x86.Meta) (min_off : Std.I32) :
   RustM (core.option.Option (stack_args.St × Bool × (core.option.Option
@@ -18737,7 +18739,7 @@ def stack_args.x86_nomodrm
           else ok core.option.Option.None
 
 /-- [inline_hook_core::stack_args::x86_plain_modrm]:
-    Source: 'src/engine/stack_args.rs', lines 437:0-563:1 -/
+    Source: 'src/engine/stack_args.rs', lines 447:0-574:1 -/
 def stack_args.x86_plain_modrm
   (st : stack_args.St) (m : x86.Meta) (mm : x86.ModRm) (tail : Slice Std.U8)
   (lo : Std.I32) (hi : Std.I32) :
@@ -18937,9 +18939,10 @@ def stack_args.x86_plain_modrm
                 else
                   if (reg = 5#u8) || ((md = 3#u8) && (rm = 5#u8))
                   then
-                    if (((((m.op = 99#u8) || (m.op = 105#u8)) || (m.op =
-                      107#u8)) && (reg = 5#u8)) && (((md != 3#u8) || (rm !=
-                      5#u8)) || (st.fp = 2#i32))) && (¬ (i1 != 0#u8))
+                    if ((((((m.op = 99#u8) || (m.op = 105#u8)) || (m.op =
+                      107#u8)) && (reg = 5#u8)) && (lo >= hi)) && (((md !=
+                      3#u8) || (rm != 5#u8)) || (st.fp = 2#i32))) && (¬ (i1 !=
+                      0#u8))
                     then
                       let s ← stack_args.St.with_fp st 2#i32
                       ok (core.option.Option.Some s)
@@ -18950,7 +18953,7 @@ def stack_args.x86_plain_modrm
                   else ok (core.option.Option.Some st)
 
 /-- [inline_hook_core::stack_args::x86_ext_modrm]:
-    Source: 'src/engine/stack_args.rs', lines 565:0-593:1 -/
+    Source: 'src/engine/stack_args.rs', lines 576:0-605:1 -/
 def stack_args.x86_ext_modrm
   (st : stack_args.St) (m : x86.Meta) (md : Std.U8) (reg : Std.U8)
   (rm : Std.U8) (lo : Std.I32) (hi : Std.I32) :
@@ -18971,10 +18974,10 @@ def stack_args.x86_ext_modrm
       else
         if (reg = 5#u8) || ((md = 3#u8) && (rm = 5#u8))
         then
-          if (((((m.map = 1#u8) && (m.vex = 0#u8)) && ((((m.op = 182#u8) ||
+          if ((((((m.map = 1#u8) && (m.vex = 0#u8)) && ((((m.op = 182#u8) ||
             (m.op = 183#u8)) || (m.op = 190#u8)) || (m.op = 191#u8))) && (reg =
-            5#u8)) && (((md != 3#u8) || (rm != 5#u8)) || (st.fp = 2#i32))) &&
-            (¬ (i != 0#u8))
+            5#u8)) && (lo >= hi)) && (((md != 3#u8) || (rm != 5#u8)) || (
+            st.fp = 2#i32))) && (¬ (i != 0#u8))
           then
             let s ← stack_args.St.with_fp st 2#i32
             ok (core.option.Option.Some s)
@@ -18985,7 +18988,7 @@ def stack_args.x86_ext_modrm
         else ok (core.option.Option.Some st)
 
 /-- [inline_hook_core::stack_args::x86_is_trap]:
-    Source: 'src/engine/stack_args.rs', lines 595:0-607:1 -/
+    Source: 'src/engine/stack_args.rs', lines 607:0-619:1 -/
 def stack_args.x86_is_trap
   (tail : Slice Std.U8) : RustM (core.option.Option Bool) := do
   let o ← core.slice.Slice.first tail
@@ -19009,14 +19012,14 @@ def stack_args.x86_is_trap
       Bool residual
 
 /-- [inline_hook_core::stack_args::x86_min_off]:
-    Source: 'src/engine/stack_args.rs', lines 609:0-615:1 -/
+    Source: 'src/engine/stack_args.rs', lines 621:0-627:1 -/
 def stack_args.x86_min_off (st : stack_args.St) : RustM Std.I32 := do
   if st.called || (st.sp < (-2000000000)#i32)
   then ok st.sp
   else st.sp - 128#i32
 
 /-- [inline_hook_core::stack_args::step_x86]:
-    Source: 'src/engine/stack_args.rs', lines 617:0-686:1
+    Source: 'src/engine/stack_args.rs', lines 629:0-703:1
     Visibility: public -/
 def stack_args.step_x86
   (tail : Slice Std.U8) (st : stack_args.St) :
@@ -19137,66 +19140,72 @@ def stack_args.step_x86
                     else
                       if md != 3#u8
                       then
-                        let w ←
-                          stack_args.x86_access_width val1.map val1.op
-                            val1.rex (i != 0#u8) val1.vex
-                        let o3 ←
-                          stack_args.mem_access { st with pos := val2 } base
-                            index mm.disp w 4#u8 5#u8 min_off (i2 != 0#u8)
-                        let cf3 ←
-                          core.option.Option.Insts.CoreOpsTry_traitTry.branch
-                            o3
-                        match cf3 with
-                        | core.ops.control_flow.ControlFlow.Continue val3 =>
-                          let (lo, hi) := val3
-                          if (val1.map = 0#u8) && (val1.vex = 0#u8)
-                          then
-                            let o4 ←
-                              stack_args.x86_plain_modrm
-                                { st with pos := val2 }
-                                {
-                                  val1
-                                    with
-                                    ins := { val1.ins with relative := r1 }
-                                } mm tail lo hi
-                            let cf4 ←
-                              core.option.Option.Insts.CoreOpsTry_traitTry.branch
-                                o4
-                            match cf4 with
-                            | core.ops.control_flow.ControlFlow.Continue val4
-                              =>
-                              ok (core.option.Option.Some (val4, true,
-                                core.option.Option.None))
-                            | core.ops.control_flow.ControlFlow.Break residual
-                              =>
-                              core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                                (stack_args.St × Bool × (core.option.Option
-                                Std.Usize)) residual
-                          else
-                            let o4 ←
-                              stack_args.x86_ext_modrm { st with pos := val2 }
-                                {
-                                  val1
-                                    with
-                                    ins := { val1.ins with relative := r1 }
-                                } md reg rm lo hi
-                            let cf4 ←
-                              core.option.Option.Insts.CoreOpsTry_traitTry.branch
-                                o4
-                            match cf4 with
-                            | core.ops.control_flow.ControlFlow.Continue val4
-                              =>
-                              ok (core.option.Option.Some (val4, true,
-                                core.option.Option.None))
-                            | core.ops.control_flow.ControlFlow.Break residual
-                              =>
-                              core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                                (stack_args.St × Bool × (core.option.Option
-                                Std.Usize)) residual
-                        | core.ops.control_flow.ControlFlow.Break residual =>
-                          core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                            (stack_args.St × Bool × (core.option.Option
-                            Std.Usize)) residual
+                        if ((val1.vex = 2#u8) && (md = 1#u8)) || ((((
+                          val1.map = 1#u8) && (val1.vex = 0#u8)) && (
+                          val1.op = 199#u8)) && (rf != 1#u8))
+                        then ok core.option.Option.None
+                        else
+                          let w ←
+                            stack_args.x86_access_width val1.map val1.op
+                              val1.rex (i != 0#u8) val1.vex
+                          let o3 ←
+                            stack_args.mem_access { st with pos := val2 } base
+                              index mm.disp w 4#u8 5#u8 min_off (i2 != 0#u8)
+                          let cf3 ←
+                            core.option.Option.Insts.CoreOpsTry_traitTry.branch
+                              o3
+                          match cf3 with
+                          | core.ops.control_flow.ControlFlow.Continue val3 =>
+                            let (lo, hi) := val3
+                            if (val1.map = 0#u8) && (val1.vex = 0#u8)
+                            then
+                              let o4 ←
+                                stack_args.x86_plain_modrm
+                                  { st with pos := val2 }
+                                  {
+                                    val1
+                                      with
+                                      ins := { val1.ins with relative := r1 }
+                                  } mm tail lo hi
+                              let cf4 ←
+                                core.option.Option.Insts.CoreOpsTry_traitTry.branch
+                                  o4
+                              match cf4 with
+                              | core.ops.control_flow.ControlFlow.Continue val4
+                                =>
+                                ok (core.option.Option.Some (val4, true,
+                                  core.option.Option.None))
+                              | core.ops.control_flow.ControlFlow.Break
+                                residual =>
+                                core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                                  (stack_args.St × Bool × (core.option.Option
+                                  Std.Usize)) residual
+                            else
+                              let o4 ←
+                                stack_args.x86_ext_modrm
+                                  { st with pos := val2 }
+                                  {
+                                    val1
+                                      with
+                                      ins := { val1.ins with relative := r1 }
+                                  } md reg rm lo hi
+                              let cf4 ←
+                                core.option.Option.Insts.CoreOpsTry_traitTry.branch
+                                  o4
+                              match cf4 with
+                              | core.ops.control_flow.ControlFlow.Continue val4
+                                =>
+                                ok (core.option.Option.Some (val4, true,
+                                  core.option.Option.None))
+                              | core.ops.control_flow.ControlFlow.Break
+                                residual =>
+                                core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                                  (stack_args.St × Bool × (core.option.Option
+                                  Std.Usize)) residual
+                          | core.ops.control_flow.ControlFlow.Break residual =>
+                            core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                              (stack_args.St × Bool × (core.option.Option
+                              Std.Usize)) residual
                       else
                         if (val1.map = 0#u8) && (val1.vex = 0#u8)
                         then
@@ -19249,7 +19258,7 @@ def stack_args.step_x86
       (stack_args.St × Bool × (core.option.Option Std.Usize)) residual
 
 /-- [inline_hook_core::stack_args::arm_pair_info]:
-    Source: 'src/engine/stack_args.rs', lines 688:0-710:1
+    Source: 'src/engine/stack_args.rs', lines 705:0-727:1
     Visibility: public -/
 def stack_args.arm_pair_info
   (w : Std.U32) : RustM (Std.I32 × Std.I32 × Bool) := do
@@ -19311,7 +19320,7 @@ def stack_args.arm_pair_info
     else ok (0#i32, 0#i32, false)
 
 /-- [inline_hook_core::stack_args::arm_single_info]:
-    Source: 'src/engine/stack_args.rs', lines 712:0-729:1
+    Source: 'src/engine/stack_args.rs', lines 729:0-745:1
     Visibility: public -/
 def stack_args.arm_single_info
   (w : Std.U32) : RustM (Std.I32 × Std.I32 × Bool × Bool) := do
@@ -19323,13 +19332,13 @@ def stack_args.arm_single_info
   let opc ← lift (i2 &&& 3#u32)
   if v = 0#u32
   then
-    if ((size = 2#u32) || (size = 3#u32)) && (opc = 3#u32)
+    if (((size = 2#u32) || (size = 3#u32)) && (opc = 3#u32)) || ((size = 3#u32)
+      && (opc = 2#u32))
     then ok (0#i32, 0#i32, false, false)
     else
       let i3 ← lift (UScalar.hcast .I32 size)
       let i4 ← 1#i32 <<< size
-      ok (i3, i4, (opc != 0#u32) && (¬ ((size = 3#u32) && (opc = 2#u32))),
-        true)
+      ok (i3, i4, opc != 0#u32, true)
   else
     let i3 ← lift (opc &&& 2#u32)
     if (size = 0#u32) && (i3 != 0#u32)
@@ -19346,7 +19355,7 @@ def stack_args.arm_single_info
       else ok (0#i32, 0#i32, false, false)
 
 /-- [inline_hook_core::stack_args::arm_wb]:
-    Source: 'src/engine/stack_args.rs', lines 731:0-746:1 -/
+    Source: 'src/engine/stack_args.rs', lines 747:0-762:1 -/
 def stack_args.arm_wb
   (st : stack_args.St) (rn : Std.U8) (md : Std.U32) (off : Std.I32)
   (width : Std.I32) :
@@ -19401,7 +19410,7 @@ def stack_args.arm_wb
         (Std.I32 × Std.I32 × Std.I32) residual
 
 /-- [inline_hook_core::stack_args::arm_apply_wb]:
-    Source: 'src/engine/stack_args.rs', lines 748:0-761:1 -/
+    Source: 'src/engine/stack_args.rs', lines 764:0-777:1 -/
 def stack_args.arm_apply_wb
   (st : stack_args.St) (rn : Std.U8) (wb : Bool) (old_fp : Std.I32)
   (off : Std.I32) (nsp : Std.I32) :
@@ -19427,7 +19436,7 @@ def stack_args.arm_apply_wb
     else ok (core.option.Option.Some st)
 
 /-- [inline_hook_core::stack_args::arm_add_imm]:
-    Source: 'src/engine/stack_args.rs', lines 763:0-817:1 -/
+    Source: 'src/engine/stack_args.rs', lines 779:0-833:1 -/
 def stack_args.arm_add_imm
   (st : stack_args.St) (w : Std.U32) (rd : Std.U8) (rn : Std.U8) :
   RustM (core.option.Option stack_args.St)
@@ -19519,7 +19528,7 @@ def stack_args.arm_add_imm
           else ok (core.option.Option.Some st)
 
 /-- [inline_hook_core::stack_args::arm_pair_mem]:
-    Source: 'src/engine/stack_args.rs', lines 819:0-856:1 -/
+    Source: 'src/engine/stack_args.rs', lines 835:0-872:1 -/
 def stack_args.arm_pair_mem
   (st : stack_args.St) (lo : Std.I32) (hi : Std.I32) (elem : Std.I32)
   (ld : Bool) (has29 : Bool) (rd : Std.U8) (rt2 : Std.U8) :
@@ -19583,7 +19592,7 @@ def stack_args.arm_pair_mem
     else stack_args.mem_store st lo hi false true
 
 /-- [inline_hook_core::stack_args::arm_pair_op]:
-    Source: 'src/engine/stack_args.rs', lines 858:0-872:1 -/
+    Source: 'src/engine/stack_args.rs', lines 874:0-888:1 -/
 def stack_args.arm_pair_op
   (st : stack_args.St) (w : Std.U32) (rd : Std.U8) (rn : Std.U8) (rt2 : Std.U8)
   :
@@ -19622,7 +19631,7 @@ def stack_args.arm_pair_op
         stack_args.St residual
 
 /-- [inline_hook_core::stack_args::arm_single_op]:
-    Source: 'src/engine/stack_args.rs', lines 874:0-896:1 -/
+    Source: 'src/engine/stack_args.rs', lines 890:0-912:1 -/
 def stack_args.arm_single_op
   (st : stack_args.St) (w : Std.U32) (rd : Std.U8) (rn : Std.U8) (uimm : Bool)
   :
@@ -19690,61 +19699,70 @@ def stack_args.arm_single_op
         stack_args.St residual
 
 /-- [inline_hook_core::stack_args::is_arm_reg_alu]:
-    Source: 'src/engine/stack_args.rs', lines 898:0-907:1 -/
+    Source: 'src/engine/stack_args.rs', lines 914:0-927:1 -/
 def stack_args.is_arm_reg_alu (w : Std.U32) : RustM Bool := do
-  let i ← lift (w &&& 520093696#u32)
-  let i1 ← lift (w &&& 522190848#u32)
-  let i2 ← lift (w &&& 534838272#u32)
-  let i3 ← lift (w &&& 534776832#u32)
-  let i4 ← lift (w &&& 1608515584#u32)
-  let i5 ← lift (w &&& 1608515584#u32)
-  let i6 ← lift (w &&& 520093696#u32)
-  let i7 ← lift (w &&& 534774784#u32)
-  ok ((((((((i = 167772160#u32) || (i1 = 184549376#u32)) || (i2 =
-    436207616#u32)) || (i3 = 444596224#u32)) || (i4 = 448790528#u32)) || (i5 =
-    1522532352#u32)) || (i6 = 452984832#u32)) || (i7 = 440401920#u32))
+  let i ← w >>> 10#i32
+  let op2 ← lift (i &&& 63#u32)
+  let i1 ← lift (w &&& 2145386496#u32)
+  let i2 ← lift (w &&& 2147418112#u32)
+  let i3 ← lift (w &&& 520093696#u32)
+  let i4 ← lift (w &&& 522190848#u32)
+  let i5 ← lift (w &&& 534838272#u32)
+  let i6 ← lift (w &&& 1071646720#u32)
+  let i7 ← lift (w &&& 2130706432#u32)
+  let i8 ← lift (w &&& 1071645712#u32)
+  ok ((((((((i3 = 167772160#u32) || (i4 = 184549376#u32)) || (i5 =
+    436207616#u32)) || (i6 = 444596224#u32)) || ((i1 = 448790528#u32) &&
+    ((((op2 = 2#u32) || (op2 = 3#u32)) || ((op2 >= 8#u32) && (op2 <= 11#u32)))
+    || ((op2 >= 16#u32) && (op2 <= 23#u32))))) || ((i2 = 1522532352#u32) &&
+    (op2 <= 8#u32))) || (i7 = 452984832#u32)) || (i8 = 977272832#u32))
 
 /-- [inline_hook_core::stack_args::arm_alu_op]:
-    Source: 'src/engine/stack_args.rs', lines 909:0-990:1 -/
+    Source: 'src/engine/stack_args.rs', lines 929:0-1023:1 -/
 def stack_args.arm_alu_op
   (st : stack_args.St) (w : Std.U32) (rd : Std.U8) (rn : Std.U8) (rm : Std.U8)
   (rt2 : Std.U8) :
   RustM (core.option.Option stack_args.St)
   := do
   let i ← lift (w &&& 991955968#u32)
-  if i = 941623296#u32
+  let i1 ← lift (w &&& 16384#u32)
+  if (i = 941623296#u32) && (i1 != 0#u32)
   then
     let (_, _, ld, valid) ← stack_args.arm_single_info w
-    if ((¬ valid) || (rn = 31#u8)) || ((st.fp != 2#i32) && ((rn = 29#u8) ||
-      (rm = 29#u8)))
+    let i2 ← w >>> 26#i32
+    let i3 ← lift (i2 &&& 1#u32)
+    if ((¬ valid) || (rn = 31#u8)) || ((st.fp != 2#i32) && (((rn = 29#u8) ||
+      (rm = 29#u8)) || (((¬ ld) && (i3 = 0#u32)) && (rd = 29#u8))))
     then ok core.option.Option.None
     else
-      let i1 ← w >>> 26#i32
-      let i2 ← lift (i1 &&& 1#u32)
-      if (ld && (i2 = 0#u32)) && (rd = 29#u8)
+      if (ld && (i3 = 0#u32)) && (rd = 29#u8)
       then
         let s ← stack_args.St.with_fp st 2#i32
         ok (core.option.Option.Some s)
       else ok (core.option.Option.Some st)
   else
-    let i1 ← lift (w &&& 520093696#u32)
-    let i2 ← lift (w &&& 989855744#u32)
-    if (i1 = 268435456#u32) || (i2 = 402653184#u32)
+    let i2 ← lift (w &&& 520093696#u32)
+    let i3 ← lift (w &&& 989855744#u32)
+    if (i2 = 268435456#u32) || (i3 = 402653184#u32)
     then
-      let i3 ← lift (w &&& 520093696#u32)
-      let i4 ← w >>> 26#i32
-      let i5 ← lift (i4 &&& 1#u32)
-      if ((i3 = 268435456#u32) || (i5 = 0#u32)) && (rd = 29#u8)
+      let i4 ← lift (w &&& 520093696#u32)
+      let i5 ← w >>> 26#i32
+      let i6 ← lift (i5 &&& 1#u32)
+      let i7 ← w >>> 30#i32
+      let i8 ← lift (i7 &&& 3#u32)
+      let i9 ← lift (i5 &&& 1#u32)
+      if ((i4 = 268435456#u32) || ((i9 = 0#u32) && (¬ (((¬ (i4 =
+        268435456#u32)) && (i6 = 0#u32)) && (i8 = 3#u32))))) && (rd = 29#u8)
       then
         let st1 ← stack_args.St.with_fp st 2#i32
         ok (core.option.Option.Some st1)
       else ok (core.option.Option.Some st)
     else
-      let i3 ← lift (w &&& 528482304#u32)
-      if i3 = 310378496#u32
+      let i4 ← lift (w &&& 528482304#u32)
+      if i4 = 310378496#u32
       then
-        let i4 ← w >>> 29#i32
-        let opc ← lift (i4 &&& 3#u32)
+        let i5 ← w >>> 29#i32
+        let opc ← lift (i5 &&& 3#u32)
         if (opc = 1#u32) || (((rd = 29#u8) && (opc = 3#u32)) && (st.fp !=
           2#i32))
         then ok core.option.Option.None
@@ -19755,12 +19773,12 @@ def stack_args.arm_alu_op
             ok (core.option.Option.Some s)
           else ok (core.option.Option.Some st)
       else
-        let i4 ← lift (w &&& 528482304#u32)
-        if i4 = 301989888#u32
+        let i5 ← lift (w &&& 528482304#u32)
+        if i5 = 301989888#u32
         then
-          let i5 ← w >>> 29#i32
-          let i6 ← lift (i5 &&& 3#u32)
-          if ((i6 != 3#u32) && (rd = 31#u8)) || ((rn = 29#u8) && (st.fp !=
+          let i6 ← w >>> 29#i32
+          let i7 ← lift (i6 &&& 3#u32)
+          if ((i7 != 3#u32) && (rd = 31#u8)) || ((rn = 29#u8) && (st.fp !=
             2#i32))
           then ok core.option.Option.None
           else
@@ -19770,14 +19788,14 @@ def stack_args.arm_alu_op
               ok (core.option.Option.Some s)
             else ok (core.option.Option.Some st)
         else
-          let i5 ← lift (w &&& 520093696#u32)
-          if i5 = 318767104#u32
+          let i6 ← lift (w &&& 520093696#u32)
+          if i6 = 318767104#u32
           then
-            let i6 ← lift (w &&& 8388608#u32)
-            let i7 ← w >>> 29#i32
-            let i8 ← lift (i7 &&& 3#u32)
-            if (st.fp != 2#i32) && (((rn = 29#u8) || ((i6 != 0#u32) && (rm =
-              29#u8))) || (((¬ (i6 != 0#u32)) && (i8 = 1#u32)) && (rd =
+            let i7 ← lift (w &&& 8388608#u32)
+            let i8 ← w >>> 29#i32
+            let i9 ← lift (i8 &&& 3#u32)
+            if (st.fp != 2#i32) && (((rn = 29#u8) || ((i7 != 0#u32) && (rm =
+              29#u8))) || (((¬ (i7 != 0#u32)) && (i9 = 1#u32)) && (rd =
               29#u8)))
             then ok core.option.Option.None
             else
@@ -19787,11 +19805,11 @@ def stack_args.arm_alu_op
                 ok (core.option.Option.Some s)
               else ok (core.option.Option.Some st)
           else
-            let i6 ← lift (w &&& 522190848#u32)
-            if i6 = 186646528#u32
+            let i7 ← lift (w &&& 534773760#u32)
+            if i7 = 186646528#u32
             then
-              let i7 ← lift (w &&& 536870912#u32)
-              if ((rn = 31#u8) || ((i7 = 0#u32) && (rd = 31#u8))) || ((
+              let i8 ← lift (w &&& 536870912#u32)
+              if ((rn = 31#u8) || ((i8 = 0#u32) && (rd = 31#u8))) || ((
                 st.fp != 2#i32) && ((rn = 29#u8) || (rm = 29#u8)))
               then ok core.option.Option.None
               else
@@ -19804,30 +19822,40 @@ def stack_args.arm_alu_op
               let b ← stack_args.is_arm_reg_alu w
               if b
               then
-                let i7 ← lift (w &&& 1608515584#u32)
-                let i8 ← lift (w &&& 520093696#u32)
-                let i9 ← lift (w &&& 534774784#u32)
-                if (st.fp != 2#i32) && (((rn = 29#u8) || ((¬ (i7 =
-                  1522532352#u32)) && (rm = 29#u8))) || ((i8 = 452984832#u32)
+                let i8 ← lift (w &&& 2147418112#u32)
+                let i9 ← lift (w &&& 2130706432#u32)
+                let i10 ← lift (w &&& 1071645712#u32)
+                if (st.fp != 2#i32) && (((rn = 29#u8) || ((¬ (i8 =
+                  1522532352#u32)) && (rm = 29#u8))) || ((i9 = 452984832#u32)
                   && (rt2 = 29#u8)))
                 then ok core.option.Option.None
                 else
-                  if (¬ (i9 = 440401920#u32)) && (rd = 29#u8)
+                  if (¬ (i10 = 977272832#u32)) && (rd = 29#u8)
                   then
                     let s ← stack_args.St.with_fp st 2#i32
                     ok (core.option.Option.Some s)
                   else ok (core.option.Option.Some st)
               else
-                let i7 ← lift (w &&& 234881024#u32)
-                if i7 = 234881024#u32
+                let i8 ← lift (w &&& 2382364672#u32)
+                let i9 ← lift (w &&& 4278190080#u32)
+                let i10 ← lift (w &&& 4278190080#u32)
+                if ((i8 = 234881024#u32) || (i9 = 2650800128#u32)) || (i10 =
+                  3456106496#u32)
                 then
                   if (st.fp = 2#i32) || ((rn != 29#u8) && (rd != 29#u8))
                   then ok (core.option.Option.Some st)
                   else ok core.option.Option.None
                 else
-                  let i8 ← lift (w &&& 973078528#u32)
-                  let i9 ← lift (w &&& 991955968#u32)
-                  if (i8 = 134217728#u32) || (i9 = 941621248#u32)
+                  let i11 ← lift (w &&& 1056964608#u32)
+                  let i12 ← lift (w &&& 3214934016#u32)
+                  let i13 ← lift (w &&& 1040187392#u32)
+                  let i14 ← lift (w &&& 1059064832#u32)
+                  let i15 ← w >>> 12#i32
+                  let i16 ← lift (i15 &&& 15#u32)
+                  let i17 ← lift (w &&& 16776192#u32)
+                  if (((i11 = 134217728#u32) && (i12 != 136314880#u32)) || (i13
+                    = 201326592#u32)) || ((i14 = 941621248#u32) && ((i16 <=
+                    8#u32) || (i17 = 10534912#u32)))
                   then
                     if (rn != 31#u8) && ((st.fp = 2#i32) || ((((rn != 29#u8) &&
                       (rd != 29#u8)) && (rm != 29#u8)) && (rt2 != 29#u8)))
@@ -19836,7 +19864,7 @@ def stack_args.arm_alu_op
                   else ok core.option.Option.None
 
 /-- [inline_hook_core::stack_args::step_arm]:
-    Source: 'src/engine/stack_args.rs', lines 992:0-1041:1
+    Source: 'src/engine/stack_args.rs', lines 1025:0-1074:1
     Visibility: public -/
 def stack_args.step_arm
   (tail : Slice Std.U8) (st : stack_args.St) :
@@ -19969,7 +19997,7 @@ def stack_args.step_arm
       (stack_args.St × Bool × (core.option.Option Std.Usize)) residual
 
 /-- [inline_hook_core::stack_args::push_target]: loop body 0:
-    Source: 'src/engine/stack_args.rs', lines 1057:4-1089:1 -/
+    Source: 'src/engine/stack_args.rs', lines 1090:4-1122:1 -/
 @[rust_loop_body]
 def stack_args.push_target_loop.body
   (pos : Std.Usize) (work : Array stack_args.St 32#usize) (wl : Std.Usize)
@@ -20072,7 +20100,7 @@ def stack_args.push_target_loop.body
         ok (done (true, work1, seen1, wl1, sl1))
 
 /-- [inline_hook_core::stack_args::push_target]: loop 0:
-    Source: 'src/engine/stack_args.rs', lines 1057:4-1089:1 -/
+    Source: 'src/engine/stack_args.rs', lines 1090:4-1122:1 -/
 @[rust_loop]
 def stack_args.push_target_loop
   (pos : Std.Usize) (work : Array stack_args.St 32#usize)
@@ -20088,7 +20116,7 @@ def stack_args.push_target_loop
     (seen, k)
 
 /-- [inline_hook_core::stack_args::push_target]:
-    Source: 'src/engine/stack_args.rs', lines 1043:0-1089:1 -/
+    Source: 'src/engine/stack_args.rs', lines 1076:0-1122:1 -/
 def stack_args.push_target
   (pos : Std.Usize) (st : stack_args.St) (code_len : Std.Usize)
   (work : Array stack_args.St 32#usize) (seen : Array stack_args.St 64#usize)
@@ -20103,7 +20131,7 @@ def stack_args.push_target
       st.called 0#usize
 
 /-- [inline_hook_core::stack_args::entry_start]:
-    Source: 'src/engine/stack_args.rs', lines 1091:0-1106:1 -/
+    Source: 'src/engine/stack_args.rs', lines 1124:0-1139:1 -/
 def stack_args.entry_start
   (code : Slice Std.U8) (entry : Std.Usize) (arm : Bool) :
   RustM (core.option.Option Std.Usize)
@@ -20138,7 +20166,7 @@ def stack_args.entry_start
       Std.Usize residual
 
 /-- [inline_hook_core::stack_args::step_one]:
-    Source: 'src/engine/stack_args.rs', lines 1108:0-1114:1 -/
+    Source: 'src/engine/stack_args.rs', lines 1141:0-1147:1 -/
 def stack_args.step_one
   (tail : Slice Std.U8) (st : stack_args.St) (arm : Bool) :
   RustM (core.option.Option (stack_args.St × Bool × (core.option.Option
@@ -20149,7 +20177,7 @@ def stack_args.step_one
   else stack_args.step_x86 tail st
 
 /-- [inline_hook_core::stack_args::register_only]: loop body 0:
-    Source: 'src/engine/stack_args.rs', lines 1129:4-1160:5
+    Source: 'src/engine/stack_args.rs', lines 1162:4-1193:5
     Visibility: public -/
 @[rust_loop_body]
 def stack_args.register_only_loop.body
@@ -20236,7 +20264,7 @@ def stack_args.register_only_loop.body
                   else ok (done false)
 
 /-- [inline_hook_core::stack_args::register_only]: loop 0:
-    Source: 'src/engine/stack_args.rs', lines 1129:4-1160:5
+    Source: 'src/engine/stack_args.rs', lines 1162:4-1193:5
     Visibility: public -/
 @[rust_loop]
 def stack_args.register_only_loop
@@ -20252,7 +20280,7 @@ def stack_args.register_only_loop
     (work, seen, wl, sl, n, st, cont1)
 
 /-- [inline_hook_core::stack_args::register_only]:
-    Source: 'src/engine/stack_args.rs', lines 1116:0-1161:1
+    Source: 'src/engine/stack_args.rs', lines 1149:0-1194:1
     Visibility: public -/
 def stack_args.register_only
   (code : Slice Std.U8) (entry : Std.Usize) (arm : Bool) : RustM Bool := do

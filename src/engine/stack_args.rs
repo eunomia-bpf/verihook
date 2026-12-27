@@ -8,7 +8,7 @@
 )]
 
 //! Conservative static check proving a function never accesses or aliases caller
-//! stack memory (`[entry_sp, âˆž)`) or the synthetic entry frame pointer.
+//! stack memory (`[entry_sp, infinity)`) or the synthetic entry frame pointer.
 use super::{aarch64, x86};
 
 // fp: <= 0 known offset from entry SP | 1 opaque caller/synthetic FP | 2 proven non-stack.
@@ -237,11 +237,21 @@ pub fn x86_access_width(map: u8, op: u8, rex: u8, op16: bool, vex: u8) -> i32 {
             | (op == 0xc0);
         let b2 = (op == 0xb7) | (op == 0xbf);
         let bg = ((op >= 0x40) & (op <= 0x4f))
-            | ((op >= 0xa3) & (op <= 0xaf))
+            | ((op >= 0xa4) & (op <= 0xaf))
             | (op == 0xb1)
-            | ((op >= 0xba) & (op <= 0xbd))
+            | (op == 0xba)
+            | (op == 0xbc)
+            | (op == 0xbd)
             | (op == 0xc1);
-        if op == 0xae {
+        let bad_w = (op == 0xae)
+            | (op == 0xa3)
+            | (op == 0xab)
+            | (op == 0xb2)
+            | (op == 0xb3)
+            | (op == 0xb4)
+            | (op == 0xb5)
+            | (op == 0xbb);
+        if bad_w {
             0
         } else if b1 {
             1
@@ -549,6 +559,7 @@ fn x86_plain_modrm(
     if (reg == 5) | ((md == 3) & (rm == 5)) {
         let wr_fp = ((op == 0x63) | (op == 0x69) | (op == 0x6b))
             & (reg == 5)
+            & (lo >= hi)
             & ((md != 3) | (rm != 5) | (st.fp == 2))
             & (!op16);
         return if wr_fp {
@@ -579,6 +590,7 @@ fn x86_ext_modrm(st: St, m: x86::Meta, md: u8, reg: u8, rm: u8, lo: i32, hi: i32
             & (m.vex == 0)
             & ((m.op == 0xb6) | (m.op == 0xb7) | (m.op == 0xbe) | (m.op == 0xbf))
             & (reg == 5)
+            & (lo >= hi)
             & ((md != 3) | (rm != 5) | (st.fp == 2))
             & (!op16);
         return if zsx {
@@ -672,6 +684,11 @@ pub fn step_x86(tail: &[u8], st: St) -> Option<(St, bool, Option<usize>)> {
         ));
     }
     let (lo, hi) = if md != 3 {
+        let evex_d8 = (m.vex == 2) & (md == 1);
+        let bad_c7 = (m.map == 1) & (m.vex == 0) & (m.op == 0xc7) & (rf != 1);
+        if evex_d8 | bad_c7 {
+            return None;
+        }
         let w = x86_access_width(m.map, m.op, m.rex, op16, m.vex);
         mem_access(st, base, index, mm.disp, w, 4, 5, min_off, seg)?
     } else {
@@ -714,11 +731,10 @@ pub fn arm_single_info(w: u32) -> (i32, i32, bool, bool) {
     let v = (w >> 26) & 1;
     let opc = (w >> 22) & 3;
     if v == 0 {
-        if ((size == 2) | (size == 3)) & (opc == 3) {
+        if (((size == 2) | (size == 3)) & (opc == 3)) | ((size == 3) & (opc == 2)) {
             return (0, 0, false, false);
         }
-        let ld = (opc != 0) & !((size == 3) & (opc == 2));
-        (size as i32, 1i32 << size, ld, true)
+        (size as i32, 1i32 << size, opc != 0, true)
     } else if (size == 0) & ((opc & 2) != 0) {
         (4, 16, opc & 1 != 0, true)
     } else if (opc & 2) == 0 {
@@ -896,28 +912,38 @@ fn arm_single_op(st: St, w: u32, rd: u8, rn: u8, uimm: bool) -> Option<St> {
 }
 
 fn is_arm_reg_alu(w: u32) -> bool {
+    let op2 = (w >> 10) & 63;
+    let dp2 = (w & 0x7fe00000 == 0x1ac00000)
+        & ((op2 == 2) | (op2 == 3) | ((op2 >= 8) & (op2 <= 11)) | ((op2 >= 16) & (op2 <= 23)));
+    let dp1 = (w & 0x7fff0000 == 0x5ac00000) & (op2 <= 8);
     (w & 0x1f000000 == 0x0a000000)
         | (w & 0x1f200000 == 0x0b000000)
         | (w & 0x1fe0fc00 == 0x1a000000)
-        | (w & 0x1fe00c00 == 0x1a800000)
-        | (w & 0x5fe00000 == 0x1ac00000)
-        | (w & 0x5fe00000 == 0x5ac00000)
-        | (w & 0x1f000000 == 0x1b000000)
-        | (w & 0x1fe00400 == 0x1a400000)
+        | (w & 0x3fe00800 == 0x1a800000)
+        | dp2
+        | dp1
+        | (w & 0x7f000000 == 0x1b000000)
+        | (w & 0x3fe00410 == 0x3a400000)
 }
 
 fn arm_alu_op(st: St, w: u32, rd: u8, rn: u8, rm: u8, rt2: u8) -> Option<St> {
-    if w & 0x3b200c00 == 0x38200800 {
+    if (w & 0x3b200c00 == 0x38200800) & (w & 0x00004000 != 0) {
         let (_, _, ld, valid) = arm_single_info(w);
-        if (!valid) | (rn == 31) | ((st.fp != 2) & ((rn == 29) | (rm == 29))) {
+        let gpr = (w >> 26) & 1 == 0;
+        let bad = (!valid)
+            | (rn == 31)
+            | ((st.fp != 2) & ((rn == 29) | (rm == 29) | ((!ld) & gpr & (rd == 29))));
+        if bad {
             None
-        } else if ld & ((w >> 26) & 1 == 0) & (rd == 29) {
+        } else if ld & gpr & (rd == 29) {
             Some(st.with_fp(2))
         } else {
             Some(st)
         }
     } else if (w & 0x1f000000 == 0x10000000) | (w & 0x3b000000 == 0x18000000) {
-        let gpr = (w & 0x1f000000 == 0x10000000) | ((w >> 26) & 1 == 0);
+        let is_adr = w & 0x1f000000 == 0x10000000;
+        let is_prfm_lit = (!is_adr) & ((w >> 26) & 1 == 0) & ((w >> 30) & 3 == 3);
+        let gpr = is_adr | (((w >> 26) & 1 == 0) & (!is_prfm_lit));
         Some(if gpr & (rd == 29) { st.with_fp(2) } else { st })
     } else if w & 0x1f800000 == 0x12800000 {
         let opc = (w >> 29) & 3;
@@ -948,7 +974,7 @@ fn arm_alu_op(st: St, w: u32, rd: u8, rn: u8, rm: u8, rt2: u8) -> Option<St> {
         } else {
             Some(st)
         }
-    } else if w & 0x1f200000 == 0x0b200000 {
+    } else if w & 0x1fe00000 == 0x0b200000 {
         let bad = (rn == 31)
             | ((w & 0x20000000 == 0) & (rd == 31))
             | ((st.fp != 2) & ((rn == 29) | (rm == 29)));
@@ -960,9 +986,9 @@ fn arm_alu_op(st: St, w: u32, rd: u8, rn: u8, rm: u8, rt2: u8) -> Option<St> {
             Some(st)
         }
     } else if is_arm_reg_alu(w) {
-        let reg1 = w & 0x5fe00000 == 0x5ac00000;
-        let reg3 = w & 0x1f000000 == 0x1b000000;
-        let ccmp = w & 0x1fe00400 == 0x1a400000;
+        let reg1 = w & 0x7fff0000 == 0x5ac00000;
+        let reg3 = w & 0x7f000000 == 0x1b000000;
+        let ccmp = w & 0x3fe00410 == 0x3a400000;
         let bad = (st.fp != 2) & ((rn == 29) | ((!reg1) & (rm == 29)) | (reg3 & (rt2 == 29)));
         if bad {
             None
@@ -971,13 +997,20 @@ fn arm_alu_op(st: St, w: u32, rd: u8, rn: u8, rm: u8, rt2: u8) -> Option<St> {
         } else {
             Some(st)
         }
-    } else if w & 0x0e000000 == 0x0e000000 {
+    } else if (w & 0x8e000000 == 0x0e000000)
+        | (w & 0xff000000 == 0x9e000000)
+        | (w & 0xff000000 == 0xce000000)
+    {
         if (st.fp == 2) | ((rn != 29) & (rd != 29)) {
             Some(st)
         } else {
             None
         }
-    } else if (w & 0x3a000000 == 0x08000000) | (w & 0x3b200c00 == 0x38200000) {
+    } else if ((w & 0x3f000000 == 0x08000000) & (w & 0xbfa00000 != 0x08200000))
+        | (w & 0x3e000000 == 0x0c000000)
+        | ((w & 0x3f200c00 == 0x38200000)
+            & ((((w >> 12) & 15) <= 8) | ((w & 0x00fffc00) == 0x00a0c000)))
+    {
         let ok = (rn != 31) & ((st.fp == 2) | ((rn != 29) & (rd != 29) & (rm != 29) & (rt2 != 29)));
         if ok {
             Some(st)

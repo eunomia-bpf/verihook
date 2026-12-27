@@ -86,9 +86,9 @@ theorem header_before_visit :
   · decide +kernel
 
 theorem guard_before_callback :
-    Requires route 37 "Indirect" "core::sync::atomic::swap" := by
+    Requires route 38 "Indirect" "core::sync::atomic::swap" := by
   refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
-  · exact [0, 1, 2, 55]
+  · exact [0, 1, 2, 56]
   · decide +kernel
 
 theorem mach_query_before_rollback :
@@ -183,9 +183,9 @@ theorem linux_flags_before_address_2 :
 
 -- Linux target coverage shares the same control-flow bodies.
 theorem guard_before_callback_linux :
-    Requires route_2 37 "Indirect" "core::sync::atomic::store" := by
+    Requires route_2 38 "Indirect" "core::sync::atomic::store" := by
   refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
-  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55]
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56]
   · decide +kernel
 
 theorem header_before_visit_arm :

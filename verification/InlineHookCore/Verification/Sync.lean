@@ -1078,13 +1078,4 @@ theorem poll_should_continue_spec (iter max_iters now_ns deadline_ns : Usize) :
   · have hiv : ¬ iter.val < max_iters.val := hi
     simp [hi, hiv]
 
-theorem budget_allows_spec (step limit : Usize) :
-    sync.budget_allows step limit = ok (decide (step.val < limit.val)) := by
-  unfold sync.budget_allows
-  by_cases h : step < limit
-  · have hv : step.val < limit.val := h
-    simp [h, hv]
-  · have hv : ¬ step.val < limit.val := h
-    simp [h, hv]
-
 end inline_hook_core.Sync

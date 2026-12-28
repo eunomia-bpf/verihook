@@ -217,7 +217,12 @@ Keep the target DSO, backend DSO, callbacks and user data alive until reclaim.
 
 Hook execution, enable and detach work in a fork child with the calling
 thread's inherited TLS. Exclude fork during initial publication, including
-signal cleanup, and final reclaim. Callback code and its external state
+signal cleanup, and final reclaim: `attach` and `toggle` (`State::Reclaimed`)
+call `MutexGuard::mark_dirty()` before `reserve`/`change` and hold `DIRTY`
+until `MutexGuard::drop()`, so a child forked mid-transaction observes `DIRTY`
+and fails closed (`POISONED_U64`) instead of taking over a half-applied slot.
+Recovery by foreign PID assumes the previous owner is in another address space;
+`CLONE_VM` without `CLONE_THREAD` is outside the contract. Callback code and its external state
 must independently be fork-safe and async-signal-safe. A fork may strand counts from vanished
 threads. The child can disable the site and retain it until process exit.
 The backend has no PID cache or shared-memory owner to reset. It makes no

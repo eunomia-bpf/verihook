@@ -101,14 +101,10 @@ impl Vm {
         let end = addr.checked_add(len).ok_or(abi::ERANGE)?;
         let mut at = addr;
         let mut want = None;
-        for step in 0..model::MAX_VMA_STEPS {
+        for _ in 0..model::MAX_VMA_STEPS {
             if at >= end {
                 break;
             }
-            ensure!(
-                model::budget_allows(step, model::MAX_VMA_STEPS),
-                abi::EOPNOTSUPP
-            );
             let (lo, hi, flags) = self.region(at)?;
             let next = engine::maps::cover(at, end, lo, hi, flags, *want.get_or_insert(flags));
             ensure!(next > at, abi::EOPNOTSUPP);
@@ -172,14 +168,10 @@ pub unsafe fn candidates(pc: usize, len: usize, page: usize) -> Result<super::Ca
     let (mut low, end) = layout::search(pc, ARM);
     let mut out = [0usize; 64];
     let mut count = 0usize;
-    for step in 0..model::MAX_VMA_STEPS {
+    for _ in 0..model::MAX_VMA_STEPS {
         if low >= end {
             break;
         }
-        ensure!(
-            model::budget_allows(step, model::MAX_VMA_STEPS),
-            abi::EOPNOTSUPP
-        );
         let (high, next, _) = vm.region(low)?;
         count = layout::candidate(&mut out, count, pc, page, ARM, low, high);
         ensure!(next > low, abi::EOPNOTSUPP);

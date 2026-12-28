@@ -90,6 +90,8 @@ run_cmd do
       ``inline_hook_core.Live.stat_field_spec,``inline_hook_core.Live.parse_stat_state_spec,
       ``inline_hook_core.Live.stat_state_dead_spec,
       ``Flow.Runtime.recover_before_single_thread_commit,
+      ``Flow.Runtime.event_bound_before_wait,``Flow.Runtime.event_bound_before_yield,
+      ``Flow.Runtime.stat_budget_before_read,``Flow.Runtime.stat_read_before_slice,
       ``Flow.Runtime.writer_store_before_park,
       ``Flow.Runtime.park_before_commit,
       ``Flow.Runtime.parked_check_before_commit,

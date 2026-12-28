@@ -4,7 +4,7 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
 
 * [Runtime](../verification/InlineHookCore/Runtime.lean) contains Charon control
   flow for the entire Rust library on Linux and macOS, x86-64 and AArch64.
-  All 23 Rust source files contribute. Each of the 855 distinct bodies carries
+  All 23 Rust source files contribute. Each of the 852 distinct bodies carries
   a kernel-checked proof that its entry exists and all successor indices are
   in bounds. Identical bodies share a definition across targets.
   [Flow](../verification/InlineHookCore/Verification/Flow.lean) permits every
@@ -13,7 +13,7 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   `Drop(verihook::sync::DirtyGuard::DropGlue)`,
   `Drop(verihook::sync::ReentrantLease::DropGlue)`).
   [RuntimeOrder](../verification/InlineHookCore/Verification/RuntimeOrder.lean)
-  proves 130 kernel-checked CFG properties across arbitrary paths, including
+  proves 132 kernel-checked CFG properties across arbitrary paths, including
   loops: `Flow.Requires` proves call-order dominance, `Flow.Guarded` proves
   via two-state abstract interpretation that `MutexGuard`, `DirtyGuard`,
   `ReentrantLease`, signal masks, and `/proc` descriptors remain actively held
@@ -64,19 +64,21 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   (`gate_acquire_spec`, `gate_release_spec`), bounded `BoundedEvent` waiting
   (`event_should_wait_spec`), bounded polling (`poll_should_continue_spec`), and
   retry/scan budgets (`budget_allows_spec`). Every lock and atomic primitive
-  lives exclusively in `src/sync.rs`, and `RuntimeOrder` proves 130 CFG
+  lives exclusively in `src/sync.rs`, and `RuntimeOrder` proves 132 CFG
   dominance, guard-liveness, and zero-leak release properties including `os::pid`/`os::tid` lookup before `lock_inner`,
   all 3 `compare_exchange` sites, `futex_wait`, and yield sites in `lock_inner`
   dominated by `mutex_step`, `darwin_wait_micros` before `__ulock_wait`,
   `event_should_wait` before `futex_wait`/yield in `wait_bounded`,
   `poll_should_continue` before yield in `wait_until`, and `budget_allows`
-  before Linux `each_line_read`/`aux_value`/`scan` reads and Darwin `perms`/`candidates`
+  before Linux `each_line_read`/`read_proc_once`/`aux_value`/`scan` reads and Darwin `perms`/`candidates`
   Mach VM walks.
 
   For cooperative Linux parking, `event_should_wait_spec` proves that a
   handler waits exactly when the event is unsignaled, the writer is alive
-  and the wait count is below the cap. The runtime requires nonzero PID and
-  TID and treats `-ESRCH` from `tgkill(pid, tid, 0)` as writer death.
+  and the wait count is below the cap. Once the acquire load observes a
+  wakeup, the handler skips the writer check, including `tgkill` and procfs.
+  The runtime requires nonzero PID and TID and treats `-ESRCH` from
+  `tgkill(pid, tid, 0)` as writer death.
   For a group leader (`tid == pid`), `writer_alive()` also reads `/proc/<pid>/stat`.
   `stat_state_dead_spec` proves that only `Z`, `X` and `x` indicate death.
   Stops (`T` and `t`) and failed reads keep siblings parked.
@@ -86,7 +88,12 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   alone. The cap is 65,536 attempts with 5 ms futex slices. Immediate futex
   failures can exhaust it sooner, even with a live writer.
 
-  Seven CFG theorems in the master boundary guarantee cover both writer
+  The master boundary guarantee includes the wait and yield ordering proofs.
+  For `read_proc_once`, it also requires the budget check before the read
+  and the read before slice construction. The kernel's byte count and
+  initialization of that prefix remain trusted.
+
+  Seven further CFG theorems cover both writer
   stores before `park_all`, parking before `settle` dispatches the success
   closure, the `all_still_parked` check in `commit_if_parked` before the
   indirect commit, the recheck on every normal return from that call, both writer
@@ -138,13 +145,13 @@ The fuzz driver is compiled directly with rustc, so it needs its own format chec
 | Tracked production files | Physical lines | SLOC |
 | --- | ---: | ---: |
 | Safe core (`src/engine/*.rs`, `#![forbid(unsafe_code)]`) | 4,552 | 4,027 |
-| Safe Linux quiesce (`src/quiesce.rs`, `#![forbid(unsafe_code)]`) | 484 | 427 |
-| Fixed unsafe boundary (`src/{lib,sync,linux,darwin,got}.rs`) | 2,397 | 2,004 |
+| Safe Linux quiesce (`src/quiesce.rs`, `#![forbid(unsafe_code)]`) | 478 | 421 |
+| Fixed unsafe boundary (`src/{lib,sync,linux,darwin,got}.rs`) | 2,424 | 2,028 |
 | Assembly and macros (`src/*.S`, `src/dispatch.h`) | 658 | 598 |
 | Build script (`build.rs`) | 36 | 34 |
 | Public header (`bindings/c/inline_hook.h`) | 86 | 33 |
-| Total | 8,213 | 7,123 |
-| Safe core share (`src/engine/*.rs`) | 55.42% | 56.54% |
+| Total | 8,234 | 7,141 |
+| Safe core share (`src/engine/*.rs`) | 55.28% | 56.39% |
 
 CI prints this per-file breakdown on every run and enforces structural safety
 and complexity invariants rather than a tight total line cap:
@@ -928,9 +935,13 @@ Linux uses RAX or X8 for the syscall number and RAX or X0 for the result.
 The object checks reject imports of heap allocation and errno accessors.
 The raw syscall proof assumes kernel writes stay within supplied ranges
 disjoint from host allocator state and errno. Linux procfs reads use
-O_CLOEXEC and bounded 1 KiB stack buffers (a 512-byte read chunk and a
-512-byte line prefix) without temporary mappings. Kernel behavior, loader pointer validity and
-system-library internals remain trusted.
+O_CLOEXEC and stack buffers without temporary mappings. The line reader
+uses a 512-byte read chunk and a 512-byte line prefix. Task state and
+start time use one raw read into 512 bytes of uninitialized storage, with
+at most 64 attempts on interruption. Only the prefix written by the kernel
+reaches the parser, preserving embedded newlines in the task name. This
+avoids calling host memory routines while the writer may be patching them.
+Kernel behavior, loader pointer validity and system-library internals remain trusted.
 Quiescent text writes and fresh code use RW then RX. Live installation and
 its restoration explicitly require transient RWX. On x86-64, aligned 5–8 byte single-instruction
 windows publish via one hardware-atomic qword store (`AtomicSafe`, zero caller

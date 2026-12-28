@@ -3,7 +3,7 @@
 //! storage, unified bounded sync primitives, and raw OS wrappers are reachable.
 use super::{
     abi, each_line, getdents64, now, park_handler_addr, park_sigaction, pid as current_pid,
-    sigaction, tgkill, tid as current_tid, with_proc, Result, SigAction,
+    read_proc_once, sigaction, tgkill, tid as current_tid, with_proc, Result, SigAction,
 };
 use crate::engine::{lifecycle, maps, sync as model};
 use crate::sync::{wait_until, AtomicWord, BoundedEvent, ProcessGate};
@@ -177,18 +177,12 @@ fn status_field(path: &CStr, field: &[u8], radix: u32) -> Result<usize> {
     )
 }
 
-fn task_stat<T>(tid: usize, parse: impl Fn(&[u8]) -> Option<T>) -> Option<T> {
+fn task_stat<T>(tid: usize, parse: impl FnOnce(&[u8]) -> Option<T>) -> Option<T> {
     let (mut path, start) = maps::format_proc_status(tid);
     path[21] = 0; // Shorten /status to /stat.
     let name = CStr::from_bytes_with_nul(path.get(start..22)?).ok()?;
-    let mut value = None;
-    each_line(name, |line, _| {
-        // Only the final line contains the real fields if comm includes newlines.
-        value = parse(line);
-        Ok(false)
-    })
-    .ok()?;
-    value
+    // Keep comm intact even when it contains newlines or parentheses.
+    read_proc_once(name, parse)
 }
 
 fn task_starttime(tid: usize) -> Option<usize> {

@@ -515,15 +515,15 @@ theorem gate_release_before_store :
   · decide +kernel
 
 theorem event_bound_before_wait :
-    Requires sync_wait_bounded 10 "verihook::os::futex_wait" "verihook::engine::sync::event_should_wait" := by
+    Requires sync_wait_bounded 12 "verihook::os::futex_wait" "verihook::engine::sync::event_should_wait" := by
   refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
-  · exact [0, 1, 2, 3, 4, 5, 6, 7, 17, 18, 19, 20, 21, 22]
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 19, 20, 21, 22, 23, 24, 25]
   · decide +kernel
 
 theorem event_bound_before_yield :
-    Requires sync_wait_bounded 13 "verihook::os::yield_now" "verihook::engine::sync::event_should_wait" := by
+    Requires sync_wait_bounded 15 "verihook::os::yield_now" "verihook::engine::sync::event_should_wait" := by
   refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
-  · exact [0, 1, 2, 3, 4, 5, 6, 7, 17, 18, 19, 20, 21, 22]
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 19, 20, 21, 22, 23, 24, 25]
   · decide +kernel
 
 theorem poll_bound_before_yield :
@@ -542,6 +542,18 @@ theorem proc_read_budget_before_read :
     Requires os_each_line_read 8 "Indirect" "verihook::engine::sync::budget_allows" := by
   refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
   · exact [0, 1, 2, 3, 4, 5, 6, 84, 85, 86, 87, 88, 89, 90]
+  · decide +kernel
+
+theorem stat_budget_before_read :
+    Requires os_read_proc_once_call_once 10 "verihook::os::sys" "verihook::engine::sync::budget_allows" := by
+  refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 27, 28, 29, 30, 31]
+  · decide +kernel
+
+theorem stat_read_before_slice :
+    Requires os_read_proc_once_call_once 15 "core::slice::raw::from_raw_parts" "verihook::os::sys" := by
+  refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 25, 26, 27, 28, 29, 30, 31]
   · decide +kernel
 
 theorem aux_value_budget_before_read :

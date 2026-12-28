@@ -5,7 +5,7 @@
 //! are never disturbed.
 use super::{errno, layout, Result, ARM};
 use crate::engine::{abi, maps, sync as model};
-use core::{arch::asm, ffi::CStr};
+use core::{arch::asm, ffi::CStr, mem::MaybeUninit};
 
 #[path = "quiesce.rs"]
 mod quiesce;
@@ -216,6 +216,30 @@ pub(crate) fn with_proc<T>(path: &CStr, read: impl FnOnce(usize) -> Result<T>) -
     };
     unsafe { sys(Sys::Close, [fd as usize, 0, 0, 0, 0, 0]) };
     res
+}
+
+/// Read a task stat record without calling host memset or copying lines in the park handler.
+pub(super) fn read_proc_once<T>(path: &CStr, parse: impl FnOnce(&[u8]) -> Option<T>) -> Option<T> {
+    with_proc(path, |fd| {
+        let mut buf = MaybeUninit::<[u8; 512]>::uninit();
+        let ptr = buf.as_mut_ptr().cast::<u8>();
+        for step in 0..model::MAX_EINTR_RETRIES {
+            ensure!(
+                model::budget_allows(step, model::MAX_EINTR_RETRIES),
+                abi::EBUSY
+            );
+            let rc = unsafe { sys(Sys::Read, [fd, ptr as usize, 512, 0, 0, 0]) };
+            if rc == abi::EINTR {
+                continue;
+            }
+            ensure!(rc > 0 && rc <= 512, abi::EBUSY);
+            // SAFETY: read initialized exactly this prefix of the stack buffer.
+            let bytes = unsafe { core::slice::from_raw_parts(ptr, rc as usize) };
+            return Ok(parse(bytes));
+        }
+        Err(abi::EBUSY)
+    })
+    .ok()?
 }
 
 /// Stream `/proc/*` lines through bounded 512B+512B stack buffers,

@@ -476,7 +476,10 @@ impl BoundedEvent {
         mut writer_alive: impl FnMut() -> bool,
     ) {
         for waits in 0..max_waits {
-            if !model::event_should_wait(self.0.load(Acquire), writer_alive(), waits, max_waits) {
+            let signaled = self.0.load(Acquire);
+            if signaled != 0
+                || !model::event_should_wait(signaled, writer_alive(), waits, max_waits)
+            {
                 break;
             }
             if !os::futex_wait(self.0.as_ptr(), 0, slice_ns) {

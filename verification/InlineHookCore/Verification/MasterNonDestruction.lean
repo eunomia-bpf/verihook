@@ -687,6 +687,10 @@ def BoundaryGuarantees : Prop :=
   Flow.Requires Flow.Runtime.attach_2 18 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "verihook::slots" ∧
   Flow.Requires Flow.Runtime.toggle 4 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "verihook::slots" ∧
   Flow.Requires Flow.Runtime.patch_text_call_once_3 7 "verihook::patch_text::call" "verihook::os::quiesce::recover_if_pending" ∧
+  Flow.Requires Flow.Runtime.sync_wait_bounded 12 "verihook::os::futex_wait" "verihook::engine::sync::event_should_wait" ∧
+  Flow.Requires Flow.Runtime.sync_wait_bounded 15 "verihook::os::yield_now" "verihook::engine::sync::event_should_wait" ∧
+  Flow.Requires Flow.Runtime.os_read_proc_once_call_once 10 "verihook::os::sys" "verihook::engine::sync::budget_allows" ∧
+  Flow.Requires Flow.Runtime.os_read_proc_once_call_once 15 "core::slice::raw::from_raw_parts" "verihook::os::sys" ∧
   (∀ pc, pc = 0 ∨ pc = 1 → Flow.Guarded Flow.Runtime.os_quiesce_settle 7
     "verihook::os::quiesce::park_all" pc "verihook::sync::store_release" "verihook::os::quiesce::finish") ∧
   Flow.Requires Flow.Runtime.os_quiesce_settle 32 "core::result::and_then" "verihook::os::quiesce::park_all" ∧
@@ -785,6 +789,10 @@ theorem boundary_guarantees : BoundaryGuarantees := by
     Flow.Runtime.attach_2_slots_before_guard_bind,
     Flow.Runtime.toggle_slots_before_guard_bind,
     Flow.Runtime.recover_before_single_thread_commit,
+    Flow.Runtime.event_bound_before_wait,
+    Flow.Runtime.event_bound_before_yield,
+    Flow.Runtime.stat_budget_before_read,
+    Flow.Runtime.stat_read_before_slice,
     Flow.Runtime.writer_store_before_park,
     Flow.Runtime.park_before_commit,
     Flow.Runtime.parked_check_before_commit,

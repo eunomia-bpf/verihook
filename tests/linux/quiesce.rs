@@ -278,6 +278,14 @@ fn park_escapes_bounded_without_wake() {
     let elapsed = now().expect("monotonic clock").wrapping_sub(start);
     assert!(elapsed >= 15_000_000, "elapsed={elapsed}");
     assert!(elapsed < 250_000_000, "elapsed={elapsed}");
+    event.signal_all();
+    let mut checks = 0;
+    event.wait_bounded(model::PARK_SLICE_NS, 4, || {
+        checks += 1;
+        true
+    });
+    assert_eq!(checks, 0);
+
     // Verify on_park immediately sets LEAVING when WAKE is signaled and never stalls.
     let me = current_tid().expect("tid") as usize;
     let pid = current_pid().expect("pid") as usize;

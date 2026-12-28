@@ -4,7 +4,7 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
 
 * [Runtime](../verification/InlineHookCore/Runtime.lean) contains Charon control
   flow for the entire Rust library on Linux and macOS, x86-64 and AArch64.
-  All 21 Rust source files contribute. Each of the 734 distinct bodies carries
+  All 23 Rust source files contribute. Each of the 815 distinct bodies carries
   a kernel-checked proof that its entry exists and all successor indices are
   in bounds. Identical bodies share a definition across targets.
   [Flow](../verification/InlineHookCore/Verification/Flow.lean) permits every
@@ -26,6 +26,30 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   and RX error rules. It also checks Linux write and BTI flags, unique status
   selection, VMA association and exact token bytes. These proofs assume
   faithful procfs records, line splitting and numeric conversion.
+  [Sync](../verification/InlineHookCore/Verification/Sync.lean) proves total,
+  collision-free 32-bit PID+flags encoding (`encode_owner_spec`) and 64-bit
+  single-word `(tid << 32) | (pid << 2) | flags` encoding (`encode_mutex_spec`),
+  wake filtering (`needs_wake_spec`), non-zero bounded Darwin `__ulock_wait`
+  microsecond clamping (`1..=100_000` us, ruling out XNU's `0 = infinite` wait),
+  `BoundedMutex` totality, safety, and termination (`mutex_step_total`,
+  `mutex_step_safety`, `mutex_step_bounded`: zero-window same-thread `-EBUSY`
+  re-entry rejection, cross-fork clean recovery vs. `DIRTY` poisoning, hard
+  attempt/deadline termination, bounded 3.2 s clock-less fallback, bounded sleep
+  slices), PID-tagged `ProcessGate` fork recovery and poison preservation
+  (`gate_acquire_spec`, `gate_release_spec`), bounded `BoundedEvent` waiting
+  (`event_should_wait_spec`), bounded polling (`poll_should_continue_spec`), and
+  retry/scan budgets (`budget_allows_spec`). Every lock and atomic primitive
+  lives exclusively in `src/sync.rs`, and `RuntimeOrder` proves 75 CFG
+  dominance properties including `os::pid`/`os::tid` lookup before `lock_inner`,
+  all 3 `compare_exchange` sites, `futex_wait`, and yield sites in `lock_inner`
+  dominated by `mutex_step`, `darwin_wait_micros` before `__ulock_wait`,
+  `event_should_wait` before `futex_wait`/yield in `wait_bounded`,
+  `poll_should_continue` before yield in `wait_until`, and `budget_allows`
+  before Linux `each_line_read`/`aux_value`/`scan` reads and Darwin `perms`/`candidates`
+  Mach VM walks. As an explicit TCB timing assumption, Linux cooperative RT-signal
+  parking uses an emergency `PARK_TIMEOUT_NS` (2 s) deadman escape; writer commit
+  pauses must remain below 2 s for parked siblings to stay quiescent across
+  non-atomic patching.
   The two extractions do not establish an end-to-end refinement of unsafe
   execution to the safe functions.
 
@@ -39,21 +63,26 @@ The fuzz driver is compiled directly with rustc, so it needs its own format chec
 
 | Tracked production files | Physical lines | SLOC |
 | --- | ---: | ---: |
-| Safe core (`src/engine/*.rs`) | 4,038 | 3,615 |
-| ABI Rust (`src/*.rs`) | 1,974 | 1,682 |
+| Safe core (`src/engine/*.rs`, `#![forbid(unsafe_code)]`) | 4,341 | 3,841 |
+| Safe Linux quiesce (`src/quiesce.rs`, `#![forbid(unsafe_code)]`) | 356 | 320 |
+| Fixed unsafe boundary (`src/{lib,sync,linux,darwin,got}.rs`) | 2,322 | 1,931 |
 | Assembly and macros (`src/*.S`, `src/dispatch.h`) | 658 | 598 |
 | Build script (`build.rs`) | 36 | 34 |
 | Public header (`bindings/c/inline_hook.h`) | 86 | 33 |
-| Total | 6,792 | 5,962 |
-| Safe core share | 59.45% | 60.63% |
+| Total | 7,799 | 6,757 |
+| Safe core share (`src/engine/*.rs`) | 55.66% | 56.84% |
 
 CI prints this per-file breakdown on every run and enforces structural safety
 and complexity invariants rather than a tight total line cap:
-`#![forbid(unsafe_code)]` in `src/engine/`, `#![deny(unsafe_op_in_unsafe_fn)]`
-in `src/lib.rs`, at most 1 `transmute`, maximum FFI function cyclomatic
-complexity `<= 16`, and safe-core share `>= 50%` of production SLOC.
-The Linux signal handshake contributes 286 FFI SLOC. The theorem audit
-checks direct references to all 202 extracted value functions.
+`#![forbid(unsafe_code)]` in both `src/engine/` and `src/quiesce.rs`,
+a fixed 5-file `unsafe` allowlist (`src/{lib,sync,linux,darwin,got}.rs`),
+single-source concurrency primitives in `src/sync.rs` (forbidding raw atomics
+elsewhere in `src/`), zero unbounded `loop {` outside the verified engine,
+zero `spin_loop` / `pthread_atfork` / `print` / stdio / `Mutex` / `RwLock`,
+`#![deny(unsafe_op_in_unsafe_fn)]` in `src/lib.rs`, at most 1 `transmute`,
+maximum FFI function cyclomatic complexity `<= 16`, and safe-core share `>= 50%`
+of production SLOC. The theorem audit checks direct references to all 214
+extracted value functions.
 The strength and hypotheses of each theorem vary.
 Physical lines include blank lines and comments. SLOC excludes blank and
 comment-only lines (`//` and `/* ... */`). A line with code and a comment counts

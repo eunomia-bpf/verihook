@@ -1,6 +1,9 @@
 extern crate std;
 
-use super::*;
+use super::quiesce::*;
+use super::{abi, now, pid as current_pid, sigaction, sys, tid as current_tid, Sys::*};
+use crate::engine::sync as model;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::*};
 use std::{sync::Mutex, thread};
 
 static SIGNAL_TEST: Mutex<()> = Mutex::new(());
@@ -8,12 +11,11 @@ static SIGNAL_TEST: Mutex<()> = Mutex::new(());
 #[test]
 fn late_delivery_and_masked_exit() {
     let _guard = SIGNAL_TEST.lock().unwrap();
-    // Force an accepted send to remain pending past the release deadline.
     let mut mask = 0;
-    unsafe { super::super::mask_signals(&mut mask).unwrap() };
+    unsafe { super::mask_signals(&mut mask).unwrap() };
     let (sig, old) = install(64).unwrap();
-    let me = unsafe { sys(Tid, [0; 6]) } as usize;
-    let pid = unsafe { sys(Pid, [0; 6]) } as usize;
+    let me = current_tid().expect("tid") as usize;
+    let pid = current_pid().unwrap() as usize;
     let mut round = Round {
         pid,
         me,
@@ -23,27 +25,27 @@ fn late_delivery_and_masked_exit() {
         masked: false,
     };
     let slot = &SLOTS[0];
-    slot.0.store(me, Release);
+    slot.tid_state.store_release(me);
     assert_eq!(round.signal(me, sig), 0);
     assert_eq!(round.release(), Err(abi::EBUSY));
-    assert_eq!(slot.0.load(Acquire), me);
-    unsafe { super::super::restore_signals(mask) };
-    assert_eq!(slot.0.load(Acquire), me | LEAVING);
+    assert_eq!(slot.tid_state.load_acquire(), me);
+    unsafe { super::restore_signals(mask) };
+    assert_eq!(slot.tid_state.load_acquire(), me | LEAVING);
 
     // Even a completed acknowledgement cannot retire a masked signal frame.
-    unsafe { super::super::mask_signals(&mut mask).unwrap() };
+    unsafe { super::mask_signals(&mut mask).unwrap() };
     assert_eq!(round.release(), Err(abi::EBUSY));
-    unsafe { super::super::restore_signals(mask) };
+    unsafe { super::restore_signals(mask) };
     round.release().unwrap();
-    action(sig, Some(&old)).unwrap();
+    sigaction(sig, Some(&old)).unwrap();
 }
 
 #[test]
 fn finish_keeps_host_handler_installed_during_window() {
     let _guard = SIGNAL_TEST.lock().unwrap();
     let (sig, old) = install(64).unwrap();
-    let host = [park as *const () as usize + 4, 0, 0, usize::MAX];
-    action(sig, Some(&host)).unwrap();
+    let host = [super::park_handler_addr() + 4, 0, 0, usize::MAX];
+    sigaction(sig, Some(&host)).unwrap();
     let mut round = Round {
         pid: 0,
         me: 0,
@@ -53,17 +55,15 @@ fn finish_keeps_host_handler_installed_during_window() {
         masked: false,
     };
     assert_eq!(round.finish(old, Ok(0), false), Ok(0));
-    assert_eq!(action(sig, None).unwrap()[0], host[0]);
-    action(sig, Some(&old)).unwrap();
+    assert_eq!(sigaction(sig, None).unwrap()[0], host[0]);
+    sigaction(sig, Some(&old)).unwrap();
 }
 
 #[test]
 fn publish_during_thread_churn() {
     let _guard = SIGNAL_TEST.lock().unwrap();
-    let old = action(64, None).unwrap();
+    let old = sigaction(64, None).unwrap();
 
-    // Keep a survivor executing while a second thread creates and joins
-    // siblings. Every successful publication must stop both counters.
     let stop = AtomicBool::new(false);
     let ticks = AtomicUsize::new(0);
     let births = AtomicUsize::new(0);
@@ -75,8 +75,8 @@ fn publish_during_thread_churn() {
         });
         scope.spawn(|| {
             while !stop.load(Acquire) {
-                thread::scope(|s| {
-                    s.spawn(|| {
+                thread::scope(|inner| {
+                    inner.spawn(|| {
                         births.fetch_add(1, SeqCst);
                         thread::sleep(std::time::Duration::from_micros(300));
                     });
@@ -96,7 +96,7 @@ fn publish_during_thread_churn() {
                     with_quiesced_threads(0, 1, || {
                         let snapshot = || (ticks.load(SeqCst), births.load(SeqCst));
                         let before = snapshot();
-                        sys(Yield, [0; 6]);
+                        super::yield_now();
                         moved = snapshot() != before;
                         Ok(0)
                     })
@@ -116,14 +116,12 @@ fn publish_during_thread_churn() {
         assert!(commits > 0);
         assert!(births.load(SeqCst) > 2);
     });
-    assert_eq!(action(64, None).unwrap(), old);
+    assert_eq!(sigaction(64, None).unwrap(), old);
 }
 
 #[test]
 fn failed_restoration_poison_preserves_publication() {
     let _guard = SIGNAL_TEST.lock().unwrap();
-    // Signal zero makes every rt_sigaction attempt fail without touching
-    // the test process's real dispositions.
     let mut round = Round {
         pid: 0,
         me: 0,
@@ -132,16 +130,16 @@ fn failed_restoration_poison_preserves_publication() {
         used: 0,
         masked: false,
     };
-    QUIESCE_LOCK.store(true, Release);
+    let pid_word = model::encode_owner(current_pid().unwrap(), false, false).unwrap();
+    QUIESCE_LOCK.raw_store(pid_word);
     assert_eq!(round.finish([0; 4], Err(abi::EBUSY), false), Err(abi::EIO));
     assert_eq!(round.finish([0; 4], Ok(0), false), Ok(abi::EIO));
-    // A published patch keeps its RX restoration error even if cleanup fails.
     assert_eq!(
         round.finish([0; 4], Ok(abi::EACCES), false),
         Ok(abi::EACCES)
     );
     assert_eq!(with_quiesced_threads(0, 1, || Ok(0)), Err(abi::EBUSY));
-    QUIESCE_LOCK.store(false, Release);
+    QUIESCE_LOCK.raw_store(0);
 }
 
 #[test]
@@ -149,7 +147,7 @@ fn masked_signal_falls_back_to_lower_rt_signal() {
     let _guard = SIGNAL_TEST.lock().unwrap();
     let (ready_tx, ready_rx) = std::sync::mpsc::channel();
     let (stop_tx, stop_rx) = std::sync::mpsc::channel();
-    let h = thread::spawn(move || {
+    let handle = thread::spawn(move || {
         let bit = 1u64 << (64 - 1);
         let mut old = 0u64;
         let args = abi::signal_args(
@@ -160,21 +158,21 @@ fn masked_signal_falls_back_to_lower_rt_signal() {
         assert_eq!(unsafe { sys(Mask, args) }, 0);
         ready_tx.send(()).unwrap();
         let _ = stop_rx.recv();
-        unsafe { super::super::restore_signals(old) };
+        unsafe { super::restore_signals(old) };
     });
     ready_rx.recv().unwrap();
     let res = unsafe { crate::with_signal_guard(true, || with_quiesced_threads(0, 1, || Ok(7))) };
     let _ = stop_tx.send(());
-    h.join().unwrap();
+    handle.join().unwrap();
     assert_eq!(res, Ok(7));
-    assert!(!QUIESCE_LOCK.load(Acquire));
+    assert_eq!(QUIESCE_LOCK.raw_load(), 0);
 }
 
 #[test]
 fn release_is_idempotent_on_retired_slots_and_transient_mask_retries() {
     let _guard = SIGNAL_TEST.lock().unwrap();
-    let pid = unsafe { sys(Pid, [0; 6]) } as usize;
-    let me = unsafe { sys(Tid, [0; 6]) } as usize;
+    let pid = current_pid().unwrap() as usize;
+    let me = current_tid().expect("tid") as usize;
     let mut round = Round {
         pid,
         me,
@@ -183,15 +181,13 @@ fn release_is_idempotent_on_retired_slots_and_transient_mask_retries() {
         used: 2,
         masked: false,
     };
-    SLOTS[0].0.store(0, Relaxed);
-    SLOTS[1].0.store(0, Relaxed);
+    SLOTS[0].tid_state.store_relaxed(0);
+    SLOTS[1].tid_state.store_relaxed(0);
     let t0 = now().unwrap();
     assert_eq!(round.release(), Ok(()));
     assert!(now().unwrap().saturating_sub(t0) < 50_000_000);
     assert_eq!(round.used, 0);
 
-    // On the lowest RT signal (37, no lower SIG_DFL fallback), settle() must drain
-    // (setting WAKE = 1), yield, and retry rather than failing on attempt 0.
     let (ready_tx, ready_rx) = std::sync::mpsc::channel();
     let (stop_tx, stop_rx) = std::sync::mpsc::channel();
     let worker = thread::spawn(move || {
@@ -203,13 +199,13 @@ fn release_is_idempotent_on_retired_slots_and_transient_mask_retries() {
             &mut old as *mut u64 as usize,
         );
         assert_eq!(unsafe { sys(Mask, args) }, 0);
-        WAKE.store(0, Release);
+        WAKE.reset();
         ready_tx.send(()).unwrap();
-        let wait_until = now().unwrap().saturating_add(50_000_000);
-        while WAKE.load(Acquire) == 0 && now().unwrap() < wait_until {
+        let wait_until_ns = now().unwrap().saturating_add(50_000_000);
+        while !WAKE.is_signaled() && now().unwrap() < wait_until_ns {
             thread::yield_now();
         }
-        unsafe { super::super::restore_signals(old) };
+        unsafe { super::restore_signals(old) };
         let _ = stop_rx.recv();
     });
     ready_rx.recv().unwrap();
@@ -217,7 +213,7 @@ fn release_is_idempotent_on_retired_slots_and_transient_mask_retries() {
         crate::with_signal_guard(true, || {
             let (sig, old) = install(37)?;
             assert_eq!(sig, 37);
-            QUIESCE_LOCK.store(true, Release);
+            QUIESCE_LOCK.raw_store(model::encode_owner(pid as u32, false, false).unwrap());
             let mut r = Round {
                 pid,
                 me,
@@ -234,5 +230,54 @@ fn release_is_idempotent_on_retired_slots_and_transient_mask_retries() {
     let _ = stop_tx.send(());
     worker.join().unwrap();
     assert_eq!(res, Ok(9));
-    assert!(!QUIESCE_LOCK.load(Acquire));
+    assert_eq!(QUIESCE_LOCK.raw_load(), 0);
+}
+
+#[test]
+fn quiesce_lock_recovers_stale_parent_pid_after_fork() {
+    let _guard = SIGNAL_TEST.lock().unwrap();
+    let my_pid = current_pid().unwrap();
+    let stale_pid = if my_pid == 1 { 2 } else { my_pid - 1 };
+    QUIESCE_LOCK.raw_store(model::encode_owner(stale_pid, false, false).unwrap());
+    WAKE.reset();
+    SLOTS[0].tid_state.store_release(999_999);
+    SLOTS[0].saved_pc.store_release(0xdead_beef);
+
+    let result =
+        unsafe { crate::with_signal_guard(true, || with_quiesced_threads(0, 1, || Ok(42))) };
+    assert_eq!(result, Ok(42));
+    assert_eq!(QUIESCE_LOCK.raw_load(), 0);
+    assert_eq!(SLOTS[0].tid_state.load_acquire(), 0);
+}
+
+#[test]
+fn park_escapes_bounded_without_wake() {
+    let _g = SIGNAL_TEST.lock().unwrap_or_else(|e| e.into_inner());
+    let event = crate::sync::BoundedEvent::new();
+    let start = now().expect("monotonic clock");
+    event.wait_bounded(20_000_000, model::PARK_SLICE_NS, 4, 16);
+    let elapsed = now().expect("monotonic clock").wrapping_sub(start);
+    assert!(elapsed >= 15_000_000, "elapsed={elapsed}");
+    assert!(elapsed < 250_000_000, "elapsed={elapsed}");
+    // Verify on_park immediately sets LEAVING when WAKE is signaled and never stalls.
+    let me = current_tid().expect("tid") as usize;
+    let pid = current_pid().expect("pid") as usize;
+    SLOTS[0].tid_state.store_release(me);
+    SLOTS[0].saved_pc.store_release(0);
+    WAKE.signal_all();
+    on_park(me, 0x1234);
+    assert_eq!(SLOTS[0].tid_state.load_acquire(), me | LEAVING);
+    assert_eq!(SLOTS[0].saved_pc.load_acquire(), 0x1234);
+    // Verify invite() rejects a slot that already escaped with LEAVING.
+    let mut round = Round {
+        pid,
+        me: me + 1,
+        sig: 64,
+        deadline: now().expect("clock").saturating_add(100_000_000),
+        used: 1,
+        masked: false,
+    };
+    assert_eq!(round.invite(me), Err(abi::EBUSY));
+    SLOTS[0].tid_state.store_release(0);
+    SLOTS[0].saved_pc.store_release(0);
 }

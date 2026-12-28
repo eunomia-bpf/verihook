@@ -145,7 +145,7 @@ fn safe_signal_reentry_and_fork_do_not_deadlock() {
             unsafe {
                 pthread_kill(main_tid, SIGUSR2);
             }
-            thread::yield_now();
+            thread::sleep(Duration::from_micros(10));
         }
     });
 
@@ -209,13 +209,25 @@ fn safe_signal_reentry_and_fork_do_not_deadlock() {
         let pid = unsafe { fork() };
         assert!(pid >= 0, "fork failed");
         if pid == 0 {
-            // In the forked child, CONTROL must be unlocked by the atfork child handler.
+            // In the forked child, PID-tagged BoundedMutex and ProcessGate recover without pthread_atfork.
             let _ = hook.detach();
             if hook.enable().is_err() {
                 unsafe { _exit(21) };
             }
             if hook.detach().is_err() {
                 unsafe { _exit(22) };
+            }
+            let child_hook = match unsafe {
+                Hook::<UnitHandler>::attach(target_sig2 as *const () as usize, &(), cfg)
+            } {
+                Ok(h) => h,
+                Err(_) => unsafe { _exit(23) },
+            };
+            if child_hook.detach().is_err() {
+                unsafe { _exit(24) };
+            }
+            if unsafe { child_hook.reclaim_quiescent() }.is_err() {
+                unsafe { _exit(25) };
             }
             unsafe { _exit(0) };
         }

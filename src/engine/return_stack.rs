@@ -217,3 +217,28 @@ pub fn bias(offset: usize) -> usize {
         1
     }
 }
+
+/// Select the return-stub mode for `pop()`, falling back to the caller stub's
+/// ground-truth `ret_mode` (or `!tls_owns` on entry-side pruning) when the site
+/// has already been reclaimed (`site_stack_frame == None`).
+#[inline(always)]
+pub fn pop_mode(site_stack_frame: Option<bool>, ret_mode: Option<bool>, tls_owns: bool) -> bool {
+    match site_stack_frame {
+        Some(mode) => mode,
+        None => match ret_mode {
+            Some(mode) => mode,
+            None => !tls_owns,
+        },
+    }
+}
+
+/// Compute the resumed return PC, applying the site's recorded bias or the
+/// mode-matched fallback bias when the site was reclaimed.
+#[inline(always)]
+pub fn pop_destination(saved_pc: usize, site_bias: Option<usize>, fallback_bias: usize) -> usize {
+    let ret_bias = match site_bias {
+        Some(value) => value,
+        None => fallback_bias,
+    };
+    saved_pc.wrapping_add(ret_bias)
+}

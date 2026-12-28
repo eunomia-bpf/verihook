@@ -15,7 +15,7 @@ fn blank_context(sp: usize) -> Context {
 fn pop_reclaimed_tls_carrier_resumes_saved_pc_and_restores_carrier() {
     let tls = blank_tls();
     let idx = (registry::CAPACITY - 1) as u16;
-    assert!(RETURN_SITES[idx as usize].load(Acquire).is_null());
+    assert!(RETURN_SITES[idx as usize].load_acquire().is_null());
 
     let sp = 0x7fff_0000usize;
     let caller_pc = 0x4012_3456usize;
@@ -24,7 +24,7 @@ fn pop_reclaimed_tls_carrier_resumes_saved_pc_and_restores_carrier() {
 
     let frames = unsafe { &mut *tls.frames.get() };
     assert!(frames.save(0, idx, sp, caller_pc, prev_carrier, b));
-    tls.depth.store(1, Release);
+    tls.depth.publish(1);
 
     let mut ctx = blank_context(sp);
     let mut carrier = frames.returns.as_ptr() as u64;
@@ -34,14 +34,14 @@ fn pop_reclaimed_tls_carrier_resumes_saved_pc_and_restores_carrier() {
     assert_eq!(dest, Some(caller_pc));
     assert_eq!(ctx.sp, sp as u64);
     assert_eq!(carrier, prev_carrier as u64);
-    assert_eq!(tls.depth.load(Acquire), 0);
+    assert_eq!(tls.depth.load_acquire(), 0);
 }
 
 #[test]
 fn pop_reclaimed_stack_frame_resumes_saved_pc_without_clobbering_carrier() {
     let tls = blank_tls();
     let idx = (registry::CAPACITY - 1) as u16;
-    assert!(RETURN_SITES[idx as usize].load(Acquire).is_null());
+    assert!(RETURN_SITES[idx as usize].load_acquire().is_null());
 
     let sp = 0x7fff_1000usize;
     let caller_pc = 0x4023_4567usize;
@@ -49,7 +49,7 @@ fn pop_reclaimed_stack_frame_resumes_saved_pc_without_clobbering_carrier() {
 
     let frames = unsafe { &mut *tls.frames.get() };
     assert!(frames.save(0, idx, sp, caller_pc, 0, 0));
-    tls.depth.store(1, Release);
+    tls.depth.publish(1);
 
     let mut ctx = blank_context(sp);
     let mut carrier = unrelated_carrier;
@@ -59,7 +59,7 @@ fn pop_reclaimed_stack_frame_resumes_saved_pc_without_clobbering_carrier() {
     assert_eq!(dest, Some(caller_pc));
     assert_eq!(ctx.sp, sp as u64);
     assert_eq!(carrier, unrelated_carrier);
-    assert_eq!(tls.depth.load(Acquire), 0);
+    assert_eq!(tls.depth.load_acquire(), 0);
 }
 
 #[test]
@@ -70,14 +70,14 @@ fn pop_reclaimed_oob_site_index_is_safe_and_resumes() {
         let caller_pc = 0x4033_1100usize;
         let frames = unsafe { &mut *tls.frames.get() };
         assert!(frames.save(0, idx, sp, caller_pc, 0, 0));
-        tls.depth.store(1, Release);
+        tls.depth.publish(1);
 
         let mut ctx = blank_context(sp);
         let mut carrier = 0u64;
         let mut depth = 1usize;
         let dest = unsafe { pop(&tls, &mut ctx, &mut carrier, &mut depth, Some(true)) };
         assert_eq!(dest, Some(caller_pc));
-        assert_eq!(tls.depth.load(Acquire), 0);
+        assert_eq!(tls.depth.load_acquire(), 0);
     }
 }
 
@@ -91,7 +91,7 @@ fn pop_reclaimed_return_mode_mismatch_does_not_confuse_stubs() {
     let caller_pc = 0x4044_2200usize;
     let frames = unsafe { &mut *tls.frames.get() };
     assert!(frames.save(0, idx, sp, caller_pc, 0x1234, return_offset(false).1));
-    tls.depth.store(1, Release);
+    tls.depth.publish(1);
 
     let mut ctx = blank_context(sp);
     let mut carrier = 0x9999u64; // != &frames.returns[0] => tls_owns == false
@@ -101,7 +101,7 @@ fn pop_reclaimed_return_mode_mismatch_does_not_confuse_stubs() {
         None
     );
     assert_eq!(depth, 0);
-    assert_eq!(tls.depth.load(Acquire), 0);
+    assert_eq!(tls.depth.load_acquire(), 0);
     assert_eq!(carrier, 0x9999u64);
 
     // 2. Stack-frame return stub (Some(true)) at equal SP when carrier happens to equal
@@ -109,7 +109,7 @@ fn pop_reclaimed_return_mode_mismatch_does_not_confuse_stubs() {
     let tls2 = blank_tls();
     let frames2 = unsafe { &mut *tls2.frames.get() };
     assert!(frames2.save(0, idx, sp, caller_pc, 0xaaaa, 0));
-    tls2.depth.store(1, Release);
+    tls2.depth.publish(1);
 
     let mut ctx2 = blank_context(sp);
     let orig_carrier = frames2.returns.as_ptr() as u64;
@@ -118,7 +118,7 @@ fn pop_reclaimed_return_mode_mismatch_does_not_confuse_stubs() {
     let dest2 = unsafe { pop(&tls2, &mut ctx2, &mut carrier2, &mut depth2, Some(true)) };
     assert_eq!(dest2, Some(caller_pc));
     assert_eq!(carrier2, orig_carrier);
-    assert_eq!(tls2.depth.load(Acquire), 0);
+    assert_eq!(tls2.depth.load_acquire(), 0);
 }
 
 #[test]
@@ -135,7 +135,7 @@ fn pop_reclaimed_multiframe_prunes_bypassed_inner_and_resumes_outer() {
     let frames = unsafe { &mut *tls.frames.get() };
     assert!(frames.save(0, idx, outer_sp, outer_pc, prev_carrier, b));
     assert!(frames.save(1, idx, inner_sp, inner_pc, 0, 0));
-    tls.depth.store(2, Release);
+    tls.depth.publish(2);
 
     // Return for outer TLS-carrier frame (carrier points at slot 0, sp == outer_sp):
     // must prune inner bypassed frame (slot 1) and resume outer frame (slot 0).
@@ -147,7 +147,7 @@ fn pop_reclaimed_multiframe_prunes_bypassed_inner_and_resumes_outer() {
     assert_eq!(ctx.sp, outer_sp as u64);
     assert_eq!(carrier, prev_carrier as u64);
     assert_eq!(depth, 1);
-    assert_eq!(tls.depth.load(Acquire), 0);
+    assert_eq!(tls.depth.load_acquire(), 0);
 }
 
 #[test]
@@ -160,7 +160,7 @@ fn pop_reclaimed_entry_preserves_active_and_tail_call_prunes_bypassed() {
     let tls = blank_tls();
     let frames = unsafe { &mut *tls.frames.get() };
     assert!(frames.save(0, idx, outer_sp, 0x4000_1000, 0, 0));
-    tls.depth.store(1, Release);
+    tls.depth.publish(1);
 
     let mut ctx = blank_context(inner_sp);
     let mut carrier = 0u64;
@@ -169,14 +169,14 @@ fn pop_reclaimed_entry_preserves_active_and_tail_call_prunes_bypassed() {
         unsafe { pop(&tls, &mut ctx, &mut carrier, &mut depth, None) },
         None
     );
-    assert_eq!((depth, tls.depth.load(Acquire)), (1, 1));
+    assert_eq!((depth, tls.depth.load_acquire()), (1, 1));
 
     ctx.sp = outer_sp as u64; // equal SP without tls_owns => Prune
     assert_eq!(
         unsafe { pop(&tls, &mut ctx, &mut carrier, &mut depth, None) },
         None
     );
-    assert_eq!((depth, tls.depth.load(Acquire)), (0, 0));
+    assert_eq!((depth, tls.depth.load_acquire()), (0, 0));
 
     // 2. TLS-carrier outer frame (tls_owns == true): deeper entry keeps, equal-SP tail-call keeps,
     //    unwound higher-SP prunes.
@@ -190,7 +190,7 @@ fn pop_reclaimed_entry_preserves_active_and_tail_call_prunes_bypassed() {
         0x5555,
         return_offset(false).1
     ));
-    tls2.depth.store(1, Release);
+    tls2.depth.publish(1);
 
     let mut ctx2 = blank_context(inner_sp);
     let mut carrier2 = frames2.returns.as_ptr() as u64;
@@ -199,19 +199,19 @@ fn pop_reclaimed_entry_preserves_active_and_tail_call_prunes_bypassed() {
         unsafe { pop(&tls2, &mut ctx2, &mut carrier2, &mut depth2, None) },
         None
     );
-    assert_eq!((depth2, tls2.depth.load(Acquire)), (1, 1));
+    assert_eq!((depth2, tls2.depth.load_acquire()), (1, 1));
 
     ctx2.sp = outer_sp as u64; // equal SP with tls_owns == true (tail call) => Keep
     assert_eq!(
         unsafe { pop(&tls2, &mut ctx2, &mut carrier2, &mut depth2, None) },
         None
     );
-    assert_eq!((depth2, tls2.depth.load(Acquire)), (1, 1));
+    assert_eq!((depth2, tls2.depth.load_acquire()), (1, 1));
 
     ctx2.sp = (outer_sp + 0x100) as u64; // unwound above outer_sp => Prune
     assert_eq!(
         unsafe { pop(&tls2, &mut ctx2, &mut carrier2, &mut depth2, None) },
         None
     );
-    assert_eq!((depth2, tls2.depth.load(Acquire)), (0, 0));
+    assert_eq!((depth2, tls2.depth.load_acquire()), (0, 0));
 }

@@ -59,4 +59,5 @@ pub mod maps;
 pub mod patch;
 pub mod registry;
 pub mod stack_args;
+pub mod sync;
 pub mod thunk;

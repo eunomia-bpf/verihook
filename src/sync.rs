@@ -481,22 +481,22 @@ impl BoundedEvent {
         self.0.load(Acquire) != 0
     }
 
-    /// Wait until signaled, writer death (`!writer_alive()`), or `max_waits` hard outer cap.
+    /// Wait until signaled, writer death (`!writer_alive(waits)`), or `max_waits` hard outer cap.
     /// Does not rely on wall-clock elapsed time, so whole-process stops (`SIGSTOP`, debugger,
     /// cgroup freezer) cannot prematurely release parked siblings during `commit`.
     pub fn wait_bounded(
         &self,
         slice_ns: usize,
         max_waits: usize,
-        mut writer_alive: impl FnMut() -> bool,
+        mut writer_alive: impl FnMut(usize) -> bool,
     ) {
         for waits in 0..max_waits {
             let signaled = self.0.load(Acquire);
-            // Avoid competing with the writer's task scan for procfs descriptors on entry.
+            // A wake in the first slice needs no writer probe.
             if signaled != 0
                 || !model::event_should_wait(
                     signaled,
-                    waits == 0 || writer_alive(),
+                    waits == 0 || writer_alive(waits),
                     waits,
                     max_waits,
                 )

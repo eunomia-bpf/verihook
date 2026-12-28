@@ -393,7 +393,7 @@ structure stack_args.St where
   called : Bool
 
 /-- [inline_hook_core::sync::MutexStep]
-    Source: 'src/engine/sync.rs', lines 55:0-62:1
+    Source: 'src/engine/sync.rs', lines 57:0-64:1
     Visibility: public -/
 @[discriminant isize]
 inductive sync.MutexStep where
@@ -405,7 +405,7 @@ inductive sync.MutexStep where
 | Fail : Std.I32 → sync.MutexStep
 
 /-- [inline_hook_core::sync::GateAcquire]
-    Source: 'src/engine/sync.rs', lines 65:0-73:1
+    Source: 'src/engine/sync.rs', lines 67:0-75:1
     Visibility: public -/
 @[discriminant isize]
 inductive sync.GateAcquire where

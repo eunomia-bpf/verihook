@@ -41,11 +41,14 @@ impl Slot {
 
 pub(super) static SLOTS: [Slot; 1024] = [const { Slot::new() }; 1024];
 
-pub(super) fn writer_alive() -> bool {
+pub(super) fn writer_alive_at(waits: usize) -> bool {
     let pid = WRITER_PID.load_acquire();
     let tid = WRITER_TID.load_acquire();
     // A zombie group leader still answers tgkill while siblings survive.
-    pid != 0 && tid != 0 && tgkill(pid, tid, 0) != abi::ESRCH && (tid != pid || !leader_is_dead())
+    pid != 0
+        && tid != 0
+        && tgkill(pid, tid, 0) != abi::ESRCH
+        && (tid != pid || !model::should_probe_leader(waits) || !leader_is_dead())
 }
 
 fn save_pending(sig: usize, old: SigAction) {
@@ -125,7 +128,7 @@ pub(super) fn on_park(tid: usize, pc: usize) {
         .find(|slot| slot.tid_state.load_acquire() == tid)
     {
         slot.saved_pc.store_release(pc);
-        WAKE.wait_bounded(model::PARK_SLICE_NS, model::PARK_MAX_WAITS, writer_alive);
+        WAKE.wait_bounded(model::PARK_SLICE_NS, model::PARK_MAX_WAITS, writer_alive_at);
         slot.tid_state.store_release(tid | LEAVING);
     }
 }

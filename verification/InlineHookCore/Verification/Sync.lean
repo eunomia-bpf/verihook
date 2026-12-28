@@ -1057,6 +1057,18 @@ theorem mutex_trace_unlock_wakes_waiters {f p w owners t}
       rw [(needs_wake_spec _).1, decide_eq_true ⟨low, waiters⟩]
   exact ⟨wake, .unlock trace wake⟩
 
+theorem should_probe_leader_spec (waits : Usize) :
+    sync.should_probe_leader waits =
+      ok (decide (20 ≤ waits.val ∧ waits.val % 20 = 0)) := by
+  unfold sync.should_probe_leader sync.LEADER_PROBE_STRIDE
+  have hr := UScalar.rem_spec waits (y := 20#usize) (by decide)
+  cases h : (waits % 20#usize : RustM Usize) using RustM.cases <;>
+    simp [h, WP.spec_ok, WP.spec_div] at hr
+  rename_i r
+  have hz : r = 0#usize ↔ r.val = 0 :=
+    ⟨fun h => by simp [h], fun h => UScalar.eq_of_val_eq h⟩
+  split <;> simp_all [GE.ge]
+
 theorem event_should_wait_spec (signaled : U32) (writer_alive : Bool)
     (waits max_waits : Usize) :
     sync.event_should_wait signaled writer_alive waits max_waits =

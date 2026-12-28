@@ -155,8 +155,9 @@ signals. Each sibling records its interrupted PC and parks on a futex.
 Cooperative Linux RT-signal parking requires every sibling to permit
 `tgkill(pid, tid, 0)`, `futex` and `rt_sigreturn`, so per-thread seccomp
 policies that kill a sibling on `tgkill` are unsupported.
-For a writer that leads the thread group (`tid == pid`), `writer_alive()` also
-checks `/proc/self/stat` because a zombie leader can still answer `tgkill`.
+For a writer that leads the thread group (`tid == pid`), `writer_alive_at`
+also checks `/proc/self/stat` every 20 waits because a zombie leader can
+still answer `tgkill`.
 States `Z`, `X` and `x` indicate death. Stops (`T` or `t`) and read failures
 keep siblings parked. Sibling policies must tolerate `openat`, `read` and
 `close` for this check.

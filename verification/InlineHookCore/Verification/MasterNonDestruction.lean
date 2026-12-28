@@ -601,6 +601,8 @@ def BoundaryGuarantees : Prop :=
   (∀ f p w owners t, Sync.MutexTrace f p w ((p,t) :: owners) →
     (UScalar.cast .U32 w &&& sync.WAITERS) ≠ 0#u32 →
     sync.needs_wake (UScalar.cast .U32 w) = ok true ∧ Sync.MutexTrace f p 0#u64 owners) ∧
+  (∀ waits, sync.should_probe_leader waits =
+      ok (decide (20 ≤ waits.val ∧ waits.val % 20 = 0))) ∧
   (∀ signaled writer_alive waits max_waits,
     sync.event_should_wait signaled writer_alive waits max_waits =
       ok (decide (signaled = 0#u32 ∧ writer_alive = true ∧ waits.val < max_waits.val))) ∧
@@ -754,6 +756,7 @@ theorem boundary_guarantees : BoundaryGuarantees := by
     @Sync.gate_trace_never_poisons, @Sync.gate_trace_always_recoverable,
     @Sync.mutex_trace_mutual_exclusion, @Sync.mutex_trace_same_pid_never_poisons,
     @Sync.mutex_trace_reentry_fails_immediately, @Sync.mutex_trace_unlock_wakes_waiters,
+    Sync.should_probe_leader_spec,
     Sync.event_should_wait_spec,
     Sync.poll_should_continue_spec,
     Retention.pop_mode_spec,

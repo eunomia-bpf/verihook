@@ -269,18 +269,40 @@ fn quiesce_lock_recovers_stale_parent_pid_after_fork() {
 }
 
 #[test]
+fn first_slice_wake_skips_writer_probe() {
+    let _guard = SIGNAL_TEST.lock().unwrap();
+    let event = crate::sync::BoundedEvent::new();
+    let path = std::format!("/proc/{}/stat", current_tid().unwrap());
+    thread::scope(|scope| {
+        scope.spawn(|| {
+            // Wait for the caller to sleep in the futex before signaling it.
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(1);
+            while crate::engine::maps::parse_stat_state(&std::fs::read(&path).unwrap())
+                != Some(b'S')
+            {
+                assert!(std::time::Instant::now() < deadline);
+                thread::yield_now();
+            }
+            event.signal_all();
+        });
+        event.wait_bounded(2_000_000_000, 2, |_| panic!("unexpected writer probe"));
+        assert!(event.is_signaled());
+    });
+}
+
+#[test]
 fn park_escapes_bounded_without_wake() {
     let _g = SIGNAL_TEST.lock().unwrap_or_else(|e| e.into_inner());
     let event = crate::sync::BoundedEvent::new();
     // Hard cap bounds wait even if writer stays alive without WAKE.
     let start = now().expect("monotonic clock");
-    event.wait_bounded(model::PARK_SLICE_NS, 4, || true);
+    event.wait_bounded(model::PARK_SLICE_NS, 4, |_| true);
     let elapsed = now().expect("monotonic clock").wrapping_sub(start);
     assert!(elapsed >= 15_000_000, "elapsed={elapsed}");
     assert!(elapsed < 250_000_000, "elapsed={elapsed}");
     event.signal_all();
     let mut checks = 0;
-    event.wait_bounded(model::PARK_SLICE_NS, 4, || {
+    event.wait_bounded(model::PARK_SLICE_NS, 4, |_| {
         checks += 1;
         true
     });
@@ -316,11 +338,11 @@ fn writer_liveness_tracks_thread_exit() {
     let pid = current_pid().unwrap() as usize;
     WRITER_PID.store_release(0);
     WRITER_TID.store_release(0);
-    assert!(!writer_alive());
+    assert!(!writer_alive_at(1));
     WRITER_PID.store_release(pid);
-    assert!(!writer_alive());
+    assert!(!writer_alive_at(1));
     WRITER_TID.store_release(current_tid().unwrap() as usize);
-    assert!(writer_alive());
+    assert!(writer_alive_at(1));
 
     let exited = thread::spawn(|| current_tid().unwrap() as usize)
         .join()
@@ -332,11 +354,11 @@ fn writer_liveness_tracks_thread_exit() {
         assert!(now().unwrap() < deadline);
         thread::yield_now();
     }
-    assert!(!writer_alive());
+    assert!(!writer_alive_at(1));
     let mut checks = 0;
-    crate::sync::BoundedEvent::new().wait_bounded(model::PARK_SLICE_NS, 4, || {
+    crate::sync::BoundedEvent::new().wait_bounded(model::PARK_SLICE_NS, 4, |waits| {
         checks += 1;
-        writer_alive()
+        writer_alive_at(waits)
     });
     assert_eq!(checks, 1);
     WRITER_TID.store_release(0);
@@ -411,12 +433,13 @@ fn zombie_leader_releases_sibling() {
             assert_eq!(WRITER_PID.load_acquire(), pid);
             assert_eq!(WRITER_TID.load_acquire(), pid);
             assert_eq!(super::tgkill(pid, pid, 0), 0);
-            assert!(!writer_alive());
+            assert!(writer_alive_at(1));
+            assert!(!writer_alive_at(model::LEADER_PROBE_STRIDE));
             let start = now().unwrap();
             crate::sync::BoundedEvent::new().wait_bounded(
                 model::PARK_SLICE_NS,
                 model::PARK_MAX_WAITS,
-                writer_alive,
+                writer_alive_at,
             );
             assert!(now().unwrap() - start < 500_000_000);
         });

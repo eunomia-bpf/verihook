@@ -177,7 +177,7 @@ For AArch64 cross-builds, pass `-DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc -DINLIN
 
 ## Core Features & Primitives
 
-- **Formally Verified Safe Core (Lean 4)**: All instruction decoding, PC-relative relocation, trampoline layout, ELF64/GOT parsing, near-page planning, return-stack reservation, and lifecycle rules live in `#![forbid(unsafe_code)]` Rust (`src/engine/`) extracted directly to Lean 4 (`221/221` extracted functions referenced in theorem statements — a syntactic dependency audit that includes hypotheses and trivial lemmas for some helpers, not full behavioral proofs for every function — with `0 sorry`/`0 admit`/`0 axiom`/`0 bv_decide` and standard axioms only; see [verification scope](docs/verification.md)). The x86 decoder rejects LOCK and indirect calls (`FF /2`, `FF /3`) before patching. [Public instruction proofs](docs/verification.md#public-instruction-rules) cover a subset of the relocation language.
+- **Formally Verified Safe Core (Lean 4)**: All instruction decoding, PC-relative relocation, trampoline layout, ELF64/GOT parsing, near-page planning, return-stack reservation, and lifecycle rules live in `#![forbid(unsafe_code)]` Rust (`src/engine/`) extracted directly to Lean 4 (`224/224` extracted functions referenced in theorem statements — a syntactic dependency audit that includes hypotheses and trivial lemmas for some helpers, not full behavioral proofs for every function — with `0 sorry`/`0 admit`/`0 axiom`/`0 bv_decide` and standard axioms only; see [verification scope](docs/verification.md)). The x86 decoder rejects LOCK and indirect calls (`FF /2`, `FF /3`) before patching. [Public instruction proofs](docs/verification.md#public-instruction-rules) cover a subset of the relocation language.
 - **Production Hot-Path Safety**: Zero heap allocations, zero locks, zero syscalls, zero worker threads, and zero logging on the Linux hit path. Preserves host `errno`, bounds recursive return probes at 22 frames/thread, routes callback-induced reentry cleanly to the original target, and supports async signals and `fork()`.
 - **Three ABI Speed Tiers**:
   - `Full` *(default)*: Saves the documented register state (including 2,688-byte `XSAVE` on x86-64 and full NEON/FP state on AArch64) for nonstandard conventions or arbitrary instruction sites.
@@ -213,7 +213,7 @@ Linux CI runs C, C++, Rust, Go, Python, Node and OpenJDK across all three ABI mo
 |  - Return-stack reservation, generation & lifecycle state rules   |
 |             │  hax / Aeneas extraction (CI diff-checked)          |
 |             ▼                                                     |
-|  Lean 4 Proofs (221/221 fns referenced, 0 sorry, 3 std axioms)    |
+|  Lean 4 Proofs (224/224 fns referenced, 0 sorry, 3 std axioms)    |
 +-------------------------------------------------------------------+
                                │
                                ▼
@@ -234,7 +234,7 @@ Linux CI runs C, C++, Rust, Go, Python, Node and OpenJDK across all three ABI mo
 | **Dispatcher Machine Code** | `tests/checks/check_asm_proof_sync.py` verifies `889` x86-64 bytes and `258` AArch64 words (20 + 15 ELF `.eh_frame` ranges), including TLS-carrier and `IH_STACK_FRAME` return-stub CFI | Darwin Mach-O text, `__eh_frame`, `__compact_unwind` & TLS checked on both ISAs; macOS C++/`longjmp` unwind & Linux syscall-boundary tests in CI |
 | **Memory & Rust UB Freedom** | `#![forbid(unsafe_code)]` core, Miri tests on core, `32,775` deterministic fuzz inputs, reproducible offline builds | Assembly/C ABI & OS syscalls sit outside Miri |
 | **Concurrency, Signals & Reclaim** | Lean 4 linearized trace, graph and pinning proofs + 16-thread `160,000`-cycle live CMODX & `fork`/signal stress tests | Caller must serialize cold ops and ensure quiescence before `ih_reclaim_quiescent` |
-| **Production Code Discipline** | Official default 100-col `rustfmt` (zero overrides/skips), `7,100` production SLOC (`56.54%` safe core `>= 50%`, `#![deny(unsafe_op_in_unsafe_fn)]`, max FFI CC `16 <= 16`, `1` transmute), Clippy `-D warnings` | See [`docs/verification.md`](docs/verification.md) for the complete theorem list, assumptions, and open TCB work |
+| **Production Code Discipline** | Official default 100-col `rustfmt` (zero overrides/skips), `7,123` production SLOC (`56.54%` safe core `>= 50%`, `#![deny(unsafe_op_in_unsafe_fn)]`, max FFI CC `16 <= 16`, `1` transmute), Clippy `-D warnings` | See [`docs/verification.md`](docs/verification.md) for the complete theorem list, assumptions, and open TCB work |
 
 ---
 

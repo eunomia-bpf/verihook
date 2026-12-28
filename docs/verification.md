@@ -4,7 +4,7 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
 
 * [Runtime](../verification/InlineHookCore/Runtime.lean) contains Charon control
   flow for the entire Rust library on Linux and macOS, x86-64 and AArch64.
-  All 23 Rust source files contribute. Each of the 842 distinct bodies carries
+  All 23 Rust source files contribute. Each of the 855 distinct bodies carries
   a kernel-checked proof that its entry exists and all successor indices are
   in bounds. Identical bodies share a definition across targets.
   [Flow](../verification/InlineHookCore/Verification/Flow.lean) permits every
@@ -38,9 +38,11 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   and RX error rules. The master theorem includes `partial_drain_preserves_pending`.
   Retiring any slot leaves every other pending slot owned and disjoint from
   retired slots. `retire_middle_example` checks two retries behind a stalled slot.
-  [Live](../verification/InlineHookCore/Verification/Live.lean) proves that a
-  successful `parse_stat_starttime` parses the twentieth token after the last
-  closing parenthesis as decimal (field 22), using the extracted `parse_uint`.
+  [Live](../verification/InlineHookCore/Verification/Live.lean) proves that
+  successful stat parses use the final closing parenthesis of the task name.
+  `parse_stat_state` returns the single byte in the first token (field 3).
+  `parse_stat_starttime` parses the twentieth token (field 22) as decimal
+  using the extracted `parse_uint`.
   Quiesce also checks Linux write and BTI flags, unique status
   selection, VMA association and exact token bytes, full functional
   specifications for the lifted quiesce slot predicates (`slot_parked_outside`,
@@ -74,17 +76,20 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   For cooperative Linux parking, `event_should_wait_spec` proves that a
   handler waits exactly when the event is unsignaled, the writer is alive
   and the wait count is below the cap. The runtime requires nonzero PID and
-  TID and treats only `-ESRCH` from `tgkill(pid, tid, 0)` as writer death.
-  Cooperative RT-signal parking assumes every sibling permits `tgkill(pid, tid, 0)`,
-  `futex` and `rt_sigreturn`, excluding per-thread seccomp policies that kill
-  a sibling on `tgkill`.
+  TID and treats `-ESRCH` from `tgkill(pid, tid, 0)` as writer death.
+  For a group leader (`tid == pid`), `writer_alive()` also reads `/proc/<pid>/stat`.
+  `stat_state_dead_spec` proves that only `Z`, `X` and `x` indicate death.
+  Stops (`T` and `t`) and failed reads keep siblings parked.
+  Cooperative parking assumes sibling seccomp policies permit `tgkill`,
+  `futex` and `rt_sigreturn` and tolerate `openat`, `read` and `close` for the leader check.
   A process stop such as `SIGSTOP` cannot exhaust the budget by elapsed time
   alone. The cap is 65,536 attempts with 5 ms futex slices. Immediate futex
   failures can exhaust it sooner, even with a live writer.
 
-  Six CFG theorems in the master boundary guarantee cover both writer
-  stores before `park_all`, the `all_still_parked` check before the indirect
-  commit, the recheck on every normal return from that call, both writer
+  Seven CFG theorems in the master boundary guarantee cover both writer
+  stores before `park_all`, parking before `settle` dispatches the success
+  closure, the `all_still_parked` check in `commit_if_parked` before the
+  indirect commit, the recheck on every normal return from that call, both writer
   clears after `release` and both `lifecycle::finish` calls before gate completion.
   A pre-commit escape rejects publication with `EBUSY`. An escape during
   commit reports `EIO` unless an RX error takes precedence. If the patch
@@ -132,14 +137,14 @@ The fuzz driver is compiled directly with rustc, so it needs its own format chec
 
 | Tracked production files | Physical lines | SLOC |
 | --- | ---: | ---: |
-| Safe core (`src/engine/*.rs`, `#![forbid(unsafe_code)]`) | 4,535 | 4,014 |
-| Safe Linux quiesce (`src/quiesce.rs`, `#![forbid(unsafe_code)]`) | 469 | 417 |
+| Safe core (`src/engine/*.rs`, `#![forbid(unsafe_code)]`) | 4,552 | 4,027 |
+| Safe Linux quiesce (`src/quiesce.rs`, `#![forbid(unsafe_code)]`) | 484 | 427 |
 | Fixed unsafe boundary (`src/{lib,sync,linux,darwin,got}.rs`) | 2,397 | 2,004 |
 | Assembly and macros (`src/*.S`, `src/dispatch.h`) | 658 | 598 |
 | Build script (`build.rs`) | 36 | 34 |
 | Public header (`bindings/c/inline_hook.h`) | 86 | 33 |
-| Total | 8,181 | 7,100 |
-| Safe core share (`src/engine/*.rs`) | 55.43% | 56.54% |
+| Total | 8,213 | 7,123 |
+| Safe core share (`src/engine/*.rs`) | 55.42% | 56.54% |
 
 CI prints this per-file breakdown on every run and enforces structural safety
 and complexity invariants rather than a tight total line cap:
@@ -150,7 +155,7 @@ elsewhere in `src/`), zero unbounded `loop {` outside the verified engine,
 zero `spin_loop` / `pthread_atfork` / `print` / stdio / `Mutex` / `RwLock`,
 `#![deny(unsafe_op_in_unsafe_fn)]` in `src/lib.rs`, at most 1 `transmute`,
 maximum FFI function cyclomatic complexity `<= 16`, and safe-core share `>= 50%`
-of production SLOC. The theorem audit checks direct references to all 221
+of production SLOC. The theorem audit checks direct references to all 224
 extracted value functions.
 The strength and hypotheses of each theorem vary.
 Physical lines include blank lines and comments. SLOC excludes blank and
@@ -463,7 +468,7 @@ declaration whose transitive dependencies include axioms other than
 `propext`, `Classical.choice` and `Quot.sound`. The instruction interpreters
 use Std. The extraction retains its pinned translation libraries.
 
-The audit finds all 221 value functions in theorem statements and reaches all 221
+The audit finds all 224 value functions in theorem statements and reaches all 224
 through dependencies. It counts extracted functions after filtering generated trait,
 match and loop helpers. It counts names in theorem types separately from
 functions reached through the extracted definitions they reference. It

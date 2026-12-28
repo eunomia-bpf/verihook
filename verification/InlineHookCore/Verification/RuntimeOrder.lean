@@ -102,14 +102,14 @@ theorem park_before_commit :
   · exact [0, 1, 2, 3, 4, 5, 6, 7, 31, 35, 36, 37]
   · decide +kernel
 
--- The indirect call is in the success closure passed to Result::and_then.
+-- The success closure delegates to commit_if_parked, whose indirect call is at 7.
 theorem parked_check_before_commit :
-    Requires os_quiesce_settle_call_once_2 7 "Indirect" "verihook::os::quiesce::all_still_parked" := by
+    Requires os_quiesce_commit_if_parked 7 "Indirect" "verihook::os::quiesce::all_still_parked" := by
   refine ⟨by decide +kernel, fun _ path => precedes _ _ _ [0] ?_ path⟩
   decide +kernel
 
 theorem parked_recheck_before_return :
-    MustReachBefore os_quiesce_settle_call_once_2 7 "verihook::os::quiesce::all_still_parked" "Return" := by
+    MustReachBefore os_quiesce_commit_if_parked 7 "verihook::os::quiesce::all_still_parked" "Return" := by
   intro trace endPc path atStop
   exact must_reach_before _ _ _ _ [7, 8, 9, 11, 12, 16, 17, 25] (by decide +kernel) path atStop
 

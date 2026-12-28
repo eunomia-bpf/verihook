@@ -632,11 +632,15 @@ def BoundaryGuarantees : Prop :=
     ((sig = 0#usize ∨ sig > 64#usize) → b = true) ∧
     (1 ≤ sig.val → sig.val ≤ 64 →
       b = ((mask &&& UScalar.mk (1#usize.bv <<< (sig.val - 1))) != 0#usize))) ∧
+  (∀ line skip token, maps.stat_field line skip = ok (.Some token) →
+    Live.StatToken line skip.val token) ∧
+  (∀ line state, maps.parse_stat_state line = ok (.Some state) →
+    ∃ token, Live.StatToken line 0 token ∧ token.len = 1#usize ∧
+      Slice.index_usize token 0#usize = ok state) ∧
+  (∀ state, maps.stat_state_dead state =
+    ok (decide (state = 90#u8 ∨ state = 88#u8 ∨ state = 120#u8))) ∧
   (∀ line time, maps.parse_stat_starttime line = ok (.Some time) →
-    ∃ after lo hi token, Live.LastClose line after line.len ∧ Live.StatField line lo hi after after 19 ∧
-      core.slice.Slice.get (core.ops.range.RangeUsize.Insts.CoreSliceIndexSliceIndexSliceSlice Std.U8)
-        line {start := lo, «end» := hi} = ok (some token) ∧
-      maps.parse_uint token 10#u32 = ok (.Ok time)) ∧
+    ∃ token, Live.StatToken line 19 token ∧ maps.parse_uint token 10#u32 = ok (.Ok time)) ∧
   (∀ data : Slice Std.U8, data.val.length < 20 → maps.parse_dirent64 data = ok .None) ∧
   (∀ bytes radix, (bytes.val.length = 0 ∨ (radix ≠ 10#u32 ∧ radix ≠ 16#u32)) →
     maps.parse_uint bytes radix = ok (.Err abi.EBUSY)) ∧
@@ -685,8 +689,9 @@ def BoundaryGuarantees : Prop :=
   Flow.Requires Flow.Runtime.patch_text_call_once_3 7 "verihook::patch_text::call" "verihook::os::quiesce::recover_if_pending" ∧
   (∀ pc, pc = 0 ∨ pc = 1 → Flow.Guarded Flow.Runtime.os_quiesce_settle 7
     "verihook::os::quiesce::park_all" pc "verihook::sync::store_release" "verihook::os::quiesce::finish") ∧
-  Flow.Requires Flow.Runtime.os_quiesce_settle_call_once_2 7 "Indirect" "verihook::os::quiesce::all_still_parked" ∧
-  Flow.MustReachBefore Flow.Runtime.os_quiesce_settle_call_once_2 7 "verihook::os::quiesce::all_still_parked" "Return" ∧
+  Flow.Requires Flow.Runtime.os_quiesce_settle 32 "core::result::and_then" "verihook::os::quiesce::park_all" ∧
+  Flow.Requires Flow.Runtime.os_quiesce_commit_if_parked 7 "Indirect" "verihook::os::quiesce::all_still_parked" ∧
+  Flow.MustReachBefore Flow.Runtime.os_quiesce_commit_if_parked 7 "verihook::os::quiesce::all_still_parked" "Return" ∧
   (∀ pc, pc = 6 ∨ pc = 7 → Flow.Requires Flow.Runtime.os_quiesce_finish pc
     "verihook::sync::store_release" "verihook::os::quiesce::release") ∧
   (∀ pc, pc = 6 ∨ pc = 7 → Flow.Guarded Flow.Runtime.os_quiesce_finish 15
@@ -753,6 +758,9 @@ theorem boundary_guarantees : BoundaryGuarantees := by
     Live.slot_parked_outside_spec,
     Live.slot_invite_action_spec,
     Live.signal_is_blocked_spec,
+    Live.stat_field_spec,
+    Live.parse_stat_state_spec,
+    Live.stat_state_dead_spec,
     Live.parse_stat_starttime_spec,
     Live.parse_dirent64_short_rejected,
     Live.parse_uint_rejects_empty_and_bad_radix,
@@ -778,6 +786,7 @@ theorem boundary_guarantees : BoundaryGuarantees := by
     Flow.Runtime.toggle_slots_before_guard_bind,
     Flow.Runtime.recover_before_single_thread_commit,
     Flow.Runtime.writer_store_before_park,
+    Flow.Runtime.park_before_commit,
     Flow.Runtime.parked_check_before_commit,
     Flow.Runtime.parked_recheck_before_return,
     Flow.Runtime.release_before_writer_clear,

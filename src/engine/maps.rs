@@ -273,8 +273,8 @@ pub fn signal_is_blocked(mask: usize, sig: usize) -> bool {
     (mask & (1usize << (sig - 1))) != 0
 }
 
-/// Field 22 follows 19 tokens after the final ')' of the task name.
-pub fn parse_stat_starttime(line: &[u8]) -> Option<usize> {
+/// Field 3 starts after the final ')' because comm can contain spaces and parentheses.
+fn stat_field(line: &[u8], mut skip: usize) -> Option<&[u8]> {
     let mut pos = line.len();
     while pos > 0 && line[pos - 1] != b')' {
         pos -= 1;
@@ -282,7 +282,6 @@ pub fn parse_stat_starttime(line: &[u8]) -> Option<usize> {
     if pos == 0 {
         return None;
     }
-    let mut skip = 19usize;
     let mut start = pos;
     while pos < line.len() {
         if matches!(line[pos], b' ' | b'\t'..=b'\r') {
@@ -299,5 +298,23 @@ pub fn parse_stat_starttime(line: &[u8]) -> Option<usize> {
     if skip != 0 {
         return None;
     }
-    parse_uint(line.get(start..pos)?, 10).ok()
+    line.get(start..pos)
+}
+
+pub fn parse_stat_state(line: &[u8]) -> Option<u8> {
+    let token = stat_field(line, 0)?;
+    if token.len() == 1 {
+        Some(token[0])
+    } else {
+        None
+    }
+}
+
+pub fn stat_state_dead(state: u8) -> bool {
+    matches!(state, b'Z' | b'X' | b'x')
+}
+
+/// Field 22 follows 19 tokens after the task name.
+pub fn parse_stat_starttime(line: &[u8]) -> Option<usize> {
+    parse_uint(stat_field(line, 19)?, 10).ok()
 }

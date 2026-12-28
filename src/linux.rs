@@ -223,11 +223,7 @@ pub(super) fn read_proc_once<T>(path: &CStr, parse: impl FnOnce(&[u8]) -> Option
     with_proc(path, |fd| {
         let mut buf = MaybeUninit::<[u8; 512]>::uninit();
         let ptr = buf.as_mut_ptr().cast::<u8>();
-        for step in 0..model::MAX_EINTR_RETRIES {
-            ensure!(
-                model::budget_allows(step, model::MAX_EINTR_RETRIES),
-                abi::EBUSY
-            );
+        for _ in 0..model::MAX_EINTR_RETRIES {
             let rc = unsafe { sys(Sys::Read, [fd, ptr as usize, 512, 0, 0, 0]) };
             if rc == abi::EINTR {
                 continue;
@@ -261,11 +257,7 @@ fn each_line_read(
     let mut line = [0u8; 512];
     let mut used = 0usize;
     let mut truncated = false;
-    for step in 0..model::MAX_PROC_READS {
-        ensure!(
-            model::budget_allows(step, model::MAX_PROC_READS),
-            abi::EBUSY
-        );
+    for _ in 0..model::MAX_PROC_READS {
         let count = read(&mut chunk);
         if count == abi::EINTR {
             continue;
@@ -362,11 +354,7 @@ unsafe fn aux_value(key: usize) -> Result<usize> {
     let mut data = [0usize; 128];
     let bytes = core::mem::size_of_val(&data);
     let read_bytes = with_proc(c"/proc/self/auxv", |fd| {
-        for step in 0..model::MAX_EINTR_RETRIES {
-            ensure!(
-                model::budget_allows(step, model::MAX_EINTR_RETRIES),
-                abi::EBUSY
-            );
+        for _ in 0..model::MAX_EINTR_RETRIES {
             let rc = unsafe { sys(Sys::Read, [fd, data.as_mut_ptr() as usize, bytes, 0, 0, 0]) };
             if rc != abi::EINTR {
                 return match abi::read_step(0, bytes, rc, false) {

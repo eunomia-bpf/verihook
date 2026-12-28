@@ -244,11 +244,16 @@ pub struct BoundedMutex<T> {
 // if a child forks mid-mutation.
 unsafe impl<T: Send> Sync for BoundedMutex<T> {}
 
-struct DirtyGuard<'a>(&'a AtomicU64);
+struct DirtyGuard<'a> {
+    state: &'a AtomicU64,
+    clear_on_drop: bool,
+}
 
 impl Drop for DirtyGuard<'_> {
     fn drop(&mut self) {
-        self.0.fetch_and(!(model::DIRTY as u64), Release);
+        if self.clear_on_drop {
+            self.state.fetch_and(!(model::DIRTY as u64), Release);
+        }
     }
 }
 
@@ -263,10 +268,20 @@ impl<T> MutexGuard<'_, T> {
         unsafe { &*self.mutex.data.get() }
     }
 
+    /// Hold `DIRTY` until this `MutexGuard` drops so a concurrent `fork()` during
+    /// multi-step `attach`/`toggle` (`change()`) fails closed instead of stealing
+    /// a half-applied patch state.
+    pub fn mark_dirty(&mut self) {
+        self.mutex.state.fetch_or(model::DIRTY as u64, AcqRel);
+    }
+
     /// Bracket an in-place mutation with `DIRTY` so a concurrent `fork()` fails closed.
     pub fn mutate<R>(&mut self, operation: impl FnOnce(&mut T) -> R) -> R {
-        self.mutex.state.fetch_or(model::DIRTY as u64, AcqRel);
-        let _dirty = DirtyGuard(&self.mutex.state);
+        let prev = self.mutex.state.fetch_or(model::DIRTY as u64, AcqRel);
+        let _dirty = DirtyGuard {
+            state: &self.mutex.state,
+            clear_on_drop: (prev & (model::DIRTY as u64)) == 0,
+        };
         // SAFETY: `MutexGuard` holds exclusive ownership and marks `DIRTY` across mutation.
         operation(unsafe { &mut *self.mutex.data.get() })
     }

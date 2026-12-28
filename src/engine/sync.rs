@@ -1,8 +1,11 @@
-//! Verified, strictly bounded concurrency state machines.
+//! Verified concurrency decision functions.
 //!
-//! Every lock, gate, event wait, poll loop, and retry budget in `verihook` delegates
-//! its state transition and termination bound here so Lean 4 proves that no unbounded
-//! lock or wait loop can occur.
+//! Every lock, gate, event wait, and poll loop in `verihook` takes its next
+//! step from the total pure functions below. Lean 4 proves the single-step
+//! decisions (`mutex_step`, `gate_acquire`, `event_should_wait`,
+//! `poll_should_continue`); the loop bound at each call site is the Rust
+//! `for .. in 0..CONST` range plus the `loop {` ban checked by
+//! `tests/checks/check_lines.py`, not a theorem about the loop.
 use super::abi;
 
 /// Highest OS PID representable in the 30-bit owner field (`0x3FFF_FFFE`);
@@ -260,9 +263,4 @@ pub fn poll_should_continue(
     deadline_ns: usize,
 ) -> bool {
     iter < max_iters && now_ns < deadline_ns
-}
-
-/// Strictly bounded retry/scan loop budget check.
-pub fn budget_allows(step: usize, limit: usize) -> bool {
-    step < limit
 }

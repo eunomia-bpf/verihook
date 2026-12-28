@@ -84,14 +84,14 @@ run_cmd do
       ``inline_hook_core.Sync.darwin_wait_micros_bounds,``inline_hook_core.Sync.mutex_step_total,``inline_hook_core.Sync.mutex_step_safety,
       ``inline_hook_core.Sync.mutex_step_bounded,``inline_hook_core.Sync.gate_acquire_spec,
       ``inline_hook_core.Sync.gate_release_spec,``inline_hook_core.Sync.event_should_wait_spec,
-      ``inline_hook_core.Sync.poll_should_continue_spec,``inline_hook_core.Sync.budget_allows_spec,
+      ``inline_hook_core.Sync.poll_should_continue_spec,
       ``Retention.pop_mode_spec,``Retention.pop_destination_spec,
       ``inline_hook_core.Live.partial_drain_preserves_pending,``inline_hook_core.Live.parse_stat_starttime_spec,
       ``inline_hook_core.Live.stat_field_spec,``inline_hook_core.Live.parse_stat_state_spec,
       ``inline_hook_core.Live.stat_state_dead_spec,
       ``Flow.Runtime.recover_before_single_thread_commit,
       ``Flow.Runtime.event_bound_before_wait,``Flow.Runtime.event_bound_before_yield,
-      ``Flow.Runtime.stat_budget_before_read,``Flow.Runtime.stat_read_before_slice,
+      ``Flow.Runtime.stat_read_before_slice,
       ``Flow.Runtime.writer_store_before_park,
       ``Flow.Runtime.park_before_commit,
       ``Flow.Runtime.parked_check_before_commit,
@@ -150,5 +150,5 @@ run_cmd do
   let indirect := functions.toArray.filter fun n => !mentioned.contains n
   let missing := functions.toArray.filter fun n => !reachable.contains n
   logInfo m!"Audited {count} declarations. Extraction: {functions.size - indirect.size}/{functions.size} named in theorem statements, {functions.size - missing.size}/{functions.size} reachable. Missing: {missing}. No direct reference: {indirect}"
-  unless functions.size ≥ 224 && missing.isEmpty && indirect.isEmpty do
+  unless functions.size ≥ 223 && missing.isEmpty && indirect.isEmpty do
     throwError "Extracted function coverage decreased"

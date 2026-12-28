@@ -607,7 +607,6 @@ def BoundaryGuarantees : Prop :=
   (∀ iter max_iters now_ns deadline_ns,
     sync.poll_should_continue iter max_iters now_ns deadline_ns =
       ok (decide (iter.val < max_iters.val ∧ now_ns.val < deadline_ns.val))) ∧
-  (∀ step limit, sync.budget_allows step limit = ok (decide (step.val < limit.val))) ∧
   (∀ site_sf ret_mode tls_owns,
     (∀ m, site_sf = .Some m → return_stack.pop_mode site_sf ret_mode tls_owns = ok m) ∧
     (∀ m, site_sf = .None → ret_mode = .Some m → return_stack.pop_mode site_sf ret_mode tls_owns = ok m) ∧
@@ -689,8 +688,7 @@ def BoundaryGuarantees : Prop :=
   Flow.Requires Flow.Runtime.patch_text_call_once_3 7 "verihook::patch_text::call" "verihook::os::quiesce::recover_if_pending" ∧
   Flow.Requires Flow.Runtime.sync_wait_bounded 12 "verihook::os::futex_wait" "verihook::engine::sync::event_should_wait" ∧
   Flow.Requires Flow.Runtime.sync_wait_bounded 15 "verihook::os::yield_now" "verihook::engine::sync::event_should_wait" ∧
-  Flow.Requires Flow.Runtime.os_read_proc_once_call_once 10 "verihook::os::sys" "verihook::engine::sync::budget_allows" ∧
-  Flow.Requires Flow.Runtime.os_read_proc_once_call_once 15 "core::slice::raw::from_raw_parts" "verihook::os::sys" ∧
+  Flow.Requires Flow.Runtime.os_read_proc_once_call_once 13 "core::slice::raw::from_raw_parts" "verihook::os::sys" ∧
   (∀ pc, pc = 0 ∨ pc = 1 → Flow.Guarded Flow.Runtime.os_quiesce_settle 7
     "verihook::os::quiesce::park_all" pc "verihook::sync::store_release" "verihook::os::quiesce::finish") ∧
   Flow.Requires Flow.Runtime.os_quiesce_settle 32 "core::result::and_then" "verihook::os::quiesce::park_all" ∧
@@ -702,8 +700,8 @@ def BoundaryGuarantees : Prop :=
     "verihook::sync::finish" pc "verihook::sync::store_release" "verihook::os::quiesce::release") ∧
   (∀ pc, pc = 13 ∨ pc = 14 → Flow.Guarded Flow.Runtime.os_quiesce_finish 15
     "verihook::sync::finish" pc "verihook::engine::lifecycle::finish" "verihook::os::quiesce::release") ∧
-  Flow.Guarded Flow.Runtime.attach_2 37 "verihook::change" 18 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "Drop(verihook::sync::MutexGuard::DropGlue)" ∧
-  Flow.Guarded Flow.Runtime.toggle 17 "verihook::change" 4 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "Drop(verihook::sync::MutexGuard::DropGlue)" ∧
+  Flow.Guarded Flow.Runtime.attach_2 38 "verihook::change" 18 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "Drop(verihook::sync::MutexGuard::DropGlue)" ∧
+  Flow.Guarded Flow.Runtime.toggle 18 "verihook::change" 4 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "Drop(verihook::sync::MutexGuard::DropGlue)" ∧
   Flow.Guarded Flow.Runtime.sync_mutate 2 "Indirect" 0 "core::sync::atomic::fetch_or" "Drop(verihook::sync::DirtyGuard::DropGlue)" ∧
   Flow.Guarded Flow.Runtime.route 12 "verihook::pop" 2 "verihook::sync::enter" "Drop(verihook::sync::ReentrantLease::DropGlue)" ∧
   Flow.MustReachBefore Flow.Runtime.attach_2 18 "Drop(verihook::sync::MutexGuard::DropGlue)" "Return" ∧
@@ -755,7 +753,6 @@ theorem boundary_guarantees : BoundaryGuarantees := by
     @Sync.mutex_trace_reentry_fails_immediately, @Sync.mutex_trace_unlock_wakes_waiters,
     Sync.event_should_wait_spec,
     Sync.poll_should_continue_spec,
-    Sync.budget_allows_spec,
     Retention.pop_mode_spec,
     fun sp fb pc bias h => (Retention.pop_destination_spec sp fb .None).2.2 pc bias h,
     @Live.partial_drain_preserves_pending,
@@ -791,7 +788,6 @@ theorem boundary_guarantees : BoundaryGuarantees := by
     Flow.Runtime.recover_before_single_thread_commit,
     Flow.Runtime.event_bound_before_wait,
     Flow.Runtime.event_bound_before_yield,
-    Flow.Runtime.stat_budget_before_read,
     Flow.Runtime.stat_read_before_slice,
     Flow.Runtime.writer_store_before_park,
     Flow.Runtime.park_before_commit,

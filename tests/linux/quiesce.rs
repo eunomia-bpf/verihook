@@ -343,6 +343,17 @@ fn writer_liveness_tracks_thread_exit() {
     WRITER_PID.store_release(0);
 }
 
+fn spawn_isolated(test: &str, key: &str, value: &str) -> std::process::Child {
+    // Command::spawn uses posix_spawn/vfork (shared VM + masked signals until execve);
+    // serialize it against in-process quiesce tests.
+    let _guard = SIGNAL_TEST.lock().unwrap();
+    std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", test, "--nocapture", "--test-threads=1"])
+        .env(key, value)
+        .spawn()
+        .unwrap()
+}
+
 // A single park_all snapshot needs a stable task list, and SYS_exit must
 // never terminate the parent test runner's leader.
 fn run_isolated(test: &str) -> bool {
@@ -350,11 +361,7 @@ fn run_isolated(test: &str) -> bool {
     if std::env::var(CHILD).as_deref() == Ok(test) {
         return false;
     }
-    let mut child = std::process::Command::new(std::env::current_exe().unwrap())
-        .args(["--exact", test, "--nocapture", "--test-threads=1"])
-        .env(CHILD, test)
-        .spawn()
-        .unwrap();
+    let mut child = spawn_isolated(test, CHILD, test);
     let deadline = now().unwrap() + 5_000_000_000;
     while now().unwrap() < deadline {
         if let Some(status) = child.try_wait().unwrap() {
@@ -524,16 +531,11 @@ fn sigstop_during_commit_keeps_sibling_parked() {
 
     const CHILD: &str = "VERIHOOK_SIGSTOP_CHILD";
     if std::env::var(CHILD).as_deref() != Ok("1") {
-        let mut child = std::process::Command::new(std::env::current_exe().unwrap())
-            .args([
-                "--exact",
-                "os::quiesce_tests::sigstop_during_commit_keeps_sibling_parked",
-                "--nocapture",
-                "--test-threads=1",
-            ])
-            .env(CHILD, "1")
-            .spawn()
-            .unwrap();
+        let mut child = spawn_isolated(
+            "os::quiesce_tests::sigstop_during_commit_keeps_sibling_parked",
+            CHILD,
+            "1",
+        );
         let path = std::format!("/proc/{}/status", child.id());
         let deadline = Instant::now() + Duration::from_secs(15);
         while Instant::now() < deadline {

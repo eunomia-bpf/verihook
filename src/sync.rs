@@ -394,6 +394,10 @@ impl ProcessGate {
         Self(AtomicU32::new(0))
     }
 
+    pub fn is_busy(&self) -> bool {
+        self.0.load(Acquire) != 0
+    }
+
     /// Try to claim the gate for `owner_pid` within a bounded number of CAS attempts.
     /// Returns `Ok((reset_stale, recover_drain))` when a stale parent-PID lock was
     /// recovered after `fork()` or an undrained same-process round must be drained first.

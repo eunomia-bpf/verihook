@@ -272,3 +272,32 @@ pub fn signal_is_blocked(mask: usize, sig: usize) -> bool {
     }
     (mask & (1usize << (sig - 1))) != 0
 }
+
+/// Field 22 follows 19 tokens after the final ')' of the task name.
+pub fn parse_stat_starttime(line: &[u8]) -> Option<usize> {
+    let mut pos = line.len();
+    while pos > 0 && line[pos - 1] != b')' {
+        pos -= 1;
+    }
+    if pos == 0 {
+        return None;
+    }
+    let mut skip = 19usize;
+    let mut start = pos;
+    while pos < line.len() {
+        if matches!(line[pos], b' ' | b'\t'..=b'\r') {
+            if start < pos {
+                if skip == 0 {
+                    break;
+                }
+                skip -= 1;
+            }
+            start = pos + 1;
+        }
+        pos += 1;
+    }
+    if skip != 0 {
+        return None;
+    }
+    parse_uint(line.get(start..pos)?, 10).ok()
+}

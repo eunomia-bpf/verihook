@@ -53,9 +53,9 @@ inductive Round : List Nat → List Nat → Prop where
   | empty : Round [] []
   | send {pending done t} : Round pending done → t ∉ pending → t ∉ done →
       Round (t :: pending) done
-  | retire {pending done t dead leaving clear} :
-      Round (t :: pending) done → lifecycle.drained dead leaving clear = ok true →
-      Round pending (t :: done)
+  | retire {pre post done t dead leaving clear} :
+      Round (pre ++ t :: post) done → lifecycle.drained dead leaving clear = ok true →
+      Round (pre ++ post) (t :: done)
 
 theorem exclusive {pending done : List Nat} (r : Round pending done) :
     pending.Nodup ∧ done.Nodup ∧ ∀ t ∈ pending, t ∉ done := by
@@ -68,12 +68,31 @@ theorem exclusive {pending done : List Nat} (r : Round pending done) :
     · exact unused
     · exact ih.2.2 _ mem
   | retire _ _ ih =>
-    obtain ⟨fresh, nodup⟩ := List.nodup_cons.mp ih.1
+    obtain ⟨fresh, nodup⟩ := List.nodup_cons.mp (List.nodup_middle.mp ih.1)
     refine ⟨nodup, List.nodup_cons.mpr ⟨ih.2.2 _ (by simp), ih.2.1⟩, ?_⟩
     intro t mem retired
     rcases List.mem_cons.mp retired with rfl|old
     · exact fresh mem
-    · exact ih.2.2 _ (List.mem_cons_of_mem _ mem) old
+    · exact ih.2.2 _ (List.perm_middle.mem_iff.mpr (List.mem_cons_of_mem _ mem)) old
+
+theorem partial_drain_preserves_pending {pre post done : List Nat} {t dead leaving clear}
+    (r : Round (pre ++ t :: post) done) (check : lifecycle.drained dead leaving clear = ok true) :
+    Round (pre ++ post) (t :: done) ∧
+    ∀ u ∈ pre ++ t :: post, u ≠ t → u ∈ pre ++ post ∧ u ∉ t :: done := by
+  have next := Round.retire r check
+  refine ⟨next, ?_⟩
+  intro u mem ne
+  have kept := (List.mem_cons.mp (List.perm_middle.mem_iff.mp mem)).resolve_left ne
+  exact ⟨kept, (exclusive next).2.2 _ kept⟩
+
+-- A retry can retire the next slot as well while the first still stalls.
+theorem retire_middle_example {a b c : Nat} {rest done : List Nat}
+    (r : Round (a :: b :: c :: rest) done) :
+    Round (a :: rest) (c :: b :: done) ∧ a ∉ c :: b :: done := by
+  have dead := (drain_iff true false false).mpr (.inl rfl)
+  have first := (partial_drain_preserves_pending (pre := [a]) (t := b) (post := c :: rest) r dead).1
+  have next := (partial_drain_preserves_pending (pre := [a]) (t := c) (post := rest) first dead).1
+  exact ⟨next, (exclusive next).2.2 a (by simp)⟩
 
 abbrev Status := core.result.Result I32 I32
 

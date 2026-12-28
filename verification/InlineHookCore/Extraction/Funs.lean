@@ -12431,6 +12431,114 @@ def maps.signal_is_blocked
       let i2 ← lift (mask &&& i1)
       ok (i2 != 0#usize)
 
+/-- [inline_hook_core::maps::parse_stat_starttime]: loop body 0:
+    Source: 'src/engine/maps.rs', lines 279:4-281:5
+    Visibility: public -/
+@[rust_loop_body]
+def maps.parse_stat_starttime_loop0.body
+  (line : Slice Std.U8) (pos : Std.Usize) :
+  RustM (ControlFlow Std.Usize Std.Usize)
+  := do
+  if pos > 0#usize
+  then
+    let i ← pos - 1#usize
+    let i1 ← Slice.index_usize line i
+    if i1 != 41#u8
+    then ok (cont i)
+    else ok (done pos)
+  else ok (done pos)
+
+/-- [inline_hook_core::maps::parse_stat_starttime]: loop 0:
+    Source: 'src/engine/maps.rs', lines 279:4-281:5
+    Visibility: public -/
+@[rust_loop]
+def maps.parse_stat_starttime_loop0
+  (line : Slice Std.U8) (pos : Std.Usize) : RustM Std.Usize := do
+  loop
+    (fun pos1 => maps.parse_stat_starttime_loop0.body line pos1)
+    pos
+
+/-- [inline_hook_core::maps::parse_stat_starttime]: loop body 1:
+    Source: 'src/engine/maps.rs', lines 287:4-298:5
+    Visibility: public -/
+@[rust_loop_body]
+def maps.parse_stat_starttime_loop1.body
+  (line : Slice Std.U8) (pos : Std.Usize) (skip : Std.Usize)
+  (start : Std.Usize) :
+  RustM (ControlFlow (Std.Usize × Std.Usize × Std.Usize) (Std.Usize ×
+    Std.Usize × Std.Usize))
+  := do
+  let i ← core.slice.Slice.len line
+  if pos < i
+  then
+    let i1 ← Slice.index_usize line pos
+    let b ←
+      match i1 with
+      | 32#uscalar => ok true
+      | _ =>
+        if 9#u8 <= i1
+        then if i1 <= 13#u8
+             then ok true
+             else ok false
+        else ok false
+    if b
+    then
+      if start < pos
+      then
+        if skip = 0#usize
+        then ok (done (pos, skip, start))
+        else
+          let skip1 ← skip - 1#usize
+          let start1 ← pos + 1#usize
+          ok (cont (start1, skip1, start1))
+      else let start1 ← pos + 1#usize
+           ok (cont (start1, skip, start1))
+    else let pos1 ← pos + 1#usize
+         ok (cont (pos1, skip, start))
+  else ok (done (pos, skip, start))
+
+/-- [inline_hook_core::maps::parse_stat_starttime]: loop 1:
+    Source: 'src/engine/maps.rs', lines 287:4-298:5
+    Visibility: public -/
+@[rust_loop]
+def maps.parse_stat_starttime_loop1
+  (line : Slice Std.U8) (pos : Std.Usize) (skip : Std.Usize)
+  (start : Std.Usize) :
+  RustM (Std.Usize × Std.Usize × Std.Usize)
+  := do
+  loop
+    (fun (pos1, skip1, start1) => maps.parse_stat_starttime_loop1.body line
+      pos1 skip1 start1)
+    (pos, skip, start)
+
+/-- [inline_hook_core::maps::parse_stat_starttime]:
+    Source: 'src/engine/maps.rs', lines 277:0-303:1
+    Visibility: public -/
+def maps.parse_stat_starttime
+  (line : Slice Std.U8) : RustM (core.option.Option Std.Usize) := do
+  let pos ← core.slice.Slice.len line
+  let pos1 ← maps.parse_stat_starttime_loop0 line pos
+  if pos1 = 0#usize
+  then ok core.option.Option.None
+  else
+    let (pos2, skip, start) ←
+      maps.parse_stat_starttime_loop1 line pos1 19#usize pos1
+    if skip != 0#usize
+    then ok core.option.Option.None
+    else
+      let o ←
+        core.slice.Slice.get
+          (core.ops.range.RangeUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+          Std.U8) line { start, «end» := pos2 }
+      let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        let r ← maps.parse_uint val 10#u32
+        core.result.Result.ok r
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+          Std.Usize residual
+
 /-- [inline_hook_core::{impl core::clone::Clone for inline_hook_core::Error}::clone]:
     Source: 'src/engine/mod.rs', lines 8:9-8:14
     Visibility: public -/

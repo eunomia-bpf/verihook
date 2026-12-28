@@ -389,16 +389,12 @@ fn vfork_stall(recover_on_sibling: bool) {
     sibling.join().unwrap();
 }
 
-#[test]
-fn fork_recovers_draining_quiesce_lock() {
-    let _guard = SIGNAL_TEST.lock().unwrap();
+fn pending_live_slot() -> (usize, super::SigAction) {
     let pid = current_pid().unwrap();
-    let parent = if pid == 1 { 2 } else { pid - 1 };
     let (sig, old) = install(64).unwrap();
     let me = current_tid().unwrap() as usize;
     // An unacknowledged live TID would block same-process recovery.
     SLOTS[0].tid_state.store_release(me);
-    SLOTS[1023].saved_pc.store_release(42);
     let mut round = Round {
         pid: pid as usize,
         me,
@@ -409,11 +405,75 @@ fn fork_recovers_draining_quiesce_lock() {
     };
     assert_eq!(round.finish(old, Err(abi::EBUSY), false), Err(abi::EIO));
     assert_eq!(sigaction(sig, None).unwrap()[0], super::park_handler_addr());
+    assert_eq!(
+        QUIESCE_LOCK.raw_load(),
+        crate::engine::sync::encode_owner(pid, false, true).unwrap()
+    );
+    (sig, old)
+}
+
+#[test]
+fn reused_tid_retires_pending_slot() {
+    let _guard = SIGNAL_TEST.lock().unwrap();
+    let (sig, old) = pending_live_slot();
     assert_eq!(quiesce(2), Err(abi::EBUSY));
-    QUIESCE_LOCK.raw_store(model::encode_owner(parent, false, true).unwrap());
+    // Same live TID, different incarnation, no LEAVING acknowledgement.
+    SLOTS[0].start_time.store_release(usize::MAX);
     assert_eq!(quiesce(2), Ok(2));
     assert_eq!(QUIESCE_LOCK.raw_load(), 0);
     assert_eq!(SLOTS[0].tid_state.load_acquire(), 0);
-    assert_eq!(SLOTS[1023].saved_pc.load_acquire(), 0);
+    assert_eq!(SLOTS[0].start_time.load_acquire(), 0);
     assert_eq!(sigaction(sig, None).unwrap(), old);
+}
+
+#[test]
+fn fork_recovers_draining_quiesce_lock() {
+    unsafe extern "C" {
+        fn fork() -> i32;
+        fn waitpid(pid: i32, status: *mut i32, options: i32) -> i32;
+        fn _exit(status: i32) -> !;
+    }
+    // Force the guarded live path with a non-atomic prologue.
+    #[unsafe(naked)]
+    unsafe extern "C" fn target() {
+        #[cfg(target_arch = "x86_64")]
+        core::arch::naked_asm!("nop", "nop", "nop", "nop", "nop", "ret");
+        #[cfg(target_arch = "aarch64")]
+        core::arch::naked_asm!("add x0, x0, #1", "ret");
+    }
+
+    let _guard = SIGNAL_TEST.lock().unwrap();
+    let (sig, old) = pending_live_slot();
+    SLOTS[1023].saved_pc.store_release(42);
+    SLOTS[1023].start_time.store_release(17);
+    let child = unsafe { fork() };
+    if child == 0 {
+        let opts = crate::Options {
+            entry: None,
+            leave: None,
+            replace: None,
+            user: core::ptr::null_mut(),
+            flags: crate::IH_LIVE,
+        };
+        let mut site = core::ptr::null_mut();
+        let rc = unsafe { crate::ih_attach(target as *mut _, &opts, &mut site) };
+        let clean = rc == 0
+            && !site.is_null()
+            && QUIESCE_LOCK.raw_load() == 0
+            && SLOTS[0].tid_state.load_acquire() == 0
+            && SLOTS[1023].saved_pc.load_acquire() == 0
+            && SLOTS[1023].start_time.load_acquire() == 0
+            && sigaction(sig, None) == Ok(old);
+        unsafe { _exit(i32::from(!clean)) }
+    }
+    SLOTS[1023].saved_pc.store_release(0);
+    SLOTS[1023].start_time.store_release(0);
+    SLOTS[0]
+        .tid_state
+        .store_release(current_tid().unwrap() as usize | LEAVING);
+    recover_if_pending().unwrap();
+    assert!(child > 0);
+    let mut status = 0;
+    assert_eq!(unsafe { waitpid(child, &mut status, 0) }, child);
+    assert_eq!(status, 0);
 }

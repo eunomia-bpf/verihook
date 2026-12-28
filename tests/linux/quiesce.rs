@@ -700,15 +700,17 @@ fn vfork_stall(recover_on_sibling: bool) {
     let pid = current_pid().unwrap();
     let draining = model::encode_owner(pid, false, true).unwrap();
     let (mut control, mut child) = UnixStream::pair().unwrap();
-    let sig = (37..=64)
-        .rev()
-        .find(|&sig| sigaction(sig, None).unwrap()[0] == 0)
-        .unwrap();
-    let old = sigaction(sig, None).unwrap();
+    // A transiently exiting test thread can mask 64 and make quiesce(1) fall back
+    // to a lower free RT signal, so record every candidate baseline and verify the
+    // signal that quiesce(1) actually left pending.
+    let olds: [super::SigAction; 28] = core::array::from_fn(|i| sigaction(37 + i, None).unwrap());
     let recover = move || {
+        let sig = PENDING_SIG.load_acquire();
+        assert!((37..=64).contains(&sig));
         assert_eq!(quiesce(2), Ok(2));
         assert_eq!(QUIESCE_LOCK.raw_load(), 0);
-        assert_eq!(sigaction(sig, None).unwrap(), old);
+        assert_eq!(PENDING_SIG.load_acquire(), 0);
+        assert_eq!(sigaction(sig, None).unwrap(), olds[sig - 37]);
     };
     for stream in [&control, &child] {
         stream
@@ -750,6 +752,8 @@ fn vfork_stall(recover_on_sibling: bool) {
     assert_eq!(QUIESCE_LOCK.raw_load(), draining);
     assert_eq!(quiesce(9), Err(abi::EBUSY));
     assert_eq!(QUIESCE_LOCK.raw_load(), draining);
+    let sig = PENDING_SIG.load_acquire();
+    assert!((37..=64).contains(&sig));
     assert_eq!(sigaction(sig, None).unwrap()[0], super::park_handler_addr());
     control.write_all(&[1]).unwrap();
     if !recover_on_sibling {

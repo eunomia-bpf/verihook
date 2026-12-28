@@ -24,7 +24,7 @@ pub fn pages(at: usize, len: usize, page: usize) -> Result<(usize, usize)> {
     let start = at & !mask;
     let end = at
         .checked_add(len)
-        .and_then(|n| n.checked_add(mask))
+        .and_then(|limit| limit.checked_add(mask))
         .ok_or(Error::Range)?
         & !mask;
     Ok((start, end - start))
@@ -32,11 +32,11 @@ pub fn pages(at: usize, len: usize, page: usize) -> Result<(usize, usize)> {
 
 /// pc is the address of the branch instruction itself.
 pub fn reachable(pc: u64, to: u64, arm: bool) -> bool {
-    let d = to as i128 - pc as i128;
+    let diff = to as i128 - pc as i128;
     if arm {
-        (pc | to) & 3 == 0 && (-134217728..134217728).contains(&d)
+        (pc | to) & 3 == 0 && (-134217728..134217728).contains(&diff)
     } else {
-        pc <= u64::MAX - 5 && (-2147483643..2147483653).contains(&d)
+        pc <= u64::MAX - 5 && (-2147483643..2147483653).contains(&diff)
     }
 }
 
@@ -62,12 +62,12 @@ pub fn hole(low: usize, high: usize, pc: usize, page: usize, arm: bool) -> Optio
 
 /// Read the kernel-provided key/value pairs without trusting the final pair.
 pub fn aux(data: &[usize], key: usize) -> Result<usize> {
-    let mut i = 0;
-    while i + 1 < data.len() {
-        if data[i] == key {
-            return Ok(data[i + 1]);
+    let mut idx = 0;
+    while idx + 1 < data.len() {
+        if data[idx] == key {
+            return Ok(data[idx + 1]);
         }
-        i += 2;
+        idx += 2;
     }
     Err(Error::Unsupported)
 }
@@ -77,19 +77,19 @@ pub fn valid_page(page: usize) -> bool {
 }
 
 // The extraction backend lacks Ord::max and Ord::min.
-pub(crate) fn larger(a: usize, b: usize) -> usize {
-    if a > b {
-        a
+pub(crate) fn larger(left: usize, right: usize) -> usize {
+    if left > right {
+        left
     } else {
-        b
+        right
     }
 }
 
-pub(crate) fn smaller(a: usize, b: usize) -> usize {
-    if a < b {
-        a
+pub(crate) fn smaller(left: usize, right: usize) -> usize {
+    if left < right {
+        left
     } else {
-        b
+        right
     }
 }
 
@@ -101,7 +101,7 @@ pub fn search(pc: usize, arm: bool) -> (usize, usize) {
 /// Consume the gap preceding a mapped region. Shared by both region walkers.
 pub fn candidate(
     out: &mut [usize; 64],
-    n: usize,
+    count: usize,
     pc: usize,
     page: usize,
     arm: bool,
@@ -109,7 +109,7 @@ pub fn candidate(
     high: usize,
 ) -> usize {
     match hole(low, high, pc, page, arm) {
-        Some(at) => super::maps::rank(out, n, pc, at),
-        None => n,
+        Some(at) => super::maps::rank(out, count, pc, at),
+        None => count,
     }
 }

@@ -18,9 +18,9 @@ pub enum Event {
     Reclaim { quiescent: bool, active: usize },
 }
 
-pub fn transition(s: State, e: Event) -> Result<State> {
+pub fn transition(state: State, event: Event) -> Result<State> {
     use {Event::*, State::*};
-    match (s, e) {
+    match (state, event) {
         (Prepared, Publish) | (Disabled, Enable) | (Enabled, Enable) => Ok(Enabled),
         (Enabled | Disabled, Disable) => Ok(Disabled),
         (
@@ -117,7 +117,7 @@ pub fn toggle(
     active: usize,
 ) -> core::result::Result<State, i32> {
     let event = match request {
-        Some(e) => e,
+        Some(ev) => ev,
         None => Event::Reclaim {
             quiescent: true,
             active,
@@ -125,7 +125,7 @@ pub fn toggle(
     };
     let next = match decode(value) {
         Ok(current) => transition(current, event),
-        Err(e) => Err(e),
+        Err(err) => Err(err),
     };
     match next {
         Ok(state) => Ok(state),

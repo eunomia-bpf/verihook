@@ -107,14 +107,14 @@ pub fn intel(
     let pad = before.len();
     let needed = minimum(input, before, pc, skip, live)?;
     let dst = base.checked_add(132).ok_or(Error::Range)? as u64;
-    let mut b = x86::relocate(input, pc as u64, dst, needed)?;
-    x86::validate(input, pc as u64, dst, &b)?;
-    let len = length(b.consumed, needed, pad)?;
+    let mut block = x86::relocate(input, pc as u64, dst, needed)?;
+    x86::validate(input, pc as u64, dst, &block)?;
+    let len = length(block.consumed, needed, pad)?;
     let at = pc.checked_sub(pad).ok_or(Error::Range)?;
     let mut saved = [0; 32];
     write(&mut saved, 0, before)?;
-    write(&mut saved, pad, window(input, 0, b.consumed)?)?;
-    emit(input, pc, dst, &mut b, body)?;
+    write(&mut saved, pad, window(input, 0, block.consumed)?)?;
+    emit(input, pc, dst, &mut block, body)?;
     if !layout::reachable(at as u64, base as u64, false) {
         return Err(Error::Range);
     }
@@ -170,42 +170,42 @@ fn branch_class(old: u32) -> bool {
         || old & 0x7e000000 == 0x36000000
 }
 
-fn emit(input: &[u8], pc: usize, dst: u64, b: &mut x86::Block, body: &mut [u8]) -> Result<()> {
+fn emit(input: &[u8], pc: usize, dst: u64, block: &mut x86::Block, body: &mut [u8]) -> Result<()> {
     let endbr = [0xf3, 0x0f, 0x1e, 0xfa];
-    let resume = pc.checked_add(b.consumed).ok_or(Error::Range)? as u64;
+    let resume = pc.checked_add(block.consumed).ok_or(Error::Range)? as u64;
     write(body, 0, &endbr)?;
-    write(body, 4, window(&b.bytes, 0, b.len)?)?;
+    write(body, 4, window(&block.bytes, 0, block.len)?)?;
 
-    let tail = dst.checked_add(b.len as u64).ok_or(Error::Range)?;
-    let d = delta(resume, tail.checked_add(5).ok_or(Error::Range)?, 32)? as i32;
-    finish(input, pc, dst, b, body, (tail, resume, d))
+    let tail = dst.checked_add(block.len as u64).ok_or(Error::Range)?;
+    let rel32 = delta(resume, tail.checked_add(5).ok_or(Error::Range)?, 32)? as i32;
+    finish(input, pc, dst, block, body, (tail, resume, rel32))
 }
 
 fn finish(
     input: &[u8],
     pc: usize,
     dst: u64,
-    b: &mut x86::Block,
+    block: &mut x86::Block,
     body: &mut [u8],
-    (tail, resume, d): (u64, u64, i32),
+    (tail, resume, rel32): (u64, u64, i32),
 ) -> Result<()> {
-    write(body, 4 + b.len, &[0xe9])?;
-    write(body, 5 + b.len, &d.to_le_bytes())?;
-    write(&mut b.bytes, 0, window(body, 4, b.len)?)?;
-    x86::validate(input, pc as u64, dst, b)?;
-    let jump = window(body, 4 + b.len, 5)?;
-    let i = x86::decode(jump)?;
-    if i.len != 5 || x86::target(jump, tail, i)? != resume {
+    write(body, 4 + block.len, &[0xe9])?;
+    write(body, 5 + block.len, &rel32.to_le_bytes())?;
+    write(&mut block.bytes, 0, window(body, 4, block.len)?)?;
+    x86::validate(input, pc as u64, dst, block)?;
+    let jump = window(body, 4 + block.len, 5)?;
+    let insn = x86::decode(jump)?;
+    if insn.len != 5 || x86::target(jump, tail, insn)? != resume {
         return Err(Error::Validation);
     }
     Ok(())
 }
 
 fn arm_body(old: u32, pc: u64, next: u64, dst: u64, body: &mut [u8]) -> Result<()> {
-    let t = arm::target(old, pc);
-    let internal = (t == Some(pc)) & branch_class(old);
+    let dest = arm::target(old, pc);
+    let internal = (dest == Some(pc)) & branch_class(old);
     if old & 0x3b000000 == 0x18000000 {
-        let addr = t.ok_or(Error::Unsupported)?;
+        let addr = dest.ok_or(Error::Unsupported)?;
         if addr.saturating_add(16) > pc && addr < next {
             return Err(Error::Unsupported);
         }
@@ -253,15 +253,15 @@ pub struct Page {
 /// All slicing and emission happens before the mapping becomes executable.
 pub fn synthesize(page: &Page, bytes: &mut [u8], source: &[u8]) -> Result<Option<Patch>> {
     let concurrent = page.plan.live & !page.plan.quiescent_live;
-    let (a, b) = layout::slot(bytes.len(), 0)?;
-    let (c, d) = layout::slot(bytes.len(), 1)?;
+    let (front_start, front_end) = layout::slot(bytes.len(), 0)?;
+    let (body_start, body_end) = layout::slot(bytes.len(), 1)?;
     let pc = page.base as u64;
     let dest = if page.got {
         page.target
     } else {
-        page.base.checked_add(c).ok_or(Error::Range)?
+        page.base.checked_add(body_start).ok_or(Error::Range)?
     } as u64;
-    let Some(front) = bytes.get_mut(a..b) else {
+    let Some(front) = bytes.get_mut(front_start..front_end) else {
         return Err(Error::Capacity);
     };
     if page.plan.mode == 0 {
@@ -270,7 +270,7 @@ pub fn synthesize(page: &Page, bytes: &mut [u8], source: &[u8]) -> Result<Option
         let stub = thunk::fast(page.machine, pc, page.site, page.entry, dest)?;
         write(front, 0, &stub)?;
     }
-    let Some(body) = bytes.get_mut(c..d) else {
+    let Some(body) = bytes.get_mut(body_start..body_end) else {
         return Err(Error::Capacity);
     };
     if page.got {
@@ -328,23 +328,23 @@ pub fn atomic_qword(orig: u64, shift: usize, len: usize, rel32: u32) -> Result<u
 }
 
 /// Share qword containment and restoration with the executable-memory adapter.
-pub fn qword(p: &Patch, orig: u64, restore: bool) -> Result<u64> {
-    let shift = p.at & 7;
+pub fn qword(patch: &Patch, orig: u64, restore: bool) -> Result<u64> {
+    let shift = patch.at & 7;
     if !restore {
-        return atomic_qword(orig, shift, p.len, p.word);
+        return atomic_qword(orig, shift, patch.len, patch.word);
     }
-    let saved = p.saved[..8].try_into().map_err(|_| Error::Invalid)?;
-    mask_qword(orig, u64::from_le_bytes(saved), shift, p.len)
+    let saved = patch.saved[..8].try_into().map_err(|_| Error::Invalid)?;
+    mask_qword(orig, u64::from_le_bytes(saved), shift, patch.len)
 }
 
 /// Bytes for quiescent publication or exact restoration; live x86 uses atomic_qword.
-pub fn replacement(p: &Patch, restore: bool, arm: bool) -> [u8; 32] {
+pub fn replacement(patch: &Patch, restore: bool, arm: bool) -> [u8; 32] {
     if restore {
-        return p.saved;
+        return patch.saved;
     }
     let mut bytes = [0x90; 32];
     let off = if arm { 0 } else { 1 };
-    let word = p.word.to_le_bytes();
+    let word = patch.word.to_le_bytes();
     if !arm {
         bytes[0] = 0xe9;
     }

@@ -24,11 +24,11 @@ pub fn delta(target: u64, next: u64, bits: u32) -> Result<i64> {
     if bits == 0 || bits > 64 {
         return Err(Error::Invalid);
     }
-    let d = target as i128 - next as i128;
-    if d < -(1i128 << (bits - 1)) || d >= 1i128 << (bits - 1) {
+    let diff = target as i128 - next as i128;
+    if diff < -(1i128 << (bits - 1)) || diff >= 1i128 << (bits - 1) {
         Err(Error::Range)
     } else {
-        Ok(d as i64)
+        Ok(diff as i64)
     }
 }
 
@@ -37,17 +37,18 @@ pub mod lifecycle;
 pub mod validator;
 
 /// Checked byte windows shared by the relocation and parsing boundaries.
-pub fn window(b: &[u8], start: usize, len: usize) -> Result<&[u8]> {
-    b.get(start..start.checked_add(len).ok_or(Error::Range)?)
+pub fn window(bytes: &[u8], start: usize, len: usize) -> Result<&[u8]> {
+    bytes
+        .get(start..start.checked_add(len).ok_or(Error::Range)?)
         .ok_or(Error::Invalid)
 }
 
-pub fn write(b: &mut [u8], start: usize, v: &[u8]) -> Result<()> {
-    let end = start.checked_add(v.len()).ok_or(Error::Range)?;
-    let Some(dst) = b.get_mut(start..end) else {
+pub fn write(bytes: &mut [u8], start: usize, data: &[u8]) -> Result<()> {
+    let end = start.checked_add(data.len()).ok_or(Error::Range)?;
+    let Some(dst) = bytes.get_mut(start..end) else {
         return Err(Error::Capacity);
     };
-    dst.copy_from_slice(v);
+    dst.copy_from_slice(data);
     Ok(())
 }
 

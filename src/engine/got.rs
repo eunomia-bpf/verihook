@@ -10,11 +10,11 @@ pub fn symbol(base: u64, index: u64, limit: u64) -> Result<u64> {
 }
 
 pub fn slot(base: u64, offset: u64) -> Result<u64> {
-    let p = base.checked_add(offset).ok_or(Error::Range)?;
-    if p & 7 != 0 {
+    let addr = base.checked_add(offset).ok_or(Error::Range)?;
+    if addr & 7 != 0 {
         return Err(Error::Invalid);
     }
-    Ok(p)
+    Ok(addr)
 }
 
 pub fn contains(start: u64, size: u64, ptr: u64) -> bool {

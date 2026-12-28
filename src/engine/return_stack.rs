@@ -121,8 +121,8 @@ impl Frames {
         if depth == 0 || depth > CAPACITY {
             return None;
         }
-        let i = depth - 1;
-        Some((self.indices[i], self.stack[i]))
+        let idx = depth - 1;
+        Some((self.indices[idx], self.stack[idx]))
     }
 
     #[inline(always)]
@@ -136,17 +136,17 @@ impl Frames {
         if depth == 0 || depth > CAPACITY {
             return None;
         }
-        let i = depth - 1;
-        let saved = self.stack[i];
+        let idx = depth - 1;
+        let saved = self.stack[idx];
         let resume = match action(saved, sp, returning, owns) {
             Action::Keep => return None,
             Action::Return => true,
             Action::Prune => false,
         };
         let record = Record {
-            site: self.indices[i],
-            pc: self.returns[i],
-            carrier: self.previous[i],
+            site: self.indices[idx],
+            pc: self.returns[idx],
+            carrier: self.previous[idx],
             sp: saved,
         };
         Some((record, resume))

@@ -38,11 +38,11 @@ inductive Error where
 | Validation : Error
 
 /-- [inline_hook_core::aarch64::target::{closure}]
-    Source: 'src/engine/aarch64.rs', lines 46:21-46:90 -/
+    Source: 'src/engine/aarch64.rs', lines 46:24-48:9 -/
 def aarch64.target.closure := Std.U64 × Std.U32
 
 /-- [inline_hook_core::aarch64::validate::{closure}]
-    Source: 'src/engine/aarch64.rs', lines 86:23-86:30 -/
+    Source: 'src/engine/aarch64.rs', lines 88:23-88:36 -/
 @[reducible]
 def aarch64.validate.closure := Unit
 
@@ -91,7 +91,7 @@ structure abi.VerifiedProtect where
   flags : Std.Usize
 
 /-- [inline_hook_core::layout::pages::{closure}]
-    Source: 'src/engine/layout.rs', lines 27:18-27:41 -/
+    Source: 'src/engine/layout.rs', lines 27:18-27:49 -/
 @[reducible]
 def layout.pages.closure := Std.Usize
 
@@ -111,32 +111,32 @@ structure elf.Image (N : Std.Usize) where
   segments : Array elf.Segment N
 
 /-- [inline_hook_core::elf::u64at::{closure}]
-    Source: 'src/engine/elf.rs', lines 19:44-19:62 -/
+    Source: 'src/engine/elf.rs', lines 21:21-21:39 -/
 @[reducible]
 def elf.u64at.closure := Unit
 
 /-- [inline_hook_core::elf::u32at::{closure}]
-    Source: 'src/engine/elf.rs', lines 25:44-25:62 -/
+    Source: 'src/engine/elf.rs', lines 29:21-29:39 -/
 @[reducible]
 def elf.u32at.closure := Unit
 
 /-- [inline_hook_core::elf::segment::{closure}]
-    Source: 'src/engine/elf.rs', lines 33:40-33:56 -/
+    Source: 'src/engine/elf.rs', lines 37:40-37:56 -/
 @[reducible]
 def elf.segment.closure := Unit
 
 /-- [inline_hook_core::elf::headers::{closure#1}]
-    Source: 'src/engine/elf.rs', lines 167:56-167:72 -/
+    Source: 'src/engine/elf.rs', lines 171:58-171:74 -/
 @[reducible]
 def elf.headers.closure_1 := Unit
 
 /-- [inline_hook_core::elf::headers::{closure}]
-    Source: 'src/engine/elf.rs', lines 166:72-166:90 -/
+    Source: 'src/engine/elf.rs', lines 170:74-170:92 -/
 @[reducible]
 def elf.headers.closure := Unit
 
 /-- [inline_hook_core::elf::Phdr]
-    Source: 'src/engine/elf.rs', lines 176:0-185:1
+    Source: 'src/engine/elf.rs', lines 180:0-189:1
     Visibility: public -/
 structure elf.Phdr where
   kind : Std.U32
@@ -149,7 +149,7 @@ structure elf.Phdr where
   align : Std.U64
 
 /-- [inline_hook_core::elf::Link]
-    Source: 'src/engine/elf.rs', lines 221:0-227:1
+    Source: 'src/engine/elf.rs', lines 225:0-231:1
     Visibility: public -/
 structure elf.Link where
   base : Std.Usize
@@ -159,7 +159,7 @@ structure elf.Link where
   prev : Std.Usize
 
 /-- [inline_hook_core::elf::Debug]
-    Source: 'src/engine/elf.rs', lines 230:0-235:1
+    Source: 'src/engine/elf.rs', lines 234:0-239:1
     Visibility: public -/
 structure elf.Debug where
   version : Std.I32
@@ -218,7 +218,7 @@ structure x86.Meta where
   modrm : core.option.Option x86.ModRm
 
 /-- [inline_hook_core::hotpatch::validate::{closure}]
-    Source: 'src/engine/hotpatch.rs', lines 7:30-7:58 -/
+    Source: 'src/engine/hotpatch.rs', lines 7:30-7:64 -/
 @[reducible]
 def hotpatch.validate.closure := Unit
 
@@ -266,16 +266,16 @@ structure patch.Patch where
   pac : Bool
 
 /-- [inline_hook_core::thunk::validate::{closure}]
-    Source: 'src/engine/thunk.rs', lines 73:77-73:95 -/
+    Source: 'src/engine/thunk.rs', lines 76:25-76:43 -/
 @[reducible]
 def thunk.validate.closure := Unit
 
 /-- [inline_hook_core::x86::Step]
-    Source: 'src/engine/x86.rs', lines 286:0-286:26 -/
+    Source: 'src/engine/x86.rs', lines 303:0-303:26 -/
 def x86.Step := Std.Usize × Std.Usize
 
 /-- [inline_hook_core::x86::Block]
-    Source: 'src/engine/x86.rs', lines 278:0-282:1
+    Source: 'src/engine/x86.rs', lines 295:0-299:1
     Visibility: public -/
 structure x86.Block where
   bytes : Array Std.U8 256#usize
@@ -283,7 +283,7 @@ structure x86.Block where
   consumed : Std.Usize
 
 /-- [inline_hook_core::x86::target::{closure}]
-    Source: 'src/engine/x86.rs', lines 269:53-269:71 -/
+    Source: 'src/engine/x86.rs', lines 286:62-286:80 -/
 @[reducible]
 def x86.target.closure := Unit
 
@@ -325,7 +325,7 @@ def patch.synthesize.closure_1 := Unit
 def patch.synthesize.closure := Unit
 
 /-- [inline_hook_core::patch::qword::{closure}]
-    Source: 'src/engine/patch.rs', lines 336:48-336:66 -/
+    Source: 'src/engine/patch.rs', lines 336:52-336:70 -/
 @[reducible]
 def patch.qword.closure := Unit
 

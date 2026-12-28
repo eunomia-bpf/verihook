@@ -79,14 +79,14 @@ The fuzz driver is compiled directly with rustc, so it needs its own format chec
 
 | Tracked production files | Physical lines | SLOC |
 | --- | ---: | ---: |
-| Safe core (`src/engine/*.rs`, `#![forbid(unsafe_code)]`) | 4,447 | 3,926 |
+| Safe core (`src/engine/*.rs`, `#![forbid(unsafe_code)]`) | 4,515 | 3,994 |
 | Safe Linux quiesce (`src/quiesce.rs`, `#![forbid(unsafe_code)]`) | 340 | 307 |
-| Fixed unsafe boundary (`src/{lib,sync,linux,darwin,got}.rs`) | 2,322 | 1,931 |
+| Fixed unsafe boundary (`src/{lib,sync,linux,darwin,got}.rs`) | 2,399 | 2,008 |
 | Assembly and macros (`src/*.S`, `src/dispatch.h`) | 658 | 598 |
 | Build script (`build.rs`) | 36 | 34 |
 | Public header (`bindings/c/inline_hook.h`) | 86 | 33 |
-| Total | 7,889 | 6,829 |
-| Safe core share (`src/engine/*.rs`) | 56.37% | 57.49% |
+| Total | 8,034 | 6,974 |
+| Safe core share (`src/engine/*.rs`) | 56.20% | 57.27% |
 
 CI prints this per-file breakdown on every run and enforces structural safety
 and complexity invariants rather than a tight total line cap:

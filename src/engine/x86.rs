@@ -6,9 +6,9 @@ macro_rules! any_opcode {
     ($op:expr, $($pat:pat_param)|+) => { $(matches!($op, $pat))|+ };
 }
 macro_rules! check {
-    ($ok:expr, $e:expr) => {
+    ($ok:expr, $err:expr) => {
         if !$ok {
-            return Err($e);
+            return Err($err);
         }
     };
 }
@@ -56,92 +56,103 @@ pub(crate) struct Meta {
     pub modrm: Option<ModRm>,
 }
 
-fn byte(b: &[u8], p: &mut usize) -> Result<u8> {
-    check!(*p < 15, Error::Unsupported);
-    let v = *b.get(*p).ok_or(Error::Invalid)?;
-    *p += 1;
-    Ok(v)
+fn byte(bytes: &[u8], pos: &mut usize) -> Result<u8> {
+    check!(*pos < 15, Error::Unsupported);
+    let val = *bytes.get(*pos).ok_or(Error::Invalid)?;
+    *pos += 1;
+    Ok(val)
 }
 
-fn read_disp(b: &[u8], off: usize, len: usize) -> Result<i32> {
+fn read_disp(bytes: &[u8], off: usize, len: usize) -> Result<i32> {
     if len == 0 {
         return Ok(0);
     }
     if len == 1 {
-        return Ok(*b.get(off).ok_or(Error::Invalid)? as i8 as i32);
+        return Ok(*bytes.get(off).ok_or(Error::Invalid)? as i8 as i32);
     }
-    let b0 = *b.get(off).ok_or(Error::Invalid)? as u32;
-    let b1 = *b.get(off + 1).ok_or(Error::Invalid)? as u32;
-    let b2 = *b.get(off + 2).ok_or(Error::Invalid)? as u32;
-    let b3 = *b.get(off + 3).ok_or(Error::Invalid)? as u32;
+    let b0 = *bytes.get(off).ok_or(Error::Invalid)? as u32;
+    let b1 = *bytes.get(off + 1).ok_or(Error::Invalid)? as u32;
+    let b2 = *bytes.get(off + 2).ok_or(Error::Invalid)? as u32;
+    let b3 = *bytes.get(off + 3).ok_or(Error::Invalid)? as u32;
     Ok((b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)) as i32)
 }
 
 /// Length decoding uses an allowlist; unknown/reserved maps and XOP are rejected.
-pub fn decode(b: &[u8]) -> Result<Instruction> {
-    Ok(decode_meta(b, false)?.ins)
+pub fn decode(bytes: &[u8]) -> Result<Instruction> {
+    Ok(decode_meta(bytes, false)?.ins)
 }
 
-pub(crate) fn decode_meta(b: &[u8], allow_lock: bool) -> Result<Meta> {
-    let mut p = 0;
-    let (mut op, flags, mut rex) = prefixes(b, &mut p, allow_lock)?;
+pub(crate) fn decode_meta(bytes: &[u8], allow_lock: bool) -> Result<Meta> {
+    let mut pos = 0;
+    let (mut op, flags, mut rex) = prefixes(bytes, &mut pos, allow_lock)?;
     let (op16, addr32) = (flags & 4 != 0, flags & 8 != 0);
     let (mut rexw, mut map, mut vex, mut vvvv, mut broadcast) = (rex & 8 != 0, 0, 0, 0, false);
     match op {
         0x0f => {
             map = 1;
-            op = byte(b, &mut p)?;
+            op = byte(bytes, &mut pos)?;
             if op == 0x38 || op == 0x3a {
-                (map, op) = (if op == 0x38 { 2 } else { 3 }, byte(b, &mut p)?);
+                (map, op) = (if op == 0x38 { 2 } else { 3 }, byte(bytes, &mut pos)?);
             }
         }
         0xc5 => {
-            let m = byte(b, &mut p)?;
-            (map, vex, rex, vvvv, op) = (1, 1, (!m >> 5) & 4, (!m >> 3) & 15, byte(b, &mut p)?);
+            let vex1 = byte(bytes, &mut pos)?;
+            (map, vex, rex, vvvv, op) = (
+                1,
+                1,
+                (!vex1 >> 5) & 4,
+                (!vex1 >> 3) & 15,
+                byte(bytes, &mut pos)?,
+            );
         }
         0xc4 => {
-            let (m, w) = (byte(b, &mut p)?, byte(b, &mut p)?);
+            let (vex1, vex2) = (byte(bytes, &mut pos)?, byte(bytes, &mut pos)?);
             (map, vex, rexw, rex, vvvv, op) = (
-                m & 31,
+                vex1 & 31,
                 1,
-                w & 128 != 0,
-                ((!m >> 5) & 7) | ((w >> 4) & 8),
-                (!w >> 3) & 15,
-                byte(b, &mut p)?,
+                vex2 & 128 != 0,
+                ((!vex1 >> 5) & 7) | ((vex2 >> 4) & 8),
+                (!vex2 >> 3) & 15,
+                byte(bytes, &mut pos)?,
             );
         }
         0x62 => {
-            let (m, w, v) = (byte(b, &mut p)?, byte(b, &mut p)?, byte(b, &mut p)?);
+            let (evex1, evex2, evex3) = (
+                byte(bytes, &mut pos)?,
+                byte(bytes, &mut pos)?,
+                byte(bytes, &mut pos)?,
+            );
             check!(
-                m & 12 == 0 && w & 4 != 0 && v & 0x60 != 0x60,
+                evex1 & 12 == 0 && evex2 & 4 != 0 && evex3 & 0x60 != 0x60,
                 Error::Unsupported
             );
             (map, vex, broadcast, rexw, rex, vvvv, op) = (
-                m & 7,
+                evex1 & 7,
                 2,
-                w == 0x7d && v & 0x10 == 0,
-                w & 128 != 0,
-                ((!m >> 5) & 7) | ((w >> 4) & 8),
-                ((!w >> 3) & 15) | ((!v & 8) << 1),
-                byte(b, &mut p)?,
+                evex2 == 0x7d && evex3 & 0x10 == 0,
+                evex2 & 128 != 0,
+                ((!evex1 >> 5) & 7) | ((evex2 >> 4) & 8),
+                ((!evex2 >> 3) & 15) | ((!evex3 & 8) << 1),
+                byte(bytes, &mut pos)?,
             );
         }
         _ => {}
     }
     let os = if op16 && !rexw { 2 } else { 4 };
-    let (i, has_modrm, imm) = operands(op, map, os, addr32, rexw, vex != 0, broadcast)?;
-    let (i, imm, raw) = if has_modrm {
-        let (i, imm, r) = addressing(b, &mut p, (map, op), (os, addr32), i, imm)?;
-        (i, imm, Some(r))
+    let (insn, has_modrm, imm) = operands(op, map, os, addr32, rexw, vex != 0, broadcast)?;
+    let (insn, imm, raw) = if has_modrm {
+        let (insn, imm, raw_modrm) =
+            addressing(bytes, &mut pos, (map, op), (os, addr32), insn, imm)?;
+        (insn, imm, Some(raw_modrm))
     } else {
-        (i, imm, None)
+        (insn, imm, None)
     };
-    let ins = finish(i, p, imm, map, b.len())?;
+    let ins = finish(insn, pos, imm, map, bytes.len())?;
     let modrm = match raw {
         Some((mb, sib, doff, dlen, ioff)) => Some(ModRm {
             mb,
             sib,
-            disp: read_disp(b, doff, dlen)?,
+            disp: read_disp(bytes, doff, dlen)?,
             ioff,
         }),
         None => None,
@@ -159,26 +170,26 @@ pub(crate) fn decode_meta(b: &[u8], allow_lock: bool) -> Result<Meta> {
 }
 
 fn finish(
-    mut i: Instruction,
-    mut p: usize,
+    mut insn: Instruction,
+    mut pos: usize,
     imm: usize,
     map: u8,
     available: usize,
 ) -> Result<Instruction> {
     if matches!(
-        i.relative,
+        insn.relative,
         Relative::Call | Relative::Jump | Relative::Cond(_)
     ) {
         // Operand-size-prefixed rel32 and branch-hint prefixes need separate rewrite rules.
         let opcode_len = if imm == 1 || map == 0 { 1 } else { 2 };
-        check!(p == opcode_len, Error::Unsupported);
-        (i.displacement, i.width) = (p, imm);
+        check!(pos == opcode_len, Error::Unsupported);
+        (insn.displacement, insn.width) = (pos, imm);
     }
-    p += imm;
-    check!(p != 0 && p <= 15, Error::Unsupported);
-    check!(p <= available, Error::Invalid);
-    i.len = p;
-    Ok(i)
+    pos += imm;
+    check!(pos != 0 && pos <= 15, Error::Unsupported);
+    check!(pos <= available, Error::Invalid);
+    insn.len = pos;
+    Ok(insn)
 }
 
 fn operands(
@@ -191,7 +202,7 @@ fn operands(
     broadcast: bool,
 ) -> Result<(Instruction, bool, usize)> {
     let (mut modrm, mut imm) = (false, 0);
-    let mut i = Instruction {
+    let mut insn = Instruction {
         len: 0,
         displacement: 0,
         width: 0,
@@ -209,22 +220,22 @@ fn operands(
             0x69 | 0x81 | 0xc7 => (modrm, imm) = (true, os),
             0x6a | 0xa8 | 0xb0..=0xb7 => imm = 1,
             0x6b | 0x80 | 0x83 | 0xc0 | 0xc1 | 0xc6 => (modrm, imm) = (true, 1),
-            0x70..=0x7f => (i.relative, imm) = (Relative::Cond(op & 15), 1),
+            0x70..=0x7f => (insn.relative, imm) = (Relative::Cond(op & 15), 1),
             0xa0..=0xa3 => imm = if addr32 { 4 } else { 8 },
             0xa9 => imm = os,
             0xb8..=0xbf => imm = if rexw { 8 } else { os },
-            0xc2 => (imm, i.terminal) = (2, true),
-            0xc3 => i.terminal = true,
-            0xe8 => (i.relative, imm) = (Relative::Call, 4),
+            0xc2 => (imm, insn.terminal) = (2, true),
+            0xc3 => insn.terminal = true,
+            0xe8 => (insn.relative, imm) = (Relative::Call, 4),
             0xe9 | 0xeb => {
-                (i.relative, imm, i.terminal) =
+                (insn.relative, imm, insn.terminal) =
                     (Relative::Jump, if op == 0xeb { 1 } else { 4 }, true)
             }
             0x84..=0x8b | 0xd0..=0xd3 => modrm = true,
             _ => return Err(Error::Unsupported),
         }
     } else if map == 1 && !vector && op & 0xf0 == 0x80 {
-        (i.relative, imm) = (Relative::Cond(op & 15), 4);
+        (insn.relative, imm) = (Relative::Cond(op & 15), 4);
     } else if map == 1 {
         match op {
             0x31 | 0x32 | 0x33 | 0xa0 | 0xa1 | 0xa2 | 0xa8 | 0xa9 | 0xc8..=0xcf if !vector => {}
@@ -255,21 +266,27 @@ fn operands(
     } else {
         return Err(Error::Unsupported);
     }
-    Ok((i, modrm, imm))
+    Ok((insn, modrm, imm))
 }
 
 /// Resolve a signed displacement relative to the end of the instruction.
 /// Supply the same instruction bytes that produced the decoded layout.
-pub fn target(bytes: &[u8], pc: u64, i: Instruction) -> Result<u64> {
-    let d = bytes
-        .get(i.displacement..i.displacement.checked_add(i.width).ok_or(Error::Range)?)
+pub fn target(bytes: &[u8], pc: u64, insn: Instruction) -> Result<u64> {
+    let disp_bytes = bytes
+        .get(
+            insn.displacement
+                ..insn
+                    .displacement
+                    .checked_add(insn.width)
+                    .ok_or(Error::Range)?,
+        )
         .ok_or(Error::Invalid)?;
-    let value = match i.width {
-        1 => *d.first().ok_or(Error::Invalid)? as i8 as i64,
-        4 => i32::from_le_bytes(d.try_into().map_err(|_| Error::Invalid)?) as i64,
+    let value = match insn.width {
+        1 => *disp_bytes.first().ok_or(Error::Invalid)? as i8 as i64,
+        4 => i32::from_le_bytes(disp_bytes.try_into().map_err(|_| Error::Invalid)?) as i64,
         _ => return Err(Error::Invalid),
     };
-    Ok(pc.wrapping_add(i.len as u64).wrapping_add(value as u64))
+    Ok(pc.wrapping_add(insn.len as u64).wrapping_add(value as u64))
 }
 
 /// The first `len` bytes replace `consumed` input bytes. Short branches
@@ -295,7 +312,7 @@ pub fn relocate(src: &[u8], pc: u64, dst: u64, minimum: usize) -> Result<Block> 
         });
     }
     let mut plan = [Step(0, 0); 32];
-    let (n, consumed, len) = layout(src, minimum, &mut plan)?;
+    let (count, consumed, len) = layout(src, minimum, &mut plan)?;
     // Reserve five bytes for the jump back to the unmodified code.
     check!(len <= 251, Error::Capacity);
     let mut block = Block {
@@ -303,8 +320,8 @@ pub fn relocate(src: &[u8], pc: u64, dst: u64, minimum: usize) -> Result<Block> 
         len,
         consumed,
     };
-    let steps = plan.get(..n).ok_or(Error::Capacity)?;
-    let mut k = 0;
+    let steps = plan.get(..count).ok_or(Error::Capacity)?;
+    let mut idx = 0;
     loop {
         emit(
             src,
@@ -312,10 +329,10 @@ pub fn relocate(src: &[u8], pc: u64, dst: u64, minimum: usize) -> Result<Block> 
             dst,
             &mut block,
             steps,
-            *steps.get(k).ok_or(Error::Invalid)?,
+            *steps.get(idx).ok_or(Error::Invalid)?,
         )?;
-        k += 1;
-        if k == n {
+        idx += 1;
+        if idx == count {
             return Ok(block);
         }
     }
@@ -336,71 +353,79 @@ fn emit(
     dst: u64,
     block: &mut Block,
     steps: &[Step],
-    Step(s, d): Step,
+    Step(src_pos, dst_pos): Step,
 ) -> Result<()> {
-    let i = decode(src.get(s..).ok_or(Error::Invalid)?)?;
-    let len = expanded(i);
-    write(&mut block.bytes, d, window(src, s, i.len)?)?;
-    if i.relative != Relative::None {
-        let mut t = target(
-            src.get(s..).ok_or(Error::Invalid)?,
-            pc.wrapping_add(s as u64),
-            i,
+    let insn = decode(src.get(src_pos..).ok_or(Error::Invalid)?)?;
+    let len = expanded(insn);
+    write(&mut block.bytes, dst_pos, window(src, src_pos, insn.len)?)?;
+    if insn.relative != Relative::None {
+        let mut dest = target(
+            src.get(src_pos..).ok_or(Error::Invalid)?,
+            pc.wrapping_add(src_pos as u64),
+            insn,
         )?;
-        if t >= pc && t < pc.wrapping_add(block.consumed as u64) {
-            check!(i.relative != Relative::Rip, Error::Unsupported);
-            t = dst.wrapping_add(boundary(steps, t - pc)? as u64);
+        if dest >= pc && dest < pc.wrapping_add(block.consumed as u64) {
+            check!(insn.relative != Relative::Rip, Error::Unsupported);
+            dest = dst.wrapping_add(boundary(steps, dest - pc)? as u64);
         }
-        let displacement = if i.width == 1 {
-            match i.relative {
+        let displacement = if insn.width == 1 {
+            match insn.relative {
                 Relative::Jump => {
-                    write(&mut block.bytes, d, &[0xe9])?;
+                    write(&mut block.bytes, dst_pos, &[0xe9])?;
                     1
                 }
-                Relative::Cond(c) => {
-                    write(&mut block.bytes, d, &[0x0f, 0x80 | c])?;
+                Relative::Cond(cond) => {
+                    write(&mut block.bytes, dst_pos, &[0x0f, 0x80 | cond])?;
                     2
                 }
                 _ => return Err(Error::Unsupported),
             }
         } else {
-            i.displacement
+            insn.displacement
         };
-        let v = delta(t, dst.wrapping_add(d as u64).wrapping_add(len as u64), 32)? as i32;
-        write(&mut block.bytes, d + displacement, &v.to_le_bytes())?;
+        let rel32 = delta(
+            dest,
+            dst.wrapping_add(dst_pos as u64).wrapping_add(len as u64),
+            32,
+        )? as i32;
+        write(
+            &mut block.bytes,
+            dst_pos + displacement,
+            &rel32.to_le_bytes(),
+        )?;
     }
     Ok(())
 }
 
-fn expanded(i: Instruction) -> usize {
-    match (i.relative, i.width) {
+fn expanded(insn: Instruction) -> usize {
+    match (insn.relative, insn.width) {
         (Relative::Jump, 1) => 5,
         (Relative::Cond(_), 1) => 6,
-        _ => i.len,
+        _ => insn.len,
     }
 }
 
 fn layout(src: &[u8], minimum: usize, plan: &mut [Step; 32]) -> Result<(usize, usize, usize)> {
-    let (mut n, mut pos, mut out) = (0, 0, 0);
+    let (mut count, mut pos, mut out) = (0, 0, 0);
     loop {
-        check!(n < 32, Error::Capacity);
-        let i = decode(src.get(pos..).ok_or(Error::Invalid)?)?;
-        plan[n] = Step(pos, out);
-        (n, pos, out) = (n + 1, pos + i.len, out + expanded(i));
+        check!(count < 32, Error::Capacity);
+        let insn = decode(src.get(pos..).ok_or(Error::Invalid)?)?;
+        plan[count] = Step(pos, out);
+        (count, pos, out) = (count + 1, pos + insn.len, out + expanded(insn));
         if pos >= minimum {
             break;
         }
-        check!(!i.terminal, Error::Unsupported);
+        check!(!insn.terminal, Error::Unsupported);
     }
-    Ok((n, pos, out))
+    Ok((count, pos, out))
 }
 
 pub use super::validator::x86 as validate;
 
-fn prefixes(b: &[u8], p: &mut usize, allow_lock: bool) -> Result<(u8, u8, u8)> {
+fn prefixes(bytes: &[u8], pos: &mut usize, allow_lock: bool) -> Result<(u8, u8, u8)> {
     let (mut seen, mut rex) = (0u8, 0u8);
     loop {
-        let op = byte(b, p)?;
+        let op = byte(bytes, pos)?;
         let (group, conflict) = match op {
             0xf0 if allow_lock => (64, 65),
             0xf0 => return Err(Error::Unsupported),
@@ -410,8 +435,8 @@ fn prefixes(b: &[u8], p: &mut usize, allow_lock: bool) -> Result<(u8, u8, u8)> {
             0x67 => (8, 8),
             0x40..=0x4f => {
                 rex = op;
-                let g = if op >= 0x48 { 32 } else { 16 };
-                (g, g)
+                let rex_bit = if op >= 0x48 { 32 } else { 16 };
+                (rex_bit, rex_bit)
             }
             0xc4 | 0xc5 | 0x62 if seen & 0x75 != 0 => return Err(Error::Unsupported),
             _ => return Ok((op, seen, rex)),
@@ -424,41 +449,44 @@ fn prefixes(b: &[u8], p: &mut usize, allow_lock: bool) -> Result<(u8, u8, u8)> {
 
 #[allow(clippy::type_complexity)]
 fn addressing(
-    b: &[u8],
-    p: &mut usize,
+    bytes: &[u8],
+    pos: &mut usize,
     (map, op): (u8, u8),
     (os, addr32): (usize, bool),
-    mut i: Instruction,
+    mut insn: Instruction,
     mut imm: usize,
 ) -> Result<(Instruction, usize, (u8, u8, usize, usize, usize))> {
-    let m = byte(b, p)?;
+    let modrm_byte = byte(bytes, pos)?;
     check!(
-        !((map == 2) & (op == 0x7a) & (m < 0xc0)),
+        !((map == 2) & (op == 0x7a) & (modrm_byte < 0xc0)),
         Error::Unsupported
     );
-    let ext = (m >> 3) & 7;
+    let ext = (modrm_byte >> 3) & 7;
     check!(
         !((map == 1) & (op == 0x1f) & (ext != 0)),
         Error::Unsupported
     );
     if map == 0 {
         // Copying FF /2 or /3 would push the trampoline PC as the return link.
-        check!(!((op == 0xff) & (m & 0x30 == 0x10)), Error::Unsupported);
+        check!(
+            !((op == 0xff) & (modrm_byte & 0x30 == 0x10)),
+            Error::Unsupported
+        );
         let bad = (any_opcode!(op, 0x8f | 0xc6 | 0xc7) & (ext != 0))
-            | ((op == 0x8d) & (m >= 0xc0))
+            | ((op == 0x8d) & (modrm_byte >= 0xc0))
             | ((op == 0xfe) & (ext > 1))
-            | ((op == 0xff) & ((ext == 7) | ((ext == 5) & (m >= 0xc0))));
+            | ((op == 0xff) & ((ext == 7) | ((ext == 5) & (modrm_byte >= 0xc0))));
         check!(!bad, Error::Unsupported);
         if (op == 0xf6 || op == 0xf7) && ext <= 1 {
             imm = if op == 0xf6 { 1 } else { os };
         }
         if op == 0xff && matches!(ext, 4 | 5) {
-            i.terminal = true;
+            insn.terminal = true;
         }
     }
-    let (mode, rm, mut disp, mut sib) = (m >> 6, m & 7, 0, 0u8);
+    let (mode, rm, mut disp, mut sib) = (modrm_byte >> 6, modrm_byte & 7, 0, 0u8);
     if mode != 3 && rm == 4 {
-        sib = byte(b, p)?;
+        sib = byte(bytes, pos)?;
         if mode == 0 && sib & 7 == 5 {
             disp = 4;
         }
@@ -467,16 +495,16 @@ fn addressing(
         disp = 4;
         // Address-size override uses EIP-relative addressing in long mode too.
         check!(!addr32, Error::Unsupported);
-        (i.relative, i.displacement, i.width) = (Relative::Rip, *p, 4);
+        (insn.relative, insn.displacement, insn.width) = (Relative::Rip, *pos, 4);
     }
     disp = match mode {
         1 => 1,
         2 => 4,
         _ => disp,
     };
-    let doff = *p;
-    *p += disp;
-    Ok((i, imm, (m, sib, doff, disp, *p)))
+    let doff = *pos;
+    *pos += disp;
+    Ok((insn, imm, (modrm_byte, sib, doff, disp, *pos)))
 }
 
 fn plain(op: u8) -> bool {

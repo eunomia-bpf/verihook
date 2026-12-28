@@ -152,6 +152,9 @@ The writer blocks maskable signals. If `/proc/self/status` reports one thread,
 it commits immediately. Otherwise it temporarily borrows the highest signal
 from 64 down to 37 with disposition `SIG_DFL`, skipping handlers and ignored
 signals. Each sibling records its interrupted PC and parks on a futex.
+Cooperative Linux RT-signal parking requires every sibling to permit
+`tgkill(pid, tid, 0)`, `futex` and `rt_sigreturn`, so per-thread seccomp
+policies that kill a sibling on `tgkill` are unsupported.
 The writer reads `Threads:` in `/proc/self/status` before and after a fresh
 `/proc/self/task` scan. Both counts must equal the number of parked siblings
 plus the writer. The scan must find the same siblings and no new TIDs.
@@ -187,8 +190,10 @@ RX error takes precedence. Later cooperative calls retry cleanup and return
 `-16` (`EBUSY`) while it remains incomplete. Keep the library loaded and
 the signal reserved until recovery completes. Normal rendezvous resumes
 as soon as all slots drain and the disposition is restored.
-A non-null output handle means the patch was published and the site remains
-disabled. Retain that handle for quiescent reclamation.
+If a sibling leaves during publication, the call also reports `EIO` or the
+RX error even when cleanup succeeds. On error, a non-null output handle means
+the patch was published and the site remains disabled. Retain that handle
+for quiescent reclamation.
 
 Serialize cold calls and changes to signal dispositions. Keep the borrowed
 signal available for delivery on every sibling and unused by the application,

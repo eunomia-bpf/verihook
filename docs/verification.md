@@ -4,7 +4,7 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
 
 * [Runtime](../verification/InlineHookCore/Runtime.lean) contains Charon control
   flow for the entire Rust library on Linux and macOS, x86-64 and AArch64.
-  All 23 Rust source files contribute. Each of the 836 distinct bodies carries
+  All 23 Rust source files contribute. Each of the 842 distinct bodies carries
   a kernel-checked proof that its entry exists and all successor indices are
   in bounds. Identical bodies share a definition across targets.
   [Flow](../verification/InlineHookCore/Verification/Flow.lean) permits every
@@ -13,7 +13,7 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   `Drop(verihook::sync::DirtyGuard::DropGlue)`,
   `Drop(verihook::sync::ReentrantLease::DropGlue)`).
   [RuntimeOrder](../verification/InlineHookCore/Verification/RuntimeOrder.lean)
-  proves 125 kernel-checked CFG properties across arbitrary paths, including
+  proves 130 kernel-checked CFG properties across arbitrary paths, including
   loops: `Flow.Requires` proves call-order dominance, `Flow.Guarded` proves
   via two-state abstract interpretation that `MutexGuard`, `DirtyGuard`,
   `ReentrantLease`, signal masks, and `/proc` descriptors remain actively held
@@ -62,17 +62,36 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   (`gate_acquire_spec`, `gate_release_spec`), bounded `BoundedEvent` waiting
   (`event_should_wait_spec`), bounded polling (`poll_should_continue_spec`), and
   retry/scan budgets (`budget_allows_spec`). Every lock and atomic primitive
-  lives exclusively in `src/sync.rs`, and `RuntimeOrder` proves 125 CFG
+  lives exclusively in `src/sync.rs`, and `RuntimeOrder` proves 130 CFG
   dominance, guard-liveness, and zero-leak release properties including `os::pid`/`os::tid` lookup before `lock_inner`,
   all 3 `compare_exchange` sites, `futex_wait`, and yield sites in `lock_inner`
   dominated by `mutex_step`, `darwin_wait_micros` before `__ulock_wait`,
   `event_should_wait` before `futex_wait`/yield in `wait_bounded`,
   `poll_should_continue` before yield in `wait_until`, and `budget_allows`
   before Linux `each_line_read`/`aux_value`/`scan` reads and Darwin `perms`/`candidates`
-  Mach VM walks. As an explicit TCB timing assumption, Linux cooperative RT-signal
-  parking uses an emergency `PARK_TIMEOUT_NS` (2 s) deadman escape; writer commit
-  pauses must remain below 2 s for parked siblings to stay quiescent across
-  non-atomic patching.
+  Mach VM walks.
+
+  For cooperative Linux parking, `event_should_wait_spec` proves that a
+  handler waits exactly when the event is unsignaled, the writer is alive
+  and the wait count is below the cap. The runtime requires nonzero PID and
+  TID and treats only `-ESRCH` from `tgkill(pid, tid, 0)` as writer death.
+  Cooperative RT-signal parking assumes every sibling permits `tgkill(pid, tid, 0)`,
+  `futex` and `rt_sigreturn`, excluding per-thread seccomp policies that kill
+  a sibling on `tgkill`.
+  A process stop such as `SIGSTOP` cannot exhaust the budget by elapsed time
+  alone. The cap is 65,536 attempts with 5 ms futex slices. Immediate futex
+  failures can exhaust it sooner, even with a live writer.
+
+  Six CFG theorems in the master boundary guarantee cover both writer
+  stores before `park_all`, the `all_still_parked` check before the indirect
+  commit, the recheck on every normal return from that call, both writer
+  clears after `release` and both `lifecycle::finish` calls before gate completion.
+  A pre-commit escape rejects publication with `EBUSY`. An escape during
+  commit reports `EIO` unless an RX error takes precedence. If the patch
+  was written, `attach` retains the disabled handle and its trampoline.
+  Only an incomplete drain or signal restoration
+  leaves cleanup pending in `DRAINING`. Recovery clears the stale writer
+  identity before retrying cleanup.
 
   The master boundary theorem includes six results for arbitrary finite traces.
   `gate_trace_never_poisons` restricts every reachable word to zero or a valid
@@ -113,14 +132,14 @@ The fuzz driver is compiled directly with rustc, so it needs its own format chec
 
 | Tracked production files | Physical lines | SLOC |
 | --- | ---: | ---: |
-| Safe core (`src/engine/*.rs`, `#![forbid(unsafe_code)]`) | 4,547 | 4,024 |
-| Safe Linux quiesce (`src/quiesce.rs`, `#![forbid(unsafe_code)]`) | 442 | 393 |
-| Fixed unsafe boundary (`src/{lib,sync,linux,darwin,got}.rs`) | 2,410 | 2,017 |
+| Safe core (`src/engine/*.rs`, `#![forbid(unsafe_code)]`) | 4,535 | 4,014 |
+| Safe Linux quiesce (`src/quiesce.rs`, `#![forbid(unsafe_code)]`) | 469 | 417 |
+| Fixed unsafe boundary (`src/{lib,sync,linux,darwin,got}.rs`) | 2,397 | 2,004 |
 | Assembly and macros (`src/*.S`, `src/dispatch.h`) | 658 | 598 |
 | Build script (`build.rs`) | 36 | 34 |
 | Public header (`bindings/c/inline_hook.h`) | 86 | 33 |
-| Total | 8,179 | 7,099 |
-| Safe core share (`src/engine/*.rs`) | 55.59% | 56.68% |
+| Total | 8,181 | 7,100 |
+| Safe core share (`src/engine/*.rs`) | 55.43% | 56.54% |
 
 CI prints this per-file breakdown on every run and enforces structural safety
 and complexity invariants rather than a tight total line cap:

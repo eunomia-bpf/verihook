@@ -21189,69 +21189,57 @@ def sync.MAX_CONTROL_ATTEMPTS : Std.Usize := 1000000#usize
 @[global_simps, irreducible]
 def sync.PARK_SLICE_NS : Std.Usize := 5000000#usize
 
-/-- [inline_hook_core::sync::PARK_TIMEOUT_NS]
-    Source: 'src/engine/sync.rs', lines 34:0-34:49
-    Visibility: public -/
-@[global_simps, irreducible]
-def sync.PARK_TIMEOUT_NS : Std.Usize := 2000000000#usize
-
-/-- [inline_hook_core::sync::PARK_FALLBACK_WAITS]
-    Source: 'src/engine/sync.rs', lines 36:0-36:43
-    Visibility: public -/
-@[global_simps, irreducible]
-def sync.PARK_FALLBACK_WAITS : Std.Usize := 400#usize
-
 /-- [inline_hook_core::sync::PARK_MAX_WAITS]
-    Source: 'src/engine/sync.rs', lines 38:0-38:41
+    Source: 'src/engine/sync.rs', lines 34:0-34:41
     Visibility: public -/
 @[global_simps, irreducible] def sync.PARK_MAX_WAITS : Std.Usize := 65536#usize
 
 /-- [inline_hook_core::sync::GATE_MAX_RETRIES]
-    Source: 'src/engine/sync.rs', lines 41:0-41:38
+    Source: 'src/engine/sync.rs', lines 37:0-37:38
     Visibility: public -/
 @[global_simps, irreducible] def sync.GATE_MAX_RETRIES : Std.Usize := 8#usize
 
 /-- [inline_hook_core::sync::DEPTH_MAX_RETRIES]
-    Source: 'src/engine/sync.rs', lines 43:0-43:40
+    Source: 'src/engine/sync.rs', lines 39:0-39:40
     Visibility: public -/
 @[global_simps, irreducible] def sync.DEPTH_MAX_RETRIES : Std.Usize := 32#usize
 
 /-- [inline_hook_core::sync::POLL_MAX_ITERS]
-    Source: 'src/engine/sync.rs', lines 45:0-45:44
+    Source: 'src/engine/sync.rs', lines 41:0-41:44
     Visibility: public -/
 @[global_simps, irreducible]
 def sync.POLL_MAX_ITERS : Std.Usize := 1000000#usize
 
 /-- [inline_hook_core::sync::MAX_PROC_READS]
-    Source: 'src/engine/sync.rs', lines 47:0-47:44
+    Source: 'src/engine/sync.rs', lines 43:0-43:44
     Visibility: public -/
 @[global_simps, irreducible]
 def sync.MAX_PROC_READS : Std.Usize := 1000000#usize
 
 /-- [inline_hook_core::sync::MAX_EINTR_RETRIES]
-    Source: 'src/engine/sync.rs', lines 49:0-49:40
+    Source: 'src/engine/sync.rs', lines 45:0-45:40
     Visibility: public -/
 @[global_simps, irreducible] def sync.MAX_EINTR_RETRIES : Std.Usize := 64#usize
 
 /-- [inline_hook_core::sync::MAX_VMA_STEPS]
-    Source: 'src/engine/sync.rs', lines 51:0-51:40
+    Source: 'src/engine/sync.rs', lines 47:0-47:40
     Visibility: public -/
 @[global_simps, irreducible] def sync.MAX_VMA_STEPS : Std.Usize := 65536#usize
 
 /-- [inline_hook_core::sync::MAX_RT_SIGNALS]
-    Source: 'src/engine/sync.rs', lines 53:0-53:37
+    Source: 'src/engine/sync.rs', lines 49:0-49:37
     Visibility: public -/
 @[global_simps, irreducible] def sync.MAX_RT_SIGNALS : Std.Usize := 28#usize
 
 /-- [inline_hook_core::sync::{impl core::clone::Clone for inline_hook_core::sync::MutexStep}::clone]:
-    Source: 'src/engine/sync.rs', lines 55:9-55:14
+    Source: 'src/engine/sync.rs', lines 51:9-51:14
     Visibility: public -/
 def sync.MutexStep.Insts.CoreCloneClone.clone
   (self : sync.MutexStep) : RustM sync.MutexStep := do
   ok self
 
 /-- Trait implementation: [inline_hook_core::sync::{impl core::clone::Clone for inline_hook_core::sync::MutexStep}]
-    Source: 'src/engine/sync.rs', lines 55:9-55:14 -/
+    Source: 'src/engine/sync.rs', lines 51:9-51:14 -/
 @[reducible]
 impl_def sync.MutexStep.Insts.CoreCloneClone : core.clone.Clone sync.MutexStep
   := {
@@ -21261,21 +21249,21 @@ impl_def sync.MutexStep.Insts.CoreCloneClone : core.clone.Clone sync.MutexStep
 }
 
 /-- Trait implementation: [inline_hook_core::sync::{impl core::marker::Copy for inline_hook_core::sync::MutexStep}]
-    Source: 'src/engine/sync.rs', lines 55:16-55:20 -/
+    Source: 'src/engine/sync.rs', lines 51:16-51:20 -/
 @[reducible]
 def sync.MutexStep.Insts.CoreMarkerCopy : core.marker.Copy sync.MutexStep := {
   cloneCloneInst := sync.MutexStep.Insts.CoreCloneClone
 }
 
 /-- [inline_hook_core::sync::{impl core::clone::Clone for inline_hook_core::sync::GateAcquire}::clone]:
-    Source: 'src/engine/sync.rs', lines 65:9-65:14
+    Source: 'src/engine/sync.rs', lines 61:9-61:14
     Visibility: public -/
 def sync.GateAcquire.Insts.CoreCloneClone.clone
   (self : sync.GateAcquire) : RustM sync.GateAcquire := do
   ok self
 
 /-- Trait implementation: [inline_hook_core::sync::{impl core::clone::Clone for inline_hook_core::sync::GateAcquire}]
-    Source: 'src/engine/sync.rs', lines 65:9-65:14 -/
+    Source: 'src/engine/sync.rs', lines 61:9-61:14 -/
 @[reducible]
 impl_def sync.GateAcquire.Insts.CoreCloneClone : core.clone.Clone
   sync.GateAcquire := {
@@ -21285,7 +21273,7 @@ impl_def sync.GateAcquire.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [inline_hook_core::sync::{impl core::marker::Copy for inline_hook_core::sync::GateAcquire}]
-    Source: 'src/engine/sync.rs', lines 65:16-65:20 -/
+    Source: 'src/engine/sync.rs', lines 61:16-61:20 -/
 @[reducible]
 def sync.GateAcquire.Insts.CoreMarkerCopy : core.marker.Copy sync.GateAcquire
   := {
@@ -21293,7 +21281,7 @@ def sync.GateAcquire.Insts.CoreMarkerCopy : core.marker.Copy sync.GateAcquire
 }
 
 /-- [inline_hook_core::sync::encode_owner]:
-    Source: 'src/engine/sync.rs', lines 78:0-84:1
+    Source: 'src/engine/sync.rs', lines 74:0-80:1
     Visibility: public -/
 def sync.encode_owner
   (pid : Std.U32) (waiters : Bool) (dirty : Bool) :
@@ -21317,7 +21305,7 @@ def sync.encode_owner
       ok (core.option.Option.Some i3)
 
 /-- [inline_hook_core::sync::encode_mutex]:
-    Source: 'src/engine/sync.rs', lines 89:0-96:1
+    Source: 'src/engine/sync.rs', lines 85:0-92:1
     Visibility: public -/
 def sync.encode_mutex
   (pid : Std.U32) (tid : Std.U32) (waiters : Bool) (dirty : Bool) :
@@ -21348,7 +21336,7 @@ def sync.encode_mutex
         ok (core.option.Option.Some i6)
 
 /-- [inline_hook_core::sync::needs_wake]:
-    Source: 'src/engine/sync.rs', lines 99:0-101:1
+    Source: 'src/engine/sync.rs', lines 95:0-97:1
     Visibility: public -/
 def sync.needs_wake (previous_lo : Std.U32) : RustM Bool := do
   if previous_lo != sync.POISONED
@@ -21357,7 +21345,7 @@ def sync.needs_wake (previous_lo : Std.U32) : RustM Bool := do
   else ok false
 
 /-- [inline_hook_core::sync::darwin_wait_micros]:
-    Source: 'src/engine/sync.rs', lines 105:0-117:1
+    Source: 'src/engine/sync.rs', lines 101:0-113:1
     Visibility: public -/
 def sync.darwin_wait_micros (timeout_ns : Std.Usize) : RustM Std.U32 := do
   let clamped ←
@@ -21370,7 +21358,7 @@ def sync.darwin_wait_micros (timeout_ns : Std.Usize) : RustM Std.U32 := do
   else ok (UScalar.cast .U32 micros)
 
 /-- [inline_hook_core::sync::mutex_step]:
-    Source: 'src/engine/sync.rs', lines 128:0-201:1
+    Source: 'src/engine/sync.rs', lines 124:0-197:1
     Visibility: public -/
 def sync.mutex_step
   (word : Std.U64) (my_pid : Std.U32) (my_tid : Std.U32) (attempt : Std.Usize)
@@ -21454,7 +21442,7 @@ def sync.mutex_step
                                 sync.CONTROL_SLICE_NS)
 
 /-- [inline_hook_core::sync::gate_acquire]:
-    Source: 'src/engine/sync.rs', lines 204:0-233:1
+    Source: 'src/engine/sync.rs', lines 200:0-229:1
     Visibility: public -/
 def sync.gate_acquire
   (word : Std.U32) (my_pid : Std.U32) : RustM sync.GateAcquire := do
@@ -21475,7 +21463,7 @@ def sync.gate_acquire
       else ok (sync.GateAcquire.TryClaim word fresh true false)
 
 /-- [inline_hook_core::sync::gate_release]:
-    Source: 'src/engine/sync.rs', lines 236:0-242:1
+    Source: 'src/engine/sync.rs', lines 232:0-238:1
     Visibility: public -/
 def sync.gate_release
   (draining : Bool) (keep_lock : Bool) (my_pid : Std.U32) : RustM Std.U32 := do
@@ -21491,26 +21479,21 @@ def sync.gate_release
     else ok 0#u32
 
 /-- [inline_hook_core::sync::event_should_wait]:
-    Source: 'src/engine/sync.rs', lines 250:0-265:1
+    Source: 'src/engine/sync.rs', lines 246:0-253:1
     Visibility: public -/
 def sync.event_should_wait
-  (signaled : Std.U32) (waits : Std.Usize) (max_waits : Std.Usize)
-  (fallback_waits : Std.Usize) (elapsed_ns : core.option.Option Std.Usize)
-  (timeout_ns : Std.Usize) :
+  (signaled : Std.U32) (writer_alive : Bool) (waits : Std.Usize)
+  (max_waits : Std.Usize) :
   RustM Bool
   := do
-  if signaled != 0#u32
-  then ok false
-  else
-    if waits >= max_waits
-    then ok false
-    else
-      match elapsed_ns with
-      | core.option.Option.None => ok (waits < fallback_waits)
-      | core.option.Option.Some elapsed => ok (elapsed < timeout_ns)
+  if signaled = 0#u32
+  then if writer_alive
+       then ok (waits < max_waits)
+       else ok false
+  else ok false
 
 /-- [inline_hook_core::sync::poll_should_continue]:
-    Source: 'src/engine/sync.rs', lines 268:0-275:1
+    Source: 'src/engine/sync.rs', lines 256:0-263:1
     Visibility: public -/
 def sync.poll_should_continue
   (iter : Std.Usize) (max_iters : Std.Usize) (now_ns : Std.Usize)
@@ -21522,7 +21505,7 @@ def sync.poll_should_continue
   else ok false
 
 /-- [inline_hook_core::sync::budget_allows]:
-    Source: 'src/engine/sync.rs', lines 278:0-280:1
+    Source: 'src/engine/sync.rs', lines 266:0-268:1
     Visibility: public -/
 def sync.budget_allows
   (step : Std.Usize) (limit : Std.Usize) : RustM Bool := do

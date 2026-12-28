@@ -601,17 +601,9 @@ def BoundaryGuarantees : Prop :=
   (∀ f p w owners t, Sync.MutexTrace f p w ((p,t) :: owners) →
     (UScalar.cast .U32 w &&& sync.WAITERS) ≠ 0#u32 →
     sync.needs_wake (UScalar.cast .U32 w) = ok true ∧ Sync.MutexTrace f p 0#u64 owners) ∧
-  (∀ sig waits max_waits fallback_waits elapsed timeout,
-    (sig ≠ 0#u32 → sync.event_should_wait sig waits max_waits fallback_waits elapsed timeout = ok false) ∧
-    (max_waits.val ≤ waits.val → sync.event_should_wait sig waits max_waits fallback_waits elapsed timeout = ok false) ∧
-    (∀ e, elapsed = .Some e → timeout.val ≤ e.val →
-      sync.event_should_wait sig waits max_waits fallback_waits elapsed timeout = ok false) ∧
-    (elapsed = .None → fallback_waits.val ≤ waits.val →
-      sync.event_should_wait sig waits max_waits fallback_waits elapsed timeout = ok false) ∧
-    (sync.event_should_wait sig waits max_waits fallback_waits elapsed timeout = ok true →
-      sig = 0#u32 ∧ waits.val < max_waits.val ∧
-      (∀ e, elapsed = .Some e → e.val < timeout.val) ∧
-      (elapsed = .None → waits.val < fallback_waits.val))) ∧
+  (∀ signaled writer_alive waits max_waits,
+    sync.event_should_wait signaled writer_alive waits max_waits =
+      ok (decide (signaled = 0#u32 ∧ writer_alive = true ∧ waits.val < max_waits.val))) ∧
   (∀ iter max_iters now_ns deadline_ns,
     sync.poll_should_continue iter max_iters now_ns deadline_ns =
       ok (decide (iter.val < max_iters.val ∧ now_ns.val < deadline_ns.val))) ∧
@@ -691,6 +683,16 @@ def BoundaryGuarantees : Prop :=
   Flow.Requires Flow.Runtime.attach_2 18 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "verihook::slots" ∧
   Flow.Requires Flow.Runtime.toggle 4 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "verihook::slots" ∧
   Flow.Requires Flow.Runtime.patch_text_call_once_3 7 "verihook::patch_text::call" "verihook::os::quiesce::recover_if_pending" ∧
+  (∀ pc, pc = 0 ∨ pc = 1 → Flow.Guarded Flow.Runtime.os_quiesce_settle 7
+    "verihook::os::quiesce::park_all" pc "verihook::sync::store_release" "verihook::os::quiesce::finish") ∧
+  Flow.Requires Flow.Runtime.os_quiesce_settle_call_once_2 7 "Indirect" "verihook::os::quiesce::all_still_parked" ∧
+  Flow.MustReachBefore Flow.Runtime.os_quiesce_settle_call_once_2 7 "verihook::os::quiesce::all_still_parked" "Return" ∧
+  (∀ pc, pc = 6 ∨ pc = 7 → Flow.Requires Flow.Runtime.os_quiesce_finish pc
+    "verihook::sync::store_release" "verihook::os::quiesce::release") ∧
+  (∀ pc, pc = 6 ∨ pc = 7 → Flow.Guarded Flow.Runtime.os_quiesce_finish 15
+    "verihook::sync::finish" pc "verihook::sync::store_release" "verihook::os::quiesce::release") ∧
+  (∀ pc, pc = 13 ∨ pc = 14 → Flow.Guarded Flow.Runtime.os_quiesce_finish 15
+    "verihook::sync::finish" pc "verihook::engine::lifecycle::finish" "verihook::os::quiesce::release") ∧
   Flow.Guarded Flow.Runtime.attach_2 37 "verihook::change" 18 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "Drop(verihook::sync::MutexGuard::DropGlue)" ∧
   Flow.Guarded Flow.Runtime.toggle 17 "verihook::change" 4 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "Drop(verihook::sync::MutexGuard::DropGlue)" ∧
   Flow.Guarded Flow.Runtime.sync_mutate 2 "Indirect" 0 "core::sync::atomic::fetch_or" "Drop(verihook::sync::DirtyGuard::DropGlue)" ∧
@@ -775,6 +777,12 @@ theorem boundary_guarantees : BoundaryGuarantees := by
     Flow.Runtime.attach_2_slots_before_guard_bind,
     Flow.Runtime.toggle_slots_before_guard_bind,
     Flow.Runtime.recover_before_single_thread_commit,
+    Flow.Runtime.writer_store_before_park,
+    Flow.Runtime.parked_check_before_commit,
+    Flow.Runtime.parked_recheck_before_return,
+    Flow.Runtime.release_before_writer_clear,
+    Flow.Runtime.writer_clear_before_unlock,
+    Flow.Runtime.cleanup_before_unlock,
     Flow.Runtime.attach_2_change_guarded,
     Flow.Runtime.toggle_change_guarded,
     Flow.Runtime.sync_mutate_body_guarded,

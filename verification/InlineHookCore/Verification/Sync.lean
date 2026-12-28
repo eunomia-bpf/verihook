@@ -1057,66 +1057,12 @@ theorem mutex_trace_unlock_wakes_waiters {f p w owners t}
       rw [(needs_wake_spec _).1, decide_eq_true ⟨low, waiters⟩]
   exact ⟨wake, .unlock trace wake⟩
 
-theorem event_should_wait_spec (signaled : U32) (waits max_waits fallback_waits : Usize)
-    (elapsed_ns : core.option.Option Usize) (timeout_ns : Usize) :
-    (signaled ≠ 0#u32 →
-      sync.event_should_wait signaled waits max_waits fallback_waits elapsed_ns timeout_ns = ok false) ∧
-    (max_waits.val ≤ waits.val →
-      sync.event_should_wait signaled waits max_waits fallback_waits elapsed_ns timeout_ns = ok false) ∧
-    (∀ e, elapsed_ns = .Some e → timeout_ns.val ≤ e.val →
-      sync.event_should_wait signaled waits max_waits fallback_waits elapsed_ns timeout_ns = ok false) ∧
-    (elapsed_ns = .None → fallback_waits.val ≤ waits.val →
-      sync.event_should_wait signaled waits max_waits fallback_waits elapsed_ns timeout_ns = ok false) ∧
-    (sync.event_should_wait signaled waits max_waits fallback_waits elapsed_ns timeout_ns = ok true →
-      signaled = 0#u32 ∧ waits.val < max_waits.val ∧
-      (∀ e, elapsed_ns = .Some e → e.val < timeout_ns.val) ∧
-      (elapsed_ns = .None → waits.val < fallback_waits.val)) := by
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  · intro hs; simp [sync.event_should_wait, hs]
-  · intro hw
-    unfold sync.event_should_wait
-    by_cases hs : signaled ≠ 0#u32
-    · simp [hs]
-    · have hge : waits >= max_waits := by scalar_tac
-      simp [hs, hge]
-  · intro e hel hto
-    subst hel
-    unfold sync.event_should_wait
-    by_cases hs : signaled ≠ 0#u32
-    · simp [hs]
-    by_cases hw : waits >= max_waits
-    · simp [hs, hw]
-    have hnotlt : ¬ e < timeout_ns := by scalar_tac
-    simp [hs, hw, hnotlt]
-  · intro hnone hfb
-    subst hnone
-    unfold sync.event_should_wait
-    by_cases hs : signaled ≠ 0#u32
-    · simp [hs]
-    by_cases hw : waits >= max_waits
-    · simp [hs, hw]
-    have hnotlt : ¬ waits < fallback_waits := by scalar_tac
-    simp [hs, hw, hnotlt]
-  · intro htrue
-    unfold sync.event_should_wait at htrue
-    split_ifs at htrue with hs hw
-    · simp at htrue
-    · simp at htrue
-    · have hs0 : signaled = 0#u32 := by
-        have hsv : signaled.val = 0 := by simpa using hs
-        exact UScalar.eq_of_val_eq hsv
-      have hwlt : waits.val < max_waits.val := by
-        have : ¬ max_waits.val ≤ waits.val := by simpa [GE.ge] using hw
-        omega
-      refine ⟨hs0, hwlt, ?_, ?_⟩
-      · intro e he
-        subst he
-        simp at htrue
-        exact htrue
-      · intro hnone
-        subst hnone
-        simp at htrue
-        exact htrue
+theorem event_should_wait_spec (signaled : U32) (writer_alive : Bool)
+    (waits max_waits : Usize) :
+    sync.event_should_wait signaled writer_alive waits max_waits =
+      ok (decide (signaled = 0#u32 ∧ writer_alive = true ∧ waits.val < max_waits.val)) := by
+  by_cases hs : signaled = 0#u32 <;> cases writer_alive <;>
+    simp [sync.event_should_wait, hs]
 
 theorem poll_should_continue_spec (iter max_iters now_ns deadline_ns : Usize) :
     sync.poll_should_continue iter max_iters now_ns deadline_ns =

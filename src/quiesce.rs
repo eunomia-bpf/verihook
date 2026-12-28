@@ -12,8 +12,10 @@ use core::ffi::CStr;
 pub(super) static QUIESCE_LOCK: ProcessGate = ProcessGate::new();
 pub(super) static WAKE: BoundedEvent = BoundedEvent::new();
 pub(super) const LEAVING: usize = lifecycle::LEAVING_BIT;
-static PENDING_SIG: AtomicWord = AtomicWord::new(0);
-static PENDING_USED: AtomicWord = AtomicWord::new(0);
+pub(super) static WRITER_PID: AtomicWord = AtomicWord::new(0);
+pub(super) static WRITER_TID: AtomicWord = AtomicWord::new(0);
+pub(super) static PENDING_SIG: AtomicWord = AtomicWord::new(0);
+pub(super) static PENDING_USED: AtomicWord = AtomicWord::new(0);
 static PENDING_OLD: [AtomicWord; 4] = [const { AtomicWord::new(0) }; 4];
 
 pub(super) struct Slot {
@@ -38,6 +40,12 @@ impl Slot {
 }
 
 pub(super) static SLOTS: [Slot; 1024] = [const { Slot::new() }; 1024];
+
+pub(super) fn writer_alive() -> bool {
+    let pid = WRITER_PID.load_acquire();
+    let tid = WRITER_TID.load_acquire();
+    pid != 0 && tid != 0 && tgkill(pid, tid, 0) != abi::ESRCH
+}
 
 fn save_pending(sig: usize, old: SigAction) {
     // A fork during a correction must see flags and restorer before the new handler.
@@ -87,6 +95,8 @@ fn drain_slots(pid: usize, me: usize, sig: usize, used: usize, drain_by: usize) 
 
 fn recover_pending(pid: u32, me: usize, deadline: usize, reset_stale: bool) -> Result<()> {
     WAKE.signal_all();
+    WRITER_TID.store_release(0);
+    WRITER_PID.store_release(0);
     let sig = PENDING_SIG.load_acquire();
     if reset_stale {
         // The child inherited the disposition, but none of the parent's siblings.
@@ -114,12 +124,7 @@ pub(super) fn on_park(tid: usize, pc: usize) {
         .find(|slot| slot.tid_state.load_acquire() == tid)
     {
         slot.saved_pc.store_release(pc);
-        WAKE.wait_bounded(
-            model::PARK_TIMEOUT_NS,
-            model::PARK_SLICE_NS,
-            model::PARK_FALLBACK_WAITS,
-            model::PARK_MAX_WAITS,
-        );
+        WAKE.wait_bounded(model::PARK_SLICE_NS, model::PARK_MAX_WAITS, writer_alive);
         slot.tid_state.store_release(tid | LEAVING);
     }
 }
@@ -202,6 +207,7 @@ pub(super) struct Round {
     pub(super) deadline: usize,
     pub(super) used: usize,
     pub(super) masked: bool,
+    pub(super) escaped: bool,
 }
 
 impl Round {
@@ -324,14 +330,24 @@ impl Round {
         Ok(())
     }
 
+    pub(super) fn all_still_parked(&self) -> bool {
+        SLOTS
+            .iter()
+            .take(self.used)
+            .all(|slot| (slot.tid_state.load_acquire() & LEAVING) == 0)
+    }
+
     pub(super) fn settle(
         &mut self,
         lo: usize,
         hi: usize,
         commit: &mut Option<impl FnOnce() -> Result<i32>>,
     ) -> Result<i32> {
+        WRITER_PID.store_release(self.pid);
+        WRITER_TID.store_release(self.me);
         for _ in 0..16 {
             self.masked = false;
+            self.escaped = false;
             WAKE.reset();
             let ready = self.park_all(lo, hi);
             let lower_free = |candidate| sigaction(candidate, None).is_ok_and(|cur| cur[0] == 0);
@@ -339,7 +355,12 @@ impl Round {
                 return Err(abi::EBUSY);
             }
             if !matches!(ready, Ok(false) | Err(abi::EBUSY)) {
-                return ready.and_then(|_| (commit.take().ok_or(abi::EBUSY)?)());
+                return ready.and_then(|_| {
+                    ensure!(self.all_still_parked(), abi::EBUSY);
+                    let outcome = (commit.take().ok_or(abi::EBUSY)?)();
+                    self.escaped = !self.all_still_parked();
+                    outcome
+                });
             }
             // A just-joined task can remain visible with a blocked mask until
             // kernel exit completes. Retry only after draining every accepted send.
@@ -364,13 +385,17 @@ impl Round {
         // A host thread may install its own handler on the borrowed signal while
         // the window is open. Restore only the `park` handler we installed;
         // leave the host's own disposition alone.
-        let clean = self.release().is_ok() && restore_disposition(self.sig, &old);
-        if clean {
+        let restored = self.release().is_ok() && restore_disposition(self.sig, &old);
+        WRITER_TID.store_release(0);
+        WRITER_PID.store_release(0);
+        if restored {
             clear_pending();
         } else {
             PENDING_USED.store_release(self.used);
         }
-        let (draining, status) = lifecycle::finish(clean, result);
+        let (draining, status) = lifecycle::finish(restored, result);
+        // An escape invalidates the commit without discarding a published trampoline handle.
+        let (_, status) = lifecycle::finish(!self.escaped, status);
         QUIESCE_LOCK.finish(draining, keep_lock, self.pid as u32);
         status
     }
@@ -411,6 +436,7 @@ pub fn with_quiesced_threads(
         deadline,
         used: 0,
         masked: false,
+        escaped: false,
     };
     for _ in 0..model::MAX_RT_SIGNALS {
         let map_error = |err_code| {
@@ -427,6 +453,7 @@ pub fn with_quiesced_threads(
             .map_err(map_error)?;
         round.sig = sig;
         round.masked = false;
+        round.escaped = false;
         let res = round.settle(start, end, &mut commit);
         let retry = round.masked
             && res.is_err()

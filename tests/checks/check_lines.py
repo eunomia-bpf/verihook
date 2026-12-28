@@ -113,11 +113,14 @@ def audit_preload_redlines():
     stdio_re = re.compile(
         r"\b(?:println|eprintln|print|eprint|dbg)!|\b(?:printf|fprintf|puts|fputs|fwrite|stdout|stderr)\b"
     )
+    lock_re = re.compile(r"\b(?:Mutex|RwLock)\b")
     spin_count = atfork_count = 0
     for path in sorted(Path("src").rglob("*.rs")):
         code = tokens.sub(strip_comment, path.read_text())
         if m := stdio_re.search(code):
             raise SystemExit(f"Forbidden print/stdio token in production {path}: {m.group(0)}")
+        if m := lock_re.search(code):
+            raise SystemExit(f"Forbidden lock type in production {path}: {m.group(0)}")
         spin_count += len(re.findall(r"\bspin_loop\b", code))
         atfork_count += len(re.findall(r"\bpthread_atfork\b", code))
     print(

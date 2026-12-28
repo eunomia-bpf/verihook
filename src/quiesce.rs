@@ -33,8 +33,9 @@ impl Slot {
 pub(super) static SLOTS: [Slot; 1024] = [const { Slot::new() }; 1024];
 
 fn save_pending(sig: usize, old: SigAction) {
-    for (word, value) in PENDING_OLD.iter().zip(old) {
-        word.store_release(value);
+    // A fork during a correction must see flags and restorer before the new handler.
+    for i in (0..old.len()).rev() {
+        PENDING_OLD[i].store_release(old[i]);
     }
     PENDING_SIG.store_release(sig);
 }
@@ -50,26 +51,32 @@ fn restore_disposition(sig: usize, old: &SigAction) -> bool {
         .is_ok_and(|current| current[0] != park_addr || sigaction(sig, Some(old)).is_ok())
 }
 
-fn drain_slots(pid: usize, sig: usize, used: usize, drain_by: usize) -> Result<()> {
+fn drain_slots(pid: usize, me: usize, sig: usize, used: usize, drain_by: usize) -> Result<()> {
     // Every successful send owns its slot until thread death or kernel
     // signal return. LEAVING alone still permits execution in our DSO.
+    let mut status = Ok(());
     for slot in SLOTS.iter().take(used) {
         let tid = slot.tid_state.load_acquire() & !LEAVING;
         if tid == 0 {
             continue;
         }
-        wait_until(drain_by, model::POLL_MAX_ITERS, || {
+        match wait_until(drain_by, model::POLL_MAX_ITERS, || {
             let dead = tgkill(pid, tid, 0) == abi::ESRCH;
             let leaving = slot.tid_state.load_acquire() & LEAVING != 0;
-            let clear = !dead && leaving && blocked(tid, sig) == Ok(false);
+            // park_sigaction masks all signals and park_trampoline returns via
+            // rt_sigreturn immediately after LEAVING. Reaching recovery on that
+            // thread proves return even though the writer has masked signals again.
+            let clear = !dead && leaving && (tid == me || blocked(tid, sig) == Ok(false));
             Ok(lifecycle::drained(dead, leaving, clear))
-        })?;
-        slot.tid_state.store_relaxed(0);
+        }) {
+            Ok(()) => slot.tid_state.store_release(0),
+            Err(err) => status = Err(err),
+        }
     }
-    Ok(())
+    status
 }
 
-fn recover_pending(pid: u32, deadline: usize, reset_stale: bool) -> Result<()> {
+fn recover_pending(pid: u32, me: usize, deadline: usize, reset_stale: bool) -> Result<()> {
     WAKE.signal_all();
     let sig = PENDING_SIG.load_acquire();
     if reset_stale {
@@ -81,7 +88,7 @@ fn recover_pending(pid: u32, deadline: usize, reset_stale: bool) -> Result<()> {
         }
     }
     let used = PENDING_USED.load_acquire();
-    if drain_slots(pid as usize, sig, used, deadline).is_err()
+    if drain_slots(pid as usize, me, sig, used, deadline).is_err()
         || (sig != 0
             && !restore_disposition(sig, &PENDING_OLD.each_ref().map(AtomicWord::load_acquire)))
     {
@@ -281,7 +288,7 @@ impl Round {
         WAKE.signal_all();
         // Start a separate grace period even when publication timed out.
         let drain_by = now()?.saturating_add(100_000_000);
-        drain_slots(self.pid, self.sig, self.used, drain_by)?;
+        drain_slots(self.pid, 0, self.sig, self.used, drain_by)?;
         self.used = 0;
         Ok(())
     }
@@ -349,7 +356,7 @@ pub fn with_quiesced_threads(
     ensure!(me > 0 && me < LEAVING, abi::EOPNOTSUPP);
     let (reset_stale, recover_drain) = QUIESCE_LOCK.acquire(owner_pid)?;
     if reset_stale || recover_drain {
-        recover_pending(owner_pid, deadline, reset_stale)?;
+        recover_pending(owner_pid, me, deadline, reset_stale)?;
     }
     let mut top = 64usize;
     let mut commit = Some(commit);

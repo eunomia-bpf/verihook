@@ -23,11 +23,13 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   `ReentrantLease`), and on normal `Return` for `with_signal_guard`
   (`restore_signals`) and `os::with_proc` (`Sys::Close`) (which rely on
   explicit post-closure cleanup and non-unwinding internal closures /
-  `panic = "abort"`). Statements and operands are recorded as disassembly;
-  these intraprocedural CFG proofs do not interpret operand strings or
-  establish raw-pointer validity, lock ordering (or absence of lock-order
-  inversion), cross-function deadlock freedom, kernel behavior,
-  atomic memory effects, or compiler/linker binary refinement.
+  `panic = "abort"`). These intraprocedural CFG proofs do not establish
+  cross-function reentrancy safety, fork safety, lock ordering or deadlock
+  freedom. `Sync.lean` treats reentry, fork recovery and bounded progress
+  separately at the state-machine level. The CFG proofs record operands as
+  disassembly without interpreting them and do not establish raw-pointer
+  validity, kernel behavior, atomic memory effects or compiler/linker
+  binary refinement.
 * Aeneas gives executable Rust value semantics to the safe functions in
   `src/engine/`. The extraction manifest points at the production module.
   [Quiesce](../verification/InlineHookCore/Verification/Quiesce.lean) derives
@@ -101,13 +103,13 @@ The fuzz driver is compiled directly with rustc, so it needs its own format chec
 | Tracked production files | Physical lines | SLOC |
 | --- | ---: | ---: |
 | Safe core (`src/engine/*.rs`, `#![forbid(unsafe_code)]`) | 4,518 | 3,997 |
-| Safe Linux quiesce (`src/quiesce.rs`, `#![forbid(unsafe_code)]`) | 391 | 352 |
-| Fixed unsafe boundary (`src/{lib,sync,linux,darwin,got}.rs`) | 2,401 | 2,010 |
+| Safe Linux quiesce (`src/quiesce.rs`, `#![forbid(unsafe_code)]`) | 398 | 355 |
+| Fixed unsafe boundary (`src/{lib,sync,linux,darwin,got}.rs`) | 2,401 | 2,009 |
 | Assembly and macros (`src/*.S`, `src/dispatch.h`) | 658 | 598 |
 | Build script (`build.rs`) | 36 | 34 |
 | Public header (`bindings/c/inline_hook.h`) | 86 | 33 |
-| Total | 8,090 | 7,023 |
-| Safe core share (`src/engine/*.rs`) | 55.85% | 56.91% |
+| Total | 8,097 | 7,026 |
+| Safe core share (`src/engine/*.rs`) | 55.80% | 56.89% |
 
 CI prints this per-file breakdown on every run and enforces structural safety
 and complexity invariants rather than a tight total line cap:

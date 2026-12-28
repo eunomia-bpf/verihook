@@ -50,9 +50,9 @@ theorem drain_before_retry_pause :
   · decide +kernel
 
 theorem check_before_recycle :
-    Requires os_quiesce_drain_slots 13 "verihook::sync::store_relaxed" "verihook::sync::wait_until" := by
+    Requires os_quiesce_drain_slots 12 "verihook::sync::store_release" "verihook::sync::wait_until" := by
   refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
-  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 17, 19, 20]
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 17, 18]
   · decide +kernel
 
 theorem release_before_restore :

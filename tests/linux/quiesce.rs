@@ -21,14 +21,17 @@ fn late_delivery_and_masked_exit() {
         me,
         sig,
         deadline: 0,
-        used: 1,
+        used: 2,
         masked: false,
     };
     let slot = &SLOTS[0];
     slot.tid_state.store_release(me);
+    // A dead task behind a stalled send can still be retired at the deadline.
+    SLOTS[1].tid_state.store_release(LEAVING - 1);
     assert_eq!(round.signal(me, sig), 0);
     assert_eq!(round.release(), Err(abi::EBUSY));
     assert_eq!(slot.tid_state.load_acquire(), me);
+    assert_eq!(SLOTS[1].tid_state.load_acquire(), 0);
     unsafe { super::restore_signals(mask) };
     assert_eq!(slot.tid_state.load_acquire(), me | LEAVING);
 
@@ -122,26 +125,27 @@ fn publish_during_thread_churn() {
 #[test]
 fn failed_restoration_preserves_publication() {
     let _guard = SIGNAL_TEST.lock().unwrap();
+    let (sig, old) = install(64).unwrap();
     let mut round = Round {
         pid: current_pid().unwrap() as usize,
         me: 0,
-        sig: 0,
+        // Force the immediate sigaction to fail, leaving the borrowed signal pending.
+        sig: 65,
         deadline: 0,
         used: 0,
         masked: false,
     };
     let pid_word = model::encode_owner(current_pid().unwrap(), false, false).unwrap();
     QUIESCE_LOCK.raw_store(pid_word);
-    assert_eq!(round.finish([0; 4], Err(abi::EBUSY), false), Err(abi::EIO));
-    assert_eq!(round.finish([0; 4], Ok(0), false), Ok(abi::EIO));
-    assert_eq!(
-        round.finish([0; 4], Ok(abi::EACCES), false),
-        Ok(abi::EACCES)
-    );
+    assert_eq!(round.finish(old, Err(abi::EBUSY), false), Err(abi::EIO));
+    assert_eq!(round.finish(old, Ok(0), false), Ok(abi::EIO));
+    assert_eq!(round.finish(old, Ok(abi::EACCES), false), Ok(abi::EACCES));
     let draining = model::encode_owner(round.pid as u32, false, true).unwrap();
     assert_eq!(QUIESCE_LOCK.raw_load(), draining);
+    assert_eq!(sigaction(sig, None).unwrap()[0], super::park_handler_addr());
     assert_eq!(quiesce(2), Ok(2));
     assert_eq!(QUIESCE_LOCK.raw_load(), 0);
+    assert_eq!(sigaction(sig, None).unwrap(), old);
 }
 
 #[test]
@@ -290,6 +294,15 @@ fn quiesce(value: i32) -> super::Result<i32> {
 
 #[test]
 fn transient_vfork_stall_recovers_after_clearing() {
+    vfork_stall(false);
+}
+
+#[test]
+fn previously_parked_sibling_recovers_under_signal_guard() {
+    vfork_stall(true);
+}
+
+fn vfork_stall(recover_on_sibling: bool) {
     use std::io::{Read, Write};
     use std::os::{fd::AsRawFd, unix::net::UnixStream};
     use std::time::Duration;
@@ -315,7 +328,17 @@ fn transient_vfork_stall_recovers_after_clearing() {
     let _guard = SIGNAL_TEST.lock().unwrap();
     let pid = current_pid().unwrap();
     let draining = model::encode_owner(pid, false, true).unwrap();
-    let (mut control, child) = UnixStream::pair().unwrap();
+    let (mut control, mut child) = UnixStream::pair().unwrap();
+    let sig = (37..=64)
+        .rev()
+        .find(|&sig| sigaction(sig, None).unwrap()[0] == 0)
+        .unwrap();
+    let old = sigaction(sig, None).unwrap();
+    let recover = move || {
+        assert_eq!(quiesce(2), Ok(2));
+        assert_eq!(QUIESCE_LOCK.raw_load(), 0);
+        assert_eq!(sigaction(sig, None).unwrap(), old);
+    };
     for stream in [&control, &child] {
         stream
             .set_read_timeout(Some(Duration::from_secs(5)))
@@ -340,16 +363,30 @@ fn transient_vfork_stall_recovers_after_clearing() {
         let mut status = 0;
         assert_eq!(unsafe { waitpid(pid, &mut status, 0) }, pid);
         assert_eq!(status, 0);
+        let me = current_tid().unwrap() as usize;
+        assert!(SLOTS
+            .iter()
+            .any(|s| s.tid_state.load_acquire() == me | LEAVING));
+        if recover_on_sibling {
+            recover();
+        } else {
+            child.write_all(&[1]).unwrap();
+            child.read_exact(&mut [0]).unwrap();
+        }
     });
     control.read_exact(&mut [0]).unwrap();
     assert_eq!(quiesce(1), Err(abi::EIO));
     assert_eq!(QUIESCE_LOCK.raw_load(), draining);
     assert_eq!(quiesce(9), Err(abi::EBUSY));
     assert_eq!(QUIESCE_LOCK.raw_load(), draining);
+    assert_eq!(sigaction(sig, None).unwrap()[0], super::park_handler_addr());
     control.write_all(&[1]).unwrap();
+    if !recover_on_sibling {
+        control.read_exact(&mut [0]).unwrap();
+        recover();
+        control.write_all(&[1]).unwrap();
+    }
     sibling.join().unwrap();
-    assert_eq!(quiesce(2), Ok(2));
-    assert_eq!(QUIESCE_LOCK.raw_load(), 0);
 }
 
 #[test]
@@ -372,6 +409,7 @@ fn fork_recovers_draining_quiesce_lock() {
     };
     assert_eq!(round.finish(old, Err(abi::EBUSY), false), Err(abi::EIO));
     assert_eq!(sigaction(sig, None).unwrap()[0], super::park_handler_addr());
+    assert_eq!(quiesce(2), Err(abi::EBUSY));
     QUIESCE_LOCK.raw_store(model::encode_owner(parent, false, true).unwrap());
     assert_eq!(quiesce(2), Ok(2));
     assert_eq!(QUIESCE_LOCK.raw_load(), 0);

@@ -57,6 +57,7 @@ pub struct Plan {
     pub live: bool,
     pub hotpatch: bool,
     pub quiescent_live: bool,
+    pub overwrite_landing: bool,
     pub stack_frame: bool,
     pub mode: u64,
     pub start: usize,
@@ -84,6 +85,7 @@ pub fn plan(target: usize, flags: u64, got: bool, arm: bool) -> Result<Plan> {
     Ok(Plan {
         hotpatch,
         quiescent_live: false,
+        overwrite_landing: false,
         stack_frame: flags & IH_STACK_FRAME != 0,
         live: flags & IH_LIVE != 0,
         start,
@@ -97,6 +99,17 @@ pub fn plan(target: usize, flags: u64, got: bool, arm: bool) -> Result<Plan> {
             128
         },
     })
+}
+
+pub fn can_overwrite_landing(
+    machine: u16,
+    live: bool,
+    quiescent_live: bool,
+    hotpatch: bool,
+    got: bool,
+    tried: bool,
+) -> bool {
+    machine == 62 && !got && !hotpatch && !tried && (!live || quiescent_live)
 }
 
 /// A failed permission restore can follow a visible store. Keep ownership

@@ -243,12 +243,13 @@ inductive lifecycle.Event where
 | Reclaim : Bool → Std.Usize → lifecycle.Event
 
 /-- [inline_hook_core::lifecycle::Plan]
-    Source: 'src/engine/lifecycle.rs', lines 56:0-65:1
+    Source: 'src/engine/lifecycle.rs', lines 56:0-66:1
     Visibility: public -/
 structure lifecycle.Plan where
   live : Bool
   hotpatch : Bool
   quiescent_live : Bool
+  overwrite_landing : Bool
   stack_frame : Bool
   mode : Std.U64
   start : Std.Usize
@@ -288,17 +289,17 @@ structure x86.Block where
 def x86.target.closure := Unit
 
 /-- [inline_hook_core::patch::emit_word::{closure}]
-    Source: 'src/engine/patch.rs', lines 229:15-235:5 -/
+    Source: 'src/engine/patch.rs', lines 253:15-259:5 -/
 @[reducible]
 def patch.emit_word.closure := Slice Std.U8
 
 /-- [inline_hook_core::patch::emit_word::{closure}::{closure}]
-    Source: 'src/engine/patch.rs', lines 233:25-233:43 -/
+    Source: 'src/engine/patch.rs', lines 257:25-257:43 -/
 @[reducible]
 def patch.emit_word.closure.closure := Unit
 
 /-- [inline_hook_core::patch::Page]
-    Source: 'src/engine/patch.rs', lines 243:0-251:1
+    Source: 'src/engine/patch.rs', lines 267:0-275:1
     Visibility: public -/
 structure patch.Page where
   base : Std.Usize
@@ -310,22 +311,22 @@ structure patch.Page where
   plan : lifecycle.Plan
 
 /-- [inline_hook_core::patch::synthesize::{closure#2}]
-    Source: 'src/engine/patch.rs', lines 305:29-305:47 -/
+    Source: 'src/engine/patch.rs', lines 337:29-337:47 -/
 @[reducible]
 def patch.synthesize.closure_2 := Unit
 
 /-- [inline_hook_core::patch::synthesize::{closure#1}]
-    Source: 'src/engine/patch.rs', lines 300:29-300:47 -/
+    Source: 'src/engine/patch.rs', lines 332:29-332:47 -/
 @[reducible]
 def patch.synthesize.closure_1 := Unit
 
 /-- [inline_hook_core::patch::synthesize::{closure}]
-    Source: 'src/engine/patch.rs', lines 295:29-295:47 -/
+    Source: 'src/engine/patch.rs', lines 327:29-327:47 -/
 @[reducible]
 def patch.synthesize.closure := Unit
 
 /-- [inline_hook_core::patch::qword::{closure}]
-    Source: 'src/engine/patch.rs', lines 336:52-336:70 -/
+    Source: 'src/engine/patch.rs', lines 368:52-368:70 -/
 @[reducible]
 def patch.qword.closure := Unit
 

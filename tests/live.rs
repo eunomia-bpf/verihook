@@ -121,6 +121,8 @@ impl Drop for StopOnDrop<'_> {
 
 #[test]
 fn live_probes_under_load() {
+    #[cfg(target_arch = "x86_64")]
+    short_targets();
     for (name, call) in [
         ("vh_sled", vh_sled as unsafe extern "C" fn(u64) -> u64),
         ("vh_frame", vh_frame),
@@ -182,6 +184,149 @@ fn live_probes_under_load() {
             assert_eq!(ih_reclaim_quiescent(site), 0);
             assert_eq!((call as *const [u8; 12]).read(), before);
             assert_eq!(call(200), 201);
+        }
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+global_asm!(
+    r#"
+    .text
+    .macro short_target name, code:vararg
+    .p2align 5
+    .global \name
+\name:
+    .byte \code
+    ret
+    int3
+    .endm
+    short_target uprobe_target_with_nop,    0xf3,0x0f,0x1e,0xfa,0x90,0x90,0x90,0x90,0x90,0x90
+    short_target uprobe_target_without_nop, 0xf3,0x0f,0x1e,0xfa,0x90,0x90,0x90,0x90,0x90
+    short_target vh_nopl, 0xf3,0x0f,0x1e,0xfa,0x0f,0x1f,0x44,0x00,0x00
+    short_target vh_nop4, 0xf3,0x0f,0x1e,0xfa,0x90,0x90,0x90,0x90
+    short_target vh_nop3, 0xf3,0x0f,0x1e,0xfa,0x90,0x90,0x90
+    short_target vh_nop2, 0xf3,0x0f,0x1e,0xfa,0x90,0x90
+    short_target vh_nop1, 0xf3,0x0f,0x1e,0xfa,0x90
+    short_target vh_ret,  0xf3,0x0f,0x1e,0xfa
+    short_target vh_zero, 0xf3,0x0f,0x1e,0xfa,0x31,0xc0
+    short_target vh_bare_zero, 0x31,0xc0
+    .p2align 5
+    .global vh_bare_ret
+vh_bare_ret:
+    ret
+    int3
+    .p2align 5
+    "#
+);
+
+// Run in sequence with the other live fixtures so only one round owns signals.
+#[cfg(target_arch = "x86_64")]
+fn short_targets() {
+    unsafe extern "C" {
+        fn uprobe_target_with_nop();
+        fn uprobe_target_without_nop();
+        fn vh_nopl();
+        fn vh_nop4();
+        fn vh_nop3();
+        fn vh_nop2();
+        fn vh_nop1();
+        fn vh_ret();
+        fn vh_zero();
+        fn vh_bare_zero();
+        fn vh_bare_ret();
+    }
+    type Target = unsafe extern "C" fn();
+    let mut opts = Options {
+        flags: IH_QUIESCENT,
+        entry: Some(entry),
+        leave: None,
+        replace: None,
+        user: ptr::null_mut(),
+    };
+    for call in [vh_bare_ret as Target, vh_bare_zero] {
+        for flags in [IH_QUIESCENT, IH_LIVE] {
+            opts.flags = flags;
+            let mut site = ptr::null_mut();
+            unsafe {
+                let original = (call as *const [u8; 12]).read();
+                assert_eq!(ih_attach(call as *mut _, &opts, &mut site), -95);
+                assert!(site.is_null());
+                assert_eq!((call as *const [u8; 12]).read(), original);
+            }
+        }
+    }
+    for (call, len) in [
+        (uprobe_target_with_nop as Target, 11),
+        (uprobe_target_without_nop, 10),
+        (vh_nopl, 10),
+        (vh_nop4, 9),
+        (vh_nop3, 8),
+        (vh_nop2, 7),
+        (vh_nop1, 6),
+        (vh_ret, 5),
+        (vh_zero, 7),
+    ] {
+        let bytes = || unsafe { (call as *const [u8; 12]).read() };
+        let original = bytes();
+        assert_eq!(&original[len - 1..=len], &[0xc3, 0xcc]);
+        for (flags, returns) in [(IH_LIVE, false), (IH_LIVE, true), (IH_QUIESCENT, false)] {
+            if flags == IH_QUIESCENT && len > 6 {
+                continue;
+            }
+            opts.flags = flags;
+            opts.leave = returns.then_some(leave);
+            let mut site = ptr::null_mut();
+            let stop = AtomicBool::new(false);
+            let ready = AtomicBool::new(false);
+            let counts = || (ENTRIES.load(Relaxed), LEAVES.load(Relaxed));
+            thread::scope(|scope| unsafe {
+                let _stop = StopOnDrop(&stop);
+                if flags == IH_LIVE {
+                    scope.spawn(|| {
+                        call();
+                        ready.store(true, Release);
+                        while !stop.load(Acquire) {
+                            call();
+                        }
+                    });
+                    wait_until(|| ready.load(Acquire));
+                }
+                let check = || {
+                    let (entries, leaves) = counts();
+                    if flags == IH_QUIESCENT {
+                        call();
+                    }
+                    // In live mode only the worker can advance these counters.
+                    wait_until(|| counts().0 > entries && (!returns || counts().1 > leaves));
+                    if !returns {
+                        assert_eq!(counts().1, leaves);
+                    }
+                    let patched = bytes();
+                    let skip = if len >= 9 { 4 } else { 0 };
+                    assert_eq!(&patched[..skip], &original[..skip]);
+                    assert_eq!(patched[skip], 0xe9);
+                    assert_eq!(&patched[len..], &original[len..]);
+                };
+                assert_eq!(
+                    ih_attach(call as *mut _, &opts, &mut site),
+                    0,
+                    "{original:x?}"
+                );
+                check();
+                assert_eq!(ih_detach(site), 0);
+                call();
+                assert_eq!(ih_enable(site), 0);
+                check();
+                assert_eq!(ih_detach(site), 0);
+            });
+            unsafe {
+                let disabled = counts();
+                call();
+                assert_eq!(counts(), disabled);
+                assert_eq!(ih_reclaim_quiescent(site), 0);
+                assert_eq!(bytes(), original);
+                call();
+            }
         }
     }
 }

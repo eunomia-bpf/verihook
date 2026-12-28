@@ -10872,7 +10872,7 @@ def lifecycle.Plan.Insts.CoreMarkerCopy : core.marker.Copy lifecycle.Plan := {
 }
 
 /-- [inline_hook_core::lifecycle::permitted]:
-    Source: 'src/engine/lifecycle.rs', lines 67:0-74:1
+    Source: 'src/engine/lifecycle.rs', lines 68:0-75:1
     Visibility: public -/
 def lifecycle.permitted
   (policy : Std.U64) (got1 : Bool) (arm : Bool) : RustM Bool := do
@@ -10907,7 +10907,7 @@ def thunk.mode
              ok (core.result.Result.Ok i3)
 
 /-- [inline_hook_core::lifecycle::plan]:
-    Source: 'src/engine/lifecycle.rs', lines 76:0-100:1
+    Source: 'src/engine/lifecycle.rs', lines 77:0-102:1
     Visibility: public -/
 def lifecycle.plan
   (target : Std.Usize) (flags : Std.U64) (got1 : Bool) (arm : Bool) :
@@ -10942,6 +10942,7 @@ def lifecycle.plan
               live := (i3 != 0#u64),
               hotpatch := (i1 != 0#u64),
               quiescent_live := false,
+              overwrite_landing := false,
               stack_frame := (i2 != 0#u64),
               mode := val,
               start := val1,
@@ -10956,6 +10957,7 @@ def lifecycle.plan
                 live := (i3 != 0#u64),
                 hotpatch := (i1 != 0#u64),
                 quiescent_live := false,
+                overwrite_landing := false,
                 stack_frame := (i2 != 0#u64),
                 mode := val,
                 start := val1,
@@ -10968,6 +10970,7 @@ def lifecycle.plan
                 live := (i3 != 0#u64),
                 hotpatch := (i1 != 0#u64),
                 quiescent_live := false,
+                overwrite_landing := false,
                 stack_frame := (i2 != 0#u64),
                 mode := val,
                 start := val1,
@@ -10982,8 +10985,31 @@ def lifecycle.plan
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
       lifecycle.Plan (core.convert.From.Blanket Error) residual
 
+/-- [inline_hook_core::lifecycle::can_overwrite_landing]:
+    Source: 'src/engine/lifecycle.rs', lines 104:0-113:1
+    Visibility: public -/
+def lifecycle.can_overwrite_landing
+  (machine : Std.U16) (live : Bool) (quiescent_live : Bool) (hotpatch1 : Bool)
+  (got1 : Bool) (tried : Bool) :
+  RustM Bool
+  := do
+  if machine = 62#u16
+  then
+    if got1
+    then ok false
+    else
+      if hotpatch1
+      then ok false
+      else
+        if tried
+        then ok false
+        else if live
+             then ok quiescent_live
+             else ok true
+  else ok false
+
 /-- [inline_hook_core::lifecycle::published]:
-    Source: 'src/engine/lifecycle.rs', lines 104:0-112:1
+    Source: 'src/engine/lifecycle.rs', lines 117:0-125:1
     Visibility: public -/
 def lifecycle.published
   (written : Bool) (restored : Bool) :
@@ -10997,7 +11023,7 @@ def lifecycle.published
   else ok core.option.Option.None
 
 /-- [inline_hook_core::lifecycle::toggle]:
-    Source: 'src/engine/lifecycle.rs', lines 114:0-137:1
+    Source: 'src/engine/lifecycle.rs', lines 127:0-150:1
     Visibility: public -/
 def lifecycle.toggle
   (value : Std.Usize) (request : core.option.Option lifecycle.Event)
@@ -11023,7 +11049,7 @@ def lifecycle.toggle
     | lifecycle.Event.Reclaim _ _ => ok (core.result.Result.Err (-16)#i32)
 
 /-- [inline_hook_core::lifecycle::live_quiescent]:
-    Source: 'src/engine/lifecycle.rs', lines 141:0-143:1
+    Source: 'src/engine/lifecycle.rs', lines 154:0-156:1
     Visibility: public -/
 def lifecycle.live_quiescent
   (live : Bool) (exclusive : Bool) (signals_masked : Bool) : RustM Bool := do
@@ -11034,7 +11060,7 @@ def lifecycle.live_quiescent
   else ok true
 
 /-- [inline_hook_core::lifecycle::pc_disjoint]:
-    Source: 'src/engine/lifecycle.rs', lines 147:0-149:1
+    Source: 'src/engine/lifecycle.rs', lines 160:0-162:1
     Visibility: public -/
 def lifecycle.pc_disjoint
   (pc : Std.Usize) (start : Std.Usize) («end» : Std.Usize) : RustM Bool := do
@@ -11043,7 +11069,7 @@ def lifecycle.pc_disjoint
   else ok (pc >= «end»)
 
 /-- [inline_hook_core::lifecycle::snapshot]:
-    Source: 'src/engine/lifecycle.rs', lines 152:0-154:1
+    Source: 'src/engine/lifecycle.rs', lines 165:0-167:1
     Visibility: public -/
 def lifecycle.snapshot
   (parked : Std.Usize) (used : Std.Usize) (seen : Std.Usize)
@@ -11062,7 +11088,7 @@ def lifecycle.snapshot
   else ok false
 
 /-- [inline_hook_core::lifecycle::drained]:
-    Source: 'src/engine/lifecycle.rs', lines 158:0-160:1
+    Source: 'src/engine/lifecycle.rs', lines 171:0-173:1
     Visibility: public -/
 def lifecycle.drained
   (dead : Bool) (leaving : Bool) (unmasked : Bool) : RustM Bool := do
@@ -11073,7 +11099,7 @@ def lifecycle.drained
        else ok false
 
 /-- [inline_hook_core::lifecycle::finish]:
-    Source: 'src/engine/lifecycle.rs', lines 163:0-174:1
+    Source: 'src/engine/lifecycle.rs', lines 176:0-187:1
     Visibility: public -/
 def lifecycle.finish
   (clean : Bool) (result : core.result.Result Std.I32 Std.I32) :
@@ -11092,13 +11118,13 @@ def lifecycle.finish
   ok (¬ clean, status)
 
 /-- [inline_hook_core::lifecycle::LEAVING_BIT]
-    Source: 'src/engine/lifecycle.rs', lines 177:0-177:39
+    Source: 'src/engine/lifecycle.rs', lines 190:0-190:39
     Visibility: public -/
 @[global_simps, irreducible]
 def lifecycle.LEAVING_BIT : RustM Std.Usize := 1#usize <<< 31#i32
 
 /-- [inline_hook_core::lifecycle::slot_parked_outside]:
-    Source: 'src/engine/lifecycle.rs', lines 181:0-183:1
+    Source: 'src/engine/lifecycle.rs', lines 194:0-196:1
     Visibility: public -/
 def lifecycle.slot_parked_outside
   (state : Std.Usize) (pc : Std.Usize) (start : Std.Usize)
@@ -11118,7 +11144,7 @@ def lifecycle.slot_parked_outside
   else ok false
 
 /-- [inline_hook_core::lifecycle::slot_invite_action]:
-    Source: 'src/engine/lifecycle.rs', lines 189:0-197:1
+    Source: 'src/engine/lifecycle.rs', lines 202:0-210:1
     Visibility: public -/
 def lifecycle.slot_invite_action
   (state : Std.Usize) (tid : Std.Usize) : RustM Std.I32 := do
@@ -11793,8 +11819,133 @@ def maps.single_threaded_loop
 def maps.single_threaded (status : Slice Std.U8) : RustM Bool := do
   maps.single_threaded_loop status 0#usize 0#usize false
 
+/-- [inline_hook_core::maps::ibt_token]:
+    Source: 'src/engine/maps.rs', lines 171:0-173:1 -/
+def maps.ibt_token
+  (line : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
+  RustM Bool
+  := do
+  let i ← «end» - start
+  if i = 3#usize
+  then
+    let r ← window line start 3#usize
+    let s ←
+      core.array.Array.as_slice (Array.make 3#usize [ 105#u8, 98#u8, 116#u8 ])
+    core.result.Result.Insts.CoreCmpPartialEqResult.eq
+      (core.Shared1A.Insts.CoreCmpPartialEqShared0B
+      (core.Slice.Insts.CoreCmpPartialEqSlice
+      core.U8.Insts.CoreCmpPartialEqU8)) Error.Insts.CoreCmpPartialEqError r
+      (core.result.Result.Ok s)
+  else ok false
+
+/-- [inline_hook_core::maps::ibt_active]: loop body 0:
+    Source: 'src/engine/maps.rs', lines 182:4-195:1
+    Visibility: public -/
+@[rust_loop_body]
+def maps.ibt_active_loop.body
+  (line : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
+  RustM (ControlFlow (Std.Usize × Std.Usize) Bool)
+  := do
+  let i ← core.slice.Slice.len line
+  if «end» <= i
+  then
+    if «end» = i
+    then
+      let b ← maps.ibt_token line start «end»
+      if b
+      then ok (done true)
+      else
+        if «end» = i
+        then ok (done false)
+        else let start1 ← «end» + 1#usize
+             ok (cont (start1, start1))
+    else
+      let i1 ← Slice.index_usize line «end»
+      let b ←
+        match i1 with
+        | 32#uscalar => ok true
+        | _ =>
+          if 9#u8 <= i1
+          then if i1 <= 13#u8
+               then ok true
+               else ok false
+          else ok false
+      if b
+      then
+        let b1 ← maps.ibt_token line start «end»
+        if b1
+        then ok (done true)
+        else
+          if «end» = i
+          then ok (done false)
+          else let start1 ← «end» + 1#usize
+               ok (cont (start1, start1))
+      else let end1 ← «end» + 1#usize
+           ok (cont (start, end1))
+  else ok (done false)
+
+/-- [inline_hook_core::maps::ibt_active]: loop 0:
+    Source: 'src/engine/maps.rs', lines 182:4-195:1
+    Visibility: public -/
+@[rust_loop]
+def maps.ibt_active_loop
+  (line : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
+  RustM Bool
+  := do
+  loop
+    (fun (start1, end1) => maps.ibt_active_loop.body line start1 end1)
+    (start, «end»)
+
+/-- [inline_hook_core::maps::ibt_active]:
+    Source: 'src/engine/maps.rs', lines 176:0-195:1
+    Visibility: public -/
+def maps.ibt_active (line : Slice Std.U8) : RustM Bool := do
+  let s ←
+    core.array.Array.as_slice
+      (Array.make 20#usize [
+        120#u8, 56#u8, 54#u8, 95#u8, 84#u8, 104#u8, 114#u8, 101#u8, 97#u8,
+        100#u8, 95#u8, 102#u8, 101#u8, 97#u8, 116#u8, 117#u8, 114#u8, 101#u8,
+        115#u8, 58#u8
+        ])
+  let b ←
+    core.slice.Slice.starts_with core.U8.Insts.CoreCmpPartialEqU8 line s
+  if b
+  then maps.ibt_active_loop line 0#usize 0#usize
+  else ok false
+
+/-- [inline_hook_core::maps::ibt_line]:
+    Source: 'src/engine/maps.rs', lines 198:0-204:1
+    Visibility: public -/
+def maps.ibt_line
+  (line : Slice Std.U8) (truncated : Bool) :
+  RustM (core.result.Result Bool Std.I32)
+  := do
+  if truncated
+  then
+    let s ←
+      core.array.Array.as_slice
+        (Array.make 20#usize [
+          120#u8, 56#u8, 54#u8, 95#u8, 84#u8, 104#u8, 114#u8, 101#u8, 97#u8,
+          100#u8, 95#u8, 102#u8, 101#u8, 97#u8, 116#u8, 117#u8, 114#u8, 101#u8,
+          115#u8, 58#u8
+          ])
+    let b ←
+      core.slice.Slice.starts_with core.U8.Insts.CoreCmpPartialEqU8 line s
+    if b
+    then ok (core.result.Result.Err abi.EOPNOTSUPP)
+    else
+      let b1 ← maps.ibt_active line
+      if b1
+      then ok (core.result.Result.Err abi.EOPNOTSUPP)
+      else ok (core.result.Result.Ok false)
+  else
+    let b ← maps.ibt_active line
+    if b
+    then ok (core.result.Result.Err abi.EOPNOTSUPP)
+    else ok (core.result.Result.Ok false)
+
 /-- [inline_hook_core::maps::bti_token]:
-    Source: 'src/engine/maps.rs', lines 172:0-174:1
+    Source: 'src/engine/maps.rs', lines 207:0-209:1
     Visibility: public -/
 def maps.bti_token (token : Slice Std.U8) : RustM Bool := do
   let i ← core.slice.Slice.len token
@@ -11808,7 +11959,7 @@ def maps.bti_token (token : Slice Std.U8) : RustM Bool := do
   else ok false
 
 /-- [inline_hook_core::maps::next_vma]:
-    Source: 'src/engine/maps.rs', lines 177:0-183:1
+    Source: 'src/engine/maps.rs', lines 212:0-218:1
     Visibility: public -/
 def maps.next_vma
   (pending : Bool) (hit : Bool) : RustM (core.result.Result Bool Std.I32) := do
@@ -11817,7 +11968,7 @@ def maps.next_vma
   else ok (core.result.Result.Ok hit)
 
 /-- [inline_hook_core::maps::unique_field]:
-    Source: 'src/engine/maps.rs', lines 186:0-191:1
+    Source: 'src/engine/maps.rs', lines 221:0-226:1
     Visibility: public -/
 def maps.unique_field
   (first : core.option.Option (Slice Std.U8)) (duplicate : Bool) :
@@ -11831,7 +11982,7 @@ def maps.unique_field
     else ok (core.result.Result.Ok bytes)
 
 /-- [inline_hook_core::maps::parse_dirent64]: loop body 0:
-    Source: 'src/engine/maps.rs', lines 205:4-212:1
+    Source: 'src/engine/maps.rs', lines 240:4-247:1
     Visibility: public -/
 @[rust_loop_body]
 def maps.parse_dirent64_loop.body
@@ -11876,7 +12027,7 @@ def maps.parse_dirent64_loop.body
   else ok (done core.option.Option.None)
 
 /-- [inline_hook_core::maps::parse_dirent64]: loop 0:
-    Source: 'src/engine/maps.rs', lines 205:4-212:1
+    Source: 'src/engine/maps.rs', lines 240:4-247:1
     Visibility: public -/
 @[rust_loop]
 def maps.parse_dirent64_loop
@@ -11889,7 +12040,7 @@ def maps.parse_dirent64_loop
     «end»
 
 /-- [inline_hook_core::maps::parse_dirent64]:
-    Source: 'src/engine/maps.rs', lines 195:0-212:1
+    Source: 'src/engine/maps.rs', lines 230:0-247:1
     Visibility: public -/
 def maps.parse_dirent64
   (data : Slice Std.U8) :
@@ -11924,7 +12075,7 @@ def maps.parse_dirent64
             ((Slice Std.U8) × (Slice Std.U8)) residual
 
 /-- [inline_hook_core::maps::parse_uint]: loop body 0:
-    Source: 'src/engine/maps.rs', lines 222:4-241:1
+    Source: 'src/engine/maps.rs', lines 257:4-276:1
     Visibility: public -/
 @[rust_loop_body]
 def maps.parse_uint_loop0.body
@@ -12104,7 +12255,7 @@ def maps.parse_uint_loop0.body
   else ok (done (core.result.Result.Ok acc))
 
 /-- [inline_hook_core::maps::parse_uint]: loop 0:
-    Source: 'src/engine/maps.rs', lines 222:4-241:1
+    Source: 'src/engine/maps.rs', lines 257:4-276:1
     Visibility: public -/
 @[rust_loop]
 def maps.parse_uint_loop0
@@ -12117,7 +12268,7 @@ def maps.parse_uint_loop0
     (acc, idx)
 
 /-- [inline_hook_core::maps::parse_uint]: loop body 1:
-    Source: 'src/engine/maps.rs', lines 222:4-241:1
+    Source: 'src/engine/maps.rs', lines 257:4-276:1
     Visibility: public -/
 @[rust_loop_body]
 def maps.parse_uint_loop1.body
@@ -12297,7 +12448,7 @@ def maps.parse_uint_loop1.body
   else ok (done (core.result.Result.Ok acc))
 
 /-- [inline_hook_core::maps::parse_uint]: loop 1:
-    Source: 'src/engine/maps.rs', lines 222:4-241:1
+    Source: 'src/engine/maps.rs', lines 257:4-276:1
     Visibility: public -/
 @[rust_loop]
 def maps.parse_uint_loop1
@@ -12310,7 +12461,7 @@ def maps.parse_uint_loop1
     (acc, idx)
 
 /-- [inline_hook_core::maps::parse_uint]:
-    Source: 'src/engine/maps.rs', lines 215:0-241:1
+    Source: 'src/engine/maps.rs', lines 250:0-276:1
     Visibility: public -/
 def maps.parse_uint
   (bytes : Slice Std.U8) (radix : Std.U32) :
@@ -12332,7 +12483,7 @@ def maps.parse_uint
       maps.parse_uint_loop1 bytes radix base 0#usize 0#usize
 
 /-- [inline_hook_core::maps::format_proc_status]: loop body 0:
-    Source: 'src/engine/maps.rs', lines 251:8-255:9
+    Source: 'src/engine/maps.rs', lines 286:8-290:9
     Visibility: public -/
 @[rust_loop_body]
 def maps.format_proc_status_loop.body
@@ -12355,7 +12506,7 @@ def maps.format_proc_status_loop.body
   else ok (done (path, pos))
 
 /-- [inline_hook_core::maps::format_proc_status]: loop 0:
-    Source: 'src/engine/maps.rs', lines 251:8-255:9
+    Source: 'src/engine/maps.rs', lines 286:8-290:9
     Visibility: public -/
 @[rust_loop]
 def maps.format_proc_status_loop
@@ -12368,7 +12519,7 @@ def maps.format_proc_status_loop
     (tid, path, pos)
 
 /-- [inline_hook_core::maps::format_proc_status]:
-    Source: 'src/engine/maps.rs', lines 245:0-265:1
+    Source: 'src/engine/maps.rs', lines 280:0-300:1
     Visibility: public -/
 def maps.format_proc_status
   (tid : Std.Usize) : RustM ((Array Std.U8 24#usize) × Std.Usize) := do
@@ -12416,7 +12567,7 @@ def maps.format_proc_status
     ok (path6, start)
 
 /-- [inline_hook_core::maps::signal_is_blocked]:
-    Source: 'src/engine/maps.rs', lines 269:0-274:1
+    Source: 'src/engine/maps.rs', lines 304:0-309:1
     Visibility: public -/
 def maps.signal_is_blocked
   (mask : Std.Usize) (sig : Std.Usize) : RustM Bool := do
@@ -12432,7 +12583,7 @@ def maps.signal_is_blocked
       ok (i2 != 0#usize)
 
 /-- [inline_hook_core::maps::stat_field]: loop body 0:
-    Source: 'src/engine/maps.rs', lines 282:4-284:5 -/
+    Source: 'src/engine/maps.rs', lines 317:4-319:5 -/
 @[rust_loop_body]
 def maps.stat_field_loop0.body
   (line : Slice Std.U8) (pos : Std.Usize) :
@@ -12448,7 +12599,7 @@ def maps.stat_field_loop0.body
   else ok (done pos)
 
 /-- [inline_hook_core::maps::stat_field]: loop 0:
-    Source: 'src/engine/maps.rs', lines 282:4-284:5 -/
+    Source: 'src/engine/maps.rs', lines 317:4-319:5 -/
 @[rust_loop]
 def maps.stat_field_loop0
   (line : Slice Std.U8) (pos : Std.Usize) : RustM Std.Usize := do
@@ -12457,7 +12608,7 @@ def maps.stat_field_loop0
     pos
 
 /-- [inline_hook_core::maps::stat_field]: loop body 1:
-    Source: 'src/engine/maps.rs', lines 289:4-300:5 -/
+    Source: 'src/engine/maps.rs', lines 324:4-335:5 -/
 @[rust_loop_body]
 def maps.stat_field_loop1.body
   (line : Slice Std.U8) (skip : Std.Usize) (pos : Std.Usize)
@@ -12495,7 +12646,7 @@ def maps.stat_field_loop1.body
   else ok (done (skip, pos, start))
 
 /-- [inline_hook_core::maps::stat_field]: loop 1:
-    Source: 'src/engine/maps.rs', lines 289:4-300:5 -/
+    Source: 'src/engine/maps.rs', lines 324:4-335:5 -/
 @[rust_loop]
 def maps.stat_field_loop1
   (line : Slice Std.U8) (skip : Std.Usize) (pos : Std.Usize)
@@ -12508,7 +12659,7 @@ def maps.stat_field_loop1
     (skip, pos, start)
 
 /-- [inline_hook_core::maps::stat_field]:
-    Source: 'src/engine/maps.rs', lines 277:0-305:1 -/
+    Source: 'src/engine/maps.rs', lines 312:0-340:1 -/
 def maps.stat_field
   (line : Slice Std.U8) (skip : Std.Usize) :
   RustM (core.option.Option (Slice Std.U8))
@@ -12535,7 +12686,7 @@ def maps.stat_field
             Std.U8) line { start, «end» := pos2 }
 
 /-- [inline_hook_core::maps::parse_stat_state]:
-    Source: 'src/engine/maps.rs', lines 307:0-314:1
+    Source: 'src/engine/maps.rs', lines 342:0-349:1
     Visibility: public -/
 def maps.parse_stat_state
   (line : Slice Std.U8) : RustM (core.option.Option Std.U8) := do
@@ -12554,7 +12705,7 @@ def maps.parse_stat_state
       Std.U8 residual
 
 /-- [inline_hook_core::maps::stat_state_dead]:
-    Source: 'src/engine/maps.rs', lines 316:0-318:1
+    Source: 'src/engine/maps.rs', lines 351:0-353:1
     Visibility: public -/
 def maps.stat_state_dead (state : Std.U8) : RustM Bool := do
   match state with
@@ -12564,7 +12715,7 @@ def maps.stat_state_dead (state : Std.U8) : RustM Bool := do
   | _ => ok false
 
 /-- [inline_hook_core::maps::parse_stat_starttime]:
-    Source: 'src/engine/maps.rs', lines 321:0-323:1
+    Source: 'src/engine/maps.rs', lines 356:0-358:1
     Visibility: public -/
 def maps.parse_stat_starttime
   (line : Slice Std.U8) : RustM (core.option.Option Std.Usize) := do
@@ -13305,8 +13456,24 @@ def patch.minimum
           Std.Usize (core.convert.From.Blanket Error) residual
     else ok (core.result.Result.Ok 5#usize)
 
+/-- [inline_hook_core::patch::has_endbr64]:
+    Source: 'src/engine/patch.rs', lines 87:0-89:1
+    Visibility: public -/
+def patch.has_endbr64 (src : Slice Std.U8) : RustM Bool := do
+  let o ←
+    core.slice.Slice.get
+      (core.ops.range.RangeToUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+      Std.U8) src { «end» := 4#usize }
+  let s ←
+    core.array.Array.as_slice
+      (Array.make 4#usize [ 243#u8, 15#u8, 30#u8, 250#u8 ])
+  core.option.Option.Insts.CoreCmpPartialEqOption.eq
+    (core.Shared1A.Insts.CoreCmpPartialEqShared0B
+    (core.Slice.Insts.CoreCmpPartialEqSlice core.U8.Insts.CoreCmpPartialEqU8))
+    o (core.option.Option.Some s)
+
 /-- [inline_hook_core::patch::landing]:
-    Source: 'src/engine/patch.rs', lines 87:0-92:1 -/
+    Source: 'src/engine/patch.rs', lines 91:0-96:1 -/
 def patch.landing
   (src : Slice Std.U8) : RustM (core.result.Result Std.Usize Error) := do
   let r ← window src 0#usize 4#usize
@@ -13323,6 +13490,24 @@ def patch.landing
   | core.ops.control_flow.ControlFlow.Break residual =>
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
       Std.Usize (core.convert.From.Blanket Error) residual
+
+/-- [inline_hook_core::patch::intel_skip]:
+    Source: 'src/engine/patch.rs', lines 98:0-104:1 -/
+def patch.intel_skip
+  (src : Slice Std.U8) (before : Slice Std.U8) (live : Bool)
+  (overwrite_landing : Bool) :
+  RustM (core.result.Result Std.Usize Error)
+  := do
+  if overwrite_landing
+  then
+    if live
+    then patch.landing src
+    else
+      let b ← core.slice.Slice.is_empty before
+      if b
+      then ok (core.result.Result.Ok 0#usize)
+      else patch.landing src
+  else patch.landing src
 
 /-- [inline_hook_core::x86::expanded]:
     Source: 'src/engine/x86.rs', lines 400:0-406:1 -/
@@ -15552,7 +15737,7 @@ def validator.x86
                   Unit (core.convert.From.Blanket Error) residual
 
 /-- [inline_hook_core::patch::finish]:
-    Source: 'src/engine/patch.rs', lines 184:0-202:1 -/
+    Source: 'src/engine/patch.rs', lines 208:0-226:1 -/
 def patch.finish
   (input : Slice Std.U8) (pc : Std.Usize) (dst : Std.U64) (block : x86.Block)
   (body : Slice Std.U8) (t : (Std.U64 × Std.U64 × Std.I32)) :
@@ -15657,7 +15842,7 @@ def patch.finish
     ok (r1, block, body1)
 
 /-- [inline_hook_core::patch::emit]:
-    Source: 'src/engine/patch.rs', lines 173:0-182:1 -/
+    Source: 'src/engine/patch.rs', lines 197:0-206:1 -/
 def patch.emit
   (input : Slice Std.U8) (pc : Std.Usize) (dst : Std.U64) (block : x86.Block)
   (body : Slice Std.U8) :
@@ -15739,15 +15924,16 @@ def patch.emit
         Unit (core.convert.From.Blanket Error) residual
     ok (r1, block, body)
 
-/-- [inline_hook_core::patch::intel]:
-    Source: 'src/engine/patch.rs', lines 96:0-132:1
+/-- [inline_hook_core::patch::intel_with]:
+    Source: 'src/engine/patch.rs', lines 119:0-156:1
     Visibility: public -/
-def patch.intel
+def patch.intel_with
   (src : Slice Std.U8) (before : Slice Std.U8) (target : Std.Usize)
-  (live : Bool) (base : Std.Usize) (body : Slice Std.U8) :
+  (live : Bool) (overwrite_landing : Bool) (base : Std.Usize)
+  (body : Slice Std.U8) :
   RustM ((core.result.Result patch.Patch Error) × (Slice Std.U8))
   := do
-  let r ← patch.landing src
+  let r ← patch.intel_skip src before live overwrite_landing
   let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
   match cf with
   | core.ops.control_flow.ControlFlow.Continue val =>
@@ -15956,8 +16142,18 @@ def patch.intel
         patch.Patch (core.convert.From.Blanket Error) residual
     ok (r1, body)
 
+/-- [inline_hook_core::patch::intel]:
+    Source: 'src/engine/patch.rs', lines 108:0-117:1
+    Visibility: public -/
+def patch.intel
+  (src : Slice Std.U8) (before : Slice Std.U8) (target : Std.Usize)
+  (live : Bool) (base : Std.Usize) (body : Slice Std.U8) :
+  RustM ((core.result.Result patch.Patch Error) × (Slice Std.U8))
+  := do
+  patch.intel_with src before target live false base body
+
 /-- [inline_hook_core::patch::emit_word::{closure}::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), inline_hook_core::Error> for inline_hook_core::patch::emit_word::{closure}::{closure}<'_0, '_1>}::call_once]:
-    Source: 'src/engine/patch.rs', lines 233:25-233:43 -/
+    Source: 'src/engine/patch.rs', lines 257:25-257:43 -/
 def
   patch.emit_word.closure.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError.call_once
   (c : patch.emit_word.closure.closure)
@@ -15967,7 +16163,7 @@ def
   ok Error.Invalid
 
 /-- Trait implementation: [inline_hook_core::patch::emit_word::{closure}::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), inline_hook_core::Error> for inline_hook_core::patch::emit_word::{closure}::{closure}<'_0, '_1>}]
-    Source: 'src/engine/patch.rs', lines 233:25-233:43 -/
+    Source: 'src/engine/patch.rs', lines 257:25-257:43 -/
 @[reducible]
 def
   patch.emit_word.closure.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError
@@ -15978,7 +16174,7 @@ def
 }
 
 /-- [inline_hook_core::patch::emit_word::{impl core::ops::function::Fn<(usize,), core::result::Result<u32, inline_hook_core::Error>> for inline_hook_core::patch::emit_word::{closure}<'_0, '_1>}::call]:
-    Source: 'src/engine/patch.rs', lines 229:15-235:5 -/
+    Source: 'src/engine/patch.rs', lines 253:15-259:5 -/
 def
   patch.emit_word.closure.Insts.CoreOpsFunctionFnTupleUsizeResultU32Error.call
   (c : patch.emit_word.closure) (tupled_args : Std.Usize) :
@@ -16008,7 +16204,7 @@ def
       Std.U32 (core.convert.From.Blanket Error) residual
 
 /-- [inline_hook_core::patch::emit_word]:
-    Source: 'src/engine/patch.rs', lines 225:0-240:1 -/
+    Source: 'src/engine/patch.rs', lines 249:0-264:1 -/
 def patch.emit_word
   (new : Std.U32) (dst : Std.U64) (next : Std.U64) (body : Slice Std.U8) :
   RustM ((core.result.Result Unit Error) × (Slice Std.U8))
@@ -16091,7 +16287,7 @@ def patch.emit_word
     ok (r1, body)
 
 /-- [inline_hook_core::patch::branch_class]:
-    Source: 'src/engine/patch.rs', lines 166:0-171:1 -/
+    Source: 'src/engine/patch.rs', lines 190:0-195:1 -/
 def patch.branch_class (old : Std.U32) : RustM Bool := do
   let i ← lift (old &&& 2080374784#u32)
   if i = 335544320#u32
@@ -16108,7 +16304,7 @@ def patch.branch_class (old : Std.U32) : RustM Bool := do
            ok (i3 = 905969664#u32)
 
 /-- [inline_hook_core::patch::arm_body]:
-    Source: 'src/engine/patch.rs', lines 204:0-223:1 -/
+    Source: 'src/engine/patch.rs', lines 228:0-247:1 -/
 def patch.arm_body
   (old : Std.U32) (pc : Std.U64) (next : Std.U64) (dst : Std.U64)
   (body : Slice Std.U8) :
@@ -16314,7 +16510,7 @@ def patch.arm_body
         ok (r1, body)
 
 /-- [inline_hook_core::patch::arm64]:
-    Source: 'src/engine/patch.rs', lines 136:0-164:1
+    Source: 'src/engine/patch.rs', lines 160:0-188:1
     Visibility: public -/
 def patch.arm64
   (words : Array Std.U32 3#usize) (target : Std.Usize) (live : Bool)
@@ -17016,7 +17212,7 @@ def thunk.fast
   | _ => ok (core.result.Result.Err Error.Unsupported)
 
 /-- [inline_hook_core::patch::synthesize::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), inline_hook_core::Error> for inline_hook_core::patch::synthesize::{closure#2}<'_0, '_1, '_2>}::call_once]:
-    Source: 'src/engine/patch.rs', lines 305:29-305:47 -/
+    Source: 'src/engine/patch.rs', lines 337:29-337:47 -/
 def
   patch.synthesize.closure_2.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError.call_once
   (c : patch.synthesize.closure_2) (tupled_args : core.array.TryFromSliceError)
@@ -17026,7 +17222,7 @@ def
   ok Error.Invalid
 
 /-- Trait implementation: [inline_hook_core::patch::synthesize::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), inline_hook_core::Error> for inline_hook_core::patch::synthesize::{closure#2}<'_0, '_1, '_2>}]
-    Source: 'src/engine/patch.rs', lines 305:29-305:47 -/
+    Source: 'src/engine/patch.rs', lines 337:29-337:47 -/
 @[reducible]
 def
   patch.synthesize.closure_2.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError
@@ -17037,7 +17233,7 @@ def
 }
 
 /-- [inline_hook_core::patch::synthesize::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), inline_hook_core::Error> for inline_hook_core::patch::synthesize::{closure#1}<'_0, '_1, '_2>}::call_once]:
-    Source: 'src/engine/patch.rs', lines 300:29-300:47 -/
+    Source: 'src/engine/patch.rs', lines 332:29-332:47 -/
 def
   patch.synthesize.closure_1.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError.call_once
   (c : patch.synthesize.closure_1) (tupled_args : core.array.TryFromSliceError)
@@ -17047,7 +17243,7 @@ def
   ok Error.Invalid
 
 /-- Trait implementation: [inline_hook_core::patch::synthesize::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), inline_hook_core::Error> for inline_hook_core::patch::synthesize::{closure#1}<'_0, '_1, '_2>}]
-    Source: 'src/engine/patch.rs', lines 300:29-300:47 -/
+    Source: 'src/engine/patch.rs', lines 332:29-332:47 -/
 @[reducible]
 def
   patch.synthesize.closure_1.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError
@@ -17058,7 +17254,7 @@ def
 }
 
 /-- [inline_hook_core::patch::synthesize::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), inline_hook_core::Error> for inline_hook_core::patch::synthesize::{closure}<'_0, '_1, '_2>}::call_once]:
-    Source: 'src/engine/patch.rs', lines 295:29-295:47 -/
+    Source: 'src/engine/patch.rs', lines 327:29-327:47 -/
 def
   patch.synthesize.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError.call_once
   (c : patch.synthesize.closure) (tupled_args : core.array.TryFromSliceError) :
@@ -17067,7 +17263,7 @@ def
   ok Error.Invalid
 
 /-- Trait implementation: [inline_hook_core::patch::synthesize::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), inline_hook_core::Error> for inline_hook_core::patch::synthesize::{closure}<'_0, '_1, '_2>}]
-    Source: 'src/engine/patch.rs', lines 295:29-295:47 -/
+    Source: 'src/engine/patch.rs', lines 327:29-327:47 -/
 @[reducible]
 def
   patch.synthesize.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError
@@ -17078,7 +17274,7 @@ def
 }
 
 /-- [inline_hook_core::patch::synthesize]:
-    Source: 'src/engine/patch.rs', lines 254:0-311:1
+    Source: 'src/engine/patch.rs', lines 278:0-343:1
     Visibility: public -/
 def patch.synthesize
   (page : patch.Page) (bytes : Slice Std.U8) (source : Slice Std.U8) :
@@ -17168,8 +17364,9 @@ def patch.synthesize
                       match cf4 with
                       | core.ops.control_flow.ControlFlow.Continue val3 =>
                         let (r5, body1) ←
-                          patch.intel val3 val2 page.target (page.plan.live &&
-                            (¬ page.plan.quiescent_live)) page.base body
+                          patch.intel_with val3 val2 page.target
+                            (page.plan.live && (¬ page.plan.quiescent_live))
+                            page.plan.overwrite_landing page.base body
                         let cf5 ←
                           core.result.Result.Insts.CoreOpsTry_traitTry.branch
                             r5
@@ -17412,8 +17609,9 @@ def patch.synthesize
                         match cf5 with
                         | core.ops.control_flow.ControlFlow.Continue val4 =>
                           let (r6, body1) ←
-                            patch.intel val4 val3 page.target (page.plan.live
-                              && (¬ page.plan.quiescent_live)) page.base body
+                            patch.intel_with val4 val3 page.target
+                              (page.plan.live && (¬ page.plan.quiescent_live))
+                              page.plan.overwrite_landing page.base body
                           let cf6 ←
                             core.result.Result.Insts.CoreOpsTry_traitTry.branch
                               r6
@@ -17682,8 +17880,9 @@ def patch.synthesize
                         match cf5 with
                         | core.ops.control_flow.ControlFlow.Continue val4 =>
                           let (r6, body1) ←
-                            patch.intel val4 val3 page.target (page.plan.live
-                              && (¬ page.plan.quiescent_live)) page.base body
+                            patch.intel_with val4 val3 page.target
+                              (page.plan.live && (¬ page.plan.quiescent_live))
+                              page.plan.overwrite_landing page.base body
                           let cf6 ←
                             core.result.Result.Insts.CoreOpsTry_traitTry.branch
                               r6
@@ -17936,9 +18135,10 @@ def patch.synthesize
                           match cf6 with
                           | core.ops.control_flow.ControlFlow.Continue val5 =>
                             let (r7, body1) ←
-                              patch.intel val5 val4 page.target (page.plan.live
-                                && (¬ page.plan.quiescent_live)) page.base
-                                body
+                              patch.intel_with val5 val4 page.target
+                                (page.plan.live && (¬
+                                page.plan.quiescent_live))
+                                page.plan.overwrite_landing page.base body
                             let cf7 ←
                               core.result.Result.Insts.CoreOpsTry_traitTry.branch
                                 r7
@@ -18158,7 +18358,7 @@ def patch.synthesize
     ok (r1, bytes)
 
 /-- [inline_hook_core::patch::mask_qword]:
-    Source: 'src/engine/patch.rs', lines 313:0-322:1 -/
+    Source: 'src/engine/patch.rs', lines 345:0-354:1 -/
 def patch.mask_qword
   (orig : Std.U64) (jump : Std.U64) (shift : Std.Usize) (len : Std.Usize) :
   RustM (core.result.Result Std.U64 Error)
@@ -18189,7 +18389,7 @@ def patch.mask_qword
           ok (core.result.Result.Ok i9)
 
 /-- [inline_hook_core::patch::atomic_qword]:
-    Source: 'src/engine/patch.rs', lines 325:0-328:1
+    Source: 'src/engine/patch.rs', lines 357:0-360:1
     Visibility: public -/
 def patch.atomic_qword
   (orig : Std.U64) (shift : Std.Usize) (len : Std.Usize) (rel32 : Std.U32) :
@@ -18201,7 +18401,7 @@ def patch.atomic_qword
   patch.mask_qword orig jump shift len
 
 /-- [inline_hook_core::patch::qword::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), inline_hook_core::Error> for inline_hook_core::patch::qword::{closure}<'_0>}::call_once]:
-    Source: 'src/engine/patch.rs', lines 336:52-336:70 -/
+    Source: 'src/engine/patch.rs', lines 368:52-368:70 -/
 def
   patch.qword.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError.call_once
   (c : patch.qword.closure) (tupled_args : core.array.TryFromSliceError) :
@@ -18210,7 +18410,7 @@ def
   ok Error.Invalid
 
 /-- Trait implementation: [inline_hook_core::patch::qword::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), inline_hook_core::Error> for inline_hook_core::patch::qword::{closure}<'_0>}]
-    Source: 'src/engine/patch.rs', lines 336:52-336:70 -/
+    Source: 'src/engine/patch.rs', lines 368:52-368:70 -/
 @[reducible]
 def patch.qword.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError
   : core.ops.function.FnOnce patch.qword.closure core.array.TryFromSliceError
@@ -18220,7 +18420,7 @@ def patch.qword.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError
 }
 
 /-- [inline_hook_core::patch::qword]:
-    Source: 'src/engine/patch.rs', lines 331:0-338:1
+    Source: 'src/engine/patch.rs', lines 363:0-370:1
     Visibility: public -/
 def patch.qword
   (patch1 : patch.Patch) (orig : Std.U64) (restore : Bool) :
@@ -18252,7 +18452,7 @@ def patch.qword
   else patch.atomic_qword orig shift patch1.len patch1.word
 
 /-- [inline_hook_core::patch::replacement]:
-    Source: 'src/engine/patch.rs', lines 341:0-356:1
+    Source: 'src/engine/patch.rs', lines 373:0-388:1
     Visibility: public -/
 def patch.replacement
   (patch1 : patch.Patch) (restore : Bool) (arm : Bool) :

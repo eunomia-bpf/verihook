@@ -180,6 +180,11 @@ pub unsafe fn candidates(pc: usize, len: usize, page: usize) -> Result<super::Ca
     Ok((out, count, rx))
 }
 
+#[cfg(target_arch = "x86_64")]
+pub unsafe fn ibt() -> bool {
+    false
+}
+
 pub unsafe fn single_threaded() -> bool {
     false
 }

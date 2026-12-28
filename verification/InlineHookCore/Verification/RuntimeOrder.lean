@@ -1,4 +1,5 @@
 import InlineHookCore.Runtime
+import InlineHookCore.Verification.Parsing
 
 namespace Flow.Runtime
 set_option maxHeartbeats 4000000
@@ -809,5 +810,43 @@ theorem toggle_2_mark_dirty_before_change :
   refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
   · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68]
   · decide +kernel
+
+-- Block 17 retries with quiescence. Only block 25 changes the landing policy.
+def LandingRetry (f : Body) : Prop :=
+  Requires f 23 "verihook::os::ibt" "verihook::engine::lifecycle::can_overwrite_landing" ∧
+  Requires f 23 "verihook::os::ibt" "verihook::engine::patch::has_endbr64" ∧
+  Requires f 25 "verihook::synthesize" "verihook::os::ibt" ∧
+  (f.code[23]?).map Block.operations = some
+    "storage_dead(_55); storage_live(_56); _56 = ibt() -> bb24 (unwind: bb39);" ∧
+  (f.code[24]?).map Block.operations = some "if move _56 -> bb30 else -> bb25;" ∧
+  (f.code[25]?).map Block.operations = some
+    "(*site).plan.overwrite_landing = const true; storage_live(_57); _57 = &two-phase-mut (*site); _0 = verihook::synthesize<'43>(move _57, const false) -> bb26 (unwind: bb39);"
+
+theorem ibt_before_overwrite : LandingRetry synthesize_3 ∧ LandingRetry synthesize_2 := by
+  constructor <;> refine ⟨⟨by decide +kernel, fun _ path => precedes _ _ _
+      ((List.range 40).drop 24 ++ List.range 20) (by decide +kernel) path⟩,
+    ⟨by decide +kernel, fun _ path => precedes _ _ _
+      ((List.range 40).drop 24 ++ List.range 22) (by decide +kernel) path⟩,
+    ⟨by decide +kernel, fun _ path => precedes _ _ _
+      ((List.range 40).drop 26 ++ List.range 24) (by decide +kernel) path⟩,
+    rfl, rfl, rfl⟩
+
+open inline_hook_core Aeneas.Std RustM in
+def IbtScan : Prop :=
+    (∀ s trunc, (trunc = true ∧
+      CoreModels.core.slice.Slice.starts_with CoreModels.core.U8.Insts.CoreCmpPartialEqU8
+        s ThreadStatus.features = ok true) ∨ maps.ibt_active s = ok true →
+      maps.ibt_line s trunc = ok (.Err abi.EOPNOTSUPP)) ∧
+    Requires os_ibt_2 1 "core::result::is_err" "verihook::os::each_line" ∧
+    Requires os_ibt_2 2 "Return" "core::result::is_err" ∧
+    (∀ e : I32, CoreModels.core.result.Result.is_err (T := Unit) (.Err e) = ok true) ∧
+    CoreModels.core.result.Result.is_err (E := I32) (.Ok ()) = ok false
+
+-- The visitor rejects incomplete feature lists. The scan propagates visitor
+-- errors through the same Result as read failures.
+theorem ibt_read_error : IbtScan := by
+  exact ⟨inline_hook_core.ThreadStatus.ibt_line_closed,
+    ⟨rfl, fun _ path => precedes _ _ _ [0] (by decide +kernel) path⟩,
+    ⟨rfl, fun _ path => precedes _ _ _ [0,1,3] (by decide +kernel) path⟩, fun _ => rfl, rfl⟩
 
 end Flow.Runtime

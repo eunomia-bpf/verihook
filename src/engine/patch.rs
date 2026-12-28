@@ -84,11 +84,23 @@ fn minimum(input: &[u8], before: &[u8], pc: usize, skip: usize, live: bool) -> R
     })
 }
 
+pub fn has_endbr64(src: &[u8]) -> bool {
+    src.get(..4) == Some(&[0xf3, 0x0f, 0x1e, 0xfa])
+}
+
 fn landing(src: &[u8]) -> Result<usize> {
     if window(src, 0, 4)? == [0xf3, 0x0f, 0x1e, 0xfa] {
         return Ok(4);
     }
     Ok(0)
+}
+
+fn intel_skip(src: &[u8], before: &[u8], live: bool, overwrite_landing: bool) -> Result<usize> {
+    if overwrite_landing && !live && before.is_empty() {
+        Ok(0)
+    } else {
+        landing(src)
+    }
 }
 
 /// Plan an Intel patch from a 32-byte entry window. Pass an empty
@@ -101,7 +113,19 @@ pub fn intel(
     base: usize,
     body: &mut [u8],
 ) -> Result<Patch> {
-    let skip = landing(src)?;
+    intel_with(src, before, target, live, false, base, body)
+}
+
+pub fn intel_with(
+    src: &[u8],
+    before: &[u8],
+    target: usize,
+    live: bool,
+    overwrite_landing: bool,
+    base: usize,
+    body: &mut [u8],
+) -> Result<Patch> {
+    let skip = intel_skip(src, before, live, overwrite_landing)?;
     let input = window(src, skip, 28)?;
     let pc = target.checked_add(skip).ok_or(Error::Range)?;
     let pad = before.len();
@@ -283,7 +307,15 @@ pub fn synthesize(page: &Page, bytes: &mut [u8], source: &[u8]) -> Result<Option
         let pad = if page.plan.hotpatch { 5 } else { 0 };
         let before = window(source, 0, pad)?;
         let input = window(source, pad, 32)?;
-        intel(input, before, page.target, concurrent, page.base, body)?
+        intel_with(
+            input,
+            before,
+            page.target,
+            concurrent,
+            page.plan.overwrite_landing,
+            page.base,
+            body,
+        )?
     } else {
         if page.target & 3 != 0 {
             return Err(Error::Invalid);

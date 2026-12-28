@@ -472,6 +472,7 @@ structure Hook where
   arm : Bool
   plan : lifecycle.Plan
   quiescentLive : Bool := false
+  overwriteLanding : Bool := false
   singleThread : Bool := false
   signalsMasked : Bool := false
   allParked : Bool := false
@@ -527,7 +528,8 @@ def QuietWindow (sys : SystemAssumptions) (h : Hook) :=
 -- the pre-existing host address space.
 inductive Built (sys : SystemAssumptions) (h : Hook) : Prop
   | intel (input pad body out p) (arch : h.arm = false) (text : h.got = 0#usize)
-      (emit : patch.intel input pad h.target (h.plan.live && !h.quiescentLive) h.code body =
+      (emit : patch.intel_with input pad h.target (h.plan.live && !h.quiescentLive)
+        h.overwriteLanding h.code body =
         ok (.Ok p,out)) (atPC : h.window.start.toNat = p.at.val) (len : h.window.len = p.len.val)
       (quiet : QuietWindow sys h)
       (padding : pad.length = if h.plan.hotpatch then 5 else 0)

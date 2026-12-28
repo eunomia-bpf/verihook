@@ -409,9 +409,190 @@ theorem checked_sub_zero (pc : Usize) : core.num.Usize.checked_sub pc 0#usize = 
   simp [core.num.Usize.checked_sub,core.num.Usize.overflowing_sub,
     rust_primitives.arithmetic.overflowing_sub_usize,uoverflowing_sub]
 
-set_option maxHeartbeats 6000000 in
-theorem intel_summary (src pad body out : Slice U8) (target base : Usize) (live : Bool)
-    (p : patch.Patch) (h : patch.intel src pad target live base body = ok (.Ok p,out)) :
+def endbr64 : Slice U8 :=
+  (Array.make 4#usize [243#u8,15#u8,30#u8,250#u8]).to_slice
+
+theorem has_endbr64_spec (s : Slice U8) :
+    patch.has_endbr64 s = core.slice.Slice.starts_with core.U8.Insts.CoreCmpPartialEqU8 s endbr64 := by
+  simp only [patch.has_endbr64,core.slice.Slice.get,
+    core.ops.range.RangeToUsize.Insts.CoreSliceIndexSliceIndexSliceSlice.get,
+    core.slice.Slice.starts_with,core.slice.Slice.len,core.array.Array.as_slice,
+    rust_primitives.slice.array_as_slice,rust_primitives.slice.slice_length,bind_ok,
+    show endbr64.len = 4#usize by decide +kernel]
+  split
+  · generalize rust_primitives.slice.slice_slice s 0#usize 4#usize = r
+    cases r using RustM.cases <;> simp <;> rfl
+  · simp; rfl
+
+theorem can_overwrite_landing_spec (machine : U16) (live quiet hot got tried : Bool) :
+    lifecycle.can_overwrite_landing machine live quiet hot got tried = ok true ↔
+      machine = 62#u16 ∧ got = false ∧ hot = false ∧ tried = false ∧
+        (live = false ∨ quiet = true) := by
+  unfold lifecycle.can_overwrite_landing
+  split_ifs <;> simp_all
+
+theorem intel_skip_spec (src pad : Slice U8) (live overwrite : Bool) :
+    patch.intel_skip src pad live overwrite =
+      if overwrite = true ∧ live = false ∧ pad.length = 0 then ok (.Ok 0#usize)
+      else patch.landing src := by
+  have emp : pad.len = 0#usize ↔ pad.val = [] := by
+    rw [← List.length_eq_zero_iff]; scalar_tac
+  cases overwrite <;> cases live <;>
+    simp [emp, patch.intel_skip,core.slice.Slice.is_empty,core.slice.Slice.len,
+      rust_primitives.slice.slice_length]
+
+private theorem write_prefix (bytes data out : Slice U8) (start : Usize)
+    (h : write bytes start data = ok (.Ok (),out)) :
+    out.val.length = bytes.val.length ∧
+    out.val.take (start.val + data.length) = bytes.val.take start.val ++ data.val := by
+  simp only [write,core.slice.Slice.len,rust_primitives.slice.slice_length,bind_ok] at h
+  obtain ⟨o,ho,h⟩ := unbind h
+  cases o with
+  | none => simp [core.option.Option.ok_or,
+      core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+      core.convert.From.Blanket.from] at h
+  | some last =>
+    have size := checked_size _ _ _ ho
+    simp only [core.option.Option.ok_or,
+      core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+      core.slice.Slice.get_mut,core.ops.range.RangeUsize.Insts.CoreSliceIndexSliceIndexSliceSlice.get_mut,
+      rust_primitives.slice.slice_length, rust_primitives.slice.slice_slice_mut,bind_ok] at h
+    iterate 2
+      split at h
+      case isFalse => simp at h
+    obtain ⟨a,ha,h⟩ := unbind h
+    obtain ⟨b,hb,ha⟩ := unbind ha
+    obtain ⟨dst,hd,hb⟩ := unbind hb
+    simp only [ok.injEq] at hb
+    subst b
+    simp at ha
+    subst a
+    have len := (value (Slice.subslice_spec bytes ⟨start,last⟩) hd).2.2.2.1
+    have fits : start.val + data.val.length ≤ bytes.val.length := by scalar_tac
+    obtain ⟨val,hc,eq⟩ := triple_iff_exists_ok.1
+      (core.slice.Slice.U8.copy_from_slice_spec dst data (by scalar_tac))
+    subst val
+    simp [hc] at h
+    subst out
+    simp only [Slice.from_val,List.length_setSlice!,true_and]
+    have le : start.val ≤ bytes.val.length := by omega
+    have small : data.val.length ≤ bytes.val.length - start.val := by omega
+    simp only [List.setSlice!,Nat.min_eq_left small,Slice.length,List.take_length]
+    rw [List.take_append_of_le_length (by simp [Nat.min_eq_left le])]
+    exact List.take_of_length_le (by simp [Nat.min_eq_left le])
+
+private theorem saved_bytes (a : Array U8 32#usize) (pad part x y : Slice U8)
+    (h : write a.to_slice 0#usize pad = ok (.Ok (),x))
+    (k : write (a.from_slice x).to_slice pad.len part = ok (.Ok (),y)) :
+    ((a.from_slice x).from_slice y).val.take (pad.length + part.length) =
+      pad.val ++ part.val := by
+  obtain ⟨hx,hp⟩ := write_prefix _ _ _ _ h
+  obtain ⟨hy,hq⟩ := write_prefix _ _ _ _ k
+  rw [Array.from_slice_val _ _ (by rw [hy]; simp [Array.to_slice])]
+  change y.val.take (pad.len.val + part.length) = _
+  rw [hq]
+  simp only [Array.to_slice, Slice.from_val]
+  rw [Array.from_slice_val _ _ (by rw [hx]; simp [Array.to_slice])]
+  simp at hp
+  simp [hp]
+
+set_option maxHeartbeats 4000000
+
+-- Every source position reached by re-decoding both streams, starting at zero.
+inductive StreamPos (s : Slice U8) (pc dst : U64) (b : x86.Block) : Usize → Usize → Prop
+  | first : StreamPos s pc dst b 0#usize 0#usize
+  | next {i j k l} : StreamPos s pc dst b i j →
+      validator.stream_loop.body s pc dst b i j = ok (.cont (k,l)) →
+      StreamPos s pc dst b k l
+
+def TerminalLast (s : Slice U8) (pc dst : U64) (b : x86.Block) : Prop :=
+  ∀ i j tail insn, StreamPos s pc dst b i j →
+    core.slice.Slice.get
+      (core.ops.range.RangeFromUsize.Insts.CoreSliceIndexSliceIndexSliceSlice U8)
+      s ⟨i⟩ = ok (.Some tail) →
+    x86.decode tail = ok (.Ok insn) → insn.terminal = true →
+    i.val + insn.len.val = b.consumed.val
+
+private theorem stream_valid (s : Slice U8) (pc dst : U64) (b : x86.Block)
+    (h : validator.x86 s pc dst b = ok (.Ok ())) :
+    validator.stream s pc dst b = ok (.Ok ()) := by
+  simp only [validator.x86,core.slice.Slice.len,rust_primitives.slice.slice_length,
+    core.array.Array.as_slice,rust_primitives.slice.array_as_slice,lift,bind_ok] at h
+  iterate 4
+    split at h
+    · simp at h
+  iterate 2
+    obtain ⟨_,_,h⟩ := unbind h
+    obtain ⟨_,_,h⟩ := unbind h
+    split at h
+    · simp at h
+  obtain ⟨r,_,h⟩ := unbind h
+  cases r <;> simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+    core.convert.From.Blanket.from] at h
+  iterate 2
+    split at h
+    case isFalse => simp at h
+  iterate 2
+    obtain ⟨r,_,h⟩ := unbind h
+    cases r <;> simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+      core.convert.From.Blanket.from] at h
+  obtain ⟨diff,_,h⟩ := unbind h
+  cases diff <;> simp_all
+
+theorem terminal_last (s : Slice U8) (pc dst : U64) (b : x86.Block)
+    (valid : validator.x86 s pc dst b = ok (.Ok ())) : TerminalLast s pc dst b := by
+  intro i j tail insn path read decoded term
+  have h : validator.stream_loop s pc dst b i j = ok (.Ok ()) := by
+    clear read
+    induction path with
+    | first => exact stream_valid _ _ _ _ valid
+    | next _ step ih =>
+      unfold validator.stream_loop at ih
+      rw [loop] at ih
+      simp only [step,bind_ok] at ih
+      exact ih
+  unfold validator.stream_loop at h
+  rw [loop] at h
+  obtain ⟨step,hs,h⟩ := unbind h
+  have reject : step ≠ .done (.Err .Validation) := by
+    intro eq
+    subst step
+    simp at h
+  simp only [validator.stream_loop.body,read,core.option.Option.ok_or,decoded,term,
+    core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,bind_ok,ite_true] at hs
+  obtain ⟨_,_,hs⟩ := unbind hs
+  obtain ⟨o,_,hs⟩ := unbind hs
+  cases o
+  case none =>
+    simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch, core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+      core.convert.From.Blanket.from] at hs
+    subst step
+    simp at h
+  simp only [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,bind_ok] at hs
+  obtain ⟨r,_,hs⟩ := unbind hs
+  cases r
+  case Err =>
+    simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch, core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+      core.convert.From.Blanket.from] at hs
+    subst step
+    simp at h
+  simp only [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,bind_ok] at hs
+  obtain ⟨diff,_,hs⟩ := unbind hs
+  cases diff
+  case true => simp [Ne.symm reject] at hs
+  rw [ite_eq_right Bool.false_ne_true] at hs
+  obtain ⟨stop,he,hs⟩ := unbind hs
+  have := value Usize.add_spec he
+  by_contra bad
+  have ne : (stop != b.consumed) = true := by scalar_tac
+  rw [ite_eq_left ne] at hs
+  simp [Ne.symm reject] at hs
+
+
+def IntelPlan (src pad : Slice U8) (target : Usize) (live : Bool) (p : patch.Patch) : Prop :=
     (p.len.val ≤ 32 ∧ ∃ input pc dst b n,
       x86.relocate input pc dst n = ok (.Ok b) ∧ validator.x86 input pc dst b = ok (.Ok ()) ∧
       n.val ≤ b.consumed.val ∧ p.len.val = b.consumed.val + pad.length) ∧
@@ -419,9 +600,23 @@ theorem intel_summary (src pad body out : Slice U8) (target base : Usize) (live 
       ∃ skip input i, patch.landing src = ok (.Ok skip) ∧
         window src skip 28#usize = ok (.Ok input) ∧
         x86.decode input = ok (.Ok i) ∧ p.at.val = target.val+skip.val ∧ p.len = i.len ∧
-        5 ≤ p.len.val ∧ p.len.val ≤ 8 ∧ (p.at &&& 7#usize).val+p.len.val ≤ 8) := by
+        5 ≤ p.len.val ∧ p.len.val ≤ 8 ∧ (p.at &&& 7#usize).val+p.len.val ≤ 8)
 
-  simp only [patch.intel,core.slice.Slice.len,rust_primitives.slice.slice_length,lift,bind_ok] at h
+def IntelBackup (src pad : Slice U8) (target : Usize) (live overwrite : Bool) (p : patch.Patch) : Prop :=
+  ∃ skip input pc dst b,
+    patch.intel_skip src pad live overwrite = ok (.Ok skip) ∧
+    (pad.length = 0 → p.at.val = target.val + skip.val) ∧
+    window src skip 28#usize = ok (.Ok input) ∧
+    validator.x86 input pc dst b = ok (.Ok ()) ∧ TerminalLast input pc dst b ∧
+    p.len.val = pad.length + b.consumed.val ∧
+    p.saved.val.take p.len.val = pad.val ++ input.val.take b.consumed.val ∧
+    patch.replacement p true false = ok p.saved
+
+set_option maxHeartbeats 8000000 in
+theorem intel_with_summary (src pad body out : Slice U8) (target base : Usize) (live overwrite : Bool)
+    (p : patch.Patch) (h : patch.intel_with src pad target live overwrite base body = ok (.Ok p,out)) :
+    IntelPlan src pad target live p ∧ IntelBackup src pad target live overwrite p := by
+  simp only [patch.intel_with,core.slice.Slice.len,rust_primitives.slice.slice_length,lift,bind_ok] at h
   obtain ⟨res,hskip,h⟩ := unbind h
   cases res
   case Err => simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
@@ -488,16 +683,16 @@ theorem intel_summary (src pad body out : Slice U8) (target base : Usize) (live 
     core.convert.From.Blanket.from] at h
   rename_i addr
   simp only [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,bind_ok] at h
-  obtain ⟨_,_,h⟩ := unbind h
-  obtain ⟨⟨_,_⟩,_,h⟩ := unbind h
-  obtain ⟨⟨res,_⟩,hw,h⟩ := unbind h
+  obtain ⟨initial,_,h⟩ := unbind h
+  simp only [core.array.Array.as_mut_slice,rust_primitives.slice.array_as_mut_slice,
+    Array.to_slice_mut,bind_ok] at h
+  obtain ⟨⟨res,x⟩,hw,h⟩ := unbind h
   cases res
   case Err => simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
     core.convert.From.Blanket.from] at h
   rename_i w
   simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch] at h
-  obtain ⟨⟨_,_⟩,_,h⟩ := unbind h
   obtain ⟨res,hcopied,h⟩ := unbind h
   cases res
   case Err => simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
@@ -505,7 +700,7 @@ theorem intel_summary (src pad body out : Slice U8) (target base : Usize) (live 
     core.convert.From.Blanket.from] at h
   rename_i copied
   simp only [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,bind_ok] at h
-  obtain ⟨⟨res,_⟩,hw2,h⟩ := unbind h
+  obtain ⟨⟨res,y⟩,hw2,h⟩ := unbind h
   cases res
   case Err => simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
@@ -530,33 +725,45 @@ theorem intel_summary (src pad body out : Slice U8) (target base : Usize) (live 
     core.convert.From.Blanket.from] at h
   rename_i diff
   simp only [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,bind_ok] at h
+  have bytes := saved_bytes initial pad copied x y hw hw2
+  have contents := window_contents _ _ _ _ hcopied
+  have bounds := backup_bounds _ _ _ _ hlen
+  have size : len.val = pad.length + b.consumed.val := by scalar_tac
+  have saved : ((initial.from_slice x).from_slice y).val.take len.val =
+      pad.val ++ input.val.take b.consumed.val := by
+    rw [size, ← contents.2.1, bytes, contents.2.1, contents.2.2]
+    simp
+  have pcValue : pc.val = target.val + skip.val := by
+    cases addition with
+    | none => simp [core.option.Option.ok_or] at hpc
+    | some a =>
+      simp [core.option.Option.ok_or] at hpc
+      subst a
+      exact checked_size _ _ _ haddition
+  have addrEq (empty : pad.length = 0) : addr = pc := by
+    have pad0 : pad.len = 0#usize := UScalar.eq_of_val_eq empty
+    have raw : core.num.Usize.checked_sub pc 0#usize = ok (.Some addr) := by
+      cases subtraction with
+      | none => simp [core.option.Option.ok_or] at haddr
+      | some a =>
+        simp [core.option.Option.ok_or] at haddr
+        subst a
+        simpa [pad0] using hsubtraction
+    rw [checked_sub_zero] at raw
+    simpa using raw.symm
+  have terminal := terminal_last _ _ _ _ hvalid
   split_ifs at h <;> simp at h
   all_goals
     obtain ⟨rfl,rfl⟩ := h
-    have bounds := backup_bounds _ _ _ _ hlen
+    refine ⟨?_,skip,input,_,_,b,hskip,?_,hinput,hvalid,terminal,size,saved,rfl⟩
+    case refine_2 => exact fun empty => (congrArg UScalar.val (addrEq empty)).trans pcValue
     refine ⟨⟨bounds.2.2.2.1,_,_,_,_,_,hb,hvalid,bounds.2.1,bounds.2.2.1⟩,?_⟩
     intro hlive empty
-    have pad0 : pad.len = 0#usize := UScalar.eq_of_val_eq empty
+    rw [intel_skip_spec,ite_eq_right (by simp [hlive])] at hskip
+    have addrEq := addrEq empty
     have exactLen : len = n := by
       apply UScalar.eq_of_val_eq
       scalar_tac
-    have pcValue : pc.val = target.val+skip.val := by
-      cases addition with
-      | none => simp [core.option.Option.ok_or] at hpc
-      | some a =>
-        simp [core.option.Option.ok_or] at hpc
-        subst a
-        exact checked_size _ _ _ haddition
-    have addrEq : addr = pc := by
-      have raw : core.num.Usize.checked_sub pc 0#usize = ok (.Some addr) := by
-        cases subtraction with
-        | none => simp [core.option.Option.ok_or] at haddr
-        | some a =>
-          simp [core.option.Option.ok_or] at haddr
-          subst a
-          simpa [pad0] using hsubtraction
-      rw [checked_sub_zero] at raw
-      simpa using raw.symm
     have hntrue : patch.minimum input pad pc skip true = ok (.Ok n) := by simpa [hlive] using hn
     obtain ⟨lo,hi,fit,i,hd,ilen⟩ := x86_live input pad pc skip n empty hntrue
     refine ⟨skip,input,i,hskip,hinput,hd,?_,?_,?_,?_,?_⟩
@@ -566,6 +773,12 @@ theorem intel_summary (src pad body out : Slice U8) (target base : Usize) (live 
     · simpa [exactLen] using hi
     · simpa [addrEq,exactLen] using fit
 
+
+
+theorem intel_summary (src pad body out : Slice U8) (target base : Usize) (live : Bool)
+    (p : patch.Patch) (h : patch.intel src pad target live base body = ok (.Ok p,out)) :
+    IntelPlan src pad target live p :=
+  (intel_with_summary src pad body out target base live false p h).1
 
 theorem intel_backup (src pad body out : Slice U8) (target base : Usize) (live : Bool)
     (p : patch.Patch) (h : patch.intel src pad target live base body = ok (.Ok p,out)) :

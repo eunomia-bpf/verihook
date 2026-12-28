@@ -172,3 +172,26 @@ pub fn finish(
     };
     (!clean, status)
 }
+
+/// Bit flag marking a parked sibling slot whose signal handler has begun exiting.
+pub const LEAVING_BIT: usize = 1 << 31;
+
+/// A quiesce slot proves a sibling is safely parked outside `[start, end)` only when
+/// occupied, not yet leaving, armed with a nonzero saved PC, and strictly disjoint from `[start, end)`.
+pub fn slot_parked_outside(state: usize, pc: usize, start: usize, end: usize) -> bool {
+    state != 0 && (state & LEAVING_BIT) == 0 && pc != 0 && pc_disjoint(pc, start, end)
+}
+
+/// Classify an existing quiesce slot against `tid` during `invite()`:
+/// - `0`: different slot (keep scanning)
+/// - `1`: same thread still parked (skip re-signaling)
+/// - `abi::EBUSY` (`-16`): same thread already set `LEAVING_BIT` (abort round)
+pub fn slot_invite_action(state: usize, tid: usize) -> i32 {
+    if (state & !LEAVING_BIT) != tid {
+        0
+    } else if (state & LEAVING_BIT) != 0 {
+        super::abi::EBUSY
+    } else {
+        1
+    }
+}

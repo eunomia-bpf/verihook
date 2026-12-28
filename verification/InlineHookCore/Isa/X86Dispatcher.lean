@@ -528,7 +528,7 @@ def fetched (s : State) : List (Nat × Op) → Prop
     decode b = i ∧ fetched (step s b) rest
 
 def integerOps : List Op :=
-  [.nop,.jump11,.adjust (-8),.adjust 8,.imm 11 0,.mov 7 11,.mov 6 4,.mov 11 0,
+  [.nop,.jump11,.adjust (-8),.adjust 8,.imm 11 0,.imm 11 1,.mov 7 11,.mov 6 4,.mov 11 0,
    .push 10,.push 0,.push 9,.push 8,.push 1,.push 2,.push 6,.push 7,
    .pop 10,.pop 0,.pop 9,.pop 8,.pop 1,.pop 2,.pop 6,.pop 7]
 
@@ -550,7 +550,7 @@ private theorem integer_effect (s : State) (op : Op) (next : Addr)
     (allowed : integerOps.contains op) : Effect s op next := by
   have h : op ∈ integerOps := by simpa using allowed
   simp only [integerOps,List.mem_cons,List.not_mem_nil,or_false] at h
-  rcases h with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;>
+  rcases h with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;>
     simp [Effect,execute,put,push,deltaSP,BitVec.sub_eq_add_neg]
 
 theorem integer_steps (s : State) (code : List (Nat × Op))
@@ -709,4 +709,113 @@ theorem darwin_structure :
     darwinCompactUnwindMode = 0x04000000 := by
   decide +kernel
 
+-- Static `scan` SP-balance/SysV-ABI alignment proofs (`stack_return_sp_balance`,
+-- `stack_enter_frame_balance`, `stack_fast_return_balance`), operational `steps`
+-- vector-preservation proof (`stack_int_return_steps`), and Darwin prefix/suffix
+-- round-trip connection (`darwin_frame_round_trip`).
+
+theorem stack_return_sp_balance (p : Addr) :
+    let ops := (scan stack_returnCode 8).take 5
+    (ops.map fun x => deltaSP x.2).sum = (-128 : Addr) ∧
+    p + 8 + (-128 : Addr) + (-8 : Addr) = p - 128 := by
+  constructor
+  · decide +kernel
+  · simp [BitVec.sub_eq_add_neg, BitVec.add_assoc]
+
+-- SysV x86-64 ABI: `CALL target` pushes an 8-byte return address, so `stack_enter`
+-- enters with `RSP ≡ 8 (mod 16)` and subtracting 16 preserves `RSP ≡ 8 (mod 16)`
+-- for the hooked callee.
+theorem stack_enter_frame_balance (p : Addr) (aligned8 : p &&& 15 = 8) :
+    ((scan (stack_enterCode.take 9) 4).map fun x => deltaSP x.2).sum = (-16 : Addr) ∧
+    ((scan (stack_fast_enterCode.drop 31) 4).map fun x => deltaSP x.2).sum = (-16 : Addr) ∧
+    (p - 16) &&& 15 = 8 := by
+  refine ⟨by decide +kernel, by decide +kernel, ?_⟩
+  have mask (x : Addr) : (x &&& 15).toNat = x.toNat % 16 := by
+    rw [BitVec.toNat_and]
+    exact Nat.and_two_pow_sub_one_eq_mod _ 4
+  apply BitVec.eq_of_toNat_eq
+  have h' := congrArg BitVec.toNat aligned8
+  rw [mask] at h' ⊢
+  change p.toNat % 16 = 8 at h'
+  rw [BitVec.sub_eq_add_neg, BitVec.toNat_add]
+  change (p.toNat + 18446744073709551600) % 18446744073709551616 % 16 = 8
+  omega
+
+-- SysV x86-64 ABI: the hooked callee's `RET` pops the stub return address, so
+-- `stack_fast_return` enters with `RSP ≡ 0 (mod 16)`. The pre-call sequence sums
+-- to `-48`, delivering `RSP ≡ 0 (mod 16)` immediately before `CALL ih_dispatch_fast`
+-- (index 12); post-call sums to `+56`, delivering `p + 8 ≡ 8 (mod 16)` immediately
+-- before `RET` (index 19).
+theorem stack_fast_return_balance (p : Addr) (aligned0 : p &&& 15 = 0) :
+    let pre := (scan stack_fast_returnCode 24).take 12
+    let post := ((scan stack_fast_returnCode 24).drop 13).take 6
+    (scan stack_fast_returnCode 24)[12]? = some (5, .jump true false 0) ∧
+    (scan stack_fast_returnCode 24)[19]? = some (1, .ret 0) ∧
+    (pre.map fun x => deltaSP x.2).sum = (-48 : Addr) ∧
+    (post.map fun x => deltaSP x.2).sum = (56 : Addr) ∧
+    (p + (-48 : Addr)) &&& 15 = 0 ∧
+    (p + (-48 : Addr) + (56 : Addr)) &&& 15 = 8 ∧
+    p + (-48 : Addr) + (56 : Addr) = p + 8 := by
+  have mask (x : Addr) : (x &&& 15).toNat = x.toNat % 16 := by
+    rw [BitVec.toNat_and]
+    exact Nat.and_two_pow_sub_one_eq_mod _ 4
+  refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, ?_, ?_, ?_⟩
+  · apply BitVec.eq_of_toNat_eq
+    have h' := congrArg BitVec.toNat aligned0
+    rw [mask] at h' ⊢
+    change p.toNat % 16 = 0 at h'
+    rw [BitVec.toNat_add]
+    change (p.toNat + 18446744073709551568) % 18446744073709551616 % 16 = 0
+    omega
+  · apply BitVec.eq_of_toNat_eq
+    have h' := congrArg BitVec.toNat aligned0
+    rw [mask] at h' ⊢
+    change p.toNat % 16 = 0 at h'
+    rw [BitVec.add_assoc, BitVec.toNat_add]
+    change (p.toNat + 8) % 18446744073709551616 % 16 = 8
+    omega
+  · simp [BitVec.add_assoc]
+
+theorem stack_int_return_steps (s t : State)
+    (sReady : s.fault = false) (sRun : s.halted = false)
+    (tReady : t.fault = false) (tRun : t.halted = false)
+    (pre : fetched s (((scan stack_int_returnCode 16).drop 3).take 6))
+    (post : fetched t (((scan stack_int_returnCode 16).drop 10).take 3)) :
+    let before := steps s 6
+    let after := steps t 3
+    (scan stack_int_returnCode 16)[9]? = some (5, .jump true false 0) ∧
+    (scan stack_int_returnCode 16)[13]? = some (1, .ret 0) ∧
+    before.gpr 4 = s.gpr 4 - 24 ∧ before.xsave_state = s.xsave_state ∧
+    before.fault = false ∧ before.halted = false ∧
+    after.gpr 4 = t.gpr 4 + 24 ∧ after.xsave_state = t.xsave_state ∧
+    after.fault = false ∧ after.halted = false := by
+  have hmeta :
+      (scan stack_int_returnCode 16)[9]? = some (5, .jump true false 0) ∧
+      (scan stack_int_returnCode 16)[13]? = some (1, .ret 0) ∧
+      (((scan stack_int_returnCode 16).drop 3).take 6).length = 6 ∧
+      ((((scan stack_int_returnCode 16).drop 3).take 6).all fun i => integerOps.contains i.2) = true ∧
+      (((((scan stack_int_returnCode 16).drop 3).take 6).map Prod.snd).map deltaSP).sum = (-24 : Addr) ∧
+      (((scan stack_int_returnCode 16).drop 10).take 3).length = 3 ∧
+      ((((scan stack_int_returnCode 16).drop 10).take 3).all fun i => integerOps.contains i.2) = true ∧
+      (((((scan stack_int_returnCode 16).drop 10).take 3).map Prod.snd).map deltaSP).sum = (24 : Addr) := by
+    decide +kernel
+  obtain ⟨hcall, hret, hpreLen, hpreOps, hpreSp, hpostLen, hpostOps, hpostSp⟩ := hmeta
+  have h1 := integer_steps s _ sReady sRun pre hpreOps
+  have h2 := integer_steps t _ tReady tRun post hpostOps
+  rw [hpreLen, hpreSp] at h1
+  rw [hpostLen, hpostSp] at h2
+  refine ⟨hcall, hret, h1.1.trans (BitVec.sub_eq_add_neg _ _).symm, h1.2.1, h1.2.2.1, h1.2.2.2,
+    h2.1, h2.2.1, h2.2.2.1, h2.2.2.2⟩
+
+-- Darwin x86-64 shared-frame round-trip: darwinEntryCode matches Linux entryCode byte-for-byte
+-- across prologue (0..32) and save/dispatch/epilogue (47..236 = entryCode 48..237), connecting
+-- those shared segments to `frame_round_trip` (the 15-byte Mach-O TLV sequence in 32..47 is
+-- checked structurally in `darwin_structure`).
+theorem darwin_frame_round_trip (busy fx resume : Bool) :
+    darwinEntryCode.take 32 = entryCode.take 32 ∧
+    darwinEntryCode.drop 47 = entryCode.drop 48 ∧
+    restored ((route busy fx resume).foldl trace {}) = true := by
+  exact ⟨darwin_structure.2.2.1, darwin_structure.2.2.2.2.1, frame_round_trip busy fx resume⟩
+
 end X86Dispatcher
+

@@ -11,7 +11,7 @@ use core::ffi::CStr;
 
 pub(super) static QUIESCE_LOCK: ProcessGate = ProcessGate::new();
 pub(super) static WAKE: BoundedEvent = BoundedEvent::new();
-pub(super) const LEAVING: usize = 1 << 31;
+pub(super) const LEAVING: usize = lifecycle::LEAVING_BIT;
 
 pub(super) struct Slot {
     pub(super) tid_state: AtomicWord,
@@ -61,19 +61,6 @@ pub(super) fn install(top: usize) -> Result<(usize, SigAction)> {
     Err(abi::EOPNOTSUPP)
 }
 
-// Linux dirent64: d_reclen at 16, d_type at 18, then a NUL-terminated d_name.
-fn dirent(data: &[u8]) -> Option<(&[u8], &[u8])> {
-    let len = u16::from_ne_bytes(data.get(16..18)?.try_into().ok()?) as usize;
-    let name = data.get(19..len)?;
-    let end = name.iter().position(|&byte| byte == 0)?;
-    Some((name.get(..end)?, data.get(len..)?))
-}
-
-fn parse_number(bytes: &[u8], radix: u32) -> Result<usize> {
-    let digits = core::str::from_utf8(bytes).map_err(|_| abi::EBUSY)?;
-    usize::from_str_radix(digits, radix).map_err(|_| abi::EBUSY)
-}
-
 fn status_field(path: &CStr, field: &[u8], radix: u32) -> Result<usize> {
     let mut raw = [0u8; 64];
     let mut len = None;
@@ -92,24 +79,21 @@ fn status_field(path: &CStr, field: &[u8], radix: u32) -> Result<usize> {
         Ok(duplicate)
     };
     each_line(path, scan).map_err(|_| abi::EBUSY)?;
-    parse_number(
+    maps::parse_uint(
         maps::unique_field(len.and_then(|count| raw.get(..count)), duplicate)?,
         radix,
     )
 }
 
 // /proc/<tid>/status reports the individual task's signal mask.
-fn blocked(mut tid: usize, sig: usize) -> Result<bool> {
-    let mut path = *b"/proc/0000000000/status\0";
-    let mut pos = 16usize;
-    while tid != 0 && pos > 6 {
-        pos -= 1;
-        path[pos] = b'0' + (tid % 10) as u8;
-        tid /= 10;
-    }
-    path[pos - 6..pos].copy_from_slice(b"/proc/");
-    let name = CStr::from_bytes_with_nul(&path[pos - 6..]).map_err(|_| abi::EBUSY)?;
-    Ok(status_field(name, b"SigBlk:", 16)? & (1 << (sig - 1)) != 0)
+fn blocked(tid: usize, sig: usize) -> Result<bool> {
+    let (path, start) = maps::format_proc_status(tid);
+    let name =
+        CStr::from_bytes_with_nul(path.get(start..).ok_or(abi::EBUSY)?).map_err(|_| abi::EBUSY)?;
+    Ok(maps::signal_is_blocked(
+        status_field(name, b"SigBlk:", 16)?,
+        sig,
+    ))
 }
 
 pub(super) struct Round {
@@ -128,11 +112,11 @@ impl Round {
 
     pub(super) fn invite(&mut self, tid: usize) -> Result<()> {
         for slot in SLOTS.iter().take(self.used) {
-            let state = slot.tid_state.load_acquire();
-            if (state & !LEAVING) == tid {
-                ensure!((state & LEAVING) == 0, abi::EBUSY);
+            let action = lifecycle::slot_invite_action(slot.tid_state.load_acquire(), tid);
+            if action == 1 {
                 return Ok(());
             }
+            ensure!(action == 0, action);
         }
         let slot = SLOTS.get(self.used).ok_or(abi::EOPNOTSUPP)?;
         // Never queue a signal already known to be blocked. A racing mask
@@ -168,12 +152,12 @@ impl Round {
             }
             let mut data = buffer.get(..count as usize).ok_or(abi::EOPNOTSUPP)?;
             while !data.is_empty() {
-                let (name, tail) = dirent(data).ok_or(abi::EBUSY)?;
+                let (name, tail) = maps::parse_dirent64(data).ok_or(abi::EBUSY)?;
                 data = tail;
                 if name == b"." || name == b".." {
                     continue;
                 }
-                let tid = parse_number(name, 10)?;
+                let tid = maps::parse_uint(name, 10)?;
                 ensure!(tid != 0 && tid < LEAVING, abi::EBUSY);
                 if tid == self.me {
                     found_self = true;
@@ -198,12 +182,12 @@ impl Round {
             if pass != 0 && lifecycle::snapshot(parked, self.used, seen, before, thread_count()?) {
                 ensure!(now()? < self.deadline, abi::EBUSY);
                 let ok = |slot: &Slot| {
-                    let state = slot.tid_state.load_acquire();
-                    let pc = slot.saved_pc.load_acquire();
-                    state != 0
-                        && (state & LEAVING) == 0
-                        && pc != 0
-                        && lifecycle::pc_disjoint(pc, start, end)
+                    lifecycle::slot_parked_outside(
+                        slot.tid_state.load_acquire(),
+                        slot.saved_pc.load_acquire(),
+                        start,
+                        end,
+                    )
                 };
                 return Ok(slots.iter().all(ok));
             }

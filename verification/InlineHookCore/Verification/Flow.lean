@@ -65,4 +65,153 @@ def Requires (f : Body) (pc : Nat) (event prerequisite : String) : Prop :=
   (f.code[pc]?).map Block.event = some event ∧
   ∀ trace, Walk f 0 trace pc → ∃ a ∈ trace, a.event = prerequisite
 
+-- Track whether a bracketed resource/guard is actively held after executing `trace`.
+-- Entering `acquire` marks the guard held; executing `release` clears it.
+-- Indexed trace walk recording the exact block index alongside each block.
+inductive WalkAt (f : Body) : Nat → List (Nat × Block) → Nat → Prop where
+  | nil (i) : WalkAt f i [] i
+  | step {i j k b trace} : f.code[i]? = some b → j ∈ b.next →
+      WalkAt f j trace k → WalkAt f i ((i, b) :: trace) k
+
+-- Track whether a bracketed resource/guard acquired at `acquirePc` is actively held
+-- (acquired at `acquirePc` and not subsequently released by any block emitting `release`).
+def heldAfterAt (acquirePc : Nat) (release : String) : Bool → List (Nat × Block) → Bool
+  | held, [] => held
+  | held, (pc, b) :: rest =>
+      let next := if pc == acquirePc then true
+                  else if b.event == release then false
+                  else held
+      heldAfterAt acquirePc release next rest
+
+-- Two-state abstract-interpretation certificate proving that every walk from entry 0
+-- to `target` arrives with `held = true` (acquired at `acquirePc` and not yet released).
+def guardCut (f : Body) (acquirePc : Nat) (release : String) (target : Nat)
+    (unheld held : List Nat) : Bool :=
+  unheld.contains 0 &&
+  !unheld.contains target &&
+  unheld.all (fun i =>
+    match f.code[i]? with
+    | none => false
+    | some b =>
+        if i == acquirePc then b.next.all held.contains
+        else b.next.all unheld.contains) &&
+  held.all (fun i =>
+    match f.code[i]? with
+    | none => false
+    | some b =>
+        if i == acquirePc then b.next.all held.contains
+        else if b.event == release then b.next.all unheld.contains
+        else b.next.all held.contains)
+
+theorem guarded_by (f : Body) (acquirePc : Nat) (release : String) (target : Nat)
+    (unheld held : List Nat)
+    (cert : guardCut f acquirePc release target unheld held = true)
+    {trace} (path : WalkAt f 0 trace target) :
+    heldAfterAt acquirePc release false trace = true := by
+  simp only [guardCut, Bool.and_eq_true, Bool.not_eq_true', List.all_eq_true,
+    List.contains_iff_mem] at cert
+  obtain ⟨⟨⟨h0, hNotTarget⟩, hUnheld⟩, hHeld⟩ := cert
+  have hInv : ∀ i h trace, WalkAt f i trace target →
+      (if h then i ∈ held else i ∈ unheld) →
+      heldAfterAt acquirePc release h trace = true := by
+    intro i h trace walk
+    generalize eq : target = k at walk
+    induction walk generalizing h with
+    | nil i =>
+      intro mem
+      subst eq
+      cases h
+      · simp at mem
+        have hc : unheld.contains target = true := List.contains_iff_mem.mpr mem
+        rw [hc] at hNotTarget
+        cases hNotTarget
+      · rfl
+    | @step i j k b rest atBlock edge _ ih =>
+      intro mem
+      cases h with
+      | false =>
+        simp only [Bool.false_eq_true, ↓reduceIte] at mem
+        have hb := hUnheld i mem
+        simp only [atBlock] at hb
+        simp only [heldAfterAt]
+        split
+        · rename_i hAcq
+          simp only [hAcq, ↓reduceIte, List.all_eq_true, List.contains_iff_mem] at hb
+          exact ih true eq (by simpa using hb j edge)
+        · rename_i hNotAcq
+          simp only [hNotAcq, Bool.false_eq_true, ↓reduceIte, List.all_eq_true,
+            List.contains_iff_mem] at hb
+          split
+          · exact ih false eq (by simpa using hb j edge)
+          · exact ih false eq (by simpa using hb j edge)
+      | true =>
+        simp only [↓reduceIte] at mem
+        have hb := hHeld i mem
+        simp only [atBlock] at hb
+        simp only [heldAfterAt]
+        split
+        · rename_i hAcq
+          simp only [hAcq, ↓reduceIte, List.all_eq_true, List.contains_iff_mem] at hb
+          exact ih true eq (by simpa using hb j edge)
+        · rename_i hNotAcq
+          simp only [hNotAcq, Bool.false_eq_true, ↓reduceIte] at hb
+          split
+          · rename_i hRel
+            simp only [hRel, ↓reduceIte, List.all_eq_true, List.contains_iff_mem] at hb
+            exact ih false eq (by simpa using hb j edge)
+          · rename_i hNotRel
+            simp only [hNotRel, Bool.false_eq_true, ↓reduceIte, List.all_eq_true,
+              List.contains_iff_mem] at hb
+            exact ih true eq (by simpa using hb j edge)
+  exact hInv 0 false trace path (by simpa using h0)
+
+def Guarded (f : Body) (pc : Nat) (event : String) (acquirePc : Nat)
+    (acquireEvent release : String) : Prop :=
+  (f.code[pc]?).map Block.event = some event ∧
+  (f.code[acquirePc]?).map Block.event = some acquireEvent ∧
+  ∀ trace, WalkAt f 0 trace pc → heldAfterAt acquirePc release false trace = true
+
+-- Post-dominance cut: every walk from `startPc` to any block emitting `stopEvent`
+-- (e.g. `"Return"` or `"UnwindResume"`) must pass through a block emitting `release`.
+def releaseCut (f : Body) (startPc : Nat) (release stopEvent : String)
+    (region : List Nat) : Bool :=
+  region.contains startPc && region.all fun i =>
+    match f.code[i]? with
+    | none => false
+    | some b => b.event != stopEvent && (b.event == release || b.next.all region.contains)
+
+theorem must_reach_before (f : Body) (startPc : Nat) (release stopEvent : String)
+    (region : List Nat)
+    (cert : releaseCut f startPc release stopEvent region = true)
+    {trace endPc} (path : Walk f startPc trace endPc)
+    (atStop : (f.code[endPc]?).map Block.event = some stopEvent) :
+    ∃ a ∈ trace, a.event = release := by
+  simp only [releaseCut, Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at cert
+  suffices ∀ i, Walk f i trace endPc → i ∈ region → ∃ a ∈ trace, a.event = release from
+    this startPc path cert.1
+  clear path
+  intro i walk
+  induction walk with
+  | nil i =>
+    intro mem
+    have h := cert.2 i mem
+    cases hx : f.code[i]? with
+    | none => simp [hx] at h
+    | some b =>
+      simp [hx] at atStop h
+      simp [atStop] at h
+  | @step i j k b rest atBlock edge _ ih =>
+    intro mem
+    by_cases found : b.event = release
+    · exact ⟨b, by simp, found⟩
+    have h := cert.2 i mem
+    simp [atBlock, found] at h
+    obtain ⟨x, hx, eq⟩ := ih atStop (h.2 j edge)
+    exact ⟨x, List.mem_cons_of_mem _ hx, eq⟩
+
+def MustReachBefore (f : Body) (startPc : Nat) (release stopEvent : String) : Prop :=
+  ∀ trace endPc, Walk f startPc trace endPc →
+    (f.code[endPc]?).map Block.event = some stopEvent →
+    ∃ a ∈ trace, a.event = release
+
 end Flow

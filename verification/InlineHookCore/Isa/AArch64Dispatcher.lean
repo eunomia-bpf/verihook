@@ -441,7 +441,7 @@ def quickCall (leave intOnly : Bool) : Nat :=
 
 -- The prefix contains only non-faulting frame operations.
 def frameOp : Op → Bool
-  | .hint | .adjust _ | .pair .. | .single .. | .fromSP .. | .mov .. | .sys .. => true
+  | .hint | .adjust _ | .pair .. | .single .. | .fromSP .. | .mov .. | .moveWide .. | .sys .. => true
   | _ => false
 
 private theorem frame_change (s : State) (op : Op) (dest next : Addr)
@@ -521,7 +521,7 @@ theorem full_call_steps (s : State) (ready : s.fault = false)
   omega
 
 def integerOp : Op → Bool
-  | .hint | .adjust _ | .pair _ false .. | .mov .. | .fromSP .. | .indirect _ | .branch true => true
+  | .hint | .adjust _ | .pair _ false .. | .single _ true .. | .mov .. | .moveWide .. | .fromSP .. | .indirect _ | .branch true => true
   | _ => false
 
 private theorem banks (s : State) (op : Op) (dest next : Addr) (ok : integerOp op = true) :
@@ -530,6 +530,8 @@ private theorem banks (s : State) (op : Op) (dest next : Addr) (ok : integerOp o
   cases op <;> try solve | rfl | exact ⟨rfl,rfl,rfl⟩ | cases ok
   case pair load vec a b off =>
     cases vec <;> cases load <;> first | exact ⟨rfl,rfl,rfl⟩ | cases ok
+  case single load gpr r off =>
+    cases gpr <;> cases load <;> first | exact ⟨rfl,rfl,rfl⟩ | cases ok
   case branch link => cases link <;> exact ⟨rfl,rfl,rfl⟩
 
 theorem integer_steps (s : State) (ws : List Word)
@@ -683,4 +685,161 @@ theorem darwin_frame_round_trip :
     [Cell.nzcv, .fpcr, .fpsr].all (fun c => decide (f.live c = c)) = true := by
   decide +kernel
 
+-- Operational SP-balance, 16-byte alignment, and vector-preservation proofs covering
+-- the IH_STACK_FRAME stubs and ih_bridge on AArch64.
+
+theorem stack_fast_return_steps (s t : State)
+    (sReady : s.fault = false) (tReady : t.fault = false)
+    (aligned : s.sp &&& 15 = 0)
+    (pre : fetched s ((stack_fast_returnCode.drop 3).take 10))
+    (post : fetched t ((stack_fast_returnCode.drop 14).take 8)) :
+    let before := steps s 10
+    let after := steps t 8
+    stack_fast_returnCode[13]? = some 0x94000000 ∧
+    decode (stack_fast_returnCode[22]!) = .indirect 30 ∧
+    before.sp = s.sp - 144 ∧ before.sp &&& 15 = 0 ∧ before.fault = false ∧
+    after.sp = t.sp + 144 ∧ after.fault = false := by
+  have hmeta :
+      stack_fast_returnCode[13]? = some 0x94000000 ∧
+      decode (stack_fast_returnCode[22]!) = .indirect 30 ∧
+      ((stack_fast_returnCode.drop 3).take 10).length = 10 ∧
+      (((stack_fast_returnCode.drop 3).take 10).map decode).all frameOp = true ∧
+      ((((stack_fast_returnCode.drop 3).take 10).map decode).map spDelta).sum = (-144 : Addr) ∧
+      ((stack_fast_returnCode.drop 14).take 8).length = 8 ∧
+      (((stack_fast_returnCode.drop 14).take 8).map decode).all frameOp = true ∧
+      ((((stack_fast_returnCode.drop 14).take 8).map decode).map spDelta).sum = (144 : Addr) := by
+    decide +kernel
+  obtain ⟨hbl, hret, hpreLen, hpreOps, hpreSp, hpostLen, hpostOps, hpostSp⟩ := hmeta
+  have h1 := frame_steps s _ sReady pre hpreOps
+  have h2 := frame_steps t _ tReady post hpostOps
+  rw [hpreLen, hpreSp] at h1
+  rw [hpostLen, hpostSp] at h2
+  refine ⟨hbl, hret, h1.1.trans (BitVec.sub_eq_add_neg _ _).symm, ?_, h1.2, h2.1, h2.2⟩
+  rw [h1.1]
+  have mask (x : Addr) : (x &&& 15).toNat = x.toNat % 16 := by
+    rw [BitVec.toNat_and]
+    exact Nat.and_two_pow_sub_one_eq_mod _ 4
+  apply BitVec.eq_of_toNat_eq
+  have h' := congrArg BitVec.toNat aligned
+  rw [mask] at h' ⊢
+  change s.sp.toNat % 16 = 0 at h'
+  rw [BitVec.toNat_add]
+  change (s.sp.toNat + 18446744073709551472) % 18446744073709551616 % 16 = 0
+  omega
+
+theorem stack_int_return_steps (s t : State)
+    (sReady : s.fault = false) (tReady : t.fault = false)
+    (aligned : s.sp &&& 15 = 0)
+    (pre : fetched s ((stack_int_returnCode.drop 3).take 8))
+    (post : fetched t ((stack_int_returnCode.drop 12).take 6)) :
+    let before := steps s 8
+    let after := steps t 6
+    stack_int_returnCode[11]? = some 0x94000000 ∧
+    decode (stack_int_returnCode[18]!) = .indirect 30 ∧
+    before.sp = s.sp - 80 ∧ before.sp &&& 15 = 0 ∧ before.fault = false ∧
+    before.q = s.q ∧ before.fpcr = s.fpcr ∧ before.fpsr = s.fpsr ∧
+    after.sp = t.sp + 80 ∧ after.fault = false ∧
+    after.q = t.q ∧ after.fpcr = t.fpcr ∧ after.fpsr = t.fpsr := by
+  have hmeta :
+      stack_int_returnCode[11]? = some 0x94000000 ∧
+      decode (stack_int_returnCode[18]!) = .indirect 30 ∧
+      ((stack_int_returnCode.drop 3).take 8).length = 8 ∧
+      (((stack_int_returnCode.drop 3).take 8).map decode).all frameOp = true ∧
+      (((stack_int_returnCode.drop 3).take 8).map decode).all integerOp = true ∧
+      ((((stack_int_returnCode.drop 3).take 8).map decode).map spDelta).sum = (-80 : Addr) ∧
+      ((stack_int_returnCode.drop 12).take 6).length = 6 ∧
+      (((stack_int_returnCode.drop 12).take 6).map decode).all frameOp = true ∧
+      (((stack_int_returnCode.drop 12).take 6).map decode).all integerOp = true ∧
+      ((((stack_int_returnCode.drop 12).take 6).map decode).map spDelta).sum = (80 : Addr) := by
+    decide +kernel
+  obtain ⟨hbl, hret, hpreLen, hpreF, hpreI, hpreSp, hpostLen, hpostF, hpostI, hpostSp⟩ := hmeta
+  have h1 := frame_steps s _ sReady pre hpreF
+  have h1i := integer_steps s _ pre hpreI
+  have h2 := frame_steps t _ tReady post hpostF
+  have h2i := integer_steps t _ post hpostI
+  rw [hpreLen, hpreSp] at h1
+  rw [hpreLen] at h1i
+  rw [hpostLen, hpostSp] at h2
+  rw [hpostLen] at h2i
+  refine ⟨hbl, hret, h1.1.trans (BitVec.sub_eq_add_neg _ _).symm, ?_, h1.2,
+    h1i.1, h1i.2.1, h1i.2.2, h2.1, h2.2, h2i.1, h2i.2.1, h2i.2.2⟩
+  rw [h1.1]
+  have mask (x : Addr) : (x &&& 15).toNat = x.toNat % 16 := by
+    rw [BitVec.toNat_and]
+    exact Nat.and_two_pow_sub_one_eq_mod _ 4
+  apply BitVec.eq_of_toNat_eq
+  have h' := congrArg BitVec.toNat aligned
+  rw [mask] at h' ⊢
+  change s.sp.toNat % 16 = 0 at h'
+  rw [BitVec.toNat_add]
+  change (s.sp.toNat + 18446744073709551536) % 18446744073709551616 % 16 = 0
+  omega
+
+theorem stack_enter_frame_balance (s : State) (ready : s.fault = false)
+    (aligned : s.sp &&& 15 = 0) (load : fetched s (stack_enterCode.take 10)) :
+    let t := steps s 10
+    decode (stack_enterCode[10]!) = .indirect 16 ∧
+    t.sp = s.sp - 16 ∧ t.sp &&& 15 = 0 ∧ t.fault = false := by
+  have hmeta :
+      decode (stack_enterCode[10]!) = .indirect 16 ∧
+      (stack_enterCode.take 10).length = 10 ∧
+      ((stack_enterCode.take 10).map decode).all frameOp = true ∧
+      (((stack_enterCode.take 10).map decode).map spDelta).sum = (-16 : Addr) := by
+    decide +kernel
+  obtain ⟨hbr, hlen, hops, hsp⟩ := hmeta
+  have h1 := frame_steps s _ ready load hops
+  rw [hlen, hsp] at h1
+  refine ⟨hbr, h1.1.trans (BitVec.sub_eq_add_neg _ _).symm, ?_, h1.2⟩
+  rw [h1.1]
+  have mask (x : Addr) : (x &&& 15).toNat = x.toNat % 16 := by
+    rw [BitVec.toNat_and]
+    exact Nat.and_two_pow_sub_one_eq_mod _ 4
+  apply BitVec.eq_of_toNat_eq
+  have h' := congrArg BitVec.toNat aligned
+  rw [mask] at h' ⊢
+  change s.sp.toNat % 16 = 0 at h'
+  rw [BitVec.toNat_add]
+  change (s.sp.toNat + 18446744073709551600) % 18446744073709551616 % 16 = 0
+  omega
+
+theorem bridge_frame_balance (s t : State)
+    (sReady : s.fault = false) (tReady : t.fault = false)
+    (aligned : s.sp &&& 15 = 0)
+    (pre : fetched s (bridgeCode.take 5))
+    (post : fetched t ((bridgeCode.drop 6).take 4)) :
+    let before := steps s 5
+    let after := steps t 4
+    bridgeCode[5]? = some 0x94000000 ∧
+    decode (bridgeCode[10]!) = .indirect 30 ∧
+    before.sp = s.sp - 32 ∧ before.sp &&& 15 = 0 ∧ before.fault = false ∧
+    after.sp = t.sp + 32 ∧ after.fault = false := by
+  have hmeta :
+      bridgeCode[5]? = some 0x94000000 ∧
+      decode (bridgeCode[10]!) = .indirect 30 ∧
+      (bridgeCode.take 5).length = 5 ∧
+      ((bridgeCode.take 5).map decode).all frameOp = true ∧
+      (((bridgeCode.take 5).map decode).map spDelta).sum = (-32 : Addr) ∧
+      ((bridgeCode.drop 6).take 4).length = 4 ∧
+      (((bridgeCode.drop 6).take 4).map decode).all frameOp = true ∧
+      ((((bridgeCode.drop 6).take 4).map decode).map spDelta).sum = (32 : Addr) := by
+    decide +kernel
+  obtain ⟨hbl, hret, hpreLen, hpreOps, hpreSp, hpostLen, hpostOps, hpostSp⟩ := hmeta
+  have h1 := frame_steps s _ sReady pre hpreOps
+  have h2 := frame_steps t _ tReady post hpostOps
+  rw [hpreLen, hpreSp] at h1
+  rw [hpostLen, hpostSp] at h2
+  refine ⟨hbl, hret, h1.1.trans (BitVec.sub_eq_add_neg _ _).symm, ?_, h1.2, h2.1, h2.2⟩
+  rw [h1.1]
+  have mask (x : Addr) : (x &&& 15).toNat = x.toNat % 16 := by
+    rw [BitVec.toNat_and]
+    exact Nat.and_two_pow_sub_one_eq_mod _ 4
+  apply BitVec.eq_of_toNat_eq
+  have h' := congrArg BitVec.toNat aligned
+  rw [mask] at h' ⊢
+  change s.sp.toNat % 16 = 0 at h'
+  rw [BitVec.toNat_add]
+  change (s.sp.toNat + 18446744073709551584) % 18446744073709551616 % 16 = 0
+  omega
+
 end AArch64Dispatcher
+

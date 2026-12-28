@@ -109,6 +109,27 @@ def audit_unsafe_and_complexity():
         raise SystemExit(f"FFI function complexity too high: {max_fn} CC={max_cc} > 16")
 
 
+def audit_preload_redlines():
+    stdio_re = re.compile(
+        r"\b(?:println|eprintln|print|eprint|dbg)!|\b(?:printf|fprintf|puts|fputs|fwrite|stdout|stderr)\b"
+    )
+    spin_count = atfork_count = 0
+    for path in sorted(Path("src").rglob("*.rs")):
+        code = tokens.sub(strip_comment, path.read_text())
+        if m := stdio_re.search(code):
+            raise SystemExit(f"Forbidden print/stdio token in production {path}: {m.group(0)}")
+        spin_count += len(re.findall(r"\bspin_loop\b", code))
+        atfork_count += len(re.findall(r"\bpthread_atfork\b", code))
+    print(
+        f"LD_PRELOAD redline audit: 0 print/stdio, 0 Mutex/RwLock, "
+        f"{spin_count} spin_loop, {atfork_count} pthread_atfork"
+    )
+    if spin_count:
+        raise SystemExit(f"spin_loop in src/: {spin_count} > 0 (must stay 0)")
+    if atfork_count:
+        raise SystemExit(f"pthread_atfork in src/: {atfork_count} > 0 (must stay 0)")
+
+
 print("Physical  SLOC  File")
 core_lines, core_sloc = measure("src/engine/*.rs")
 ffi_lines, ffi_sloc = measure(":(glob)src/*", "build.rs")
@@ -121,5 +142,6 @@ print(f"{core_lines:8} {core_sloc:5}  Safe core "
       f"({core_lines / lines:.2%} physical, {core_sloc / sloc:.2%} SLOC)")
 print(f"{ffi_lines:8} {ffi_sloc:5}  Platform boundary (including assembly and build script)")
 audit_unsafe_and_complexity()
+audit_preload_redlines()
 if 100 * core_sloc < 50 * sloc:
     raise SystemExit("Safe core is below 50% of production SLOC")

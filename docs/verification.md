@@ -4,7 +4,7 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
 
 * [Runtime](../verification/InlineHookCore/Runtime.lean) contains Charon control
   flow for the entire Rust library on Linux and macOS, x86-64 and AArch64.
-  All 23 Rust source files contribute. Each of the 853 distinct bodies carries
+  All 23 Rust source files contribute. Each of the 866 distinct bodies carries
   a kernel-checked proof that its entry exists and all successor indices are
   in bounds. Identical bodies share a definition across targets.
   [Flow](../verification/InlineHookCore/Verification/Flow.lean) permits every
@@ -13,7 +13,7 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   `Drop(verihook::sync::DirtyGuard::DropGlue)`,
   `Drop(verihook::sync::ReentrantLease::DropGlue)`).
   [RuntimeOrder](../verification/InlineHookCore/Verification/RuntimeOrder.lean)
-  proves 129 kernel-checked CFG properties across arbitrary paths, including
+  proves 131 kernel-checked CFG theorems across arbitrary paths, including
   loops: `Flow.Requires` proves call-order dominance, `Flow.Guarded` proves
   via two-state abstract interpretation that `MutexGuard`, `DirtyGuard`,
   `ReentrantLease`, signal masks, and `/proc` descriptors remain actively held
@@ -172,14 +172,14 @@ The fuzz driver is compiled directly with rustc, so it needs its own format chec
 
 | Tracked production files | Physical lines | SLOC |
 | --- | ---: | ---: |
-| Safe core (`src/engine/*.rs`, `#![forbid(unsafe_code)]`) | 4,561 | 4,032 |
+| Safe core (`src/engine/*.rs`, `#![forbid(unsafe_code)]`) | 4,641 | 4,103 |
 | Safe Linux quiesce (`src/quiesce.rs`, `#![forbid(unsafe_code)]`) | 473 | 417 |
-| Fixed unsafe boundary (`src/{lib,sync,linux,darwin,got}.rs`) | 2,435 | 2,032 |
+| Fixed unsafe boundary (`src/{lib,sync,linux,darwin,got}.rs`) | 2,461 | 2,056 |
 | Assembly and macros (`src/*.S`, `src/dispatch.h`) | 658 | 598 |
 | Build script (`build.rs`) | 36 | 34 |
 | Public header (`bindings/c/inline_hook.h`) | 86 | 33 |
-| Total | 8,249 | 7,146 |
-| Safe core share (`src/engine/*.rs`) | 55.29% | 56.42% |
+| Total | 8,355 | 7,241 |
+| Safe core share (`src/engine/*.rs`) | 55.55% | 56.66% |
 
 CI prints this per-file breakdown on every run and enforces structural safety
 and complexity invariants rather than a tight total line cap:
@@ -191,7 +191,7 @@ zero `spin_loop` / `pthread_atfork` / `print` / stdio / `Mutex` / `RwLock`,
 `#![deny(unsafe_op_in_unsafe_fn)]` in `src/lib.rs`, at most 1 `transmute`,
 maximum FFI function cyclomatic complexity `<= 16` (measured 16 in `patch_text`),
 and safe-core share `>= 50%` of production SLOC. The theorem audit checks
-direct references to all 224 extracted value functions.
+direct references to all 231 extracted value functions.
 The strength and hypotheses of each theorem vary.
 Physical lines include blank lines and comments. SLOC excludes blank and
 comment-only lines (`//` and `/* ... */`). A line with code and a comment counts
@@ -503,7 +503,7 @@ declaration whose transitive dependencies include axioms other than
 `propext`, `Classical.choice` and `Quot.sound`. The instruction interpreters
 use Std. The extraction retains its pinned translation libraries.
 
-The audit finds all 224 value functions in theorem statements and reaches all 224
+The audit finds all 231 value functions in theorem statements and reaches all 231
 through dependencies. It counts extracted functions after filtering generated trait,
 match and loop helpers. It counts names in theorem types separately from
 functions reached through the extracted definitions they reference. It
@@ -747,9 +747,22 @@ not establish hardware refinement or instantaneous global visibility.
   pointer alignment and segment containment. The restore plan reverses the
   install pair. The actual atomic exchange remains in the ABI layer.
 - A successful x86 plan backs up exactly the validated relocation's consumed
-  bytes plus pre-entry padding, within 32 bytes. A live unpadded entry must
-  decode to eight bytes. An Arm plan changes one aligned word and uses the
-  extracted branch encoder. These statements rely on the decoder's boundaries.
+  bytes plus pre-entry padding, within 32 bytes. The atomic unpadded path
+  needs one 5–8 byte instruction within an aligned qword. An Arm plan changes
+  one aligned word and uses the extracted branch encoder.
+- `intel_with_summary` connects both x86 plans to the saved byte sequence
+  and restoration. At each position reached by the validator, a decoded
+  terminal instruction ends exactly at the consumed length. `endbr64_skip`
+  proves that a recognized ENDBR64 selects offset four unless overwrite is
+  requested under quiescence with no pad. `endbr64_window` ties that offset
+  to the patch address and the exact slice saved from the entry window.
+- `ibt_active_spec` gives the exact field prefix and a whitespace-delimited
+  token witness. A positive result or truncated feature field makes the
+  visitor return an error. `RuntimeOrder` checks the Linux scan before
+  `is_err`, its error result, and IBT call dominance at the overwrite retry
+  on both x86 platforms. These checks assume accurate kernel reporting and
+  propagation of visitor errors. They do not establish kernel CET enforcement
+  or general operand dataflow through the runtime.
 
 [Proof obligations](../verification/InlineHookCore/Verification/ProofObligations.lean)
 import the [generated definitions](../verification/InlineHookCore/Extraction/Funs.lean).

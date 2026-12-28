@@ -391,6 +391,11 @@ pub unsafe fn pac() -> Result<bool> {
     Ok(unsafe { aux_value(abi::AT_HWCAP)? } & abi::HWCAP_PACA != 0)
 }
 
+#[cfg(target_arch = "x86_64")]
+pub unsafe fn ibt() -> bool {
+    each_line(c"/proc/self/status", maps::ibt_line).is_err()
+}
+
 pub unsafe fn single_threaded() -> bool {
     let mut found = false;
     let mut ok = true;

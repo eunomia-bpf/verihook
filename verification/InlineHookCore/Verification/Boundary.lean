@@ -335,7 +335,7 @@ theorem fast_sp_offset_spec (arm entry vec : Bool) :
 
 theorem plan_stack_frame (pc : Usize) (flags : U64) (got arm : Bool) (p : lifecycle.Plan)
     (h : lifecycle.plan pc flags got arm = ok (.Ok p)) :
-    p.stack_frame = (flags &&& lifecycle.IH_STACK_FRAME != 0#u64) := by
+    p.stack_frame = (flags &&& lifecycle.IH_STACK_FRAME != 0#u64) ∧ p.overwrite_landing = false := by
   unfold lifecycle.plan at h
   obtain ⟨r, _, h⟩ := unbind h
   cases r <;> simp only [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
@@ -355,8 +355,8 @@ theorem plan_stack_frame (pc : Usize) (flags : U64) (got arm : Bool) (p : lifecy
   case none => simp at h
   obtain ⟨i4, _, h⟩ := unbind h
   cases arm <;> simp only [ite_true, Bool.false_eq_true, ite_false] at h
-  · split at h <;> simp at h <;> subst p <;> rfl
-  · simp at h; subst p; rfl
+  · split at h <;> simp at h <;> subst p <;> exact ⟨rfl,rfl⟩
+  · simp at h; subst p; exact ⟨rfl,rfl⟩
 
 theorem stack_frame_unwind_contract :
     X86Dispatcher.stackUnwindRow = [7, 16, 16, 6, 16, 8, 4] ∧

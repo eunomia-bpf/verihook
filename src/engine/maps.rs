@@ -168,6 +168,41 @@ pub fn single_threaded(status: &[u8]) -> bool {
     false
 }
 
+fn ibt_token(line: &[u8], start: usize, end: usize) -> bool {
+    end - start == 3 && super::window(line, start, 3) == Ok(b"ibt")
+}
+
+/// Only a complete feature name in the thread feature field indicates IBT.
+pub fn ibt_active(line: &[u8]) -> bool {
+    if !line.starts_with(b"x86_Thread_features:") {
+        return false;
+    }
+    let mut start = 0;
+    let mut end = start;
+    while end <= line.len() {
+        if end == line.len() || matches!(line[end], b' ' | b'\t'..=b'\r') {
+            if ibt_token(line, start, end) {
+                return true;
+            }
+            if end == line.len() {
+                return false;
+            }
+            start = end + 1;
+        }
+        end += 1;
+    }
+    false
+}
+
+/// Stop the scan on either an active feature or an incomplete feature list.
+pub fn ibt_line(line: &[u8], truncated: bool) -> core::result::Result<bool, i32> {
+    if (truncated && line.starts_with(b"x86_Thread_features:")) || ibt_active(line) {
+        Err(super::abi::EOPNOTSUPP)
+    } else {
+        Ok(false)
+    }
+}
+
 /// Do not accept prefixes such as "bti" as the kernel's two-byte token.
 pub fn bti_token(token: &[u8]) -> bool {
     token.len() == 2 && token[0] == b'b' && token[1] == b't'

@@ -290,3 +290,42 @@ fn live_qword_and_status() {
         }
     }
 }
+
+#[test]
+fn ibt_status_tokens() {
+    use verihook::engine::maps::{ibt_active, ibt_line};
+    for line in [
+        &b"x86_Thread_features:\tibt\n"[..],
+        b"x86_Thread_features:\tshstk ibt wrss\n",
+        b"x86_Thread_features: ibt",
+    ] {
+        assert!(ibt_active(line));
+        assert!(ibt_line(line, false).is_err());
+    }
+    for line in [
+        &b"x86_Thread_features:\tshstk wrss\n"[..],
+        b"x86_Thread_features:\tibtx\n",
+        b"x86_Thread_features: xibt",
+        b"x86_Thread_features_locked: ibt",
+        b"Threads:\t1\n",
+        b"",
+    ] {
+        assert!(!ibt_active(line));
+        assert_eq!(ibt_line(line, false), Ok(false));
+    }
+    assert!(ibt_line(b"x86_Thread_features: shstk", true).is_err());
+    assert_eq!(ibt_line(b"Name: ibt", true), Ok(false));
+}
+
+#[test]
+fn endbr64_requires_quiescence_without_padding() {
+    use verihook::engine::{patch, Error};
+    let mut src = [0xcc; 32];
+    src[..5].copy_from_slice(&[0xf3, 0x0f, 0x1e, 0xfa, 0xc3]);
+    for (live, pad) in [(true, &[][..]), (false, &[0x90; 5])] {
+        assert!(matches!(
+            patch::intel_with(&src, pad, 0x20000, live, true, 0x30000, &mut [0; 384]),
+            Err(Error::Unsupported)
+        ));
+    }
+}

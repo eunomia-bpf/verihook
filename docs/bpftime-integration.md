@@ -133,12 +133,22 @@ The x86 relocator rejects LOCK (including valid atomic updates), repeated
 prefix groups, a prefix after REX, indirect calls, and instructions longer
 than 15 bytes. A longer window remains valid when each instruction fits.
 
-Live x86-64 patching preserves ENDBR64. A single 5–8 byte instruction
+The atomic x86-64 path preserves ENDBR64. A single 5–8 byte instruction
 that fits in one aligned qword is replaced by an atomic store preserving
 neighboring bytes. Live AArch64 preserves BTI and PACIASP and installs an
 aligned four-byte B followed by cache maintenance. A NOP, B, BL or BRK can
 be replaced concurrently. These paths and x86 hotpatching send no signals.
-Darwin requires a concurrent patch window.
+Darwin requires a concurrent patch window for `IH_LIVE`.
+
+For x86-64 entries starting with ENDBR64, planning first tries the five-byte
+jump at offset four, including the Linux cooperative retry. Only an
+unsupported plan can trigger an IBT check. If fewer than five relocatable
+bytes remain through the return, `IH_QUIESCENT` or cooperative Linux
+`IH_LIVE` can include ENDBR64 in the patch. Linux rejects this retry on
+an `ibt` token in `x86_Thread_features:`, a truncated feature line or a
+`/proc/self/status` read error. Darwin x86-64 has no IBT. The retry never
+uses a hotpatch pad or a GOT slot. The full 32-byte entry window must still
+be readable. Reclaim restores the original bytes.
 
 On BTI-capable Linux AArch64 systems the writer reads the target VMA's
 `VmFlags` in `/proc/self/smaps` before changing permissions. A guarded page
@@ -254,7 +264,7 @@ Current limits: Linux x86_64 SysV and ordinary AAPCS64; integer/pointer override
 only. There is no SVE/SME or AMX callback ABI. Avoid arbitrary
 mid-function hooks, incoming branches into overwritten bytes, or call/pop PC
 materialization. x86 return hooks are rejected when kernel shadow-stack status
-is active. IBT landing pads are retained. Entry continuations restore SP after
+is active. Active IBT landing pads are retained. Entry continuations restore SP after
 the final indirect jump. Return dispatch resumes through the saved
 address with a stack adjustment. ARM BTI and PACIASP are retained; signed return-stub pointers use the
 original SP and PACA availability from auxv. The entry selector skips up to

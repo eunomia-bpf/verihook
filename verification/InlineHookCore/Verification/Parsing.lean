@@ -1,4 +1,5 @@
 import InlineHookCore.Verification.Planning
+import InlineHookCore.Verification.Live
 
 namespace inline_hook_core
 open CoreModels Aeneas
@@ -753,4 +754,189 @@ theorem header_contents (s : Slice U8) (start : Usize)
   have eight : (8#usize).val = 8 := by scalar_tac
   rw [eight] at contents
   exact ⟨bytes,contents.1,contents.2.2,hl,he⟩
+end ThreadStatus
+
+namespace ThreadStatus
+-- x86_Thread_features:
+def features : Slice U8 :=
+  (Array.make 20#usize [
+    120#u8,56#u8,54#u8,95#u8,84#u8,104#u8,114#u8,101#u8,97#u8,100#u8,
+    95#u8,102#u8,101#u8,97#u8,116#u8,117#u8,114#u8,101#u8,115#u8,58#u8]).to_slice
+
+private theorem equal_bytes (s t : Slice U8)
+    (h : core.Slice.Insts.CoreCmpPartialEqSlice.eq core.U8.Insts.CoreCmpPartialEqU8 s t = ok true) :
+    s.val = t.val := by
+  obtain ⟨len,eq⟩ := slice_eq_bytewise s t h
+  apply List.ext_getElem len
+  intro i hi ht
+  let k : Usize := ⟨BitVec.ofNat UScalarTy.Usize.numBits i⟩
+  have ki : k.val = i := by
+    have := s.property
+    change i % 2^UScalarTy.Usize.numBits = i
+    exact Nat.mod_eq_of_lt (by scalar_tac)
+  have e := eq k (by simpa [ki] using hi)
+  simpa [Slice.index_usize,ki,List.getElem?_eq_getElem hi,List.getElem?_eq_getElem ht] using e
+
+theorem prefix_bytes (s t : Slice U8)
+    (h : core.slice.Slice.starts_with core.U8.Insts.CoreCmpPartialEqU8 s t = ok true) :
+    s.val.take t.length = t.val := by
+  simp only [core.slice.Slice.starts_with,core.slice.Slice.len,
+    rust_primitives.slice.slice_length,bind_ok] at h
+  split at h
+  case isFalse => simp at h
+  obtain ⟨a,ha,h⟩ := unbind h
+  have bytes := (value (Slice.subslice_spec s ⟨0#usize,t.len⟩) ha).1
+  rw [← equal_bytes a t h]
+  simpa [Slice.slice] using bytes.symm
+
+theorem ibt_token_spec (s : Slice U8) (lo hi : Usize)
+    (h : maps.ibt_token s lo hi = ok true) :
+    hi.val = lo.val + 3 ∧ (s.val.drop lo.val).take 3 = [105#u8,98#u8,116#u8] := by
+  simp only [maps.ibt_token,core.array.Array.as_slice,rust_primitives.slice.array_as_slice,bind_ok] at h
+  obtain ⟨d,hd,h⟩ := unbind h
+  have := value Usize.sub_spec hd
+  split at h
+  case isFalse => simp at h
+  obtain ⟨r,hr,h⟩ := unbind h
+  cases r with
+  | Err => simp [core.result.Result.Insts.CoreCmpPartialEqResult.eq] at h
+  | Ok a =>
+    have eq := equal_bytes a (Array.make 3#usize [105#u8,98#u8,116#u8]).to_slice h
+    have bytes := (window_contents _ _ _ _ hr).2.2
+    refine ⟨by scalar_tac,?_⟩
+    rw [← show (3#usize).val = 3 by scalar_tac,← bytes,eq]
+    rfl
+
+def SpaceAt (s : Slice U8) (i : Usize) : Prop :=
+  ∃ ch, Slice.index_usize s i = ok ch ∧ Live.StatSpace ch
+
+-- Each boundary must be whitespace or the corresponding end of the line.
+def Token (s : Slice U8) : Prop :=
+  ∃ lo hi : Usize, (lo = 0#usize ∨ ∃ i : Usize, lo.val = i.val + 1 ∧ SpaceAt s i) ∧
+    (hi = s.len ∨ SpaceAt s hi) ∧ hi.val = lo.val + 3 ∧
+    (s.val.drop lo.val).take 3 = [105#u8,98#u8,116#u8]
+
+private theorem scan_ibt (s : Slice U8) (lo i : Usize)
+    (left : lo = 0#usize ∨ ∃ j : Usize, lo.val = j.val + 1 ∧ SpaceAt s j)
+    (h : maps.ibt_active_loop s lo i = ok true) : Token s := by
+  unfold maps.ibt_active_loop at h
+  unfold loop at h
+  obtain ⟨step,hs,h⟩ := unbind h
+  simp only [maps.ibt_active_loop.body,core.slice.Slice.len,
+    rust_primitives.slice.slice_length, bind_ok] at hs
+  split at hs
+  case isFalse => simp at hs; subst step; simp at h
+  split at hs
+  · rename_i last
+    obtain ⟨b,hb,hs⟩ := unbind hs
+    cases b
+    · simp at hs; subst step; simp at h
+    exact ⟨lo,i,left,.inl last,ibt_token_spec _ _ _ hb⟩
+
+  obtain ⟨ch,hch,hs⟩ := unbind hs
+  obtain ⟨space,hspace,hs⟩ := unbind hs
+  cases space
+  · simp only [Bool.false_eq_true,ite_false] at hs
+    obtain ⟨j,hj,hs⟩ := unbind hs
+    have := value Usize.add_spec hj
+    simp at hs
+    subst step
+    exact scan_ibt s lo j left h
+  have sep : SpaceAt s i := by
+    refine ⟨ch,hch,?_⟩
+    unfold Live.StatSpace
+    split at hspace
+    · exact .inl rfl
+    split_ifs at hspace <;> simp_all
+  simp only [ite_true] at hs
+  obtain ⟨b,hb,hs⟩ := unbind hs
+  cases b
+  · simp only [Bool.false_eq_true,ite_false] at hs
+    obtain ⟨j,hj,hs⟩ := unbind hs
+    have := value Usize.add_spec hj
+    simp at hs
+    subst step
+    exact scan_ibt s j j (.inr ⟨i,by scalar_tac,sep⟩) h
+  exact ⟨lo,i,left,.inr sep,ibt_token_spec _ _ _ hb⟩
+termination_by Usize.max - i.val
+decreasing_by all_goals have := j.hmax; scalar_tac
+
+theorem ibt_active_spec (s : Slice U8) (h : maps.ibt_active s = ok true) :
+    s.val.take 20 = features.val ∧ Token s := by
+  simp only [maps.ibt_active,core.array.Array.as_slice,rust_primitives.slice.array_as_slice,bind_ok] at h
+  obtain ⟨b,hb,h⟩ := unbind h
+  cases b
+  · simp at h
+  have bytes := prefix_bytes s features hb
+  rw [show features.length = 20 by decide +kernel] at bytes
+  exact ⟨bytes,scan_ibt s _ _ (.inl rfl) h⟩
+
+theorem has_endbr64_bytes (s : Slice U8) (h : patch.has_endbr64 s = ok true) :
+    s.val.take 4 = [243#u8,15#u8,30#u8,250#u8] := by
+  rw [has_endbr64_spec] at h
+  have bytes := prefix_bytes s endbr64 h
+  simpa [endbr64,Array.to_slice,Slice.length] using bytes
+
+theorem ibt_line_closed (s : Slice U8) (trunc : Bool)
+    (block : (trunc = true ∧
+      core.slice.Slice.starts_with core.U8.Insts.CoreCmpPartialEqU8 s features = ok true) ∨
+      maps.ibt_active s = ok true) :
+    maps.ibt_line s trunc = ok (.Err abi.EOPNOTSUPP) := by
+  rcases block with ⟨rfl,head⟩ | active
+  · simp only [maps.ibt_line,core.array.Array.as_slice,rust_primitives.slice.array_as_slice,
+      ite_true,bind_ok]
+    unfold features at head
+    rw [head,bind_ok,ite_eq_left rfl]
+  · cases trunc
+    · simp [maps.ibt_line,active]
+    simp only [maps.ibt_active,core.array.Array.as_slice,
+      rust_primitives.slice.array_as_slice,bind_ok] at active
+    obtain ⟨b,hb,active⟩ := unbind active
+    cases b
+    · simp at active
+    simp [maps.ibt_line,core.array.Array.as_slice,rust_primitives.slice.array_as_slice,hb]
+
+private theorem compare_self {n : Usize} (a : Array U8 n) (r : core.ops.range.Range Usize)
+    (b : Bool) (h : core.Slice.Insts.CoreCmpPartialEqArray.eq_loop
+      core.U8.Insts.CoreCmpPartialEqU8 r a.to_slice a true = ok b) : b = true := by
+  unfold core.Slice.Insts.CoreCmpPartialEqArray.eq_loop at h
+  unfold loop at h
+  obtain ⟨step,hs,h⟩ := unbind h
+  simp only [core.Slice.Insts.CoreCmpPartialEqArray.eq_loop.body,ite_true,
+    rust_primitives.slice.slice_index,rust_primitives.slice.array_index] at hs
+  obtain ⟨⟨o,next⟩,hn,hs⟩ := unbind hs
+  cases o with
+  | none => simp at hs; subst step; simpa using h.symm
+  | some i =>
+    have advance := iterator_some r next i hn
+    obtain ⟨x,hx,hs⟩ := unbind hs
+    simp [hx,core.U8.Insts.CoreCmpPartialEqU8] at hs
+    subst step
+    exact compare_self a next b h
+termination_by Usize.max - r.start.val
+decreasing_by have := next.start.hmax; scalar_tac
+
+theorem endbr64_skip (s pad : Slice U8) (live overwrite : Bool) (skip : Usize)
+    (present : patch.has_endbr64 s = ok true)
+    (h : patch.intel_skip s pad live overwrite = ok (.Ok skip)) :
+    if overwrite = true ∧ live = false ∧ pad.length = 0 then skip = 0#usize else skip = 4#usize := by
+  rw [intel_skip_spec] at h
+  split
+  · rename_i cond
+    simpa [cond] using h.symm
+  rename_i cond
+  rw [ite_eq_right cond] at h
+  unfold patch.landing at h
+  obtain ⟨_,a,ha,h⟩ := checked_window h
+  have eq : a = endbr64 := by
+    rw [Slice.eq_iff]
+    have contents := (window_contents _ _ _ _ ha).2.2
+    simpa [endbr64,Array.to_slice, has_endbr64_bytes s present] using contents
+  subst a
+  obtain ⟨b,hb,h⟩ := unbind h
+  simp only [core.Shared0Slice.Insts.CoreCmpPartialEqArray.eq,
+    core.Slice.Insts.CoreCmpPartialEqArray.eq,rust_primitives.slice.slice_length,
+    bind_ok,show endbr64.len = 4#usize by decide +kernel, bne_self_eq_false, Bool.false_eq_true,ite_false] at hb
+  have yes := compare_self _ _ b hb
+  simpa [yes] using h.symm
 end ThreadStatus

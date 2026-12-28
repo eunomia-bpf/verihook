@@ -747,9 +747,25 @@ unsafe fn synthesize(site: &mut Site, retry_live: bool) -> Result<()> {
     let source = unsafe { from_raw_parts(site.plan.start as *const u8, site.plan.window) };
     let res = patch::synthesize(&page, bytes, source).map_err(errno);
     let live = cfg!(target_os = "linux") && retry_live && site.plan.live && !site.plan.hotpatch;
-    if live && site.got.0 == 0 && matches!(res, Err(abi::EOPNOTSUPP)) {
-        site.plan.quiescent_live = true;
-        return unsafe { synthesize(site, false) };
+    if matches!(res, Err(abi::EOPNOTSUPP)) {
+        if live && !page.got {
+            site.plan.quiescent_live = true;
+            return unsafe { synthesize(site, false) };
+        }
+        #[cfg(target_arch = "x86_64")]
+        if lifecycle::can_overwrite_landing(
+            MACHINE,
+            site.plan.live,
+            site.plan.quiescent_live,
+            site.plan.hotpatch,
+            page.got,
+            site.plan.overwrite_landing,
+        ) && patch::has_endbr64(source)
+            && !unsafe { os::ibt() }
+        {
+            site.plan.overwrite_landing = true;
+            return unsafe { synthesize(site, false) };
+        }
     }
     site.patch = res?;
     // Keep the original attribute even across retries of a failed RX restore.

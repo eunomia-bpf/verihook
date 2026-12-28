@@ -104,7 +104,7 @@ theorem shadow_gate {sys : SystemAssumptions} {h cb} (check : Allowed sys h cb) 
 
 theorem window_bound {sys : SystemAssumptions} {h : Hook} (build : Built sys h) : h.window.len ≤ 32 := by
   cases build with
-  | intel _ _ _ _ _ _ _ emit _ len _ _ => rw [len]; exact (intel_backup _ _ _ _ _ _ _ _ emit).1
+  | intel _ _ _ _ _ _ _ emit _ len _ _ => rw [len]; exact (intel_with_summary _ _ _ _ _ _ _ _ _ emit).1.1.1
   | arm _ _ _ _ _ _ emit _ len _ => rw [len,(arm_backup _ _ _ _ _ _ _ emit).1]; decide
   | slot _ _ len => rw [len]; decide
 
@@ -163,7 +163,7 @@ theorem atomic_safe {sys : SystemAssumptions} {h : Hook} (build : Built sys h) :
   | intel src pad body out p arch got emit atPC len checked padding =>
     have empty : pad.length = 0 := by simpa [hot] using padding
     have plan : patch.intel src pad h.target true h.code body = ok (.Ok p,out) := by
-      simpa [live,quiet] using emit
+      cases ow : h.overwriteLanding <;> simpa [live,quiet,ow,patch.intel,patch.intel_with,patch.intel_skip] using emit
     obtain ⟨skip,input,i,landing,bytes,decoded,_,size,lo,hi,fit⟩ :=
       (intel_summary _ _ _ _ _ _ _ _ plan).2 rfl empty
     refine ⟨p.at,atPC,by simpa [len] using lo,by simpa [len] using hi,?_,?_,?_⟩
@@ -422,7 +422,53 @@ theorem safe_step {sys xs s a u} (run : Trace sys xs s) (op : Step sys s a u) :
   | lookup m dynamic sought =>
     exact ⟨rfl,fun _ => ⟨loaded_find _ _ _ _,fun no yes => no (loaded_find _ _ _ _ yes)⟩⟩
 
+theorem Installation.endbr64_window (src pad : Slice U8) (target : Usize) (live overwrite : Bool)
+    (p : patch.Patch) (empty : pad.length = 0) (present : patch.has_endbr64 src = ok true)
+    (plan : IntelBackup src pad target live overwrite p) :
+    let off := if overwrite = true ∧ live = false then 0 else 4
+    p.at.val = target.val + off ∧ p.saved.val.take p.len.val = (src.val.drop off).take p.len.val := by
+  obtain ⟨skip,input,pc,dst,b,hs,addr,hw,valid,_,len,saved,_⟩ := plan
+  have whereAt := ThreadStatus.endbr64_skip src pad live overwrite skip present hs
+  have off : skip.val = if overwrite = true ∧ live = false then 0 else 4 := by
+    simp only [empty, and_true] at whereAt
+    split at whereAt <;> simp_all
+  dsimp only
+  rw [← off,addr empty,saved]
+  have bytes := window_contents _ _ _ _ hw
+  have fits : b.consumed.val ≤ 28 := by
+    have := (validator_bounds _ _ _ _ valid).2.1
+    scalar_tac
+  have nil : pad.val = [] := List.length_eq_zero_iff.mp empty
+  simp [nil,bytes.2.2,len,List.take_take,Nat.min_eq_left fits]
+
+def ShortTargetGuarantees : Prop :=
+  (∀ machine live quiet hot got tried,
+    lifecycle.can_overwrite_landing machine live quiet hot got tried = ok true ↔
+      machine = 62#u16 ∧ got = false ∧ hot = false ∧ tried = false ∧
+        (live = false ∨ quiet = true)) ∧
+  (∀ s, patch.has_endbr64 s = ok true → s.val.take 4 = [243#u8,15#u8,30#u8,250#u8]) ∧
+  (∀ s pad live overwrite skip, patch.has_endbr64 s = ok true →
+    patch.intel_skip s pad live overwrite = ok (.Ok skip) →
+    if overwrite = true ∧ live = false ∧ pad.length = 0 then skip = 0#usize else skip = 4#usize) ∧
+  (∀ src pad body out target base live overwrite p,
+    patch.intel_with src pad target live overwrite base body = ok (.Ok p,out) →
+    IntelBackup src pad target live overwrite p) ∧
+  (∀ (src pad : Slice U8) target live overwrite p, pad.length = 0 → patch.has_endbr64 src = ok true →
+    IntelBackup src pad target live overwrite p →
+    let off := if overwrite = true ∧ live = false then 0 else 4
+    p.at.val = target.val + off ∧ p.saved.val.take p.len.val = (src.val.drop off).take p.len.val) ∧
+  (∀ s, maps.ibt_active s = ok true → s.val.take 20 = ThreadStatus.features.val ∧ ThreadStatus.Token s) ∧
+  (Flow.Runtime.LandingRetry Flow.Runtime.synthesize_3 ∧ Flow.Runtime.LandingRetry Flow.Runtime.synthesize_2) ∧
+  Flow.Runtime.IbtScan
+
+theorem Installation.short_target_guarantees : ShortTargetGuarantees :=
+  ⟨can_overwrite_landing_spec, ThreadStatus.has_endbr64_bytes, ThreadStatus.endbr64_skip,
+   fun _ _ _ _ _ _ _ _ _ h => (intel_with_summary _ _ _ _ _ _ _ _ _ h).2,
+   Installation.endbr64_window, ThreadStatus.ibt_active_spec,
+   Flow.Runtime.ibt_before_overwrite, Flow.Runtime.ibt_read_error⟩
+
 def BoundaryGuarantees : Prop :=
+  ShortTargetGuarantees ∧
   OS.ResourceABI ∧
   (∀ {h : OS.Host} {s : OS.State}, OS.Live h s → ∀ a : Usize,
     abi.slot_write (s.perm a.val) = ok (.Ok false) → ¬ OS.Active h.lo h.hi a.val) ∧
@@ -456,7 +502,7 @@ def BoundaryGuarantees : Prop :=
   (∀ flags m, thunk.mode flags = ok (.Ok m) →
     flags ≤ 63#u64 ∧ m = flags &&& 24#u64 ∧ m ≠ 24#u64) ∧
   (∀ pc flags got arm p, lifecycle.plan pc flags got arm = ok (.Ok p) →
-    p.stack_frame = (flags &&& lifecycle.IH_STACK_FRAME != 0#u64)) ∧
+    p.stack_frame = (flags &&& lifecycle.IH_STACK_FRAME != 0#u64) ∧ p.overwrite_landing = false) ∧
   (∀ (p : Isa.Addr) (intOnly : Bool),
     (p - 16) + 16 = p ∧
     (p - 16) + 16 - 32 - 768 + 800 = p ∧
@@ -721,7 +767,7 @@ def BoundaryGuarantees : Prop :=
   Flow.MustReachBefore Flow.Runtime.os_with_proc 4 "verihook::os::sys" "Return"
 
 theorem boundary_guarantees : BoundaryGuarantees := by
-  refine ⟨OS.resource_abi, @OS.exchange_disjoint, @OS.boundary_trace, @OS.verified_protect, @OS.relro_restored, @OS.read_safe,
+  refine ⟨short_target_guarantees, OS.resource_abi, @OS.exchange_disjoint, @OS.boundary_trace, @OS.verified_protect, @OS.relro_restored, @OS.read_safe,
     darwin_unwind_contract, darwin_protect_rollback,
     ⟨X86Dispatcher.edge_stubs_decoded.2.2.2.2.2.1, AArch64Dispatcher.bridge_bytes.1⟩,
     ⟨AArch64Dispatcher.darwin_structure.2.2.2.2.1, AArch64Dispatcher.darwin_structure.2.2.2.2.2.1⟩,

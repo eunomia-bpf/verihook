@@ -253,11 +253,7 @@ impl Round {
         let mut seen = 0usize;
         let mut found_self = false;
         let mut buffer = [0u8; 2048];
-        for step in 0..model::MAX_PROC_READS {
-            ensure!(
-                model::budget_allows(step, model::MAX_PROC_READS),
-                abi::EBUSY
-            );
+        for _ in 0..model::MAX_PROC_READS {
             ensure!(now()? < self.deadline, abi::EBUSY);
             let count = getdents64(fd, &mut buffer);
             if count == 0 {

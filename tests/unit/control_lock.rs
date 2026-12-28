@@ -104,3 +104,35 @@ fn bounded_mutex_reentry_contention_wake_and_fork_recovery() {
     assert_eq!(model::darwin_wait_micros(1_500_000), 1_500);
     assert_eq!(model::darwin_wait_micros(usize::MAX), 100_000);
 }
+
+#[test]
+#[allow(unsafe_code)]
+fn mark_dirty_persists_across_nested_mutate_until_drop() {
+    let lock = BoundedMutex::new(0usize);
+    let pid = 4001u32;
+    let child_pid = 4002u32;
+    let tid = 1u32;
+
+    {
+        let mut guard = unsafe { lock.lock_with(pid, tid, model::CONTROL_TIMEOUT_NS) }
+            .expect("initial acquire");
+        guard.mark_dirty();
+        guard.mutate(|v| *v = 7);
+        // Inner `mutate` must not clear `DIRTY` while the enclosing transaction is active:
+        // a concurrent fork observing a foreign PID must fail closed and poison the mutex.
+        assert_eq!(
+            unsafe { lock.lock_with(child_pid, tid, model::CONTROL_TIMEOUT_NS) }.err(),
+            Some(abi::EBUSY)
+        );
+        // Poisoning persists on subsequent child attempts.
+        assert_eq!(
+            unsafe { lock.lock_with(child_pid, tid, model::CONTROL_TIMEOUT_NS) }.err(),
+            Some(abi::EBUSY)
+        );
+    }
+
+    // Dropping the guard resets the mutex in the parent's address space.
+    let guard = unsafe { lock.lock_with(pid, tid, model::CONTROL_TIMEOUT_NS) }
+        .expect("reacquire after guard drop");
+    assert_eq!(*guard.read(), 7);
+}

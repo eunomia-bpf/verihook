@@ -264,8 +264,3 @@ pub fn poll_should_continue(
 ) -> bool {
     iter < max_iters && now_ns < deadline_ns
 }
-
-/// Strictly bounded retry/scan loop budget check.
-pub fn budget_allows(step: usize, limit: usize) -> bool {
-    step < limit
-}

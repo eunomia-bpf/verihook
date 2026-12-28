@@ -327,6 +327,7 @@ unsafe fn attach(target: usize, got: usize, opts: *const Options, out: *mut Hand
     let (index, _) = slots.read().plan(target, got).map_err(errno)?;
     let site_ptr = unsafe { prepare(target, opts_ref, got, plan)? };
     let drop_site = |_: &_| unsafe { release(site_ptr) };
+    slots.mark_dirty();
     let id = slots.mutate(|reg| reg.reserve(site_ptr as usize, target, got));
     let id = id.inspect_err(drop_site).map_err(errno)?;
     // Serialized reserve repeats the same plan. A pending return pins this slot.
@@ -360,6 +361,7 @@ unsafe fn toggle(handle: Handle, event: Option<Event>) -> Result<i32> {
         site.active.load_acquire(),
     )?;
     if next == State::Reclaimed {
+        slots.mark_dirty();
         checked(unsafe { change(site, true)? })?;
         let reclaimed = slots
             .mutate(|reg| reg.take(handle as usize))

@@ -15,6 +15,21 @@ Newest first. Read before starting a change. A pull request that reverses an
 entry is a design problem until a maintainer decides again. Every entry
 quotes the maintainer verbatim; changing a decision means adding a new entry.
 
+- **2026-12-28: state Lean 4 verification boundaries honestly, drop dead `budget_allows` checks, and hold `DIRTY` across `attach`/`toggle` `change()`**
+  > Suggested fix: reword the claims in `src/engine/sync.rs`, `docs/verification.md` and the README to what is proved (single-step decision functions), drop the dead `budget_allows` checks or the termination claim built on them, and either extend `DIRTY` over the whole attach/toggle transaction or document that a fork during `change` is unsupported.
+  > 里面有 agent.md 和 decision 说清楚边界吗
+
+  For #60, `CLAUDE.md` (`AGENTS.md`), `docs/verification.md`,
+  `docs/bpftime-integration.md`, `README.md`, and `src/engine/sync.rs` state
+  strictly what Lean 4 checks (extracted pure single-step decision functions
+  and intraprocedural CFG call-name dominance / guard liveness) versus what
+  stays outside Lean (multi-thread OS interleaving, operand/dataflow binding,
+  wall-clock elapsed time, FFI `0..CONST` loop termination, and `CLONE_VM`
+  without `CLONE_THREAD`). Dead `budget_allows` checks and vacuous
+  `*_budget_before_*` theorems are removed, and `MutexGuard::mark_dirty()`
+  holds `DIRTY` across `attach`/`toggle` `change()` transactions until
+  `MutexGuard::drop()`.
+
 - **2026-12-28: unify strictly bounded locks in `src/sync.rs`, forbid permanent `QUIESCE_LOCK` poisoning, and formally verify safety boundaries**
   > 我们这个里面的锁需要统一规范一下，禁止任何无界锁。这个里面可以参考 bpftime 的实现，然后 unsafe 也严格压缩到固定的文件里面去。
   > 锁在固定的文件里面写好之后，所有地方必须复用那里面的锁的原语，包括原子原语，不允许自己做任何类似锁一样的东西。然后所有东西都必须形式化验证，确保不会存在任何无界锁的可能性。

@@ -13,7 +13,7 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   `Drop(verihook::sync::DirtyGuard::DropGlue)`,
   `Drop(verihook::sync::ReentrantLease::DropGlue)`).
   [RuntimeOrder](../verification/InlineHookCore/Verification/RuntimeOrder.lean)
-  proves 130 kernel-checked CFG properties across arbitrary paths, including
+  proves 128 kernel-checked CFG properties across arbitrary paths, including
   loops: `Flow.Requires` proves call-order dominance, `Flow.Guarded` proves
   via two-state abstract interpretation that `MutexGuard`, `DirtyGuard`,
   `ReentrantLease`, signal masks, and `/proc` descriptors remain actively held
@@ -60,15 +60,14 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   poisoning, attempt/deadline rejection, the 3.2 s constant arithmetic for the
   clock-less fallback, bounded sleep slice values), the `ProcessGate` acquisition
   and release values (`gate_acquire_spec`, `gate_release_spec`), the
-  `BoundedEvent` wait predicate (`event_should_wait_spec`), the poll predicate
-  (`poll_should_continue_spec`), and `budget_allows` (`budget_allows_spec`).
+  `BoundedEvent` wait predicate (`event_should_wait_spec`), and the poll predicate (`poll_should_continue_spec`).
   Each is one pure call: `Sync.lean` has no interleaving or fork model and does
   not prove mutual exclusion, deadlock freedom, or progress. The loops
   (`lock_inner`, `wait_bounded`, `wait_until`) are bounded by their Rust
   `for .. in 0..CONST` ranges and the CI `loop {` ban. The
   "3.2 s" and "2 s" figures are arithmetic on the constants, not elapsed-time
   theorems. Every lock and atomic primitive lives exclusively in `src/sync.rs`,
-  and `RuntimeOrder` proves 130 CFG dominance, guard-liveness, and zero-leak
+  and `RuntimeOrder` proves 128 CFG dominance, guard-liveness, and zero-leak
   release properties including `os::pid`/`os::tid` lookup before `lock_inner`,
   Mach VM walks. `attach` and `toggle` (`State::Reclaimed`) call
   `MutexGuard::mark_dirty()` before `reserve`/`change` and keep `DIRTY` set
@@ -160,7 +159,7 @@ elsewhere in `src/`), zero unbounded `loop {` outside the verified engine,
 zero `spin_loop` / `pthread_atfork` / `print` / stdio / `Mutex` / `RwLock`,
 `#![deny(unsafe_op_in_unsafe_fn)]` in `src/lib.rs`, at most 1 `transmute`,
 maximum FFI function cyclomatic complexity `<= 16`, and safe-core share `>= 50%`
-of production SLOC. The theorem audit checks direct references to all 221
+of production SLOC. The theorem audit checks direct references to all 220
 extracted value functions.
 The strength and hypotheses of each theorem vary.
 Physical lines include blank lines and comments. SLOC excludes blank and
@@ -473,7 +472,7 @@ declaration whose transitive dependencies include axioms other than
 `propext`, `Classical.choice` and `Quot.sound`. The instruction interpreters
 use Std. The extraction retains its pinned translation libraries.
 
-The audit finds all 221 value functions in theorem statements and reaches all 221
+The audit finds all 220 value functions in theorem statements and reaches all 220
 through dependencies. It counts extracted functions after filtering generated trait,
 match and loop helpers. It counts names in theorem types separately from
 functions reached through the extracted definitions they reference. It

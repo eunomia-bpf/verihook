@@ -1,3 +1,4 @@
+#![allow(unsafe_code)]
 //! Process-isolated integration tests for bounded CONTROL lock, signal re-entry, and fork reset.
 #![cfg(not(miri))]
 

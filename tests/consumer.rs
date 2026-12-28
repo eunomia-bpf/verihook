@@ -1,3 +1,4 @@
+#![allow(unsafe_code)]
 use core::{ffi::c_void, ptr::null_mut};
 use verihook::*;
 
@@ -6,7 +7,7 @@ extern "C" fn target() -> u64 {
 }
 
 unsafe extern "C" fn observe(ctx: *mut Context, user: *mut c_void) {
-    *user.cast::<u64>() = (*ctx).retval;
+    unsafe { *user.cast::<u64>() = (*ctx).retval };
 }
 
 #[test]

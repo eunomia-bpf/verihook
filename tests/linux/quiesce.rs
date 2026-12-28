@@ -296,12 +296,29 @@ fn park_escapes_bounded_without_wake() {
 #[test]
 #[allow(unsafe_code)]
 fn sigstop_during_commit_keeps_sibling_parked() {
+    extern "C" {
+        fn write(fd: i32, buf: *const u8, len: usize) -> isize;
+    }
+    use std::os::fd::AsRawFd;
+    use std::process::{Command, Stdio};
+
     let _g = SIGNAL_TEST.lock().unwrap_or_else(|e| e.into_inner());
     let stop = AtomicBool::new(false);
     let ticks = AtomicUsize::new(0);
     let pid = current_pid().expect("pid") as usize;
     let me = current_tid().expect("tid") as usize;
+    // Pre-spawn the SIGCONT helper so commit() performs zero allocations or forks
+    // while sibling threads are parked inside the RT signal handler.
+    let mut helper = Command::new("/bin/sh")
+        .arg("-c")
+        .arg(std::format!("read _ && sleep 3 && kill -CONT {pid}"))
+        .stdin(Stdio::piped())
+        .spawn()
+        .expect("spawn SIGCONT helper");
+    let stdin = helper.stdin.take().expect("helper stdin");
+    let trigger_fd = stdin.as_raw_fd();
     let mut moved = false;
+    let mut entered = false;
     thread::scope(|scope| {
         scope.spawn(|| {
             while !stop.load(Acquire) {
@@ -311,26 +328,33 @@ fn sigstop_during_commit_keeps_sibling_parked() {
         while ticks.load(SeqCst) == 0 {
             thread::yield_now();
         }
-        let result = unsafe {
-            crate::with_signal_guard(true, || {
-                with_quiesced_threads(0, 1, || {
-                    let mut helper = std::process::Command::new("/bin/sh")
-                        .arg("-c")
-                        .arg(std::format!("sleep 3; kill -CONT {pid}"))
-                        .spawn()
-                        .expect("spawn SIGCONT helper");
-                    // Stop the entire process for 3 s (> old 2 s PARK_TIMEOUT_NS).
-                    assert_eq!(super::tgkill(pid, me, 19), 0);
-                    let before = ticks.load(SeqCst);
-                    thread::sleep(std::time::Duration::from_millis(20));
-                    let after = ticks.load(SeqCst);
-                    let _ = helper.wait();
-                    moved = before != after;
-                    Ok(0)
+        let mut result = Err(abi::EBUSY);
+        for _ in 0..32 {
+            result = unsafe {
+                crate::with_signal_guard(true, || {
+                    with_quiesced_threads(0, 1, || {
+                        entered = true;
+                        let nl = b"\n";
+                        assert_eq!(write(trigger_fd, nl.as_ptr(), 1), 1);
+                        // Stop the entire process for 3 s (> old 2 s PARK_TIMEOUT_NS).
+                        assert_eq!(super::tgkill(pid, me, 19), 0);
+                        let before = ticks.load(SeqCst);
+                        thread::sleep(std::time::Duration::from_millis(20));
+                        let after = ticks.load(SeqCst);
+                        moved = before != after;
+                        Ok(0)
+                    })
                 })
-            })
-        };
+            };
+            if entered || result != Err(abi::EBUSY) {
+                break;
+            }
+            thread::sleep(std::time::Duration::from_millis(10));
+        }
         stop.store(true, Release);
+        drop(stdin);
+        let _ = helper.wait();
+        assert!(entered, "commit() never ran: result={result:?}");
         assert_eq!(result, Ok(0));
         assert!(
             !moved,

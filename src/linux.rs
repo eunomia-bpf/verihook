@@ -5,7 +5,7 @@
 //! are never disturbed.
 use super::{errno, layout, Result, ARM};
 use crate::engine::{abi, maps, sync as model};
-use core::{arch::asm, ffi::CStr};
+use core::{arch::asm, ffi::CStr, mem::MaybeUninit};
 
 #[path = "quiesce.rs"]
 mod quiesce;
@@ -216,6 +216,34 @@ pub(crate) fn with_proc<T>(path: &CStr, read: impl FnOnce(usize) -> Result<T>) -
     };
     unsafe { sys(Sys::Close, [fd as usize, 0, 0, 0, 0, 0]) };
     res
+}
+
+/// Read a task stat record without calling host memset or copying lines in the park handler.
+pub(super) fn read_proc_once<T>(path: &CStr, parse: impl FnOnce(&[u8]) -> Option<T>) -> Option<T> {
+    with_proc(path, |fd| {
+        let mut buf = MaybeUninit::<[u8; 512]>::uninit();
+        let ptr = buf.as_mut_ptr().cast::<u8>();
+        let mut used = 0;
+        for _ in 0..model::MAX_EINTR_RETRIES {
+            // SAFETY: used < 512 and read can write only the remaining suffix.
+            let rc = unsafe { sys(Sys::Read, [fd, ptr.add(used) as usize, 512 - used, 0, 0, 0]) };
+            if rc == abi::EINTR {
+                continue;
+            }
+            ensure!(rc >= 0, rc as i32);
+            ensure!(rc as usize <= 512 - used, abi::EBUSY);
+            used += rc as usize;
+            // A newline inside comm need not terminate the record.
+            if rc == 0 || used == 512 {
+                ensure!(used > 0, abi::EBUSY);
+                // SAFETY: successive reads initialized this contiguous prefix.
+                let bytes = unsafe { core::slice::from_raw_parts(ptr, used) };
+                return Ok(parse(bytes));
+            }
+        }
+        Err(abi::EBUSY)
+    })
+    .ok()?
 }
 
 /// Stream `/proc/*` lines through bounded 512B+512B stack buffers,

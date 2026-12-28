@@ -278,6 +278,14 @@ fn park_escapes_bounded_without_wake() {
     let elapsed = now().expect("monotonic clock").wrapping_sub(start);
     assert!(elapsed >= 15_000_000, "elapsed={elapsed}");
     assert!(elapsed < 250_000_000, "elapsed={elapsed}");
+    event.signal_all();
+    let mut checks = 0;
+    event.wait_bounded(model::PARK_SLICE_NS, 4, || {
+        checks += 1;
+        true
+    });
+    assert_eq!(checks, 0);
+
     // Verify on_park immediately sets LEAVING when WAKE is signaled and never stalls.
     let me = current_tid().expect("tid") as usize;
     let pid = current_pid().expect("pid") as usize;
@@ -335,32 +343,106 @@ fn writer_liveness_tracks_thread_exit() {
     WRITER_PID.store_release(0);
 }
 
+fn spawn_isolated(test: &str, key: &str, value: &str) -> std::process::Child {
+    // Command::spawn uses posix_spawn/vfork (shared VM + masked signals until execve);
+    // serialize it against in-process quiesce tests.
+    let _guard = SIGNAL_TEST.lock().unwrap();
+    std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", test, "--nocapture", "--test-threads=1"])
+        .env(key, value)
+        .spawn()
+        .unwrap()
+}
+
+// A single park_all snapshot needs a stable task list, and SYS_exit must
+// never terminate the parent test runner's leader.
+fn run_isolated(test: &str) -> bool {
+    const CHILD: &str = "VERIHOOK_QUIESCE_CHILD";
+    if std::env::var(CHILD).as_deref() == Ok(test) {
+        return false;
+    }
+    let mut child = spawn_isolated(test, CHILD, test);
+    let deadline = now().unwrap() + 5_000_000_000;
+    while now().unwrap() < deadline {
+        if let Some(status) = child.try_wait().unwrap() {
+            assert!(status.success(), "{test}: {status}");
+            return true;
+        }
+        thread::sleep(std::time::Duration::from_millis(5));
+    }
+    let _ = child.kill();
+    child.wait().unwrap();
+    panic!("{test} timed out");
+}
+
+#[test]
+fn zombie_leader_releases_sibling() {
+    if run_isolated("os::quiesce_tests::zombie_leader_releases_sibling") {
+        return;
+    }
+
+    extern "C" fn exit_leader(_: i32, _: *mut u8, _: *mut u8) {
+        let pid = current_pid().unwrap() as usize;
+        WRITER_PID.store_release(pid);
+        WRITER_TID.store_release(pid);
+        // SYS_exit terminates only this thread, unlike exit_group.
+        unsafe {
+            #[cfg(target_arch = "x86_64")]
+            core::arch::asm!("syscall", in("rax") 60usize, in("rdi") 0usize, options(noreturn));
+            #[cfg(target_arch = "aarch64")]
+            core::arch::asm!("svc 0", in("x8") 93usize, in("x0") 0usize, options(noreturn));
+        }
+    }
+
+    let pid = current_pid().unwrap() as usize;
+    let sibling = move || {
+        // A panic on the last thread must also fail the subprocess.
+        let result = std::panic::catch_unwind(|| {
+            let path = std::format!("/proc/{pid}/stat");
+            let deadline = now().unwrap() + 1_000_000_000;
+            let zombie = || {
+                let stat = std::fs::read_to_string(&path).unwrap();
+                stat.rsplit_once(')').unwrap().1.starts_with(" Z ")
+            };
+            while !zombie() {
+                assert!(now().unwrap() < deadline);
+                thread::yield_now();
+            }
+            assert_eq!(WRITER_PID.load_acquire(), pid);
+            assert_eq!(WRITER_TID.load_acquire(), pid);
+            assert_eq!(super::tgkill(pid, pid, 0), 0);
+            assert!(!writer_alive());
+            let start = now().unwrap();
+            crate::sync::BoundedEvent::new().wait_bounded(
+                model::PARK_SLICE_NS,
+                model::PARK_MAX_WAITS,
+                writer_alive,
+            );
+            assert!(now().unwrap() - start < 500_000_000);
+        });
+        std::process::exit(i32::from(result.is_err()));
+    };
+    if current_tid().unwrap() as usize == pid {
+        thread::spawn(sibling);
+        exit_leader(0, core::ptr::null_mut(), core::ptr::null_mut());
+    } else {
+        // With a libtest worker, run SYS_exit on the waiting leader.
+        const SIGUSR1: usize = 10;
+        let [_, flags, restorer, mask] = super::park_sigaction();
+        let action = [exit_leader as *const () as usize, flags, restorer, mask];
+        sigaction(SIGUSR1, Some(&action)).unwrap();
+        assert_eq!(super::tgkill(pid, pid, SIGUSR1), 0);
+        sibling();
+    }
+}
+
 #[test]
 fn leaving_before_and_during_commit() {
-    let _guard = SIGNAL_TEST.lock().unwrap();
+    if run_isolated("os::quiesce_tests::leaving_before_and_during_commit") {
+        return;
+    }
     let pid = current_pid().unwrap();
     let me = current_tid().unwrap() as usize;
-    QUIESCE_LOCK.acquire(pid).unwrap();
-    let (sig, old) = install(64).unwrap();
-    let mut round = Round {
-        pid: pid as usize,
-        me,
-        sig,
-        deadline: now().unwrap() + 90_000_000,
-        used: 1,
-        masked: false,
-        escaped: false,
-    };
-    // Keep the leaving frame masked so a retry cannot retire it and commit.
-    SLOTS[0].tid_state.store_release(me | LEAVING);
-    SLOTS[0].saved_pc.store_release(2);
-    assert!(!round.all_still_parked());
-    let mut commit = Some(|| Ok(0));
-    let result = unsafe { crate::with_signal_guard(true, || round.settle(0, 1, &mut commit)) };
-    assert_eq!(result, Err(abi::EBUSY));
-    assert!(commit.is_some());
-    assert_eq!(round.finish(old, result, false), Err(abi::EBUSY));
-
     thread::scope(|scope| {
         let (ready, tid) = std::sync::mpsc::channel();
         let (stop, wait) = std::sync::mpsc::channel::<()>();
@@ -369,23 +451,52 @@ fn leaving_before_and_during_commit() {
             let _ = wait.recv();
         });
         let sibling = tid.recv().unwrap();
+        let wake_sibling = || {
+            WAKE.signal_all();
+            crate::sync::wait_until(now()? + 100_000_000, model::POLL_MAX_ITERS, || {
+                Ok(SLOTS
+                    .iter()
+                    .any(|slot| slot.tid_state.load_acquire() == sibling | LEAVING))
+            })
+        };
+        let begin = || {
+            QUIESCE_LOCK.acquire(pid).unwrap();
+            let (sig, old) = install(64).unwrap();
+            let round = Round {
+                pid: pid as usize,
+                me,
+                sig,
+                deadline: now().unwrap() + 90_000_000,
+                used: 0,
+                masked: false,
+                escaped: false,
+            };
+            (round, old)
+        };
+        let (mut round, old) = begin();
+        let mut commit = Some(|| Ok(0));
+        let result = unsafe {
+            crate::with_signal_guard(true, || {
+                WRITER_PID.store_release(round.pid);
+                WRITER_TID.store_release(me);
+                WAKE.reset();
+                assert_eq!(round.park_all(0, 1), Ok(true));
+                wake_sibling().unwrap();
+                round.commit_if_parked(&mut commit)
+            })
+        };
+        assert_eq!(result, Err(abi::EBUSY));
+        assert!(commit.is_some());
+        assert_eq!(round.finish(old, result, false), Err(abi::EBUSY));
+
         for (outcome, expected) in [
             (Ok(0), Ok(abi::EIO)),
             (Ok(abi::EACCES), Ok(abi::EACCES)),
             (Err(abi::EACCES), Err(abi::EIO)),
         ] {
-            QUIESCE_LOCK.acquire(pid).unwrap();
-            let (sig, old) = install(64).unwrap();
-            round.sig = sig;
-            round.deadline = now().unwrap() + 90_000_000;
+            let (mut round, old) = begin();
             let mut commit = Some(|| {
-                // Wake the real handler after the pre-commit check and observe its exit.
-                WAKE.signal_all();
-                crate::sync::wait_until(now()? + 100_000_000, model::POLL_MAX_ITERS, || {
-                    Ok(SLOTS
-                        .iter()
-                        .any(|slot| slot.tid_state.load_acquire() == sibling | LEAVING))
-                })?;
+                wake_sibling()?;
                 outcome
             });
             let (result, used, status) = unsafe {
@@ -408,7 +519,7 @@ fn leaving_before_and_during_commit() {
             assert_eq!(PENDING_USED.load_acquire(), 0);
             assert_eq!(WRITER_PID.load_acquire(), 0);
             assert_eq!(WRITER_TID.load_acquire(), 0);
-            assert_eq!(sigaction(sig, None), Ok(old));
+            assert_eq!(sigaction(round.sig, None), Ok(old));
         }
         drop(stop);
     });
@@ -420,16 +531,11 @@ fn sigstop_during_commit_keeps_sibling_parked() {
 
     const CHILD: &str = "VERIHOOK_SIGSTOP_CHILD";
     if std::env::var(CHILD).as_deref() != Ok("1") {
-        let mut child = std::process::Command::new(std::env::current_exe().unwrap())
-            .args([
-                "--exact",
-                "os::quiesce_tests::sigstop_during_commit_keeps_sibling_parked",
-                "--nocapture",
-                "--test-threads=1",
-            ])
-            .env(CHILD, "1")
-            .spawn()
-            .unwrap();
+        let mut child = spawn_isolated(
+            "os::quiesce_tests::sigstop_during_commit_keeps_sibling_parked",
+            CHILD,
+            "1",
+        );
         let path = std::format!("/proc/{}/status", child.id());
         let deadline = Instant::now() + Duration::from_secs(15);
         while Instant::now() < deadline {
@@ -444,8 +550,17 @@ fn sigstop_during_commit_keeps_sibling_parked() {
                     super::tgkill(child.id() as usize, child.id() as usize, 18),
                     0
                 );
-                assert!(child.wait().unwrap().success());
-                return;
+                let deadline = Instant::now() + Duration::from_secs(10);
+                while Instant::now() < deadline {
+                    if let Some(status) = child.try_wait().unwrap() {
+                        assert!(status.success(), "child failed after SIGCONT: {status}");
+                        return;
+                    }
+                    thread::sleep(Duration::from_millis(10));
+                }
+                let _ = child.kill();
+                let _ = child.wait();
+                panic!("child never exited after SIGCONT");
             }
             thread::sleep(Duration::from_millis(10));
         }

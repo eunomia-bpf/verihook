@@ -11,11 +11,11 @@ def LastClose (line : Slice U8) (after limit : Usize) : Prop :=
   ∀ j : Usize, after.val ≤ j.val → j.val < limit.val → Slice.index_usize line j ≠ ok 41#u8
 
 private theorem last_close (line : Slice U8) (pos after : Usize) (nz : after ≠ 0#usize)
-    (h : maps.parse_stat_starttime_loop0 line pos = ok after) : LastClose line after pos := by
-  unfold maps.parse_stat_starttime_loop0 at h
+    (h : maps.stat_field_loop0 line pos = ok after) : LastClose line after pos := by
+  unfold maps.stat_field_loop0 at h
   unfold loop at h
   obtain ⟨step,hs,h⟩ := unbind h
-  unfold maps.parse_stat_starttime_loop0.body at hs
+  unfold maps.stat_field_loop0.body at hs
   split at hs
   · obtain ⟨i,hi,hs⟩ := unbind hs
     have dec := value Usize.sub_spec hi
@@ -60,12 +60,12 @@ inductive StatField (line : Slice U8) (lo hi : Usize) : Usize → Usize → Nat 
 
 private theorem stat_field (line : Slice U8) (pos skip start lo hi : Usize)
     (le : start ≤ pos) (bound : pos ≤ line.len)
-    (h : maps.parse_stat_starttime_loop1 line pos skip start = ok (hi, 0#usize, lo)) :
+    (h : maps.stat_field_loop1 line skip pos start = ok (0#usize, hi, lo)) :
     StatField line lo hi pos start skip.val := by
-  unfold maps.parse_stat_starttime_loop1 at h
+  unfold maps.stat_field_loop1 at h
   unfold loop at h
   obtain ⟨step,hs,h⟩ := unbind h
-  simp only [maps.parse_stat_starttime_loop1.body, core.slice.Slice.len,
+  simp only [maps.stat_field_loop1.body, core.slice.Slice.len,
     rust_primitives.slice.slice_length, bind_ok] at hs
   split at hs
   · obtain ⟨ch,hch,hs⟩ := unbind hs
@@ -121,34 +121,112 @@ private theorem stat_field (line : Slice U8) (pos skip start lo hi : Usize)
 termination_by Usize.max - pos.val
 decreasing_by all_goals scalar_tac
 
-theorem parse_stat_starttime_spec (line : Slice U8) (time : Usize)
-    (h : maps.parse_stat_starttime line = ok (.Some time)) :
-    ∃ after lo hi token, LastClose line after line.len ∧ StatField line lo hi after after 19 ∧
-      core.slice.Slice.get (core.ops.range.RangeUsize.Insts.CoreSliceIndexSliceIndexSliceSlice U8)
-        line {start := lo, «end» := hi} = ok (some token) ∧
-      maps.parse_uint token 10#u32 = ok (.Ok time) := by
-  simp only [maps.parse_stat_starttime, core.slice.Slice.len,
+theorem stat_unterminated (line : Slice U8) (h : line.val.getLast? ≠ some 10#u8) :
+    (∀ skip, maps.stat_field line skip = ok .None) ∧
+    maps.parse_stat_state line = ok .None ∧ maps.parse_stat_starttime line = ok .None := by
+  have field : ∀ skip, maps.stat_field line skip = ok .None := by
+    intro skip
+    simp only [maps.stat_field, core.slice.Slice.len, rust_primitives.slice.slice_length, bind_ok]
+    split
+    · rfl
+    have pos : 0 < line.val.length := by scalar_tac
+    obtain ⟨i,sub⟩ : ∃ i : Usize, line.len - 1#usize = ok i := by
+      change ∃ i, UScalar.sub _ _ = ok i
+      rw [UScalar.sub, ite_eq_right (by scalar_tac)]
+      exact ⟨_, rfl⟩
+    have dec : i.val = line.val.length - 1 := by
+      have := value Usize.sub_spec sub
+      scalar_tac
+    have last : Slice.index_usize line i = ok line.val[line.val.length - 1] := by
+      simp [Slice.index_usize, dec, List.getElem?_eq_getElem (by omega : line.val.length - 1 < line.val.length)]
+    rw [List.getLast?_eq_getElem?, List.getElem?_eq_getElem (by omega)] at h
+    simp only [sub, last, bind_ok]
+    split
+    · rfl
+    · exfalso
+      apply h
+      congr 1
+      scalar_tac
+  refine ⟨field, ?_, ?_⟩ <;>
+    simp [maps.parse_stat_state, maps.parse_stat_starttime, field,
+      core.option.Option.Insts.CoreOpsTry_traitTryTOptionInfallible.branch,
+      core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionInfallible.from_residual]
+
+def StatToken (line : Slice U8) (skip : Nat) (token : Slice U8) : Prop :=
+  line.val.getLast? = some 10#u8 ∧
+  ∃ after lo hi, LastClose line after line.len ∧ StatField line lo hi after after skip ∧
+    core.slice.Slice.get (core.ops.range.RangeUsize.Insts.CoreSliceIndexSliceIndexSliceSlice U8)
+      line {start := lo, «end» := hi} = ok (some token)
+
+theorem stat_field_spec (line : Slice U8) (skip : Usize) (token : Slice U8)
+    (h : maps.stat_field line skip = ok (.Some token)) : StatToken line skip.val token := by
+  simp only [maps.stat_field, core.slice.Slice.len,
     rust_primitives.slice.slice_length, bind_ok] at h
+  split at h
+  · simp at h
+  obtain ⟨i,hi,h⟩ := unbind h
+  obtain ⟨ch,hch,h⟩ := unbind h
+  split at h
+  · simp at h
+  constructor
+  · have dec := value Usize.sub_spec hi
+    obtain ⟨lt,eq⟩ := value (Slice.index_usize_spec line i) hch
+    rw [List.getLast?_eq_getElem?, show line.val.length - 1 = i.val by scalar_tac,
+      List.getElem?_eq_getElem lt, ← eq]
+    congr 1
+    scalar_tac
   obtain ⟨after,ha,h⟩ := unbind h
   split at h
   · simp at h
   have last := last_close line line.len after (by assumption) ha
-  obtain ⟨⟨hi,skip,lo⟩,hs,h⟩ := unbind h
+  obtain ⟨⟨remaining,hi,lo⟩,hs,h⟩ := unbind h
   simp at h
   split at h
   case isFalse => simp at h
-  have zero : skip = 0#usize := by scalar_tac
-  subst skip
+  have zero : remaining = 0#usize := by scalar_tac
+  subst remaining
+  refine ⟨after,lo,hi,last,stat_field line after skip after lo hi le_rfl ?_ hs,h⟩
+  obtain ⟨i,hi,idx⟩ := last.1
+  obtain ⟨lt,_⟩ := value (Slice.index_usize_spec line i) idx
+  scalar_tac
+
+theorem parse_stat_state_spec (line : Slice U8) (state : U8)
+    (h : maps.parse_stat_state line = ok (.Some state)) :
+    ∃ token, StatToken line 0 token ∧ token.len = 1#usize ∧
+      Slice.index_usize token 0#usize = ok state := by
+  unfold maps.parse_stat_state at h
+  obtain ⟨o,ho,h⟩ := unbind h
+  cases o <;> simp [core.option.Option.Insts.CoreOpsTry_traitTryTOptionInfallible.branch,
+    core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionInfallible.from_residual,
+    core.slice.Slice.len, rust_primitives.slice.slice_length] at h
+  split at h
+  · obtain ⟨ch,hch,h⟩ := unbind h
+    simp at h
+    subst state
+    exact ⟨_,stat_field_spec line 0#usize _ ho,by assumption,hch⟩
+  · simp at h
+
+theorem stat_state_dead_spec (state : U8) :
+    maps.stat_state_dead state =
+      ok (decide (state = 90#u8 ∨ state = 88#u8 ∨ state = 120#u8)) := by
+  unfold maps.stat_state_dead
+  split
+  · rfl
+  · rfl
+  · rfl
+  · rename_i hZ hX hx
+    simp [show state ≠ 90#u8 from hZ, show state ≠ 88#u8 from hX, show state ≠ 120#u8 from hx]
+
+theorem parse_stat_starttime_spec (line : Slice U8) (time : Usize)
+    (h : maps.parse_stat_starttime line = ok (.Some time)) :
+    ∃ token, StatToken line 19 token ∧ maps.parse_uint token 10#u32 = ok (.Ok time) := by
+  unfold maps.parse_stat_starttime at h
   obtain ⟨o,ho,h⟩ := unbind h
   cases o <;> simp [core.option.Option.Insts.CoreOpsTry_traitTryTOptionInfallible.branch,
     core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionInfallible.from_residual] at h
   obtain ⟨r,hr,h⟩ := unbind h
-  refine ⟨after,lo,hi,_,last,stat_field line after 19#usize after lo hi le_rfl ?_ hs,ho,?_⟩
-  · obtain ⟨i,hi,idx⟩ := last.1
-    obtain ⟨lt,_⟩ := value (Slice.index_usize_spec line i) idx
-    scalar_tac
-  · cases r <;> simp [core.result.Result.ok] at h
-    subst time
-    exact hr
+  cases r <;> simp [core.result.Result.ok] at h
+  subst time
+  exact ⟨_,stat_field_spec line 19#usize _ ho,hr⟩
 
 end inline_hook_core.Live

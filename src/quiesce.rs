@@ -3,7 +3,7 @@
 //! storage, unified bounded sync primitives, and raw OS wrappers are reachable.
 use super::{
     abi, each_line, getdents64, now, park_handler_addr, park_sigaction, pid as current_pid,
-    sigaction, tgkill, tid as current_tid, with_proc, Result, SigAction,
+    read_proc_once, sigaction, tgkill, tid as current_tid, with_proc, Result, SigAction,
 };
 use crate::engine::{lifecycle, maps, sync as model};
 use crate::sync::{wait_until, AtomicWord, BoundedEvent, ProcessGate};
@@ -44,7 +44,8 @@ pub(super) static SLOTS: [Slot; 1024] = [const { Slot::new() }; 1024];
 pub(super) fn writer_alive() -> bool {
     let pid = WRITER_PID.load_acquire();
     let tid = WRITER_TID.load_acquire();
-    pid != 0 && tid != 0 && tgkill(pid, tid, 0) != abi::ESRCH
+    // A zombie group leader still answers tgkill while siblings survive.
+    pid != 0 && tid != 0 && tgkill(pid, tid, 0) != abi::ESRCH && (tid != pid || !leader_is_dead())
 }
 
 fn save_pending(sig: usize, old: SigAction) {
@@ -180,13 +181,12 @@ fn task_starttime(tid: usize) -> Option<usize> {
     let (mut path, start) = maps::format_proc_status(tid);
     path[21] = 0; // Shorten /status to /stat.
     let name = CStr::from_bytes_with_nul(path.get(start..22)?).ok()?;
-    let mut time = None;
-    each_line(name, |line, _| {
-        time = maps::parse_stat_starttime(line);
-        Ok(time.is_some())
-    })
-    .ok()?;
-    time
+    // Keep comm intact even when it contains newlines or parentheses.
+    read_proc_once(name, maps::parse_stat_starttime)
+}
+
+fn leader_is_dead() -> bool {
+    read_proc_once(c"/proc/self/stat", maps::parse_stat_state).is_some_and(maps::stat_state_dead)
 }
 
 // /proc/<tid>/status reports the individual task's signal mask.
@@ -280,7 +280,7 @@ impl Round {
         Err(abi::EBUSY)
     }
 
-    fn park_all(&mut self, start: usize, end: usize) -> Result<bool> {
+    pub(super) fn park_all(&mut self, start: usize, end: usize) -> Result<bool> {
         let thread_count = || status_field(c"/proc/self/status", b"Threads:", 10);
         for pass in 0..8 {
             let parked = self.used;
@@ -333,6 +333,16 @@ impl Round {
             .all(|slot| (slot.tid_state.load_acquire() & LEAVING) == 0)
     }
 
+    pub(super) fn commit_if_parked(
+        &mut self,
+        commit: &mut Option<impl FnOnce() -> Result<i32>>,
+    ) -> Result<i32> {
+        ensure!(self.all_still_parked(), abi::EBUSY);
+        let outcome = (commit.take().ok_or(abi::EBUSY)?)();
+        self.escaped = !self.all_still_parked();
+        outcome
+    }
+
     pub(super) fn settle(
         &mut self,
         lo: usize,
@@ -351,12 +361,7 @@ impl Round {
                 return Err(abi::EBUSY);
             }
             if !matches!(ready, Ok(false) | Err(abi::EBUSY)) {
-                return ready.and_then(|_| {
-                    ensure!(self.all_still_parked(), abi::EBUSY);
-                    let outcome = (commit.take().ok_or(abi::EBUSY)?)();
-                    self.escaped = !self.all_still_parked();
-                    outcome
-                });
+                return ready.and_then(|_| self.commit_if_parked(commit));
             }
             // A just-joined task can remain visible with a blocked mask until
             // kernel exit completes. Retry only after draining every accepted send.

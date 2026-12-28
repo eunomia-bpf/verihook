@@ -364,7 +364,8 @@ fn maps_parse_line_and_push_line_boundaries() {
     use verihook::engine::{
         lifecycle::{slot_invite_action, slot_parked_outside, LEAVING_BIT},
         maps::{
-            format_proc_status, parse_dirent64, parse_stat_starttime, parse_uint, signal_is_blocked,
+            format_proc_status, parse_dirent64, parse_stat_starttime, parse_stat_state, parse_uint,
+            signal_is_blocked, stat_state_dead,
         },
     };
     assert!(parse_dirent64(&[0u8; 19]).is_none());
@@ -380,9 +381,27 @@ fn maps_parse_line_and_push_line_boundaries() {
     assert!(parse_uint(b"", 10).is_err());
     assert!(parse_uint(b"12", 8).is_err());
     assert!(parse_uint(b"12g", 16).is_err());
-    let stat = b"42 (a ) b (c)) S 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21\t 345 23";
+    let stat = b"42 (a ) b (c)) S 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21\t 345 23\n";
+    assert_eq!(parse_stat_state(stat), Some(b'S'));
+    assert_eq!(parse_stat_state(b"42 (worker) Z"), None);
+    assert_eq!(parse_stat_state(b"42 (worker) Z\nmore) R 4\n"), Some(b'R'));
+    for &state in b"RSTtZXx" {
+        let line = [b'1', b' ', b'(', b'a', b')', b' ', b'\t', state, b'\n'];
+        assert_eq!(parse_stat_state(&line), Some(state));
+        assert_eq!(stat_state_dead(state), b"ZXx".contains(&state));
+    }
+    for line in [
+        b"42 (a\n".as_slice(),
+        b"42 (a)\n",
+        b"42 (a)  \n",
+        b"42 (a) ZZ\n",
+    ] {
+        assert_eq!(parse_stat_state(line), None);
+    }
     assert_eq!(parse_stat_starttime(stat), Some(345));
-    assert_eq!(parse_stat_starttime(&stat[..stat.len() - 6]), None);
+    for end in 0..stat.len() {
+        assert_eq!(parse_stat_starttime(&stat[..end]), None);
+    }
     assert_eq!(parse_stat_starttime(&stat[14..]), None);
     let (p0, s0) = format_proc_status(0);
     assert_eq!(&p0[s0..], b"/proc/0/status\0");

@@ -102,14 +102,14 @@ theorem park_before_commit :
   · exact [0, 1, 2, 3, 4, 5, 6, 7, 31, 35, 36, 37]
   · decide +kernel
 
--- The indirect call is in the success closure passed to Result::and_then.
+-- The success closure delegates to commit_if_parked, whose indirect call is at 7.
 theorem parked_check_before_commit :
-    Requires os_quiesce_settle_call_once_2 7 "Indirect" "verihook::os::quiesce::all_still_parked" := by
+    Requires os_quiesce_commit_if_parked 7 "Indirect" "verihook::os::quiesce::all_still_parked" := by
   refine ⟨by decide +kernel, fun _ path => precedes _ _ _ [0] ?_ path⟩
   decide +kernel
 
 theorem parked_recheck_before_return :
-    MustReachBefore os_quiesce_settle_call_once_2 7 "verihook::os::quiesce::all_still_parked" "Return" := by
+    MustReachBefore os_quiesce_commit_if_parked 7 "verihook::os::quiesce::all_still_parked" "Return" := by
   intro trace endPc path atStop
   exact must_reach_before _ _ _ _ [7, 8, 9, 11, 12, 16, 17, 25] (by decide +kernel) path atStop
 
@@ -515,15 +515,15 @@ theorem gate_release_before_store :
   · decide +kernel
 
 theorem event_bound_before_wait :
-    Requires sync_wait_bounded 10 "verihook::os::futex_wait" "verihook::engine::sync::event_should_wait" := by
+    Requires sync_wait_bounded 15 "verihook::os::futex_wait" "verihook::engine::sync::event_should_wait" := by
   refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
-  · exact [0, 1, 2, 3, 4, 5, 6, 7, 17, 18, 19, 20, 21, 22]
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 22, 23, 24, 25, 26, 27, 28]
   · decide +kernel
 
 theorem event_bound_before_yield :
-    Requires sync_wait_bounded 13 "verihook::os::yield_now" "verihook::engine::sync::event_should_wait" := by
+    Requires sync_wait_bounded 18 "verihook::os::yield_now" "verihook::engine::sync::event_should_wait" := by
   refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
-  · exact [0, 1, 2, 3, 4, 5, 6, 7, 17, 18, 19, 20, 21, 22]
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 22, 23, 24, 25, 26, 27, 28]
   · decide +kernel
 
 theorem poll_bound_before_yield :
@@ -538,11 +538,11 @@ theorem darwin_wait_micros_before_ulock :
   · exact [0]
   · decide +kernel
 
-
-
-
-
-
+theorem stat_read_before_slice :
+    Requires os_read_proc_once_call_once 25 "core::slice::raw::from_raw_parts" "verihook::os::sys" := by
+  refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 39, 40, 41, 42, 43, 44]
+  · decide +kernel
 
 -- Bracketed guard-liveness (`Flow.Guarded`), zero-leak release (`Flow.MustReachBefore`),
 -- and lifted procfs/slot parser dominance proofs across all 4 targets.

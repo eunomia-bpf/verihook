@@ -224,13 +224,20 @@ impl Round {
             self.masked = true;
             return Err(abi::EBUSY);
         }
+        let before = task_starttime(tid);
         slot.saved_pc.store_relaxed(0);
-        slot.start_time
-            .store_release(task_starttime(tid).unwrap_or(0));
+        slot.start_time.store_release(0);
         slot.tid_state.store_release(tid);
         if self.signal(tid, self.sig) != 0 {
             slot.retire();
             return Err(abi::EBUSY);
+        }
+        // A reused TID may have received the signal. Leave the slot unbound
+        // unless both samples agree so drain_slots cannot retire it too early.
+        if let (Some(t0), Some(t1)) = (before, task_starttime(tid)) {
+            if t0 == t1 && t0 != 0 {
+                slot.start_time.store_release(t0);
+            }
         }
         self.used += 1;
         Ok(())

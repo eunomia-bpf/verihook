@@ -8,24 +8,38 @@ set_option maxHeartbeats 4000000
 -- edge. Back edges and early exits need no unrolling.
 
 theorem probe_before_signal :
-    Requires os_quiesce_invite 21 "verihook::os::quiesce::signal" "verihook::os::quiesce::blocked" := by
+    Requires os_quiesce_invite 20 "verihook::os::quiesce::signal" "verihook::os::quiesce::blocked" := by
   refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
-  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47]
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56]
   · decide +kernel
 
 -- The start time and TID use the same store operation. Pin the TID store
 -- by its program counter so the earlier timestamp store cannot satisfy it.
 theorem publish_slot_before_send :
-    Guarded os_quiesce_invite 21 "verihook::os::quiesce::signal" 20 "verihook::sync::store_release" "verihook::os::quiesce::retire" := by
+    Guarded os_quiesce_invite 20 "verihook::os::quiesce::signal" 19 "verihook::sync::store_release" "verihook::os::quiesce::retire" := by
   refine ⟨by decide +kernel, by decide +kernel, fun _ path => guarded_by _ _ _ _ ?_ ?_ ?_ path⟩
-  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 24, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47]
-  · exact [21, 22, 23, 25, 26, 27, 28, 35, 45, 47]
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 23, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56]
+  · exact [20, 21, 22, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 54, 56]
   · decide +kernel
 
 theorem starttime_before_send :
-    Requires os_quiesce_invite 21 "verihook::os::quiesce::signal" "verihook::os::quiesce::task_starttime" := by
+    Requires os_quiesce_invite 20 "verihook::os::quiesce::signal" "verihook::os::quiesce::task_starttime" := by
   refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
-  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47]
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56]
+  · decide +kernel
+
+theorem send_before_starttime_resample :
+    Requires os_quiesce_invite 24 "verihook::os::quiesce::task_starttime" "verihook::os::quiesce::signal" := by
+  refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56]
+  · decide +kernel
+
+-- Pin the second sample so the pre-send read cannot justify binding the slot.
+theorem resample_before_starttime_bind :
+    Guarded os_quiesce_invite 29 "verihook::sync::store_release" 24 "verihook::os::quiesce::task_starttime" "verihook::os::quiesce::retire" := by
+  refine ⟨by decide +kernel, by decide +kernel, fun _ path => guarded_by _ _ _ _ ?_ ?_ ?_ path⟩
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56]
+  · exact [25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 54, 56]
   · decide +kernel
 
 theorem acquire_before_recovery :
@@ -555,9 +569,9 @@ theorem blocked_formats_path_before_signal_check :
   · decide +kernel
 
 theorem invite_load_before_slot_action :
-    Requires os_quiesce_invite 38 "verihook::engine::lifecycle::slot_invite_action" "verihook::sync::load_acquire" := by
+    Requires os_quiesce_invite 47 "verihook::engine::lifecycle::slot_invite_action" "verihook::sync::load_acquire" := by
   refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
-  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 45, 46, 47]
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 54, 55, 56]
   · decide +kernel
 
 theorem attach_2_change_guarded :

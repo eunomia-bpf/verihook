@@ -30,10 +30,6 @@ pub const MAX_CONTROL_ATTEMPTS: usize = 1_000_000;
 
 /// Relative futex wait slice inside the Linux RT signal handler `park()` (5 ms).
 pub const PARK_SLICE_NS: usize = 5_000_000;
-/// Emergency deadman escape inside `park()` (2 s, well beyond normal patch/mprotect latency).
-pub const PARK_TIMEOUT_NS: usize = 2_000_000_000;
-/// Clock-less fallback slice cap inside `park()` (`400` x 5 ms = 2.0 s).
-pub const PARK_FALLBACK_WAITS: usize = 400;
 /// Hard outer wait cap inside `park()` even if `futex` returns instant errors under seccomp.
 pub const PARK_MAX_WAITS: usize = 65_536;
 
@@ -240,25 +236,17 @@ pub fn gate_release(poison: bool, keep_lock: bool, my_pid: u32) -> u32 {
 
 /// Strictly bounded wait predicate for `BoundedEvent::wait_bounded`.
 ///
-/// Terminates immediately on `signaled != 0` or the hard outer cap `max_waits`.
-/// When the monotonic clock is available (`Some(elapsed)`), honors `timeout_ns`
-/// so denied futex calls (`-ENOSYS`/`-EPERM`) cannot bypass the deadline in microseconds.
-/// When the clock is unavailable (`None`), terminates at `fallback_waits`.
+/// Terminates immediately on `signaled != 0`, writer death (`!writer_alive`),
+/// or the hard outer cap `max_waits`. Does not depend on wall-clock time so
+/// whole-process stops (`SIGSTOP`, debugger, cgroup freezer) cannot release
+/// parked siblings while the writer is still inside `commit`.
 pub fn event_should_wait(
     signaled: u32,
+    writer_alive: bool,
     waits: usize,
     max_waits: usize,
-    fallback_waits: usize,
-    elapsed_ns: Option<usize>,
-    timeout_ns: usize,
 ) -> bool {
-    if signaled != 0 || waits >= max_waits {
-        return false;
-    }
-    match elapsed_ns {
-        Some(elapsed) => elapsed < timeout_ns,
-        None => waits < fallback_waits,
-    }
+    signaled == 0 && writer_alive && waits < max_waits
 }
 
 /// Strictly bounded predicate for deadline-based polling (`wait_until`).

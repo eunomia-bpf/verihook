@@ -600,17 +600,12 @@ def BoundaryGuarantees : Prop :=
   (∀ poison keep_lock my_pid,
     (poison = true → sync.gate_release poison keep_lock my_pid = ok sync.POISONED) ∧
     (poison = false → keep_lock = false → sync.gate_release poison keep_lock my_pid = ok 0#u32)) ∧
-  (∀ sig waits max_waits fallback_waits elapsed timeout,
-    (sig ≠ 0#u32 → sync.event_should_wait sig waits max_waits fallback_waits elapsed timeout = ok false) ∧
-    (max_waits.val ≤ waits.val → sync.event_should_wait sig waits max_waits fallback_waits elapsed timeout = ok false) ∧
-    (∀ e, elapsed = .Some e → timeout.val ≤ e.val →
-      sync.event_should_wait sig waits max_waits fallback_waits elapsed timeout = ok false) ∧
-    (elapsed = .None → fallback_waits.val ≤ waits.val →
-      sync.event_should_wait sig waits max_waits fallback_waits elapsed timeout = ok false) ∧
-    (sync.event_should_wait sig waits max_waits fallback_waits elapsed timeout = ok true →
-      sig = 0#u32 ∧ waits.val < max_waits.val ∧
-      (∀ e, elapsed = .Some e → e.val < timeout.val) ∧
-      (elapsed = .None → waits.val < fallback_waits.val))) ∧
+  (∀ sig writer_alive waits max_waits,
+    (sig ≠ 0#u32 → sync.event_should_wait sig writer_alive waits max_waits = ok false) ∧
+    (writer_alive = false → sync.event_should_wait sig writer_alive waits max_waits = ok false) ∧
+    (max_waits.val ≤ waits.val → sync.event_should_wait sig writer_alive waits max_waits = ok false) ∧
+    (sync.event_should_wait sig writer_alive waits max_waits = ok true →
+      sig = 0#u32 ∧ writer_alive = true ∧ waits.val < max_waits.val)) ∧
   (∀ iter max_iters now_ns deadline_ns,
     sync.poll_should_continue iter max_iters now_ns deadline_ns =
       ok (decide (iter.val < max_iters.val ∧ now_ns.val < deadline_ns.val))) ∧

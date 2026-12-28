@@ -769,66 +769,32 @@ theorem gate_release_spec (poison keep_lock : Bool) (my_pid : U32) :
     subst hp; subst hk
     simp [sync.gate_release, (encode_owner_spec my_pid false false).1 hbad]
 
-theorem event_should_wait_spec (signaled : U32) (waits max_waits fallback_waits : Usize)
-    (elapsed_ns : core.option.Option Usize) (timeout_ns : Usize) :
+theorem event_should_wait_spec (signaled : U32) (writer_alive : Bool)
+    (waits max_waits : Usize) :
     (signaled ≠ 0#u32 →
-      sync.event_should_wait signaled waits max_waits fallback_waits elapsed_ns timeout_ns = ok false) ∧
+      sync.event_should_wait signaled writer_alive waits max_waits = ok false) ∧
+    (writer_alive = false →
+      sync.event_should_wait signaled writer_alive waits max_waits = ok false) ∧
     (max_waits.val ≤ waits.val →
-      sync.event_should_wait signaled waits max_waits fallback_waits elapsed_ns timeout_ns = ok false) ∧
-    (∀ e, elapsed_ns = .Some e → timeout_ns.val ≤ e.val →
-      sync.event_should_wait signaled waits max_waits fallback_waits elapsed_ns timeout_ns = ok false) ∧
-    (elapsed_ns = .None → fallback_waits.val ≤ waits.val →
-      sync.event_should_wait signaled waits max_waits fallback_waits elapsed_ns timeout_ns = ok false) ∧
-    (sync.event_should_wait signaled waits max_waits fallback_waits elapsed_ns timeout_ns = ok true →
-      signaled = 0#u32 ∧ waits.val < max_waits.val ∧
-      (∀ e, elapsed_ns = .Some e → e.val < timeout_ns.val) ∧
-      (elapsed_ns = .None → waits.val < fallback_waits.val)) := by
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+      sync.event_should_wait signaled writer_alive waits max_waits = ok false) ∧
+    (sync.event_should_wait signaled writer_alive waits max_waits = ok true →
+      signaled = 0#u32 ∧ writer_alive = true ∧ waits.val < max_waits.val) := by
+  refine ⟨?_, ?_, ?_, ?_⟩
   · intro hs; simp [sync.event_should_wait, hs]
+  · intro hd; subst hd
+    by_cases hs : signaled = 0#u32 <;> simp [sync.event_should_wait, hs]
   · intro hw
-    unfold sync.event_should_wait
-    by_cases hs : signaled ≠ 0#u32
-    · simp [hs]
-    · have hge : waits >= max_waits := by scalar_tac
-      simp [hs, hge]
-  · intro e hel hto
-    subst hel
-    unfold sync.event_should_wait
-    by_cases hs : signaled ≠ 0#u32
-    · simp [hs]
-    by_cases hw : waits >= max_waits
-    · simp [hs, hw]
-    have hnotlt : ¬ e < timeout_ns := by scalar_tac
-    simp [hs, hw, hnotlt]
-  · intro hnone hfb
-    subst hnone
-    unfold sync.event_should_wait
-    by_cases hs : signaled ≠ 0#u32
-    · simp [hs]
-    by_cases hw : waits >= max_waits
-    · simp [hs, hw]
-    have hnotlt : ¬ waits < fallback_waits := by scalar_tac
-    simp [hs, hw, hnotlt]
+    have hnotlt : ¬ waits < max_waits := by scalar_tac
+    by_cases hs : signaled = 0#u32 <;> cases writer_alive <;>
+      simp [sync.event_should_wait, hs, hnotlt]
   · intro htrue
     unfold sync.event_should_wait at htrue
-    split_ifs at htrue with hs hw
-    · simp at htrue
-    · simp at htrue
-    · have hs0 : signaled = 0#u32 := by
-        have hsv : signaled.val = 0 := by simpa using hs
-        exact UScalar.eq_of_val_eq hsv
-      have hwlt : waits.val < max_waits.val := by
-        have : ¬ max_waits.val ≤ waits.val := by simpa [GE.ge] using hw
-        omega
-      refine ⟨hs0, hwlt, ?_, ?_⟩
-      · intro e he
-        subst he
-        simp at htrue
-        exact htrue
-      · intro hnone
-        subst hnone
-        simp at htrue
-        exact htrue
+    by_cases hs : signaled = 0#u32
+    · cases writer_alive
+      · simp [hs] at htrue
+      · simp [hs] at htrue
+        exact ⟨hs, rfl, by scalar_tac⟩
+    · simp [hs] at htrue
 
 theorem poll_should_continue_spec (iter max_iters now_ns deadline_ns : Usize) :
     sync.poll_should_continue iter max_iters now_ns deadline_ns =

@@ -4,7 +4,7 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
 
 * [Runtime](../verification/InlineHookCore/Runtime.lean) contains Charon control
   flow for the entire Rust library on Linux and macOS, x86-64 and AArch64.
-  All 23 Rust source files contribute. Each of the 816 distinct bodies carries
+  All 23 Rust source files contribute. Each of the 822 distinct bodies carries
   a kernel-checked proof that its entry exists and all successor indices are
   in bounds. Identical bodies share a definition across targets.
   [Flow](../verification/InlineHookCore/Verification/Flow.lean) permits every
@@ -62,10 +62,12 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   `event_should_wait` before `futex_wait`/yield in `wait_bounded`,
   `poll_should_continue` before yield in `wait_until`, and `budget_allows`
   before Linux `each_line_read`/`aux_value`/`scan` reads and Darwin `perms`/`candidates`
-  Mach VM walks. As an explicit TCB timing assumption, Linux cooperative RT-signal
-  parking uses an emergency `PARK_TIMEOUT_NS` (2 s) deadman escape; writer commit
-  pauses must remain below 2 s for parked siblings to stay quiescent across
-  non-atomic patching.
+  Mach VM walks. Linux cooperative RT-signal parking ties early escape in `on_park()` to writer
+  liveness (`tgkill(WRITER_PID, WRITER_TID, 0) != -ESRCH`) plus a hard
+  `PARK_MAX_WAITS` cap rather than wall-clock time, so whole-process stops
+  (`SIGSTOP`, debugger, cgroup freezer) do not release parked siblings while
+  `commit()` is writing; `Round::settle()` re-checks `all_still_parked()` before
+  and after `commit()`.
   The two extractions do not establish an end-to-end refinement of unsafe
   execution to the safe functions.
 
@@ -79,14 +81,14 @@ The fuzz driver is compiled directly with rustc, so it needs its own format chec
 
 | Tracked production files | Physical lines | SLOC |
 | --- | ---: | ---: |
-| Safe core (`src/engine/*.rs`, `#![forbid(unsafe_code)]`) | 4,515 | 3,994 |
-| Safe Linux quiesce (`src/quiesce.rs`, `#![forbid(unsafe_code)]`) | 340 | 307 |
-| Fixed unsafe boundary (`src/{lib,sync,linux,darwin,got}.rs`) | 2,399 | 2,008 |
+| Safe core (`src/engine/*.rs`, `#![forbid(unsafe_code)]`) | 4,503 | 3,984 |
+| Safe Linux quiesce (`src/quiesce.rs`, `#![forbid(unsafe_code)]`) | 364 | 329 |
+| Fixed unsafe boundary (`src/{lib,sync,linux,darwin,got}.rs`) | 2,386 | 1,996 |
 | Assembly and macros (`src/*.S`, `src/dispatch.h`) | 658 | 598 |
 | Build script (`build.rs`) | 36 | 34 |
 | Public header (`bindings/c/inline_hook.h`) | 86 | 33 |
-| Total | 8,034 | 6,974 |
-| Safe core share (`src/engine/*.rs`) | 56.20% | 57.27% |
+| Total | 8,033 | 6,973 |
+| Safe core share (`src/engine/*.rs`) | 56.06% | 57.13% |
 
 CI prints this per-file breakdown on every run and enforces structural safety
 and complexity invariants rather than a tight total line cap:

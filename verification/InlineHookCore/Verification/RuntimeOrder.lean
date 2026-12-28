@@ -38,15 +38,15 @@ theorem snapshot_before_pc_check :
   · decide +kernel
 
 theorem park_before_commit :
-    Requires os_quiesce_settle 30 "core::result::and_then" "verihook::os::quiesce::park_all" := by
+    Requires os_quiesce_settle 32 "core::result::and_then" "verihook::os::quiesce::park_all" := by
   refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
-  · exact [0, 1, 2, 3, 4, 5, 29, 33, 34, 35]
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 31, 35, 36, 37]
   · decide +kernel
 
 theorem drain_before_retry_pause :
-    Requires os_quiesce_settle 22 "verihook::sync::wait_until" "verihook::os::quiesce::release" := by
+    Requires os_quiesce_settle 24 "verihook::sync::wait_until" "verihook::os::quiesce::release" := by
   refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
-  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 29, 30, 31, 32, 33, 34, 35]
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 31, 32, 33, 34, 35, 36, 37]
   · decide +kernel
 
 theorem check_before_recycle :
@@ -58,13 +58,13 @@ theorem check_before_recycle :
 theorem release_before_restore :
     Requires os_quiesce_finish 4 "verihook::os::sigaction" "verihook::os::quiesce::release" := by
   refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
-  · exact [0, 1, 11]
+  · exact [0, 1, 16]
   · decide +kernel
 
 theorem cleanup_before_unlock :
-    Requires os_quiesce_finish 9 "verihook::sync::finish" "verihook::engine::lifecycle::finish" := by
+    Requires os_quiesce_finish 14 "verihook::sync::finish" "verihook::engine::lifecycle::finish" := by
   refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
-  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 11]
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 16]
   · decide +kernel
 
 theorem unique_before_parse :
@@ -404,15 +404,15 @@ theorem gate_release_before_store :
   · decide +kernel
 
 theorem event_bound_before_wait :
-    Requires sync_wait_bounded 18 "verihook::os::futex_wait" "verihook::engine::sync::event_should_wait" := by
+    Requires sync_wait_bounded 10 "verihook::os::futex_wait" "verihook::engine::sync::event_should_wait" := by
   refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
-  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 25, 26, 27]
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 17, 18, 19, 20, 21, 22]
   · decide +kernel
 
 theorem event_bound_before_yield :
-    Requires sync_wait_bounded 21 "verihook::os::yield_now" "verihook::engine::sync::event_should_wait" := by
+    Requires sync_wait_bounded 13 "verihook::os::yield_now" "verihook::engine::sync::event_should_wait" := by
   refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
-  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 25, 26, 27]
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 17, 18, 19, 20, 21, 22]
   · decide +kernel
 
 theorem poll_bound_before_yield :

@@ -460,30 +460,17 @@ impl BoundedEvent {
         self.0.load(Acquire) != 0
     }
 
-    /// Wait until signaled, or escape after `timeout_ns` (or `fallback_waits` if clock fails,
-    /// or `max_waits` hard outer cap). Yields on denied/interrupted futex calls so a seccomp
-    /// filter cannot bypass `timeout_ns` in microseconds.
+    /// Wait until signaled, writer death (`!writer_alive()`), or `max_waits` hard outer cap.
+    /// Does not rely on wall-clock elapsed time, so whole-process stops (`SIGSTOP`, debugger,
+    /// cgroup freezer) cannot prematurely release parked siblings during `commit`.
     pub fn wait_bounded(
         &self,
-        timeout_ns: usize,
         slice_ns: usize,
-        fallback_waits: usize,
         max_waits: usize,
+        mut writer_alive: impl FnMut() -> bool,
     ) {
-        let started = os::now().ok();
         for waits in 0..max_waits {
-            let elapsed = match (started, os::now().ok()) {
-                (Some(start), Some(current)) => Some(current.wrapping_sub(start)),
-                _ => None,
-            };
-            if !model::event_should_wait(
-                self.0.load(Acquire),
-                waits,
-                max_waits,
-                fallback_waits,
-                elapsed,
-                timeout_ns,
-            ) {
+            if !model::event_should_wait(self.0.load(Acquire), writer_alive(), waits, max_waits) {
                 break;
             }
             if !os::futex_wait(self.0.as_ptr(), 0, slice_ns) {

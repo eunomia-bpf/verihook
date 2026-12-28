@@ -23,6 +23,7 @@ fn late_delivery_and_masked_exit() {
         deadline: 0,
         used: 1,
         masked: false,
+        escaped: false,
     };
     let slot = &SLOTS[0];
     slot.tid_state.store_release(me);
@@ -53,6 +54,7 @@ fn finish_keeps_host_handler_installed_during_window() {
         deadline: 0,
         used: 0,
         masked: false,
+        escaped: false,
     };
     assert_eq!(round.finish(old, Ok(0), false), Ok(0));
     assert_eq!(sigaction(sig, None).unwrap()[0], host[0]);
@@ -129,6 +131,7 @@ fn failed_restoration_poison_preserves_publication() {
         deadline: 0,
         used: 0,
         masked: false,
+        escaped: false,
     };
     let pid_word = model::encode_owner(current_pid().unwrap(), false, false).unwrap();
     QUIESCE_LOCK.raw_store(pid_word);
@@ -180,6 +183,7 @@ fn release_is_idempotent_on_retired_slots_and_transient_mask_retries() {
         deadline: now().unwrap().saturating_add(90_000_000),
         used: 2,
         masked: false,
+        escaped: false,
     };
     SLOTS[0].tid_state.store_relaxed(0);
     SLOTS[1].tid_state.store_relaxed(0);
@@ -221,6 +225,7 @@ fn release_is_idempotent_on_retired_slots_and_transient_mask_retries() {
                 deadline: now()?.saturating_add(90_000_000),
                 used: 0,
                 masked: false,
+                escaped: false,
             };
             let mut commit = Some(|| Ok(9));
             let out = r.settle(0, 1, &mut commit);
@@ -254,11 +259,16 @@ fn quiesce_lock_recovers_stale_parent_pid_after_fork() {
 fn park_escapes_bounded_without_wake() {
     let _g = SIGNAL_TEST.lock().unwrap_or_else(|e| e.into_inner());
     let event = crate::sync::BoundedEvent::new();
+    // Hard cap bounds wait even if writer stays alive without WAKE.
     let start = now().expect("monotonic clock");
-    event.wait_bounded(20_000_000, model::PARK_SLICE_NS, 4, 16);
+    event.wait_bounded(model::PARK_SLICE_NS, 4, || true);
     let elapsed = now().expect("monotonic clock").wrapping_sub(start);
     assert!(elapsed >= 15_000_000, "elapsed={elapsed}");
     assert!(elapsed < 250_000_000, "elapsed={elapsed}");
+    // Dead writer escapes immediately without waiting for max_waits.
+    let start_dead = now().expect("monotonic clock");
+    event.wait_bounded(model::PARK_SLICE_NS, model::PARK_MAX_WAITS, || false);
+    assert!(now().expect("monotonic clock").wrapping_sub(start_dead) < 50_000_000);
     // Verify on_park immediately sets LEAVING when WAKE is signaled and never stalls.
     let me = current_tid().expect("tid") as usize;
     let pid = current_pid().expect("pid") as usize;
@@ -276,8 +286,56 @@ fn park_escapes_bounded_without_wake() {
         deadline: now().expect("clock").saturating_add(100_000_000),
         used: 1,
         masked: false,
+        escaped: false,
     };
     assert_eq!(round.invite(me), Err(abi::EBUSY));
     SLOTS[0].tid_state.store_release(0);
     SLOTS[0].saved_pc.store_release(0);
+}
+
+#[test]
+#[allow(unsafe_code)]
+fn sigstop_during_commit_keeps_sibling_parked() {
+    let _g = SIGNAL_TEST.lock().unwrap_or_else(|e| e.into_inner());
+    let stop = AtomicBool::new(false);
+    let ticks = AtomicUsize::new(0);
+    let pid = current_pid().expect("pid") as usize;
+    let me = current_tid().expect("tid") as usize;
+    let mut moved = false;
+    thread::scope(|scope| {
+        scope.spawn(|| {
+            while !stop.load(Acquire) {
+                ticks.fetch_add(1, SeqCst);
+            }
+        });
+        while ticks.load(SeqCst) == 0 {
+            thread::yield_now();
+        }
+        let result = unsafe {
+            crate::with_signal_guard(true, || {
+                with_quiesced_threads(0, 1, || {
+                    let mut helper = std::process::Command::new("/bin/sh")
+                        .arg("-c")
+                        .arg(std::format!("sleep 3; kill -CONT {pid}"))
+                        .spawn()
+                        .expect("spawn SIGCONT helper");
+                    // Stop the entire process for 3 s (> old 2 s PARK_TIMEOUT_NS).
+                    assert_eq!(super::tgkill(pid, me, 19), 0);
+                    let before = ticks.load(SeqCst);
+                    thread::sleep(std::time::Duration::from_millis(20));
+                    let after = ticks.load(SeqCst);
+                    let _ = helper.wait();
+                    moved = before != after;
+                    Ok(0)
+                })
+            })
+        };
+        stop.store(true, Release);
+        assert_eq!(result, Ok(0));
+        assert!(
+            !moved,
+            "sibling escaped park() during SIGSTOP inside commit()"
+        );
+    });
+    assert_eq!(QUIESCE_LOCK.raw_load(), 0);
 }

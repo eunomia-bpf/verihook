@@ -8,15 +8,62 @@ set_option maxHeartbeats 4000000
 -- edge. Back edges and early exits need no unrolling.
 
 theorem probe_before_signal :
-    Requires os_quiesce_invite 18 "verihook::os::quiesce::signal" "verihook::os::quiesce::blocked" := by
+    Requires os_quiesce_invite 20 "verihook::os::quiesce::signal" "verihook::os::quiesce::blocked" := by
   refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
-  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44]
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56]
   · decide +kernel
 
+-- The start time and TID use the same store operation. Pin the TID store
+-- by its program counter so the earlier timestamp store cannot satisfy it.
 theorem publish_slot_before_send :
-    Requires os_quiesce_invite 18 "verihook::os::quiesce::signal" "verihook::sync::store_release" := by
+    Guarded os_quiesce_invite 20 "verihook::os::quiesce::signal" 19 "verihook::sync::store_release" "verihook::os::quiesce::retire" := by
+  refine ⟨by decide +kernel, by decide +kernel, fun _ path => guarded_by _ _ _ _ ?_ ?_ ?_ path⟩
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 23, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56]
+  · exact [20, 21, 22, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 54, 56]
+  · decide +kernel
+
+theorem starttime_before_send :
+    Requires os_quiesce_invite 20 "verihook::os::quiesce::signal" "verihook::os::quiesce::task_starttime" := by
   refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
-  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44]
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56]
+  · decide +kernel
+
+theorem send_before_starttime_resample :
+    Requires os_quiesce_invite 24 "verihook::os::quiesce::task_starttime" "verihook::os::quiesce::signal" := by
+  refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56]
+  · decide +kernel
+
+-- Pin the second sample so the pre-send read cannot justify binding the slot.
+theorem resample_before_starttime_bind :
+    Guarded os_quiesce_invite 29 "verihook::sync::store_release" 24 "verihook::os::quiesce::task_starttime" "verihook::os::quiesce::retire" := by
+  refine ⟨by decide +kernel, by decide +kernel, fun _ path => guarded_by _ _ _ _ ?_ ?_ ?_ path⟩
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56]
+  · exact [25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 54, 56]
+  · decide +kernel
+
+theorem acquire_before_recovery :
+    Requires os_quiesce_acquire_round 17 "verihook::os::quiesce::recover_pending" "verihook::sync::acquire" := by
+  refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44]
+  · decide +kernel
+
+theorem busy_check_before_claim :
+    Requires os_quiesce_recover_if_pending 2 "verihook::os::quiesce::acquire_round" "verihook::sync::is_busy" := by
+  refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
+  · exact [0]
+  · decide +kernel
+
+theorem claim_before_cleanup_unlock :
+    Requires os_quiesce_recover_if_pending 5 "verihook::sync::finish" "verihook::os::quiesce::acquire_round" := by
+  refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
+  · exact [0, 1, 2, 10, 11, 12, 13]
+  · decide +kernel
+
+theorem recover_before_single_thread_commit :
+    Requires patch_text_call_once_3 7 "verihook::patch_text::call" "verihook::os::quiesce::recover_if_pending" := by
+  refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
+  · exact [0, 1, 2, 3, 4, 13, 14, 15, 16, 17, 18, 19, 20, 21]
   · decide +kernel
 
 theorem save_pc_before_sleep :
@@ -37,11 +84,34 @@ theorem snapshot_before_pc_check :
   · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66]
   · decide +kernel
 
+-- Pin both writer stores (PID at 0 and TID at 1) across every retry.
+theorem writer_store_before_park (pc : Nat) (site : pc = 0 ∨ pc = 1) :
+    Guarded os_quiesce_settle 7 "verihook::os::quiesce::park_all" pc
+      "verihook::sync::store_release" "verihook::os::quiesce::finish" := by
+  rcases site with rfl | rfl <;>
+    refine ⟨by decide +kernel, by decide +kernel, fun _ path =>
+      guarded_by _ _ _ _ ?_ (List.range 38) ?_ path⟩
+  · exact [0]
+  · decide +kernel
+  · exact [0, 1, 37]
+  · decide +kernel
+
 theorem park_before_commit :
     Requires os_quiesce_settle 32 "core::result::and_then" "verihook::os::quiesce::park_all" := by
   refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
   · exact [0, 1, 2, 3, 4, 5, 6, 7, 31, 35, 36, 37]
   · decide +kernel
+
+-- The indirect call is in the success closure passed to Result::and_then.
+theorem parked_check_before_commit :
+    Requires os_quiesce_settle_call_once_2 7 "Indirect" "verihook::os::quiesce::all_still_parked" := by
+  refine ⟨by decide +kernel, fun _ path => precedes _ _ _ [0] ?_ path⟩
+  decide +kernel
+
+theorem parked_recheck_before_return :
+    MustReachBefore os_quiesce_settle_call_once_2 7 "verihook::os::quiesce::all_still_parked" "Return" := by
+  intro trace endPc path atStop
+  exact must_reach_before _ _ _ _ [7, 8, 9, 11, 12, 16, 17, 25] (by decide +kernel) path atStop
 
 theorem drain_before_retry_pause :
     Requires os_quiesce_settle 24 "verihook::sync::wait_until" "verihook::os::quiesce::release" := by
@@ -50,21 +120,38 @@ theorem drain_before_retry_pause :
   · decide +kernel
 
 theorem check_before_recycle :
-    Requires os_quiesce_release 18 "verihook::sync::store_relaxed" "verihook::sync::wait_until" := by
+    Requires os_quiesce_drain_slots 13 "verihook::os::quiesce::retire" "verihook::sync::wait_until" := by
   refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
-  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 23, 24, 25, 26, 27, 28, 29]
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 18, 19]
   · decide +kernel
 
 theorem release_before_restore :
-    Requires os_quiesce_finish 4 "verihook::os::sigaction" "verihook::os::quiesce::release" := by
+    Requires os_quiesce_finish 3 "verihook::os::quiesce::restore_disposition" "verihook::os::quiesce::release" := by
   refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
-  · exact [0, 1, 16]
+  · exact [0]
+  · decide +kernel
+
+-- The clears at 6 and 7 are distinct from the pending count store at 11.
+theorem release_before_writer_clear (pc : Nat) (site : pc = 6 ∨ pc = 7) :
+    Requires os_quiesce_finish pc "verihook::sync::store_release" "verihook::os::quiesce::release" := by
+  rcases site with rfl | rfl <;>
+    exact ⟨by decide +kernel, fun _ path => precedes _ _ _ [0] (by decide +kernel) path⟩
+
+theorem writer_clear_before_unlock (pc : Nat) (site : pc = 6 ∨ pc = 7) :
+    Guarded os_quiesce_finish 14 "verihook::sync::finish" pc
+      "verihook::sync::store_release" "verihook::os::quiesce::release" := by
+  rcases site with rfl | rfl <;>
+    refine ⟨by decide +kernel, by decide +kernel, fun _ path =>
+      guarded_by _ _ _ _ ?_ (List.range 20) ?_ path⟩
+  · exact [0, 1, 2, 3, 4, 5, 6, 19]
+  · decide +kernel
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 19]
   · decide +kernel
 
 theorem cleanup_before_unlock :
     Requires os_quiesce_finish 14 "verihook::sync::finish" "verihook::engine::lifecycle::finish" := by
   refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
-  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 16]
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 19]
   · decide +kernel
 
 theorem unique_before_parse :
@@ -187,16 +274,34 @@ theorem header_before_visit_arm :
   · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 31, 32, 33, 34, 35, 36, 37, 38, 39]
   · decide +kernel
 
-theorem install_query_before_reinstall :
-    Requires os_quiesce_install 20 "core::result::map_err" "verihook::os::sigaction" := by
+theorem drain_before_pending_restore :
+    Requires os_quiesce_recover_pending 23 "verihook::os::quiesce::restore_disposition" "verihook::os::quiesce::drain_slots" := by
   refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
-  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 36, 38, 39]
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 33]
+  · decide +kernel
+
+theorem pending_before_install_rollback :
+    Requires os_quiesce_install 26 "verihook::os::quiesce::restore_disposition" "verihook::os::quiesce::save_pending" := by
+  refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 37, 38, 39, 40, 41, 42, 43]
   · decide +kernel
 
 theorem install_action_after_probe :
     Requires os_quiesce_install 8 "verihook::os::sigaction" "core::iter::adapters::rev::next" := by
   refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
-  · exact [0, 1, 2, 3, 4, 5, 39]
+  · exact [0, 1, 2, 3, 4, 5, 43]
+  · decide +kernel
+
+theorem install_query_before_reinstall :
+    Requires os_quiesce_install 15 "verihook::os::sigaction" "verihook::os::sigaction" := by
+  refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 39, 40, 42, 43]
+  · decide +kernel
+
+theorem pending_before_install :
+    Requires os_quiesce_install 15 "verihook::os::sigaction" "verihook::os::quiesce::save_pending" := by
+  refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 37, 38, 39, 40, 41, 42, 43]
   · decide +kernel
 
 theorem open_before_close :
@@ -242,21 +347,21 @@ theorem lifecycle_toggle_before_change :
   · decide +kernel
 
 theorem tid_before_quiesce_acquire :
-    Requires os_quiesce_with_quiesced_threads 12 "verihook::sync::acquire" "verihook::os::tid" := by
+    Requires os_quiesce_acquire_round 12 "verihook::sync::acquire" "verihook::os::tid" := by
   refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
-  · exact [0, 1, 2, 3, 4, 5, 6, 7, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89]
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44]
   · decide +kernel
 
 theorem lock_before_install :
-    Requires os_quiesce_with_quiesced_threads 34 "verihook::os::quiesce::install" "verihook::sync::acquire" := by
+    Requires os_quiesce_with_quiesced_threads 10 "verihook::os::quiesce::install" "verihook::os::quiesce::acquire_round" := by
   refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
-  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89]
+  · exact [0]
   · decide +kernel
 
 theorem finish_before_fallback :
-    Requires os_quiesce_with_quiesced_threads 55 "core::intrinsics::sub_with_overflow" "verihook::os::quiesce::finish" := by
+    Requires os_quiesce_with_quiesced_threads 31 "core::intrinsics::sub_with_overflow" "verihook::os::quiesce::finish" := by
   refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
-  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89]
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51]
   · decide +kernel
 
 theorem push_before_visit :
@@ -504,9 +609,9 @@ theorem blocked_formats_path_before_signal_check :
   · decide +kernel
 
 theorem invite_load_before_slot_action :
-    Requires os_quiesce_invite 35 "verihook::engine::lifecycle::slot_invite_action" "verihook::sync::load_acquire" := by
+    Requires os_quiesce_invite 47 "verihook::engine::lifecycle::slot_invite_action" "verihook::sync::load_acquire" := by
   refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
-  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 42, 43, 44]
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 54, 55, 56]
   · decide +kernel
 
 theorem attach_2_change_guarded :

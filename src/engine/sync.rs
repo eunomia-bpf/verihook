@@ -12,7 +12,7 @@ pub const MAX_PID: u32 = 0x3FFF_FFFE;
 pub const WAITERS: u32 = 1;
 /// Second bit of a lock word: protected state is mid-mutation (`reserve`/`take`).
 pub const DIRTY: u32 = 2;
-/// 32-bit sentinel indicating a permanently poisoned gate or low mutex half.
+/// 32-bit sentinel indicating a poisoned mutex low half.
 pub const POISONED: u32 = u32::MAX;
 /// 64-bit sentinel indicating a permanently poisoned `BoundedMutex`.
 pub const POISONED_U64: u64 = u64::MAX;
@@ -64,6 +64,7 @@ pub enum GateAcquire {
         expected: u32,
         desired: u32,
         reset_stale: bool,
+        recover_drain: bool,
     },
     Busy,
 }
@@ -195,40 +196,42 @@ pub fn mutex_step(
     }
 }
 
-/// Pure acquisition decision for `ProcessGate` (PID-tagged + poison-preserving).
+/// Pure acquisition decision for `ProcessGate` (PID-tagged with recoverable drain).
 pub fn gate_acquire(word: u32, my_pid: u32) -> GateAcquire {
     let Some(fresh) = encode_owner(my_pid, false, false) else {
         return GateAcquire::Busy;
     };
-    if word == POISONED {
-        return GateAcquire::Busy;
-    }
     if word == 0 {
         return GateAcquire::TryClaim {
             expected: 0,
             desired: fresh,
             reset_stale: false,
+            recover_drain: false,
         };
     }
     if (word >> 2) == my_pid {
+        if (word & DIRTY) != 0 {
+            return GateAcquire::TryClaim {
+                expected: word,
+                desired: fresh,
+                reset_stale: false,
+                recover_drain: true,
+            };
+        }
         return GateAcquire::Busy;
     }
     GateAcquire::TryClaim {
         expected: word,
         desired: fresh,
         reset_stale: true,
+        recover_drain: false,
     }
 }
 
 /// Pure release value for `ProcessGate`.
-pub fn gate_release(poison: bool, keep_lock: bool, my_pid: u32) -> u32 {
-    if poison {
-        POISONED
-    } else if keep_lock {
-        match encode_owner(my_pid, false, false) {
-            Some(owner) => owner,
-            None => POISONED,
-        }
+pub fn gate_release(draining: bool, keep_lock: bool, my_pid: u32) -> u32 {
+    if draining || keep_lock {
+        encode_owner(my_pid, false, draining).unwrap_or(0)
     } else {
         0
     }

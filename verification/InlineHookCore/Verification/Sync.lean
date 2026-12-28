@@ -706,95 +706,363 @@ theorem mutex_step_bounded (word : U64) (my_pid my_tid : U32) (attempt : Usize)
 theorem gate_acquire_spec (word my_pid : U32) :
     ((my_pid = 0#u32 ∨ sync.MAX_PID.val < my_pid.val) →
       sync.gate_acquire word my_pid = ok .Busy) ∧
-    (word = sync.POISONED → sync.gate_acquire word my_pid = ok .Busy) ∧
     (0 < my_pid.val → my_pid.val ≤ sync.MAX_PID.val → word = 0#u32 →
       ∃ fresh, sync.encode_owner my_pid false false = ok (.Some fresh) ∧
-        sync.gate_acquire word my_pid = ok (.TryClaim 0#u32 fresh false)) ∧
+        sync.gate_acquire word my_pid = ok (.TryClaim 0#u32 fresh false false)) ∧
     (0 < my_pid.val → my_pid.val ≤ sync.MAX_PID.val →
-      word ≠ 0#u32 → word ≠ sync.POISONED →
-      word >>> 2#i32 = ok my_pid →
+      word ≠ 0#u32 → word >>> 2#i32 = ok my_pid →
+      (word &&& sync.DIRTY) = 0#u32 →
       sync.gate_acquire word my_pid = ok .Busy) ∧
     (0 < my_pid.val → my_pid.val ≤ sync.MAX_PID.val →
-      word ≠ 0#u32 → word ≠ sync.POISONED →
-      ∀ hp, word >>> 2#i32 = ok hp → hp ≠ my_pid →
+      word ≠ 0#u32 → word >>> 2#i32 = ok my_pid →
+      (word &&& sync.DIRTY) ≠ 0#u32 →
       ∃ fresh, sync.encode_owner my_pid false false = ok (.Some fresh) ∧
-        sync.gate_acquire word my_pid = ok (.TryClaim word fresh true)) := by
+        sync.gate_acquire word my_pid = ok (.TryClaim word fresh false true)) ∧
+    (0 < my_pid.val → my_pid.val ≤ sync.MAX_PID.val →
+      word ≠ 0#u32 → ∀ hp, word >>> 2#i32 = ok hp → hp ≠ my_pid →
+      ∃ fresh, sync.encode_owner my_pid false false = ok (.Some fresh) ∧
+        sync.gate_acquire word my_pid = ok (.TryClaim word fresh true false)) := by
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
   · intro hbad
     unfold sync.gate_acquire
     rw [(encode_owner_spec my_pid false false).1 hbad, bind_ok]
-  · intro hpois
-    subst hpois
-    unfold sync.gate_acquire
-    by_cases hbad : my_pid = 0#u32 ∨ sync.MAX_PID.val < my_pid.val
-    · rw [(encode_owner_spec my_pid false false).1 hbad, bind_ok]
-    · have hpos : 0 < my_pid.val := by
-        have hne : my_pid ≠ 0#u32 := fun h => hbad (.inl h)
-        scalar_tac
-      obtain ⟨fresh, hfresh, _⟩ := (encode_owner_spec my_pid false false).2 hpos (by omega)
-      simp [hfresh]
   · intro hpos hle hzero
     subst hzero
     obtain ⟨fresh, hfresh, _⟩ := (encode_owner_spec my_pid false false).2 hpos hle
     refine ⟨fresh, hfresh, ?_⟩
     unfold sync.gate_acquire
-    simp [hfresh, zero_ne_poisoned]
-  · intro hpos hle hnz hnp hhp
+    simp [hfresh]
+  · intro hpos hle hnz hhp hclean
     obtain ⟨fresh, hfresh, _⟩ := (encode_owner_spec my_pid false false).2 hpos hle
     unfold sync.gate_acquire
-    simp [hfresh, hnz, hnp, hhp]
-  · intro hpos hle hnz hnp hp hhp hdiff
+    simp [hfresh, hnz, hhp, hclean, lift]
+  · intro hpos hle hnz hhp hdirty
     obtain ⟨fresh, hfresh, _⟩ := (encode_owner_spec my_pid false false).2 hpos hle
     refine ⟨fresh, hfresh, ?_⟩
     unfold sync.gate_acquire
-    simp only [hfresh, bind_ok, ite_eq_right hnp, ite_eq_right hnz, hhp, ite_eq_right hdiff]
+    simp [hfresh, hnz, hhp, lift]
+    exact fun h => hdirty (UScalar.eq_of_val_eq (by simpa using h))
+  · intro hpos hle hnz hp hhp hdiff
+    obtain ⟨fresh, hfresh, _⟩ := (encode_owner_spec my_pid false false).2 hpos hle
+    refine ⟨fresh, hfresh, ?_⟩
+    unfold sync.gate_acquire
+    simp only [hfresh, bind_ok, ite_eq_right hnz, hhp, ite_eq_right hdiff]
 
-theorem gate_release_spec (poison keep_lock : Bool) (my_pid : U32) :
-    (poison = true → sync.gate_release poison keep_lock my_pid = ok sync.POISONED) ∧
-    (poison = false → keep_lock = false → sync.gate_release poison keep_lock my_pid = ok 0#u32) ∧
-    (poison = false → keep_lock = true → 0 < my_pid.val → my_pid.val ≤ sync.MAX_PID.val →
-      ∃ owner, sync.encode_owner my_pid false false = ok (.Some owner) ∧
-        owner ≠ 0#u32 ∧ owner ≠ sync.POISONED ∧
-        sync.gate_release poison keep_lock my_pid = ok owner) ∧
-    (poison = false → keep_lock = true → (my_pid = 0#u32 ∨ sync.MAX_PID.val < my_pid.val) →
-      sync.gate_release poison keep_lock my_pid = ok sync.POISONED) := by
-  refine ⟨?_, ?_, ?_, ?_⟩
-  · intro hp; subst hp; simp [sync.gate_release]
-  · intro hp hk; subst hp; subst hk; simp [sync.gate_release]
-  · intro hp hk hpos hle
-    subst hp; subst hk
-    obtain ⟨owner, hown, hnz, hnp, _⟩ := (encode_owner_spec my_pid false false).2 hpos hle
-    exact ⟨owner, hown, hnz, hnp, by simp [sync.gate_release, hown]⟩
-  · intro hp hk hbad
-    subst hp; subst hk
-    simp [sync.gate_release, (encode_owner_spec my_pid false false).1 hbad]
+def ValidPid (p : U32) : Prop := 0 < p.val ∧ p.val ≤ sync.MAX_PID.val
+
+theorem gate_release_spec (draining keep : Bool) (p : U32) :
+    (draining = false → keep = false → sync.gate_release draining keep p = ok 0#u32) ∧
+    (ValidPid p → (draining = true ∨ keep = true) →
+      ∃ w, sync.encode_owner p false draining = ok (.Some w) ∧
+        sync.gate_release draining keep p = ok w) ∧
+    ((p = 0#u32 ∨ sync.MAX_PID.val < p.val) →
+      sync.gate_release draining keep p = ok 0#u32) := by
+  refine ⟨?_, ?_, ?_⟩
+  · rintro rfl rfl; rfl
+  · intro hp h
+    obtain ⟨w, enc, _⟩ := (encode_owner_spec p false draining).2 hp.1 hp.2
+    refine ⟨w, enc, ?_⟩
+    cases draining <;> cases keep <;> simp_all [sync.gate_release, core.option.Option.unwrap_or]
+  · intro bad
+    have enc := (encode_owner_spec p false draining).1 bad
+    cases draining <;> cases keep <;> simp [sync.gate_release, enc, core.option.Option.unwrap_or]
+
+-- The PID index changes at fork while the copied gate word stays intact.
+-- A successful CAS consumes the observed word. Busy and lost races do not write.
+inductive GateTrace : U32 → U32 → Prop where
+  | start (p) : GateTrace p 0#u32
+  | fork {p w child} : GateTrace p w → child ≠ p → ValidPid child → GateTrace child w
+  | observe {p w step} : GateTrace p w → sync.gate_acquire w p = ok step → GateTrace p w
+  | claim {p w next reset drain} : GateTrace p w → ValidPid p →
+      sync.gate_acquire w p = ok (.TryClaim w next reset drain) → GateTrace p next
+  | finish {p w d k next} : GateTrace p w → ValidPid p →
+      sync.encode_owner p false false = ok (.Some w) →
+      sync.gate_release d k p = ok next → GateTrace p next
+
+def GateSafe (w : U32) : Prop :=
+  w ≠ sync.POISONED ∧ (w = 0#u32 ∨ ∃ p d, ValidPid p ∧
+    sync.encode_owner p false d = ok (.Some w))
+
+private theorem gate_encoded {p w d} (hp : ValidPid p)
+    (enc : sync.encode_owner p false d = ok (.Some w)) : GateSafe w := by
+  obtain ⟨v, ev, _, np, _⟩ := (encode_owner_spec p false d).2 hp.1 hp.2
+  rw [enc] at ev
+  cases ok_eq_inj ev
+  exact ⟨np, .inr ⟨p, d, hp, enc⟩⟩
+
+theorem gate_trace_never_poisons {p w} (trace : GateTrace p w) : GateSafe w := by
+  have free : GateSafe 0#u32 := ⟨zero_ne_poisoned, .inl rfl⟩
+  induction trace with
+  | start => exact free
+  | fork _ _ _ ih | observe _ _ ih => exact ih
+  | @claim p w next reset drain _ hp step _ =>
+    obtain ⟨v, enc, _⟩ := (encode_owner_spec p false false).2 hp.1 hp.2
+    unfold sync.gate_acquire at step
+    simp only [enc, bind_ok, lift, u32_shr2_eq] at step
+    have eq : v = next := by
+      split_ifs at step <;> simp_all only [RustM.ok.injEq, sync.GateAcquire.TryClaim.injEq]
+      tauto
+    exact eq ▸ gate_encoded hp enc
+  | @finish p w d k next _ hp _ step _ =>
+    have spec := gate_release_spec d k p
+    by_cases h : d = true ∨ k = true
+    · obtain ⟨v, enc, eq⟩ := spec.2.1 hp h
+      exact (ok_eq_inj (eq.symm.trans step)) ▸ gate_encoded hp enc
+    · simp only [not_or, Bool.not_eq_true] at h
+      rw [spec.1 h.1 h.2] at step
+      exact (ok_eq_inj step) ▸ free
+
+def GateClaim (w p : U32) (reset drain : Bool) : Prop :=
+  ∃ fresh, sync.encode_owner p false false = ok (.Some fresh) ∧
+    sync.gate_acquire w p = ok (.TryClaim w fresh reset drain) ∧
+    sync.gate_release false false p = ok 0#u32
+
+private theorem gate_free (p) (hp : ValidPid p) : GateClaim 0#u32 p false false := by
+  obtain ⟨v, enc, step⟩ := (gate_acquire_spec 0#u32 p).2.1 hp.1 hp.2 rfl
+  exact ⟨v, enc, step, rfl⟩
+
+private theorem gate_draining {p w} (hp : ValidPid p)
+    (enc : sync.encode_owner p false true = ok (.Some w)) : GateClaim w p false true := by
+  obtain ⟨v, ev, nz, _, pid, _, dirty⟩ := (encode_owner_spec p false true).2 hp.1 hp.2
+  rw [enc] at ev
+  cases ok_eq_inj ev
+  obtain ⟨fresh, ef, step⟩ := (gate_acquire_spec w p).2.2.2.1 hp.1 hp.2 nz pid
+    (bne_iff_ne.mp dirty)
+  exact ⟨fresh, ef, step, rfl⟩
+
+-- A retained lock is still active. A holder ending its round can either
+-- release cleanly or hand cleanup to the next claimant.
+def GateRecoverable (w : U32) : Prop :=
+  (w = 0#u32 ∧ ∀ p, ValidPid p → GateClaim w p false false) ∨
+  ∃ p d, ValidPid p ∧ sync.encode_owner p false d = ok (.Some w) ∧
+    (∀ child, ValidPid child → p ≠ child → GateClaim w child true false) ∧
+    (d = true → GateClaim w p false true) ∧
+    (d = false → sync.gate_acquire w p = ok .Busy ∧
+      ∀ drain, ∃ next, sync.gate_release drain false p = ok next ∧
+        (if drain then sync.encode_owner p false true = ok (.Some next) else next = 0#u32) ∧
+        GateClaim next p false drain)
+
+theorem gate_trace_always_recoverable {current w} (trace : GateTrace current w) :
+    GateRecoverable w := by
+  rcases (gate_trace_never_poisons trace).2 with rfl | ⟨p, d, hp, enc⟩
+  · exact .inl ⟨rfl, gate_free⟩
+  obtain ⟨v, ev, nz, _, pid, _, dirty⟩ := (encode_owner_spec p false d).2 hp.1 hp.2
+  rw [enc] at ev
+  cases ok_eq_inj ev
+  refine .inr ⟨p, d, hp, enc, ?_, ?_, ?_⟩
+  · intro child hc diff
+    obtain ⟨fresh, ef, step⟩ := (gate_acquire_spec w child).2.2.2.2 hc.1 hc.2 nz p pid diff
+    exact ⟨fresh, ef, step, rfl⟩
+  · rintro rfl
+    exact gate_draining hp enc
+  · rintro rfl
+    refine ⟨(gate_acquire_spec w p).2.2.1 hp.1 hp.2 nz pid (by simpa using dirty), ?_⟩
+    intro drain
+    cases drain
+    · exact ⟨0#u32, rfl, rfl, gate_free p hp⟩
+    · obtain ⟨next, en, eq⟩ := (gate_release_spec true false p).2.1 hp (.inl rfl)
+      exact ⟨next, eq, en, gate_draining hp en⟩
+
+-- A successful write can only have one of these effects. In particular,
+-- a claim cannot replace a word owned by another thread in this process.
+private def MutexEffect (w : U64) (p t : U32) : sync.MutexStep → Prop
+  | .TryClaim _ next => sync.encode_mutex p t false false = ok (.Some next) ∧
+      (w = 0#u64 ∨ (UScalar.cast .U32 w) >>> 2#i32 ≠ ok p)
+  | .TryPoison _ => w ≠ 0#u64 ∧ (UScalar.cast .U32 w) >>> 2#i32 ≠ ok p
+  | .MarkWaiters _ next => w ≠ 0#u64 ∧ next = w ||| UScalar.cast .U64 sync.WAITERS
+  | _ => True
+
+private theorem mutex_effect {w p t a e limit step} (hp : ValidPid p) (ht : t ≠ 0#u32)
+    (run : sync.mutex_step w p t a e limit = ok step) : MutexEffect w p t step := by
+  obtain ⟨pos, le⟩ := hp
+  have hn : p ≠ 0#u32 := by scalar_tac
+  have hm : ¬ p > sync.MAX_PID := by scalar_tac
+  obtain ⟨v, enc, _⟩ := (encode_mutex_spec p t false false).2 pos le ht
+  unfold sync.mutex_step at run
+  simp only [ite_eq_right hn, ite_eq_right hm, enc, bind_ok, lift, u32_shr2_eq,
+    u64_shr32_eq] at run
+  split at run
+  · cases ok_eq_inj run; trivial
+  split at run
+  · cases ok_eq_inj run; trivial
+  split at run
+  · rename_i zero
+    cases ok_eq_inj run
+    exact ⟨enc, .inl zero⟩
+  rename_i zero
+  split at run
+  · rename_i foreign
+    have diff : (UScalar.cast .U32 w) >>> 2#i32 ≠ ok p := by
+      rw [u32_shr2_eq]
+      exact fun h => bne_iff_ne.mp foreign (ok_eq_inj h)
+    split at run <;> cases ok_eq_inj run
+    · exact ⟨zero, diff⟩
+    · exact ⟨enc, .inr diff⟩
+  split at run
+  · cases ok_eq_inj run; trivial
+  split at run
+  · cases ok_eq_inj run; trivial
+  split at run
+  · cases ok_eq_inj run; trivial
+  cases e with
+  | none =>
+    simp only at run
+    split_ifs at run <;> cases ok_eq_inj run <;> trivial
+  | some elapsed =>
+    by_cases expired : elapsed >= limit
+    · simp only [expired, ite_true] at run
+      cases ok_eq_inj run; trivial
+    have hlt : ¬ limit.val ≤ elapsed.val := expired
+    obtain ⟨rem, sub, _⟩ := usize_sub_ok limit elapsed (by omega)
+    simp only [expired, ite_false, sub, bind_ok] at run
+    split_ifs at run <;> cases ok_eq_inj run <;> trivial
+
+private lemma mark_bits (hi : U64) (lo d : U32) (b : Bool) :
+    hi ||| UScalar.cast .U64 (lo ||| (sync.WAITERS ||| d)) =
+      (hi ||| UScalar.cast .U64 (lo ||| ((if b then sync.WAITERS else 0#u32) ||| d))) |||
+        UScalar.cast .U64 sync.WAITERS := by
+  apply uscalar_eq_of_bv
+  change hi.bv ||| ((lo.bv ||| (sync.WAITERS.bv ||| d.bv)).setWidth 64) =
+    (hi.bv ||| ((lo.bv ||| ((if b then sync.WAITERS else 0#u32).bv ||| d.bv)).setWidth 64)) |||
+      sync.WAITERS.bv.setWidth 64
+  have hz : (0#u32 : U32).bv.setWidth 64 = 0#64 := by decide
+  cases b <;> simp only [Bool.false_eq_true, ite_true, ite_false, BitVec.setWidth_or,
+    BitVec.or_assoc, hz, BitVec.zero_or]
+  · rw [BitVec.or_comm (d.bv.setWidth 64)]
+  · rw [BitVec.or_comm (d.bv.setWidth 64), ← BitVec.or_assoc (sync.WAITERS.bv.setWidth 64),
+      BitVec.or_self]
+
+private theorem mark_encoded {p t wait dirty w} (hp : ValidPid p) (ht : t ≠ 0#u32)
+    (enc : sync.encode_mutex p t wait dirty = ok (.Some w)) :
+    sync.encode_mutex p t true dirty = ok (.Some (w ||| UScalar.cast .U64 sync.WAITERS)) := by
+  obtain ⟨pos, le⟩ := hp
+  have hn : p ≠ 0#u32 := by scalar_tac
+  have hm : ¬ p > sync.MAX_PID := by scalar_tac
+  let flag := if dirty then sync.DIRTY else 0#u32
+  have hflag : (if dirty then ok sync.DIRTY else ok 0#u32) = ok flag := by cases dirty <;> rfl
+  unfold sync.encode_mutex at enc ⊢
+  have hw : (if wait then ok sync.WAITERS else ok 0#u32) =
+      ok (if wait then sync.WAITERS else 0#u32) := by cases wait <;> rfl
+  simp only [ite_eq_right hn, ite_eq_right hm, ite_eq_right ht, hflag, hw, ite_true,
+    lift, bind_ok, u32_shl2_eq, u64_shl32_eq] at enc ⊢
+  have eq := ok_eq_inj enc
+  injection eq with val
+  rw [← val, mark_bits _ _ _ wait]
+
+-- Ghost list of outstanding successful claims, independent of the packed
+-- word. Claims append even if the list is nonempty. Fork copies only the
+-- word, discarding parent guards. The Boolean records whether a fork occurred.
+inductive MutexTrace : Bool → U32 → U64 → List (U32 × U32) → Prop where
+  | start (p) : MutexTrace false p 0#u64 []
+  | fork {f p w owners child} : MutexTrace f p w owners → child ≠ p →
+      MutexTrace true child w []
+  | observe {f p w owners t a e limit step} : MutexTrace f p w owners →
+      sync.mutex_step w p t a e limit = ok step → MutexTrace f p w owners
+  | claim {f p w owners t a e limit next} : MutexTrace f p w owners →
+      ValidPid p → t ≠ 0#u32 → sync.mutex_step w p t a e limit = ok (.TryClaim w next) →
+      MutexTrace f p next ((p,t) :: owners)
+  | poison {f p w owners t a e limit} : MutexTrace f p w owners →
+      ValidPid p → t ≠ 0#u32 → sync.mutex_step w p t a e limit = ok (.TryPoison w) →
+      MutexTrace f p sync.POISONED_U64 owners
+  | mark {f p w owners t a e limit next} : MutexTrace f p w owners →
+      ValidPid p → t ≠ 0#u32 → sync.mutex_step w p t a e limit = ok (.MarkWaiters w next) →
+      MutexTrace f p next owners
+  | mutate {f p w owners t wait dirty next} : MutexTrace f p w owners → (p,t) ∈ owners →
+      sync.encode_mutex p t wait dirty = ok (.Some w) →
+      sync.encode_mutex p t wait (!dirty) = ok (.Some next) → MutexTrace f p next owners
+  | unlock {f p w owners t wake} : MutexTrace f p w ((p,t) :: owners) →
+      sync.needs_wake (UScalar.cast .U32 w) = ok wake → MutexTrace f p 0#u64 owners
+
+-- Inherited words without a local guard can include a torn parent mutation.
+private inductive MutexInv : Bool → U32 → U64 → List (U32 × U32) → Prop where
+  | free {f p} : MutexInv f p 0#u64 []
+  | inherited {p w} : MutexInv true p w []
+  | held {f p t w wait dirty} : ValidPid p → t ≠ 0#u32 →
+      sync.encode_mutex p t wait dirty = ok (.Some w) → MutexInv f p w [(p,t)]
+
+private lemma held_word {p t w wait dirty} (hp : ValidPid p) (ht : t ≠ 0#u32)
+    (enc : sync.encode_mutex p t wait dirty = ok (.Some w)) :
+    w ≠ 0#u64 ∧ w ≠ sync.POISONED_U64 ∧ UScalar.cast .U32 w ≠ sync.POISONED ∧
+    (UScalar.cast .U32 w) >>> 2#i32 = ok p ∧
+    (do let hi ← w >>> 32#i32; ok (UScalar.cast .U32 hi)) = ok t := by
+  obtain ⟨v, ev, nz, np, _, low, pid, tid, _⟩ :=
+    (encode_mutex_spec p t wait dirty).2 hp.1 hp.2 ht
+  rw [enc] at ev
+  cases ok_eq_inj ev
+  exact ⟨nz, np, low, pid, tid⟩
+
+private theorem mutex_invariant {f p w owners} (trace : MutexTrace f p w owners) :
+    MutexInv f p w owners := by
+  induction trace with
+  | start => exact .free
+  | fork => exact .inherited
+  | observe _ _ ih => exact ih
+  | claim _ hp ht step ih =>
+    obtain ⟨enc, can⟩ := mutex_effect hp ht step
+    cases ih with
+    | free | inherited => exact .held hp ht enc
+    | held valid tid old =>
+      obtain ⟨nz, _, _, pid, _⟩ := held_word valid tid old
+      exact (can.elim nz (fun diff => diff pid)).elim
+  | poison _ hp ht step ih =>
+    obtain ⟨nz, diff⟩ := mutex_effect hp ht step
+    cases ih with
+    | free => exact (nz rfl).elim
+    | inherited => exact .inherited
+    | held valid tid old => exact (diff (held_word valid tid old).2.2.2.1).elim
+  | mark _ hp ht step ih =>
+    obtain ⟨nz, rfl⟩ := mutex_effect hp ht step
+    cases ih with
+    | free => exact (nz rfl).elim
+    | inherited => exact .inherited
+    | held valid tid old => exact .held valid tid (mark_encoded valid tid old)
+  | mutate _ mem _ enc ih =>
+    cases ih with
+    | free | inherited => simp at mem
+    | held valid tid old =>
+      simp at mem
+      subst_vars
+      exact .held valid tid enc
+  | unlock _ _ ih => cases ih; exact .free
+
+theorem mutex_trace_mutual_exclusion {f p w owners} (trace : MutexTrace f p w owners) :
+    owners.length ≤ 1 := by
+  cases mutex_invariant trace <;> simp
+
+theorem mutex_trace_same_pid_never_poisons {p w owners} (trace : MutexTrace false p w owners) :
+    w ≠ sync.POISONED_U64 := by
+  cases mutex_invariant trace with
+  | free => exact zero_u64_ne_poisoned_u64
+  | held hp ht enc => exact (held_word hp ht enc).2.1
+
+theorem mutex_trace_reentry_fails_immediately {f p w owners t}
+    (trace : MutexTrace f p w owners) (mem : (p,t) ∈ owners) (e limit) :
+    sync.mutex_step w p t 0#usize e limit = ok (.Fail abi.EBUSY) := by
+  cases mutex_invariant trace with
+  | free | inherited => simp at mem
+  | held hp ht enc =>
+    simp at mem
+    subst_vars
+    obtain ⟨nz, np, low, pid, tid⟩ := held_word hp ht enc
+    exact (mutex_step_safety _ _ _ _ _ _).2.2.2.2.2 hp.1 hp.2 ht nz np low pid tid
+
+theorem mutex_trace_unlock_wakes_waiters {f p w owners t}
+    (trace : MutexTrace f p w ((p,t) :: owners))
+    (waiters : (UScalar.cast .U32 w &&& sync.WAITERS) ≠ 0#u32) :
+    sync.needs_wake (UScalar.cast .U32 w) = ok true ∧ MutexTrace f p 0#u64 owners := by
+  have wake : sync.needs_wake (UScalar.cast .U32 w) = ok true := by
+    cases mutex_invariant trace with
+    | held hp ht enc =>
+      have low := (held_word hp ht enc).2.2.1
+      rw [(needs_wake_spec _).1, decide_eq_true ⟨low, waiters⟩]
+  exact ⟨wake, .unlock trace wake⟩
 
 theorem event_should_wait_spec (signaled : U32) (writer_alive : Bool)
     (waits max_waits : Usize) :
-    (signaled ≠ 0#u32 →
-      sync.event_should_wait signaled writer_alive waits max_waits = ok false) ∧
-    (writer_alive = false →
-      sync.event_should_wait signaled writer_alive waits max_waits = ok false) ∧
-    (max_waits.val ≤ waits.val →
-      sync.event_should_wait signaled writer_alive waits max_waits = ok false) ∧
-    (sync.event_should_wait signaled writer_alive waits max_waits = ok true →
-      signaled = 0#u32 ∧ writer_alive = true ∧ waits.val < max_waits.val) := by
-  refine ⟨?_, ?_, ?_, ?_⟩
-  · intro hs; simp [sync.event_should_wait, hs]
-  · intro hd; subst hd
-    by_cases hs : signaled = 0#u32 <;> simp [sync.event_should_wait, hs]
-  · intro hw
-    have hnotlt : ¬ waits < max_waits := by scalar_tac
-    by_cases hs : signaled = 0#u32 <;> cases writer_alive <;>
-      simp [sync.event_should_wait, hs, hnotlt]
-  · intro htrue
-    unfold sync.event_should_wait at htrue
-    by_cases hs : signaled = 0#u32
-    · cases writer_alive
-      · simp [hs] at htrue
-      · simp [hs] at htrue
-        exact ⟨hs, rfl, by scalar_tac⟩
-    · simp [hs] at htrue
+    sync.event_should_wait signaled writer_alive waits max_waits =
+      ok (decide (signaled = 0#u32 ∧ writer_alive = true ∧ waits.val < max_waits.val)) := by
+  by_cases hs : signaled = 0#u32 <;> cases writer_alive <;>
+    simp [sync.event_should_wait, hs]
 
 theorem poll_should_continue_spec (iter max_iters now_ns deadline_ns : Usize) :
     sync.poll_should_continue iter max_iters now_ns deadline_ns =

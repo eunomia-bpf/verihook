@@ -9,7 +9,7 @@ use core::{arch::asm, ffi::CStr};
 
 #[path = "quiesce.rs"]
 mod quiesce;
-pub use quiesce::with_quiesced_threads;
+pub use quiesce::{recover_if_pending, with_quiesced_threads};
 
 const NR: [usize; 6] = if ARM { abi::ARM_NR } else { abi::INTEL_NR };
 type Args = [usize; 6];

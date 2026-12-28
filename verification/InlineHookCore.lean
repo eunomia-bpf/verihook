@@ -1,5 +1,6 @@
 import InlineHookCore.Verification.RuntimeOrder
 import InlineHookCore.Verification.Quiesce
+import InlineHookCore.Verification.Live
 import InlineHookCore.Verification.Boundary
 import InlineHookCore.Verification.MasterNonDestruction
 import InlineHookCore.Verification.Loaded
@@ -85,6 +86,13 @@ run_cmd do
       ``inline_hook_core.Sync.gate_release_spec,``inline_hook_core.Sync.event_should_wait_spec,
       ``inline_hook_core.Sync.poll_should_continue_spec,``inline_hook_core.Sync.budget_allows_spec,
       ``Retention.pop_mode_spec,``Retention.pop_destination_spec,
+      ``inline_hook_core.Live.partial_drain_preserves_pending,``inline_hook_core.Live.parse_stat_starttime_spec,
+      ``Flow.Runtime.recover_before_single_thread_commit,
+      ``Flow.Runtime.writer_store_before_park,
+      ``Flow.Runtime.parked_check_before_commit,
+      ``Flow.Runtime.parked_recheck_before_return,
+      ``Flow.Runtime.release_before_writer_clear,
+      ``Flow.Runtime.writer_clear_before_unlock,
       ``inline_hook_core.Live.slot_parked_outside_spec,``inline_hook_core.Live.slot_invite_action_spec,
       ``inline_hook_core.Live.signal_is_blocked_spec,``inline_hook_core.Live.parse_dirent64_short_rejected,
       ``inline_hook_core.Live.parse_uint_rejects_empty_and_bad_radix,``inline_hook_core.Live.format_proc_status_zero,
@@ -136,5 +144,5 @@ run_cmd do
   let indirect := functions.toArray.filter fun n => !mentioned.contains n
   let missing := functions.toArray.filter fun n => !reachable.contains n
   logInfo m!"Audited {count} declarations. Extraction: {functions.size - indirect.size}/{functions.size} named in theorem statements, {functions.size - missing.size}/{functions.size} reachable. Missing: {missing}. No direct reference: {indirect}"
-  unless functions.size ≥ 220 && missing.isEmpty && indirect.isEmpty do
+  unless functions.size ≥ 221 && missing.isEmpty && indirect.isEmpty do
     throwError "Extracted function coverage decreased"

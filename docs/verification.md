@@ -4,7 +4,7 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
 
 * [Runtime](../verification/InlineHookCore/Runtime.lean) contains Charon control
   flow for the entire Rust library on Linux and macOS, x86-64 and AArch64.
-  All 23 Rust source files contribute. Each of the 822 distinct bodies carries
+  All 23 Rust source files contribute. Each of the 842 distinct bodies carries
   a kernel-checked proof that its entry exists and all successor indices are
   in bounds. Identical bodies share a definition across targets.
   [Flow](../verification/InlineHookCore/Verification/Flow.lean) permits every
@@ -13,7 +13,7 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   `Drop(verihook::sync::DirtyGuard::DropGlue)`,
   `Drop(verihook::sync::ReentrantLease::DropGlue)`).
   [RuntimeOrder](../verification/InlineHookCore/Verification/RuntimeOrder.lean)
-  proves 115 kernel-checked CFG properties across arbitrary paths, including
+  proves 130 kernel-checked CFG properties across arbitrary paths, including
   loops: `Flow.Requires` proves call-order dominance, `Flow.Guarded` proves
   via two-state abstract interpretation that `MutexGuard`, `DirtyGuard`,
   `ReentrantLease`, signal masks, and `/proc` descriptors remain actively held
@@ -23,18 +23,25 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   `ReentrantLease`), and on normal `Return` for `with_signal_guard`
   (`restore_signals`) and `os::with_proc` (`Sys::Close`) (which rely on
   explicit post-closure cleanup and non-unwinding internal closures /
-  `panic = "abort"`). Statements and operands are recorded as disassembly;
-  these intraprocedural CFG proofs do not interpret operand strings or
-  establish raw-pointer validity, lock ordering (or absence of lock-order
-  inversion), cross-function reentrancy/fork/deadlock freedom (modeled
-  separately at the state-machine level in `Sync.lean`), kernel behavior,
-  atomic memory effects, or compiler/linker binary refinement.
+  `panic = "abort"`). These intraprocedural CFG proofs do not establish
+  cross-function reentrancy safety, fork safety, lock ordering or deadlock
+  freedom. `Sync.lean` treats reentry, fork recovery and bounded progress
+  separately at the state-machine level. The CFG proofs record operands as
+  disassembly without interpreting them and do not establish raw-pointer
+  validity, kernel behavior, atomic memory effects or compiler/linker
+  binary refinement.
 * Aeneas gives executable Rust value semantics to the safe functions in
   `src/engine/`. The extraction manifest points at the production module.
   [Quiesce](../verification/InlineHookCore/Verification/Quiesce.lean) derives
   snapshot completeness from distinct live acknowledgements and the kernel
   count, checks slot ownership and drain histories, and proves the cleanup
-  and RX error rules. It also checks Linux write and BTI flags, unique status
+  and RX error rules. The master theorem includes `partial_drain_preserves_pending`.
+  Retiring any slot leaves every other pending slot owned and disjoint from
+  retired slots. `retire_middle_example` checks two retries behind a stalled slot.
+  [Live](../verification/InlineHookCore/Verification/Live.lean) proves that a
+  successful `parse_stat_starttime` parses the twentieth token after the last
+  closing parenthesis as decimal (field 22), using the extracted `parse_uint`.
+  Quiesce also checks Linux write and BTI flags, unique status
   selection, VMA association and exact token bytes, full functional
   specifications for the lifted quiesce slot predicates (`slot_parked_outside`,
   `slot_invite_action`) and 64-bit `signal_is_blocked`, plus entry-guard,
@@ -51,23 +58,62 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   `mutex_step_safety`, `mutex_step_bounded`: zero-window same-thread `-EBUSY`
   re-entry rejection, cross-fork clean recovery vs. `DIRTY` poisoning, hard
   attempt/deadline termination, bounded 3.2 s clock-less fallback, bounded sleep
-  slices), PID-tagged `ProcessGate` fork recovery and poison preservation
+  slices), PID-tagged `ProcessGate` acquisition and release
   (`gate_acquire_spec`, `gate_release_spec`), bounded `BoundedEvent` waiting
   (`event_should_wait_spec`), bounded polling (`poll_should_continue_spec`), and
   retry/scan budgets (`budget_allows_spec`). Every lock and atomic primitive
-  lives exclusively in `src/sync.rs`, and `RuntimeOrder` proves 115 CFG
+  lives exclusively in `src/sync.rs`, and `RuntimeOrder` proves 130 CFG
   dominance, guard-liveness, and zero-leak release properties including `os::pid`/`os::tid` lookup before `lock_inner`,
   all 3 `compare_exchange` sites, `futex_wait`, and yield sites in `lock_inner`
   dominated by `mutex_step`, `darwin_wait_micros` before `__ulock_wait`,
   `event_should_wait` before `futex_wait`/yield in `wait_bounded`,
   `poll_should_continue` before yield in `wait_until`, and `budget_allows`
   before Linux `each_line_read`/`aux_value`/`scan` reads and Darwin `perms`/`candidates`
-  Mach VM walks. Linux cooperative RT-signal parking ties early escape in `on_park()` to writer
-  liveness (`tgkill(WRITER_PID, WRITER_TID, 0) != -ESRCH`) plus a hard
-  `PARK_MAX_WAITS` cap rather than wall-clock time, so whole-process stops
-  (`SIGSTOP`, debugger, cgroup freezer) do not release parked siblings while
-  `commit()` is writing; `Round::settle()` re-checks `all_still_parked()` before
-  and after `commit()`.
+  Mach VM walks.
+
+  For cooperative Linux parking, `event_should_wait_spec` proves that a
+  handler waits exactly when the event is unsignaled, the writer is alive
+  and the wait count is below the cap. The runtime requires nonzero PID and
+  TID and treats only `-ESRCH` from `tgkill(pid, tid, 0)` as writer death.
+  A process stop such as `SIGSTOP` cannot exhaust the budget by elapsed time
+  alone. The cap is 65,536 attempts with 5 ms futex slices. Immediate futex
+  failures can exhaust it sooner, even with a live writer.
+
+  Five CFG theorems in the master boundary guarantee cover both writer
+  stores before `park_all`, the `all_still_parked` check before the indirect
+  commit, the recheck on every normal return from that call, and both writer
+  clears after `release` and before gate completion. A pre-commit escape
+  rejects publication with `EBUSY`. A detected escape during commit reports
+  `EIO` and cannot undo a write. Only an incomplete drain or signal restoration
+  leaves cleanup pending in `DRAINING`. Recovery clears the stale writer
+  identity before retrying cleanup.
+
+  The master boundary theorem includes six results for arbitrary finite traces.
+  `gate_trace_never_poisons` restricts every reachable word to zero or a valid
+  PID with an optional drain bit. `gate_trace_always_recoverable` proves that
+  a different valid PID can claim either inherited state in one step. The
+  same PID can claim a free or draining gate immediately. An active holder
+  must first finish without retaining the gate. Both release outcomes then
+  permit a claim, and a clean release returns zero.
+
+  `MutexTrace` tracks outstanding guards separately from the packed word.
+  `mutex_trace_mutual_exclusion` bounds their count by one.
+  `mutex_trace_same_pid_never_poisons` excludes the sentinel in fork-free
+  traces, including mutations and contention. A child inheriting a dirty
+  mutex still fails closed. `mutex_trace_reentry_fails_immediately` gives
+  `EBUSY` at attempt zero. `mutex_trace_unlock_wakes_waiters` proves the
+  wake decision on unlock when the waiter bit is set.
+
+  These results assume atomic transitions and valid owner identities.
+  They do not guarantee scheduling, a winning CAS, kernel wake delivery,
+  or eventual signal restoration. A stalled sibling can keep cleanup
+  pending across bounded retries. A slot records a task start time only when
+  the samples before and after `tgkill` agree on a nonzero value. Only then
+  can a later change in start time establish TID reuse during the drain.
+  The runtime control-flow checks cover sampling before the send, sampling
+  again after the send and before binding the timestamp,
+  draining before restoration, saving the disposition before installation
+  and retrying pending cleanup before a guarded single-threaded live patch.
   The two extractions do not establish an end-to-end refinement of unsafe
   execution to the safe functions.
 
@@ -81,14 +127,14 @@ The fuzz driver is compiled directly with rustc, so it needs its own format chec
 
 | Tracked production files | Physical lines | SLOC |
 | --- | ---: | ---: |
-| Safe core (`src/engine/*.rs`, `#![forbid(unsafe_code)]`) | 4,503 | 3,984 |
-| Safe Linux quiesce (`src/quiesce.rs`, `#![forbid(unsafe_code)]`) | 364 | 329 |
-| Fixed unsafe boundary (`src/{lib,sync,linux,darwin,got}.rs`) | 2,386 | 1,996 |
+| Safe core (`src/engine/*.rs`, `#![forbid(unsafe_code)]`) | 4,535 | 4,014 |
+| Safe Linux quiesce (`src/quiesce.rs`, `#![forbid(unsafe_code)]`) | 469 | 417 |
+| Fixed unsafe boundary (`src/{lib,sync,linux,darwin,got}.rs`) | 2,397 | 2,004 |
 | Assembly and macros (`src/*.S`, `src/dispatch.h`) | 658 | 598 |
 | Build script (`build.rs`) | 36 | 34 |
 | Public header (`bindings/c/inline_hook.h`) | 86 | 33 |
-| Total | 8,033 | 6,973 |
-| Safe core share (`src/engine/*.rs`) | 56.06% | 57.13% |
+| Total | 8,181 | 7,100 |
+| Safe core share (`src/engine/*.rs`) | 55.43% | 56.54% |
 
 CI prints this per-file breakdown on every run and enforces structural safety
 and complexity invariants rather than a tight total line cap:
@@ -99,7 +145,7 @@ elsewhere in `src/`), zero unbounded `loop {` outside the verified engine,
 zero `spin_loop` / `pthread_atfork` / `print` / stdio / `Mutex` / `RwLock`,
 `#![deny(unsafe_op_in_unsafe_fn)]` in `src/lib.rs`, at most 1 `transmute`,
 maximum FFI function cyclomatic complexity `<= 16`, and safe-core share `>= 50%`
-of production SLOC. The theorem audit checks direct references to all 220
+of production SLOC. The theorem audit checks direct references to all 221
 extracted value functions.
 The strength and hypotheses of each theorem vary.
 Physical lines include blank lines and comments. SLOC excludes blank and
@@ -412,7 +458,7 @@ declaration whose transitive dependencies include axioms other than
 `propext`, `Classical.choice` and `Quot.sound`. The instruction interpreters
 use Std. The extraction retains its pinned translation libraries.
 
-The audit finds all 220 value functions in theorem statements and reaches all 220
+The audit finds all 221 value functions in theorem statements and reaches all 221
 through dependencies. It counts extracted functions after filtering generated trait,
 match and loop helpers. It counts names in theorem types separately from
 functions reached through the extracted definitions they reference. It

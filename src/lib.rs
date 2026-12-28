@@ -444,7 +444,12 @@ unsafe fn patch_text(site: &Site, patch: &patch::Patch, restore: bool) -> Result
     let masked = !restore && site.plan.quiescent_live;
     unsafe {
         with_signal_guard(masked, || {
-            if !masked || lifecycle::live_quiescent(site.plan.live, os::single_threaded(), true) {
+            if !masked {
+                return commit();
+            }
+            if lifecycle::live_quiescent(site.plan.live, os::single_threaded(), true) {
+                #[cfg(target_os = "linux")]
+                os::recover_if_pending()?;
                 return commit();
             }
             #[cfg(target_os = "linux")]

@@ -173,16 +173,20 @@ attempts sharing a 90 ms deadline. A blocked signal or persistent PC conflict
 can return `-16`. No free signal or insufficient slots returns `-95`.
 Both leave the target untouched. The writer checks each sibling's signal
 mask before sending. Every accepted send keeps its slot until the thread
-exits or the handler acknowledges release and the kernel reports the signal
-unblocked again. This covers delayed delivery and the handler's return path.
+exits or the handler acknowledges release and returns. The writer checks
+that the kernel reports the signal unblocked again. If the sibling itself
+later retries cleanup, reaching that call after acknowledgement proves it
+has already returned, even with the writer's signal mask in effect.
 The writer allows up to 100 ms after wakeup to drain the round, even when
 publication timed out. Scheduling and syscall latency can extend these waits.
 
 The writer restores the previous disposition only after draining all sends.
-If draining fails or disposition restoration fails after three attempts,
-further cooperative rendezvous are locked out. Keep the library loaded and
-the signal reserved in this case. The call returns `-5` (`EIO`) unless RX
-restoration also failed, in which case the RX error takes precedence.
+If draining or restoration fails, the gate enters `DRAINING` and the call
+returns `-5` (`EIO`) unless RX restoration also failed, in which case the
+RX error takes precedence. Later cooperative calls retry cleanup and return
+`-16` (`EBUSY`) while it remains incomplete. Keep the library loaded and
+the signal reserved until recovery completes. Normal rendezvous resumes
+as soon as all slots drain and the disposition is restored.
 A non-null output handle means the patch was published and the site remains
 disabled. Retain that handle for quiescent reclamation.
 

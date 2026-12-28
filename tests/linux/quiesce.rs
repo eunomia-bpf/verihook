@@ -435,13 +435,16 @@ fn zombie_leader_releases_sibling() {
             assert_eq!(super::tgkill(pid, pid, 0), 0);
             assert!(writer_alive_at(1));
             assert!(!writer_alive_at(model::LEADER_PROBE_STRIDE));
-            let start = now().unwrap();
+            let mut probed = 0;
             crate::sync::BoundedEvent::new().wait_bounded(
                 model::PARK_SLICE_NS,
                 model::PARK_MAX_WAITS,
-                writer_alive_at,
+                |waits| {
+                    probed = waits;
+                    writer_alive_at(waits)
+                },
             );
-            assert!(now().unwrap() - start < 500_000_000);
+            assert_eq!(probed, model::LEADER_PROBE_STRIDE);
         });
         std::process::exit(i32::from(result.is_err()));
     };

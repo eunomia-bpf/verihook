@@ -52,7 +52,7 @@ run_cmd do
       for c in v.getUsedConstants do
         if c == ``safe_step || c == ``boundary_guarantees || c == ``universal_non_destruction ||
             #[`WeakMemory,`Installation,`Retention,`inline_hook_core,`PublicIsa,
-              `AArch64Dispatcher,`X86Dispatcher,`AtomicQword].any (·.isPrefixOf c) then
+              `AArch64Dispatcher,`X86Dispatcher,`AtomicQword,`Flow].any (·.isPrefixOf c) then
           pending := pending.push c
   for n in #[``safe_step,``WeakMemory.trace_to_graph,``WeakMemory.step_pinned,
       ``WeakMemory.switch_visibility,``WeakMemory.covers,``Retention.saved_return,
@@ -84,7 +84,23 @@ run_cmd do
       ``inline_hook_core.Sync.mutex_step_bounded,``inline_hook_core.Sync.gate_acquire_spec,
       ``inline_hook_core.Sync.gate_release_spec,``inline_hook_core.Sync.event_should_wait_spec,
       ``inline_hook_core.Sync.poll_should_continue_spec,``inline_hook_core.Sync.budget_allows_spec,
-      ``Retention.pop_mode_spec,``Retention.pop_destination_spec] do
+      ``Retention.pop_mode_spec,``Retention.pop_destination_spec,
+      ``inline_hook_core.Live.slot_parked_outside_spec,``inline_hook_core.Live.slot_invite_action_spec,
+      ``inline_hook_core.Live.signal_is_blocked_spec,``inline_hook_core.Live.parse_dirent64_short_rejected,
+      ``inline_hook_core.Live.parse_uint_rejects_empty_and_bad_radix,``inline_hook_core.Live.format_proc_status_zero,
+      ``X86Dispatcher.stack_return_sp_balance,``X86Dispatcher.stack_enter_frame_balance,
+      ``X86Dispatcher.stack_fast_return_balance,``X86Dispatcher.stack_int_return_steps,
+      ``X86Dispatcher.darwin_frame_round_trip,
+      ``AArch64Dispatcher.stack_fast_return_steps,``AArch64Dispatcher.stack_int_return_steps,
+      ``AArch64Dispatcher.stack_enter_frame_balance,``AArch64Dispatcher.bridge_frame_balance,
+      ``Flow.Runtime.attach_2_slots_before_guard_bind,``Flow.Runtime.toggle_slots_before_guard_bind,
+      ``Flow.Runtime.attach_2_change_guarded,``Flow.Runtime.toggle_change_guarded,
+      ``Flow.Runtime.sync_mutate_body_guarded,``Flow.Runtime.route_pop_guarded,
+      ``Flow.Runtime.attach_2_drops_guard_on_return,``Flow.Runtime.attach_2_drops_guard_on_unwind,
+      ``Flow.Runtime.toggle_drops_guard_on_return,``Flow.Runtime.toggle_drops_guard_on_unwind,
+      ``Flow.Runtime.sync_mutate_drops_dirty_on_return,``Flow.Runtime.sync_mutate_drops_dirty_on_unwind,
+      ``Flow.Runtime.route_drops_lease_on_return,``Flow.Runtime.route_drops_lease_on_unwind,
+      ``Flow.Runtime.signal_guard_restores_on_return,``Flow.Runtime.with_proc_closes_fd_on_return] do
     unless seen.contains n do throwError "Missing trace proof dependency {n}"
 
 open Lean in
@@ -120,5 +136,5 @@ run_cmd do
   let indirect := functions.toArray.filter fun n => !mentioned.contains n
   let missing := functions.toArray.filter fun n => !reachable.contains n
   logInfo m!"Audited {count} declarations. Extraction: {functions.size - indirect.size}/{functions.size} named in theorem statements, {functions.size - missing.size}/{functions.size} reachable. Missing: {missing}. No direct reference: {indirect}"
-  unless functions.size ≥ 214 && missing.isEmpty && indirect.isEmpty do
+  unless functions.size ≥ 220 && missing.isEmpty && indirect.isEmpty do
     throwError "Extracted function coverage decreased"

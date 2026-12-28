@@ -4,28 +4,44 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
 
 * [Runtime](../verification/InlineHookCore/Runtime.lean) contains Charon control
   flow for the entire Rust library on Linux and macOS, x86-64 and AArch64.
-  All 23 Rust source files contribute. Each of the 815 distinct bodies carries
+  All 23 Rust source files contribute. Each of the 816 distinct bodies carries
   a kernel-checked proof that its entry exists and all successor indices are
   in bounds. Identical bodies share a definition across targets.
   [Flow](../verification/InlineHookCore/Verification/Flow.lean) permits every
-  branch and unwind edge. [RuntimeOrder](../verification/InlineHookCore/Verification/RuntimeOrder.lean)
-  proves call ordering on arbitrary paths, including loops, in the actual
-  graphs. Statements and operands are recorded as disassembly. This semantics
-  tracks control transfers and calls only: `Flow.Requires` establishes that a
-  named call event (for example `verihook::slots`) occurs earlier on every CFG
-  path before the target call, but does not interpret operand strings, track
-  whether a guard remains held (`SlotGuard` drops appear only as generic `Drop`
-  events), or establish raw-pointer validity, lock ordering (or absence of
-  lock-order inversion), reentrancy safety, fork safety, deadlock freedom,
-  kernel behavior or atomic effects.
+  branch and unwind edge, and tags concrete `Drop` terminators with their exact
+  Charon drop-glue symbol (e.g. `Drop(verihook::sync::MutexGuard::DropGlue)`,
+  `Drop(verihook::sync::DirtyGuard::DropGlue)`,
+  `Drop(verihook::sync::ReentrantLease::DropGlue)`).
+  [RuntimeOrder](../verification/InlineHookCore/Verification/RuntimeOrder.lean)
+  proves 115 kernel-checked CFG properties across arbitrary paths, including
+  loops: `Flow.Requires` proves call-order dominance, `Flow.Guarded` proves
+  via two-state abstract interpretation that `MutexGuard`, `DirtyGuard`,
+  `ReentrantLease`, signal masks, and `/proc` descriptors remain actively held
+  at the checked mutation/dispatch sites without intervening release, and
+  `Flow.MustReachBefore` proves zero guard/lock leaks on both normal `Return`
+  and `UnwindResume` for the RAII guards (`MutexGuard`, `DirtyGuard`,
+  `ReentrantLease`), and on normal `Return` for `with_signal_guard`
+  (`restore_signals`) and `os::with_proc` (`Sys::Close`) (which rely on
+  explicit post-closure cleanup and non-unwinding internal closures /
+  `panic = "abort"`). Statements and operands are recorded as disassembly;
+  these intraprocedural CFG proofs do not interpret operand strings or
+  establish raw-pointer validity, lock ordering (or absence of lock-order
+  inversion), cross-function reentrancy/fork/deadlock freedom (modeled
+  separately at the state-machine level in `Sync.lean`), kernel behavior,
+  atomic memory effects, or compiler/linker binary refinement.
 * Aeneas gives executable Rust value semantics to the safe functions in
   `src/engine/`. The extraction manifest points at the production module.
   [Quiesce](../verification/InlineHookCore/Verification/Quiesce.lean) derives
   snapshot completeness from distinct live acknowledgements and the kernel
   count, checks slot ownership and drain histories, and proves the cleanup
   and RX error rules. It also checks Linux write and BTI flags, unique status
-  selection, VMA association and exact token bytes. These proofs assume
-  faithful procfs records, line splitting and numeric conversion.
+  selection, VMA association and exact token bytes, full functional
+  specifications for the lifted quiesce slot predicates (`slot_parked_outside`,
+  `slot_invite_action`) and 64-bit `signal_is_blocked`, plus entry-guard,
+  rejection, and loop-step invariant lemmas for `parse_dirent64`, `parse_uint`,
+  and `format_proc_status`. Kernel `/proc` record fidelity, line splitting, and
+  full end-to-end multi-byte numeric/path loop value equivalence remain
+  trusted.
   [Sync](../verification/InlineHookCore/Verification/Sync.lean) proves total,
   collision-free 32-bit PID+flags encoding (`encode_owner_spec`) and 64-bit
   single-word `(tid << 32) | (pid << 2) | flags` encoding (`encode_mutex_spec`),
@@ -39,8 +55,8 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   (`gate_acquire_spec`, `gate_release_spec`), bounded `BoundedEvent` waiting
   (`event_should_wait_spec`), bounded polling (`poll_should_continue_spec`), and
   retry/scan budgets (`budget_allows_spec`). Every lock and atomic primitive
-  lives exclusively in `src/sync.rs`, and `RuntimeOrder` proves 75 CFG
-  dominance properties including `os::pid`/`os::tid` lookup before `lock_inner`,
+  lives exclusively in `src/sync.rs`, and `RuntimeOrder` proves 115 CFG
+  dominance, guard-liveness, and zero-leak release properties including `os::pid`/`os::tid` lookup before `lock_inner`,
   all 3 `compare_exchange` sites, `futex_wait`, and yield sites in `lock_inner`
   dominated by `mutex_step`, `darwin_wait_micros` before `__ulock_wait`,
   `event_should_wait` before `futex_wait`/yield in `wait_bounded`,
@@ -63,14 +79,14 @@ The fuzz driver is compiled directly with rustc, so it needs its own format chec
 
 | Tracked production files | Physical lines | SLOC |
 | --- | ---: | ---: |
-| Safe core (`src/engine/*.rs`, `#![forbid(unsafe_code)]`) | 4,341 | 3,841 |
-| Safe Linux quiesce (`src/quiesce.rs`, `#![forbid(unsafe_code)]`) | 356 | 320 |
+| Safe core (`src/engine/*.rs`, `#![forbid(unsafe_code)]`) | 4,447 | 3,926 |
+| Safe Linux quiesce (`src/quiesce.rs`, `#![forbid(unsafe_code)]`) | 340 | 307 |
 | Fixed unsafe boundary (`src/{lib,sync,linux,darwin,got}.rs`) | 2,322 | 1,931 |
 | Assembly and macros (`src/*.S`, `src/dispatch.h`) | 658 | 598 |
 | Build script (`build.rs`) | 36 | 34 |
 | Public header (`bindings/c/inline_hook.h`) | 86 | 33 |
-| Total | 7,799 | 6,757 |
-| Safe core share (`src/engine/*.rs`) | 55.66% | 56.84% |
+| Total | 7,889 | 6,829 |
+| Safe core share (`src/engine/*.rs`) | 56.37% | 57.49% |
 
 CI prints this per-file breakdown on every run and enforces structural safety
 and complexity invariants rather than a tight total line cap:
@@ -81,7 +97,7 @@ elsewhere in `src/`), zero unbounded `loop {` outside the verified engine,
 zero `spin_loop` / `pthread_atfork` / `print` / stdio / `Mutex` / `RwLock`,
 `#![deny(unsafe_op_in_unsafe_fn)]` in `src/lib.rs`, at most 1 `transmute`,
 maximum FFI function cyclomatic complexity `<= 16`, and safe-core share `>= 50%`
-of production SLOC. The theorem audit checks direct references to all 214
+of production SLOC. The theorem audit checks direct references to all 220
 extracted value functions.
 The strength and hypotheses of each theorem vary.
 Physical lines include blank lines and comments. SLOC excludes blank and
@@ -141,9 +157,12 @@ The only logical dependencies reported for this theorem are `propext`,
   consistent across threads. On platforms without the Linux x86 query,
   compatibility of the return mechanism is an external obligation.
 * For synchronized instruction observations the public x86lean and LNSym
-  subsets give identical final states on every successful stream. The
-  dispatch results cover the checked full and fast frame routes, live
-  register sets, alignment under the ABI preconditions and TLS size.
+  subsets give identical final states on every successful stream. The dispatch results cover the checked full, fast, integer-only, and
+  `IH_STACK_FRAME` entry/return/bridge stubs on both Linux and Darwin (static
+  `scan` SP-balance/SysV-ABI alignment for x86-64 `IH_STACK_FRAME` stubs,
+  operational `steps` execution for x86-64 `stack_int_return` and AArch64
+  `stack_fast_return`/`stack_int_return`/`stack_enter`/`bridge`, plus shared-segment
+  Darwin round-trip proofs), live register sets, and TLS size.
   Object checks connect the shared instructions and TLS to the two binary
   formats. They do not verify every operating system helper or linker step.
 * The extracted loaded-image search can return a slot only with bounded
@@ -391,7 +410,7 @@ declaration whose transitive dependencies include axioms other than
 `propext`, `Classical.choice` and `Quot.sound`. The instruction interpreters
 use Std. The extraction retains its pinned translation libraries.
 
-The audit finds all 202 value functions in theorem statements and reaches all 202
+The audit finds all 220 value functions in theorem statements and reaches all 220
 through dependencies. It counts extracted functions after filtering generated trait,
 match and loop helpers. It counts names in theorem types separately from
 functions reached through the extracted definitions they reference. It

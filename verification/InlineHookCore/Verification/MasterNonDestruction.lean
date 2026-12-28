@@ -1,6 +1,8 @@
 import InlineHookCore.Verification.Probes
 import InlineHookCore.Verification.StackArgs
 import InlineHookCore.Verification.Sync
+import InlineHookCore.Verification.Quiesce
+import InlineHookCore.Verification.RuntimeOrder
 import InlineHookCore.Verification.Boundary
 import InlineHookCore.Verification.WeakMemory
 import InlineHookCore.Verification.Registry
@@ -619,7 +621,79 @@ def BoundaryGuarantees : Prop :=
     (site_sf = .None → ret_mode = .None → return_stack.pop_mode site_sf ret_mode tls_owns = ok (!tls_owns))) ∧
   (∀ saved_pc fallback_bias pc bias, core.num.Usize.wrapping_sub pc bias = ok saved_pc →
     return_stack.pop_destination saved_pc (.Some bias) fallback_bias = ok pc ∧
-    return_stack.pop_destination saved_pc .None bias = ok pc)
+    return_stack.pop_destination saved_pc .None bias = ok pc) ∧
+  (∀ state pc start finish,
+    lifecycle.slot_parked_outside state pc start finish =
+      ok (decide (state ≠ 0#usize ∧ (state &&& 2147483648#usize) = 0#usize ∧
+          pc ≠ 0#usize ∧ (pc < start ∨ finish ≤ pc)))) ∧
+  (∀ state tid,
+    lifecycle.slot_invite_action state tid =
+      ok (if (state &&& ~~~2147483648#usize) ≠ tid then 0#i32
+          else if (state &&& 2147483648#usize) ≠ 0#usize then abi.EBUSY
+          else 1#i32)) ∧
+  (System.Platform.numBits = 64 → ∀ mask sig, ∃ b, maps.signal_is_blocked mask sig = ok b ∧
+    ((sig = 0#usize ∨ sig > 64#usize) → b = true) ∧
+    (1 ≤ sig.val → sig.val ≤ 64 →
+      b = ((mask &&& UScalar.mk (1#usize.bv <<< (sig.val - 1))) != 0#usize))) ∧
+  (∀ data : Slice Std.U8, data.val.length < 20 → maps.parse_dirent64 data = ok .None) ∧
+  (∀ bytes radix, (bytes.val.length = 0 ∨ (radix ≠ 10#u32 ∧ radix ≠ 16#u32)) →
+    maps.parse_uint bytes radix = ok (.Err abi.EBUSY)) ∧
+  (∃ buf : Std.Array Std.U8 24#usize, maps.format_proc_status 0#usize = ok (buf, 9#usize) ∧
+    buf.val.length = 24 ∧ buf.val[9]? = some 47#u8 ∧ buf.val[23]? = some 0#u8) ∧
+  (∀ p : Isa.Addr,
+    (((X86Dispatcher.scan X86Dispatcher.stack_returnCode 8).take 5).map fun x => X86Dispatcher.deltaSP x.2).sum = (-128 : Isa.Addr) ∧
+    p + 8 + (-128 : Isa.Addr) + (-8 : Isa.Addr) = p - 128) ∧
+  (∀ p : Isa.Addr, p &&& 15 = 8 →
+    ((X86Dispatcher.scan (X86Dispatcher.stack_enterCode.take 9) 4).map fun x => X86Dispatcher.deltaSP x.2).sum = (-16 : Isa.Addr) ∧
+    ((X86Dispatcher.scan (X86Dispatcher.stack_fast_enterCode.drop 31) 4).map fun x => X86Dispatcher.deltaSP x.2).sum = (-16 : Isa.Addr) ∧
+    (p - 16 : Isa.Addr) &&& 15 = 8) ∧
+  (∀ p : Isa.Addr, p &&& 15 = 0 →
+    (X86Dispatcher.scan X86Dispatcher.stack_fast_returnCode 24)[12]? = some (5, .jump true false 0) ∧
+    (X86Dispatcher.scan X86Dispatcher.stack_fast_returnCode 24)[19]? = some (1, .ret 0) ∧
+    (((X86Dispatcher.scan X86Dispatcher.stack_fast_returnCode 24).take 12).map fun x => X86Dispatcher.deltaSP x.2).sum = (-48 : Isa.Addr) ∧
+    ((((X86Dispatcher.scan X86Dispatcher.stack_fast_returnCode 24).drop 13).take 6).map fun x => X86Dispatcher.deltaSP x.2).sum = (56 : Isa.Addr) ∧
+    (p + (-48 : Isa.Addr)) &&& 15 = 0 ∧
+    (p + (-48 : Isa.Addr) + (56 : Isa.Addr)) &&& 15 = 8 ∧
+    p + (-48 : Isa.Addr) + (56 : Isa.Addr) = p + 8) ∧
+  (∀ busy fx resume,
+    X86Dispatcher.darwinEntryCode.take 32 = X86Dispatcher.entryCode.take 32 ∧
+    X86Dispatcher.darwinEntryCode.drop 47 = X86Dispatcher.entryCode.drop 48 ∧
+    X86Dispatcher.restored ((X86Dispatcher.route busy fx resume).foldl X86Dispatcher.trace {}) = true) ∧
+  (∀ s t, s.fault = false → s.halted = false → t.fault = false → t.halted = false →
+    X86Dispatcher.fetched s (((X86Dispatcher.scan X86Dispatcher.stack_int_returnCode 16).drop 3).take 6) →
+    X86Dispatcher.fetched t (((X86Dispatcher.scan X86Dispatcher.stack_int_returnCode 16).drop 10).take 3) →
+    (X86_64.steps s 6).xsave_state = s.xsave_state ∧ (X86_64.steps t 3).xsave_state = t.xsave_state) ∧
+  (∀ s t, s.fault = false → t.fault = false → s.sp &&& 15 = 0 →
+    AArch64Dispatcher.fetched s ((AArch64Dispatcher.stack_fast_returnCode.drop 3).take 10) →
+    AArch64Dispatcher.fetched t ((AArch64Dispatcher.stack_fast_returnCode.drop 14).take 8) →
+    (AArch64.steps s 10).sp = s.sp - 144 ∧ (AArch64.steps t 8).sp = t.sp + 144) ∧
+  (∀ s t, s.fault = false → t.fault = false → s.sp &&& 15 = 0 →
+    AArch64Dispatcher.fetched s ((AArch64Dispatcher.stack_int_returnCode.drop 3).take 8) →
+    AArch64Dispatcher.fetched t ((AArch64Dispatcher.stack_int_returnCode.drop 12).take 6) →
+    (AArch64.steps s 8).q = s.q ∧ (AArch64.steps t 6).q = t.q) ∧
+  (∀ s, s.fault = false → s.sp &&& 15 = 0 →
+    AArch64Dispatcher.fetched s (AArch64Dispatcher.stack_enterCode.take 10) →
+    (AArch64.steps s 10).sp = s.sp - 16) ∧
+  (∀ s t, s.fault = false → t.fault = false → s.sp &&& 15 = 0 →
+    AArch64Dispatcher.fetched s (AArch64Dispatcher.bridgeCode.take 5) →
+    AArch64Dispatcher.fetched t ((AArch64Dispatcher.bridgeCode.drop 6).take 4) →
+    (AArch64.steps s 5).sp = s.sp - 32 ∧ (AArch64.steps t 4).sp = t.sp + 32) ∧
+  Flow.Requires Flow.Runtime.attach_2 18 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "verihook::slots" ∧
+  Flow.Requires Flow.Runtime.toggle 4 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "verihook::slots" ∧
+  Flow.Guarded Flow.Runtime.attach_2 37 "verihook::change" 18 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "Drop(verihook::sync::MutexGuard::DropGlue)" ∧
+  Flow.Guarded Flow.Runtime.toggle 17 "verihook::change" 4 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "Drop(verihook::sync::MutexGuard::DropGlue)" ∧
+  Flow.Guarded Flow.Runtime.sync_mutate 2 "Indirect" 0 "core::sync::atomic::fetch_or" "Drop(verihook::sync::DirtyGuard::DropGlue)" ∧
+  Flow.Guarded Flow.Runtime.route 12 "verihook::pop" 2 "verihook::sync::enter" "Drop(verihook::sync::ReentrantLease::DropGlue)" ∧
+  Flow.MustReachBefore Flow.Runtime.attach_2 18 "Drop(verihook::sync::MutexGuard::DropGlue)" "Return" ∧
+  Flow.MustReachBefore Flow.Runtime.attach_2 18 "Drop(verihook::sync::MutexGuard::DropGlue)" "UnwindResume" ∧
+  Flow.MustReachBefore Flow.Runtime.toggle 4 "Drop(verihook::sync::MutexGuard::DropGlue)" "Return" ∧
+  Flow.MustReachBefore Flow.Runtime.toggle 4 "Drop(verihook::sync::MutexGuard::DropGlue)" "UnwindResume" ∧
+  Flow.MustReachBefore Flow.Runtime.sync_mutate 1 "Drop(verihook::sync::DirtyGuard::DropGlue)" "Return" ∧
+  Flow.MustReachBefore Flow.Runtime.sync_mutate 1 "Drop(verihook::sync::DirtyGuard::DropGlue)" "UnwindResume" ∧
+  Flow.MustReachBefore Flow.Runtime.route 3 "Drop(verihook::sync::ReentrantLease::DropGlue)" "Return" ∧
+  Flow.MustReachBefore Flow.Runtime.route 3 "Drop(verihook::sync::ReentrantLease::DropGlue)" "UnwindResume" ∧
+  Flow.MustReachBefore Flow.Runtime.with_signal_guard 4 "verihook::os::restore_signals" "Return" ∧
+  Flow.MustReachBefore Flow.Runtime.os_with_proc 4 "verihook::os::sys" "Return"
 
 theorem boundary_guarantees : BoundaryGuarantees := by
   refine ⟨OS.resource_abi, @OS.exchange_disjoint, @OS.boundary_trace, @OS.verified_protect, @OS.relro_restored, @OS.read_safe,
@@ -660,7 +734,46 @@ theorem boundary_guarantees : BoundaryGuarantees := by
     Sync.poll_should_continue_spec,
     Sync.budget_allows_spec,
     Retention.pop_mode_spec,
-    fun sp fb pc bias h => (Retention.pop_destination_spec sp fb .None).2.2 pc bias h⟩
+    fun sp fb pc bias h => (Retention.pop_destination_spec sp fb .None).2.2 pc bias h,
+    Live.slot_parked_outside_spec,
+    Live.slot_invite_action_spec,
+    Live.signal_is_blocked_spec,
+    Live.parse_dirent64_short_rejected,
+    Live.parse_uint_rejects_empty_and_bad_radix,
+    by obtain ⟨buf, h1, h2, h3, _, _, _, _, _, _, _, hlast⟩ := Live.format_proc_status_zero; exact ⟨buf, h1, h2, h3, hlast⟩,
+    X86Dispatcher.stack_return_sp_balance,
+    X86Dispatcher.stack_enter_frame_balance,
+    X86Dispatcher.stack_fast_return_balance,
+    X86Dispatcher.darwin_frame_round_trip,
+    fun s t sr srun tr trun pre post =>
+      let h := X86Dispatcher.stack_int_return_steps s t sr srun tr trun pre post
+      ⟨h.2.2.2.1, h.2.2.2.2.2.2.2.1⟩,
+    fun s t sr tr al pre post =>
+      let h := AArch64Dispatcher.stack_fast_return_steps s t sr tr al pre post
+      ⟨h.2.2.1, h.2.2.2.2.2.1⟩,
+    fun s t sr tr al pre post =>
+      let h := AArch64Dispatcher.stack_int_return_steps s t sr tr al pre post
+      ⟨h.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2.2.2.1⟩,
+    fun s sr al load => (AArch64Dispatcher.stack_enter_frame_balance s sr al load).2.1,
+    fun s t sr tr al pre post =>
+      let h := AArch64Dispatcher.bridge_frame_balance s t sr tr al pre post
+      ⟨h.2.2.1, h.2.2.2.2.2.1⟩,
+    Flow.Runtime.attach_2_slots_before_guard_bind,
+    Flow.Runtime.toggle_slots_before_guard_bind,
+    Flow.Runtime.attach_2_change_guarded,
+    Flow.Runtime.toggle_change_guarded,
+    Flow.Runtime.sync_mutate_body_guarded,
+    Flow.Runtime.route_pop_guarded,
+    Flow.Runtime.attach_2_drops_guard_on_return,
+    Flow.Runtime.attach_2_drops_guard_on_unwind,
+    Flow.Runtime.toggle_drops_guard_on_return,
+    Flow.Runtime.toggle_drops_guard_on_unwind,
+    Flow.Runtime.sync_mutate_drops_dirty_on_return,
+    Flow.Runtime.sync_mutate_drops_dirty_on_unwind,
+    Flow.Runtime.route_drops_lease_on_return,
+    Flow.Runtime.route_drops_lease_on_unwind,
+    Flow.Runtime.signal_guard_restores_on_return,
+    Flow.Runtime.with_proc_closes_fd_on_return⟩
 
 def NonDestruction (sys : SystemAssumptions) (xs : WeakMemory.History) (s : World) :=
   Pinned s ∧ Visible s.log ∧ RC11 (graph s.log) ∧ ArmOrder (graph s.log) ∧

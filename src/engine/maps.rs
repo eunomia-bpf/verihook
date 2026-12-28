@@ -178,3 +178,86 @@ pub fn unique_field(first: Option<&[u8]>, duplicate: bool) -> core::result::Resu
         _ => Err(super::abi::EBUSY),
     }
 }
+
+/// Parse one Linux `linux_dirent64` record from `data`, returning `(d_name, tail)`.
+/// Layout: `d_reclen: u16` at bytes 16..18, `d_type: u8` at byte 18, NUL-terminated `d_name` from 19.
+pub fn parse_dirent64(data: &[u8]) -> Option<(&[u8], &[u8])> {
+    if data.len() < 20 {
+        return None;
+    }
+    let rec_len = (data[16] as usize) | ((data[17] as usize) << 8);
+    if rec_len < 20 || rec_len > data.len() {
+        return None;
+    }
+    let name_area = data.get(19..rec_len)?;
+    let mut end = 0usize;
+    while end < name_area.len() {
+        if name_area[end] == 0 {
+            return Some((name_area.get(..end)?, data.get(rec_len..)?));
+        }
+        end += 1;
+    }
+    None
+}
+
+/// Parse a non-empty ASCII unsigned integer in base 10 or base 16 with overflow checking.
+pub fn parse_uint(bytes: &[u8], radix: u32) -> core::result::Result<usize, i32> {
+    if bytes.is_empty() || (radix != 10 && radix != 16) {
+        return Err(super::abi::EBUSY);
+    }
+    let base = radix as usize;
+    let mut acc = 0usize;
+    let mut idx = 0usize;
+    while idx < bytes.len() {
+        let ch = bytes[idx];
+        let digit = match ch {
+            b'0'..=b'9' => (ch - b'0') as usize,
+            b'a'..=b'f' if radix == 16 => (ch - b'a' + 10) as usize,
+            b'A'..=b'F' if radix == 16 => (ch - b'A' + 10) as usize,
+            _ => return Err(super::abi::EBUSY),
+        };
+        let scaled = match acc.checked_mul(base) {
+            Some(v) => v,
+            None => return Err(super::abi::EBUSY),
+        };
+        acc = match scaled.checked_add(digit) {
+            Some(v) => v,
+            None => return Err(super::abi::EBUSY),
+        };
+        idx += 1;
+    }
+    Ok(acc)
+}
+
+/// Format `"/proc/<tid>/status\0"` into a fixed 24-byte stack buffer, returning `(buffer, start)`.
+/// For any `tid` in `1..=u32::MAX`, `start <= 9` and `&buffer[start..]` is NUL-terminated.
+pub fn format_proc_status(mut tid: usize) -> ([u8; 24], usize) {
+    let mut path = *b"/proc/0000000000/status\0";
+    let mut pos = 16usize;
+    if tid == 0 {
+        pos = 15;
+    } else {
+        while tid != 0 && pos > 6 {
+            pos -= 1;
+            path[pos] = b'0' + (tid % 10) as u8;
+            tid /= 10;
+        }
+    }
+    let start = pos - 6;
+    path[start] = b'/';
+    path[start + 1] = b'p';
+    path[start + 2] = b'r';
+    path[start + 3] = b'o';
+    path[start + 4] = b'c';
+    path[start + 5] = b'/';
+    (path, start)
+}
+
+/// Test whether signal `sig` (1-indexed, 1..=64) is masked in a Linux `SigBlk` bitmask.
+/// Invalid signal numbers (`0` or `> 64`) fail closed (`true`).
+pub fn signal_is_blocked(mask: usize, sig: usize) -> bool {
+    if sig == 0 || sig > 64 {
+        return true;
+    }
+    (mask & (1usize << (sig - 1))) != 0
+}

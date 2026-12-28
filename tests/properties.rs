@@ -358,4 +358,39 @@ fn maps_parse_line_and_push_line_boundaries() {
         }
         assert_eq!(c, 0x2000);
     }
+
+    // Lifted procfs/quiesce parsers and slot predicates (`src/engine/{maps,lifecycle}.rs`).
+    use verihook::engine::{
+        lifecycle::{slot_invite_action, slot_parked_outside, LEAVING_BIT},
+        maps::{format_proc_status, parse_dirent64, parse_uint, signal_is_blocked},
+    };
+    assert!(parse_dirent64(&[0u8; 19]).is_none());
+    let mut rec = [0u8; 28];
+    rec[16] = 24;
+    rec[19..23].copy_from_slice(b"1234");
+    rec[23] = 0;
+    let (dname, dtail) = parse_dirent64(&rec).expect("valid dirent64");
+    assert_eq!(dname, b"1234");
+    assert_eq!(dtail.len(), 4);
+    assert_eq!(parse_uint(b"12345", 10), Ok(12345));
+    assert_eq!(parse_uint(b"1aF0", 16), Ok(0x1af0));
+    assert!(parse_uint(b"", 10).is_err());
+    assert!(parse_uint(b"12", 8).is_err());
+    assert!(parse_uint(b"12g", 16).is_err());
+    let (p0, s0) = format_proc_status(0);
+    assert_eq!(&p0[s0..], b"/proc/0/status\0");
+    let (p1, s1) = format_proc_status(42_195);
+    assert_eq!(&p1[s1..], b"/proc/42195/status\0");
+    assert!(signal_is_blocked(0, 0));
+    assert!(signal_is_blocked(0, 65));
+    assert!(!signal_is_blocked(0, 37));
+    assert!(signal_is_blocked(1usize << 36, 37));
+    assert!(slot_parked_outside(7, 0x100, 0x200, 0x220));
+    assert!(!slot_parked_outside(0, 0x100, 0x200, 0x220));
+    assert!(!slot_parked_outside(7 | LEAVING_BIT, 0x100, 0x200, 0x220));
+    assert!(!slot_parked_outside(7, 0, 0x200, 0x220));
+    assert!(!slot_parked_outside(7, 0x210, 0x200, 0x220));
+    assert_eq!(slot_invite_action(7, 8), 0);
+    assert_eq!(slot_invite_action(7, 7), 1);
+    assert_eq!(slot_invite_action(7 | LEAVING_BIT, 7), -16);
 }

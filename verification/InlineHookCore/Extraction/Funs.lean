@@ -11077,6 +11077,48 @@ def lifecycle.finish
       | core.result.Result.Err _ => ok (core.result.Result.Err abi.EIO)
   ok (¬ clean, status)
 
+/-- [inline_hook_core::lifecycle::LEAVING_BIT]
+    Source: 'src/engine/lifecycle.rs', lines 177:0-177:39
+    Visibility: public -/
+@[global_simps, irreducible]
+def lifecycle.LEAVING_BIT : RustM Std.Usize := 1#usize <<< 31#i32
+
+/-- [inline_hook_core::lifecycle::slot_parked_outside]:
+    Source: 'src/engine/lifecycle.rs', lines 181:0-183:1
+    Visibility: public -/
+def lifecycle.slot_parked_outside
+  (state : Std.Usize) (pc : Std.Usize) (start : Std.Usize)
+  («end» : Std.Usize) :
+  RustM Bool
+  := do
+  if state != 0#usize
+  then
+    let i ← lifecycle.LEAVING_BIT
+    let i1 ← lift (state &&& i)
+    if i1 = 0#usize
+    then
+      if pc != 0#usize
+      then lifecycle.pc_disjoint pc start «end»
+      else ok false
+    else ok false
+  else ok false
+
+/-- [inline_hook_core::lifecycle::slot_invite_action]:
+    Source: 'src/engine/lifecycle.rs', lines 189:0-197:1
+    Visibility: public -/
+def lifecycle.slot_invite_action
+  (state : Std.Usize) (tid : Std.Usize) : RustM Std.I32 := do
+  let i ← lifecycle.LEAVING_BIT
+  let i1 ← lift (~~~ i)
+  let i2 ← lift (state &&& i1)
+  if i2 != tid
+  then ok 0#i32
+  else
+    let i3 ← lift (state &&& i)
+    if i3 != 0#usize
+    then ok abi.EBUSY
+    else ok 1#i32
+
 /-- [inline_hook_core::maps::hex]: loop body 0:
     Source: 'src/engine/maps.rs', lines 7:4-21:1 -/
 @[rust_loop_body]
@@ -11770,6 +11812,607 @@ def maps.unique_field
     if duplicate
     then ok (core.result.Result.Err abi.EBUSY)
     else ok (core.result.Result.Ok bytes)
+
+/-- [inline_hook_core::maps::parse_dirent64]: loop body 0:
+    Source: 'src/engine/maps.rs', lines 194:4-201:1
+    Visibility: public -/
+@[rust_loop_body]
+def maps.parse_dirent64_loop.body
+  (data : Slice Std.U8) (rec_len : Std.Usize) (name_area : Slice Std.U8)
+  («end» : Std.Usize) :
+  RustM (ControlFlow Std.Usize (core.option.Option ((Slice Std.U8) × (Slice
+    Std.U8))))
+  := do
+  let i ← core.slice.Slice.len name_area
+  if «end» < i
+  then
+    let i1 ← Slice.index_usize name_area «end»
+    if i1 = 0#u8
+    then
+      let o ←
+        core.slice.Slice.get
+          (core.ops.range.RangeToUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+          Std.U8) name_area { «end» }
+      let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        let o1 ←
+          core.slice.Slice.get
+            (core.ops.range.RangeFromUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+            Std.U8) data { start := rec_len }
+        let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
+        match cf1 with
+        | core.ops.control_flow.ControlFlow.Continue val1 =>
+          ok (done (core.option.Option.Some (val, val1)))
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let o2 ←
+            core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+              ((Slice Std.U8) × (Slice Std.U8)) residual
+          ok (done o2)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let o1 ←
+          core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+            ((Slice Std.U8) × (Slice Std.U8)) residual
+        ok (done o1)
+    else let end1 ← «end» + 1#usize
+         ok (cont end1)
+  else ok (done core.option.Option.None)
+
+/-- [inline_hook_core::maps::parse_dirent64]: loop 0:
+    Source: 'src/engine/maps.rs', lines 194:4-201:1
+    Visibility: public -/
+@[rust_loop]
+def maps.parse_dirent64_loop
+  (data : Slice Std.U8) (rec_len : Std.Usize) (name_area : Slice Std.U8)
+  («end» : Std.Usize) :
+  RustM (core.option.Option ((Slice Std.U8) × (Slice Std.U8)))
+  := do
+  loop
+    (fun end1 => maps.parse_dirent64_loop.body data rec_len name_area end1)
+    «end»
+
+/-- [inline_hook_core::maps::parse_dirent64]:
+    Source: 'src/engine/maps.rs', lines 184:0-201:1
+    Visibility: public -/
+def maps.parse_dirent64
+  (data : Slice Std.U8) :
+  RustM (core.option.Option ((Slice Std.U8) × (Slice Std.U8)))
+  := do
+  let i ← core.slice.Slice.len data
+  if i < 20#usize
+  then ok core.option.Option.None
+  else
+    let i1 ← Slice.index_usize data 16#usize
+    let i2 ← lift (UScalar.cast .Usize i1)
+    let i3 ← Slice.index_usize data 17#usize
+    let i4 ← lift (UScalar.cast .Usize i3)
+    let i5 ← i4 <<< 8#i32
+    let rec_len ← lift (i2 ||| i5)
+    if rec_len < 20#usize
+    then ok core.option.Option.None
+    else
+      if rec_len > i
+      then ok core.option.Option.None
+      else
+        let o ←
+          core.slice.Slice.get
+            (core.ops.range.RangeUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+            Std.U8) data { start := 19#usize, «end» := rec_len }
+        let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+        match cf with
+        | core.ops.control_flow.ControlFlow.Continue val =>
+          maps.parse_dirent64_loop data rec_len val 0#usize
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+            ((Slice Std.U8) × (Slice Std.U8)) residual
+
+/-- [inline_hook_core::maps::parse_uint]: loop body 0:
+    Source: 'src/engine/maps.rs', lines 211:4-230:1
+    Visibility: public -/
+@[rust_loop_body]
+def maps.parse_uint_loop0.body
+  (bytes : Slice Std.U8) (radix : Std.U32) (base : Std.Usize) (acc : Std.Usize)
+  (idx : Std.Usize) :
+  RustM (ControlFlow (Std.Usize × Std.Usize) (core.result.Result Std.Usize
+    Std.I32))
+  := do
+  let i ← core.slice.Slice.len bytes
+  if idx < i
+  then
+    let ch ← Slice.index_usize bytes idx
+    if 48#u8 <= ch
+    then
+      if ch <= 57#u8
+      then
+        let i1 ← ch - 48#u8
+        let digit ← lift (UScalar.cast .Usize i1)
+        let o ← core.num.Usize.checked_mul acc base
+        match o with
+        | core.option.Option.None =>
+          ok (done (core.result.Result.Err abi.EBUSY))
+        | core.option.Option.Some v =>
+          let o1 ← core.num.Usize.checked_add v digit
+          match o1 with
+          | core.option.Option.None =>
+            ok (done (core.result.Result.Err abi.EBUSY))
+          | core.option.Option.Some v1 =>
+            let idx1 ← idx + 1#usize
+            ok (cont (v1, idx1))
+      else
+        if 97#u8 <= ch
+        then
+          if ch <= 102#u8
+          then
+            if radix = 16#u32
+            then
+              let i1 ← ch - 97#u8
+              let i2 ← i1 + 10#u8
+              let digit ← lift (UScalar.cast .Usize i2)
+              let o ← core.num.Usize.checked_mul acc base
+              match o with
+              | core.option.Option.None =>
+                ok (done (core.result.Result.Err abi.EBUSY))
+              | core.option.Option.Some v =>
+                let o1 ← core.num.Usize.checked_add v digit
+                match o1 with
+                | core.option.Option.None =>
+                  ok (done (core.result.Result.Err abi.EBUSY))
+                | core.option.Option.Some v1 =>
+                  let idx1 ← idx + 1#usize
+                  ok (cont (v1, idx1))
+            else ok (done (core.result.Result.Err abi.EBUSY))
+          else
+            if 65#u8 <= ch
+            then
+              if ch <= 70#u8
+              then
+                if radix = 16#u32
+                then
+                  let i1 ← ch - 65#u8
+                  let i2 ← i1 + 10#u8
+                  let digit ← lift (UScalar.cast .Usize i2)
+                  let o ← core.num.Usize.checked_mul acc base
+                  match o with
+                  | core.option.Option.None =>
+                    ok (done (core.result.Result.Err abi.EBUSY))
+                  | core.option.Option.Some v =>
+                    let o1 ← core.num.Usize.checked_add v digit
+                    match o1 with
+                    | core.option.Option.None =>
+                      ok (done (core.result.Result.Err abi.EBUSY))
+                    | core.option.Option.Some v1 =>
+                      let idx1 ← idx + 1#usize
+                      ok (cont (v1, idx1))
+                else ok (done (core.result.Result.Err abi.EBUSY))
+              else ok (done (core.result.Result.Err abi.EBUSY))
+            else ok (done (core.result.Result.Err abi.EBUSY))
+        else
+          if 65#u8 <= ch
+          then
+            if ch <= 70#u8
+            then
+              if radix = 16#u32
+              then
+                let i1 ← ch - 65#u8
+                let i2 ← i1 + 10#u8
+                let digit ← lift (UScalar.cast .Usize i2)
+                let o ← core.num.Usize.checked_mul acc base
+                match o with
+                | core.option.Option.None =>
+                  ok (done (core.result.Result.Err abi.EBUSY))
+                | core.option.Option.Some v =>
+                  let o1 ← core.num.Usize.checked_add v digit
+                  match o1 with
+                  | core.option.Option.None =>
+                    ok (done (core.result.Result.Err abi.EBUSY))
+                  | core.option.Option.Some v1 =>
+                    let idx1 ← idx + 1#usize
+                    ok (cont (v1, idx1))
+              else ok (done (core.result.Result.Err abi.EBUSY))
+            else ok (done (core.result.Result.Err abi.EBUSY))
+          else ok (done (core.result.Result.Err abi.EBUSY))
+    else
+      if 97#u8 <= ch
+      then
+        if ch <= 102#u8
+        then
+          if radix = 16#u32
+          then
+            let i1 ← ch - 97#u8
+            let i2 ← i1 + 10#u8
+            let digit ← lift (UScalar.cast .Usize i2)
+            let o ← core.num.Usize.checked_mul acc base
+            match o with
+            | core.option.Option.None =>
+              ok (done (core.result.Result.Err abi.EBUSY))
+            | core.option.Option.Some v =>
+              let o1 ← core.num.Usize.checked_add v digit
+              match o1 with
+              | core.option.Option.None =>
+                ok (done (core.result.Result.Err abi.EBUSY))
+              | core.option.Option.Some v1 =>
+                let idx1 ← idx + 1#usize
+                ok (cont (v1, idx1))
+          else ok (done (core.result.Result.Err abi.EBUSY))
+        else
+          if 65#u8 <= ch
+          then
+            if ch <= 70#u8
+            then
+              if radix = 16#u32
+              then
+                let i1 ← ch - 65#u8
+                let i2 ← i1 + 10#u8
+                let digit ← lift (UScalar.cast .Usize i2)
+                let o ← core.num.Usize.checked_mul acc base
+                match o with
+                | core.option.Option.None =>
+                  ok (done (core.result.Result.Err abi.EBUSY))
+                | core.option.Option.Some v =>
+                  let o1 ← core.num.Usize.checked_add v digit
+                  match o1 with
+                  | core.option.Option.None =>
+                    ok (done (core.result.Result.Err abi.EBUSY))
+                  | core.option.Option.Some v1 =>
+                    let idx1 ← idx + 1#usize
+                    ok (cont (v1, idx1))
+              else ok (done (core.result.Result.Err abi.EBUSY))
+            else ok (done (core.result.Result.Err abi.EBUSY))
+          else ok (done (core.result.Result.Err abi.EBUSY))
+      else
+        if 65#u8 <= ch
+        then
+          if ch <= 70#u8
+          then
+            if radix = 16#u32
+            then
+              let i1 ← ch - 65#u8
+              let i2 ← i1 + 10#u8
+              let digit ← lift (UScalar.cast .Usize i2)
+              let o ← core.num.Usize.checked_mul acc base
+              match o with
+              | core.option.Option.None =>
+                ok (done (core.result.Result.Err abi.EBUSY))
+              | core.option.Option.Some v =>
+                let o1 ← core.num.Usize.checked_add v digit
+                match o1 with
+                | core.option.Option.None =>
+                  ok (done (core.result.Result.Err abi.EBUSY))
+                | core.option.Option.Some v1 =>
+                  let idx1 ← idx + 1#usize
+                  ok (cont (v1, idx1))
+            else ok (done (core.result.Result.Err abi.EBUSY))
+          else ok (done (core.result.Result.Err abi.EBUSY))
+        else ok (done (core.result.Result.Err abi.EBUSY))
+  else ok (done (core.result.Result.Ok acc))
+
+/-- [inline_hook_core::maps::parse_uint]: loop 0:
+    Source: 'src/engine/maps.rs', lines 211:4-230:1
+    Visibility: public -/
+@[rust_loop]
+def maps.parse_uint_loop0
+  (bytes : Slice Std.U8) (radix : Std.U32) (base : Std.Usize) (acc : Std.Usize)
+  (idx : Std.Usize) :
+  RustM (core.result.Result Std.Usize Std.I32)
+  := do
+  loop
+    (fun (acc1, idx1) => maps.parse_uint_loop0.body bytes radix base acc1 idx1)
+    (acc, idx)
+
+/-- [inline_hook_core::maps::parse_uint]: loop body 1:
+    Source: 'src/engine/maps.rs', lines 211:4-230:1
+    Visibility: public -/
+@[rust_loop_body]
+def maps.parse_uint_loop1.body
+  (bytes : Slice Std.U8) (radix : Std.U32) (base : Std.Usize) (acc : Std.Usize)
+  (idx : Std.Usize) :
+  RustM (ControlFlow (Std.Usize × Std.Usize) (core.result.Result Std.Usize
+    Std.I32))
+  := do
+  let i ← core.slice.Slice.len bytes
+  if idx < i
+  then
+    let ch ← Slice.index_usize bytes idx
+    if 48#u8 <= ch
+    then
+      if ch <= 57#u8
+      then
+        let i1 ← ch - 48#u8
+        let digit ← lift (UScalar.cast .Usize i1)
+        let o ← core.num.Usize.checked_mul acc base
+        match o with
+        | core.option.Option.None =>
+          ok (done (core.result.Result.Err abi.EBUSY))
+        | core.option.Option.Some v =>
+          let o1 ← core.num.Usize.checked_add v digit
+          match o1 with
+          | core.option.Option.None =>
+            ok (done (core.result.Result.Err abi.EBUSY))
+          | core.option.Option.Some v1 =>
+            let idx1 ← idx + 1#usize
+            ok (cont (v1, idx1))
+      else
+        if 97#u8 <= ch
+        then
+          if ch <= 102#u8
+          then
+            if radix = 16#u32
+            then
+              let i1 ← ch - 97#u8
+              let i2 ← i1 + 10#u8
+              let digit ← lift (UScalar.cast .Usize i2)
+              let o ← core.num.Usize.checked_mul acc base
+              match o with
+              | core.option.Option.None =>
+                ok (done (core.result.Result.Err abi.EBUSY))
+              | core.option.Option.Some v =>
+                let o1 ← core.num.Usize.checked_add v digit
+                match o1 with
+                | core.option.Option.None =>
+                  ok (done (core.result.Result.Err abi.EBUSY))
+                | core.option.Option.Some v1 =>
+                  let idx1 ← idx + 1#usize
+                  ok (cont (v1, idx1))
+            else ok (done (core.result.Result.Err abi.EBUSY))
+          else
+            if 65#u8 <= ch
+            then
+              if ch <= 70#u8
+              then
+                if radix = 16#u32
+                then
+                  let i1 ← ch - 65#u8
+                  let i2 ← i1 + 10#u8
+                  let digit ← lift (UScalar.cast .Usize i2)
+                  let o ← core.num.Usize.checked_mul acc base
+                  match o with
+                  | core.option.Option.None =>
+                    ok (done (core.result.Result.Err abi.EBUSY))
+                  | core.option.Option.Some v =>
+                    let o1 ← core.num.Usize.checked_add v digit
+                    match o1 with
+                    | core.option.Option.None =>
+                      ok (done (core.result.Result.Err abi.EBUSY))
+                    | core.option.Option.Some v1 =>
+                      let idx1 ← idx + 1#usize
+                      ok (cont (v1, idx1))
+                else ok (done (core.result.Result.Err abi.EBUSY))
+              else ok (done (core.result.Result.Err abi.EBUSY))
+            else ok (done (core.result.Result.Err abi.EBUSY))
+        else
+          if 65#u8 <= ch
+          then
+            if ch <= 70#u8
+            then
+              if radix = 16#u32
+              then
+                let i1 ← ch - 65#u8
+                let i2 ← i1 + 10#u8
+                let digit ← lift (UScalar.cast .Usize i2)
+                let o ← core.num.Usize.checked_mul acc base
+                match o with
+                | core.option.Option.None =>
+                  ok (done (core.result.Result.Err abi.EBUSY))
+                | core.option.Option.Some v =>
+                  let o1 ← core.num.Usize.checked_add v digit
+                  match o1 with
+                  | core.option.Option.None =>
+                    ok (done (core.result.Result.Err abi.EBUSY))
+                  | core.option.Option.Some v1 =>
+                    let idx1 ← idx + 1#usize
+                    ok (cont (v1, idx1))
+              else ok (done (core.result.Result.Err abi.EBUSY))
+            else ok (done (core.result.Result.Err abi.EBUSY))
+          else ok (done (core.result.Result.Err abi.EBUSY))
+    else
+      if 97#u8 <= ch
+      then
+        if ch <= 102#u8
+        then
+          if radix = 16#u32
+          then
+            let i1 ← ch - 97#u8
+            let i2 ← i1 + 10#u8
+            let digit ← lift (UScalar.cast .Usize i2)
+            let o ← core.num.Usize.checked_mul acc base
+            match o with
+            | core.option.Option.None =>
+              ok (done (core.result.Result.Err abi.EBUSY))
+            | core.option.Option.Some v =>
+              let o1 ← core.num.Usize.checked_add v digit
+              match o1 with
+              | core.option.Option.None =>
+                ok (done (core.result.Result.Err abi.EBUSY))
+              | core.option.Option.Some v1 =>
+                let idx1 ← idx + 1#usize
+                ok (cont (v1, idx1))
+          else ok (done (core.result.Result.Err abi.EBUSY))
+        else
+          if 65#u8 <= ch
+          then
+            if ch <= 70#u8
+            then
+              if radix = 16#u32
+              then
+                let i1 ← ch - 65#u8
+                let i2 ← i1 + 10#u8
+                let digit ← lift (UScalar.cast .Usize i2)
+                let o ← core.num.Usize.checked_mul acc base
+                match o with
+                | core.option.Option.None =>
+                  ok (done (core.result.Result.Err abi.EBUSY))
+                | core.option.Option.Some v =>
+                  let o1 ← core.num.Usize.checked_add v digit
+                  match o1 with
+                  | core.option.Option.None =>
+                    ok (done (core.result.Result.Err abi.EBUSY))
+                  | core.option.Option.Some v1 =>
+                    let idx1 ← idx + 1#usize
+                    ok (cont (v1, idx1))
+              else ok (done (core.result.Result.Err abi.EBUSY))
+            else ok (done (core.result.Result.Err abi.EBUSY))
+          else ok (done (core.result.Result.Err abi.EBUSY))
+      else
+        if 65#u8 <= ch
+        then
+          if ch <= 70#u8
+          then
+            if radix = 16#u32
+            then
+              let i1 ← ch - 65#u8
+              let i2 ← i1 + 10#u8
+              let digit ← lift (UScalar.cast .Usize i2)
+              let o ← core.num.Usize.checked_mul acc base
+              match o with
+              | core.option.Option.None =>
+                ok (done (core.result.Result.Err abi.EBUSY))
+              | core.option.Option.Some v =>
+                let o1 ← core.num.Usize.checked_add v digit
+                match o1 with
+                | core.option.Option.None =>
+                  ok (done (core.result.Result.Err abi.EBUSY))
+                | core.option.Option.Some v1 =>
+                  let idx1 ← idx + 1#usize
+                  ok (cont (v1, idx1))
+            else ok (done (core.result.Result.Err abi.EBUSY))
+          else ok (done (core.result.Result.Err abi.EBUSY))
+        else ok (done (core.result.Result.Err abi.EBUSY))
+  else ok (done (core.result.Result.Ok acc))
+
+/-- [inline_hook_core::maps::parse_uint]: loop 1:
+    Source: 'src/engine/maps.rs', lines 211:4-230:1
+    Visibility: public -/
+@[rust_loop]
+def maps.parse_uint_loop1
+  (bytes : Slice Std.U8) (radix : Std.U32) (base : Std.Usize) (acc : Std.Usize)
+  (idx : Std.Usize) :
+  RustM (core.result.Result Std.Usize Std.I32)
+  := do
+  loop
+    (fun (acc1, idx1) => maps.parse_uint_loop1.body bytes radix base acc1 idx1)
+    (acc, idx)
+
+/-- [inline_hook_core::maps::parse_uint]:
+    Source: 'src/engine/maps.rs', lines 204:0-230:1
+    Visibility: public -/
+def maps.parse_uint
+  (bytes : Slice Std.U8) (radix : Std.U32) :
+  RustM (core.result.Result Std.Usize Std.I32)
+  := do
+  let b ← core.slice.Slice.is_empty bytes
+  if b
+  then ok (core.result.Result.Err abi.EBUSY)
+  else
+    if radix != 10#u32
+    then
+      if radix != 16#u32
+      then ok (core.result.Result.Err abi.EBUSY)
+      else
+        let base ← lift (UScalar.cast .Usize radix)
+        maps.parse_uint_loop0 bytes radix base 0#usize 0#usize
+    else
+      let base ← lift (UScalar.cast .Usize radix)
+      maps.parse_uint_loop1 bytes radix base 0#usize 0#usize
+
+/-- [inline_hook_core::maps::format_proc_status]: loop body 0:
+    Source: 'src/engine/maps.rs', lines 240:8-244:9
+    Visibility: public -/
+@[rust_loop_body]
+def maps.format_proc_status_loop.body
+  (tid : Std.Usize) (path : Array Std.U8 24#usize) (pos : Std.Usize) :
+  RustM (ControlFlow (Std.Usize × (Array Std.U8 24#usize) × Std.Usize)
+    ((Array Std.U8 24#usize) × Std.Usize))
+  := do
+  if tid != 0#usize
+  then
+    if pos > 6#usize
+    then
+      let pos1 ← pos - 1#usize
+      let i ← tid % 10#usize
+      let i1 ← lift (UScalar.cast .U8 i)
+      let i2 ← 48#u8 + i1
+      let a ← Array.update path pos1 i2
+      let tid1 ← tid / 10#usize
+      ok (cont (tid1, a, pos1))
+    else ok (done (path, pos))
+  else ok (done (path, pos))
+
+/-- [inline_hook_core::maps::format_proc_status]: loop 0:
+    Source: 'src/engine/maps.rs', lines 240:8-244:9
+    Visibility: public -/
+@[rust_loop]
+def maps.format_proc_status_loop
+  (tid : Std.Usize) (path : Array Std.U8 24#usize) (pos : Std.Usize) :
+  RustM ((Array Std.U8 24#usize) × Std.Usize)
+  := do
+  loop
+    (fun (tid1, path1, pos1) => maps.format_proc_status_loop.body tid1 path1
+      pos1)
+    (tid, path, pos)
+
+/-- [inline_hook_core::maps::format_proc_status]:
+    Source: 'src/engine/maps.rs', lines 234:0-254:1
+    Visibility: public -/
+def maps.format_proc_status
+  (tid : Std.Usize) : RustM ((Array Std.U8 24#usize) × Std.Usize) := do
+  if tid = 0#usize
+  then
+    let start ← 15#usize - 6#usize
+    let path ←
+      Array.update
+        (Array.make 24#usize [
+           47#u8, 112#u8, 114#u8, 111#u8, 99#u8, 47#u8, 48#u8, 48#u8, 48#u8,
+           48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 47#u8, 115#u8,
+           116#u8, 97#u8, 116#u8, 117#u8, 115#u8, 0#u8
+           ] : Array Std.U8 24#usize) start 47#u8
+    let i ← start + 1#usize
+    let path1 ← Array.update path i 112#u8
+    let i1 ← start + 2#usize
+    let path2 ← Array.update path1 i1 114#u8
+    let i2 ← start + 3#usize
+    let path3 ← Array.update path2 i2 111#u8
+    let i3 ← start + 4#usize
+    let path4 ← Array.update path3 i3 99#u8
+    let i4 ← start + 5#usize
+    let path5 ← Array.update path4 i4 47#u8
+    ok (path5, start)
+  else
+    let (path, pos) ←
+      maps.format_proc_status_loop tid
+        (Array.make 24#usize [
+          47#u8, 112#u8, 114#u8, 111#u8, 99#u8, 47#u8, 48#u8, 48#u8, 48#u8,
+          48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 47#u8, 115#u8,
+          116#u8, 97#u8, 116#u8, 117#u8, 115#u8, 0#u8
+          ]) 16#usize
+    let start ← pos - 6#usize
+    let path1 ← Array.update path start 47#u8
+    let i ← start + 1#usize
+    let path2 ← Array.update path1 i 112#u8
+    let i1 ← start + 2#usize
+    let path3 ← Array.update path2 i1 114#u8
+    let i2 ← start + 3#usize
+    let path4 ← Array.update path3 i2 111#u8
+    let i3 ← start + 4#usize
+    let path5 ← Array.update path4 i3 99#u8
+    let i4 ← start + 5#usize
+    let path6 ← Array.update path5 i4 47#u8
+    ok (path6, start)
+
+/-- [inline_hook_core::maps::signal_is_blocked]:
+    Source: 'src/engine/maps.rs', lines 258:0-263:1
+    Visibility: public -/
+def maps.signal_is_blocked
+  (mask : Std.Usize) (sig : Std.Usize) : RustM Bool := do
+  if sig = 0#usize
+  then ok true
+  else
+    if sig > 64#usize
+    then ok true
+    else
+      let i ← sig - 1#usize
+      let i1 ← 1#usize <<< i
+      let i2 ← lift (mask &&& i1)
+      ok (i2 != 0#usize)
 
 /-- [inline_hook_core::{impl core::clone::Clone for inline_hook_core::Error}::clone]:
     Source: 'src/engine/mod.rs', lines 8:9-8:14

@@ -56,6 +56,10 @@ def exit_edges(term, names):
             fn = data["call"]["func"]
             callee = fn.get("Regular", {}).get("kind", {})
             kind = names[callee["Fun"]] if "Fun" in callee else "Indirect"
+        elif kind == "Drop":
+            callee = data.get("fn_ptr", {}).get("kind", {})
+            if isinstance(callee, dict) and "Fun" in callee:
+                kind = f"Drop({names[callee['Fun']]})"
     else:
         raise ValueError(term)
     return kind, [i for i in successors if i is not None]

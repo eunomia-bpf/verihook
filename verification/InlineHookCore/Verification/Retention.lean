@@ -334,4 +334,38 @@ theorem peek_top_saved (f g : return_stack.Frames) (i d : Usize) (site : U16)
   simp only [return_stack.Frames.peek_top, ite_eq_right nz, ite_eq_right le, sub, bind_ok,
     written k, written s]
 
+
+theorem pop_mode_spec (site_stack_frame ret_mode : core.option.Option Bool) (tls_owns : Bool) :
+    (∀ m, site_stack_frame = .Some m → return_stack.pop_mode site_stack_frame ret_mode tls_owns = ok m) ∧
+    (∀ m, site_stack_frame = .None → ret_mode = .Some m →
+      return_stack.pop_mode site_stack_frame ret_mode tls_owns = ok m) ∧
+    (site_stack_frame = .None → ret_mode = .None →
+      return_stack.pop_mode site_stack_frame ret_mode tls_owns = ok (!tls_owns)) := by
+  refine ⟨?_, ?_, ?_⟩
+  · intro m hm; subst hm; rfl
+  · intro m hs hr; subst hs; subst hr; rfl
+  · intro hs hr; subst hs; subst hr; cases tls_owns <;> rfl
+
+theorem pop_destination_spec (saved_pc fallback_bias : Usize) (site_bias : core.option.Option Usize) :
+    (∀ bias, site_bias = .Some bias →
+      return_stack.pop_destination saved_pc site_bias fallback_bias =
+        core.num.Usize.wrapping_add saved_pc bias) ∧
+    (site_bias = .None →
+      return_stack.pop_destination saved_pc site_bias fallback_bias =
+        core.num.Usize.wrapping_add saved_pc fallback_bias) ∧
+    (∀ pc bias, core.num.Usize.wrapping_sub pc bias = ok saved_pc →
+      return_stack.pop_destination saved_pc (.Some bias) fallback_bias = ok pc ∧
+      return_stack.pop_destination saved_pc .None bias = ok pc) := by
+  refine ⟨?_, ?_, ?_⟩
+  · intro bias hb; subst hb; simp [return_stack.pop_destination]
+  · intro hn; subst hn; simp [return_stack.pop_destination]
+  · intro pc bias hsub
+    simp [core.num.Usize.wrapping_sub, rust_primitives.arithmetic.wrapping_sub_usize] at hsub
+    subst saved_pc
+    constructor <;> (
+      simp [return_stack.pop_destination, core.num.Usize.wrapping_add,
+        rust_primitives.arithmetic.wrapping_add_usize]
+      ext
+      simp)
+
 end Retention

@@ -17989,6 +17989,35 @@ def return_stack.bias (offset : Std.Usize) : RustM Std.Usize := do
   then ok 0#usize
   else ok 1#usize
 
+/-- [inline_hook_core::return_stack::pop_mode]:
+    Source: 'src/engine/return_stack.rs', lines 225:0-233:1
+    Visibility: public -/
+def return_stack.pop_mode
+  (site_stack_frame : core.option.Option Bool)
+  (ret_mode : core.option.Option Bool) (tls_owns : Bool) :
+  RustM Bool
+  := do
+  match site_stack_frame with
+  | core.option.Option.None =>
+    match ret_mode with
+    | core.option.Option.None => ok (¬ tls_owns)
+    | core.option.Option.Some mode => ok mode
+  | core.option.Option.Some mode => ok mode
+
+/-- [inline_hook_core::return_stack::pop_destination]:
+    Source: 'src/engine/return_stack.rs', lines 238:0-244:1
+    Visibility: public -/
+def return_stack.pop_destination
+  (saved_pc : Std.Usize) (site_bias : core.option.Option Std.Usize)
+  (fallback_bias : Std.Usize) :
+  RustM Std.Usize
+  := do
+  let ret_bias ←
+    match site_bias with
+    | core.option.Option.None => ok fallback_bias
+    | core.option.Option.Some value => ok value
+  core.num.Usize.wrapping_add saved_pc ret_bias
+
 /-- [inline_hook_core::stack_args::{impl core::clone::Clone for inline_hook_core::stack_args::St}::clone]:
     Source: 'src/engine/stack_args.rs', lines 16:9-16:14
     Visibility: public -/
@@ -20303,6 +20332,404 @@ def stack_args.register_only
     stack_args.register_only_loop code arm work seen 1#usize 1#usize 0#usize
       { pos := start, sp := 0#i32, fp := 1#i32, saved := 0#i32, called := false
       } false
+
+/-- [inline_hook_core::sync::MAX_PID]
+    Source: 'src/engine/sync.rs', lines 10:0-10:37
+    Visibility: public -/
+@[global_simps, irreducible] def sync.MAX_PID : Std.U32 := 1073741822#u32
+
+/-- [inline_hook_core::sync::WAITERS]
+    Source: 'src/engine/sync.rs', lines 12:0-12:27
+    Visibility: public -/
+@[global_simps, irreducible] def sync.WAITERS : Std.U32 := 1#u32
+
+/-- [inline_hook_core::sync::DIRTY]
+    Source: 'src/engine/sync.rs', lines 14:0-14:25
+    Visibility: public -/
+@[global_simps, irreducible] def sync.DIRTY : Std.U32 := 2#u32
+
+/-- [inline_hook_core::sync::POISONED]
+    Source: 'src/engine/sync.rs', lines 16:0-16:35
+    Visibility: public -/
+@[global_simps, irreducible] def sync.POISONED : Std.U32 := core.num.U32.MAX
+
+/-- [inline_hook_core::sync::POISONED_U64]
+    Source: 'src/engine/sync.rs', lines 18:0-18:39
+    Visibility: public -/
+@[global_simps, irreducible]
+def sync.POISONED_U64 : Std.U64 := core.num.U64.MAX
+
+/-- [inline_hook_core::sync::YIELD_LIMIT]
+    Source: 'src/engine/sync.rs', lines 21:0-21:34
+    Visibility: public -/
+@[global_simps, irreducible] def sync.YIELD_LIMIT : Std.Usize := 64#usize
+
+/-- [inline_hook_core::sync::CONTROL_TIMEOUT_NS]
+    Source: 'src/engine/sync.rs', lines 23:0-23:52
+    Visibility: public -/
+@[global_simps, irreducible]
+def sync.CONTROL_TIMEOUT_NS : Std.Usize := 2000000000#usize
+
+/-- [inline_hook_core::sync::CONTROL_SLICE_NS]
+    Source: 'src/engine/sync.rs', lines 25:0-25:48
+    Visibility: public -/
+@[global_simps, irreducible]
+def sync.CONTROL_SLICE_NS : Std.Usize := 100000000#usize
+
+/-- [inline_hook_core::sync::FALLBACK_ITERS]
+    Source: 'src/engine/sync.rs', lines 27:0-27:37
+    Visibility: public -/
+@[global_simps, irreducible] def sync.FALLBACK_ITERS : Std.Usize := 96#usize
+
+/-- [inline_hook_core::sync::MAX_CONTROL_ATTEMPTS]
+    Source: 'src/engine/sync.rs', lines 29:0-29:50
+    Visibility: public -/
+@[global_simps, irreducible]
+def sync.MAX_CONTROL_ATTEMPTS : Std.Usize := 1000000#usize
+
+/-- [inline_hook_core::sync::PARK_SLICE_NS]
+    Source: 'src/engine/sync.rs', lines 32:0-32:43
+    Visibility: public -/
+@[global_simps, irreducible]
+def sync.PARK_SLICE_NS : Std.Usize := 5000000#usize
+
+/-- [inline_hook_core::sync::PARK_TIMEOUT_NS]
+    Source: 'src/engine/sync.rs', lines 34:0-34:49
+    Visibility: public -/
+@[global_simps, irreducible]
+def sync.PARK_TIMEOUT_NS : Std.Usize := 2000000000#usize
+
+/-- [inline_hook_core::sync::PARK_FALLBACK_WAITS]
+    Source: 'src/engine/sync.rs', lines 36:0-36:43
+    Visibility: public -/
+@[global_simps, irreducible]
+def sync.PARK_FALLBACK_WAITS : Std.Usize := 400#usize
+
+/-- [inline_hook_core::sync::PARK_MAX_WAITS]
+    Source: 'src/engine/sync.rs', lines 38:0-38:41
+    Visibility: public -/
+@[global_simps, irreducible] def sync.PARK_MAX_WAITS : Std.Usize := 65536#usize
+
+/-- [inline_hook_core::sync::GATE_MAX_RETRIES]
+    Source: 'src/engine/sync.rs', lines 41:0-41:38
+    Visibility: public -/
+@[global_simps, irreducible] def sync.GATE_MAX_RETRIES : Std.Usize := 8#usize
+
+/-- [inline_hook_core::sync::DEPTH_MAX_RETRIES]
+    Source: 'src/engine/sync.rs', lines 43:0-43:40
+    Visibility: public -/
+@[global_simps, irreducible] def sync.DEPTH_MAX_RETRIES : Std.Usize := 32#usize
+
+/-- [inline_hook_core::sync::POLL_MAX_ITERS]
+    Source: 'src/engine/sync.rs', lines 45:0-45:44
+    Visibility: public -/
+@[global_simps, irreducible]
+def sync.POLL_MAX_ITERS : Std.Usize := 1000000#usize
+
+/-- [inline_hook_core::sync::MAX_PROC_READS]
+    Source: 'src/engine/sync.rs', lines 47:0-47:44
+    Visibility: public -/
+@[global_simps, irreducible]
+def sync.MAX_PROC_READS : Std.Usize := 1000000#usize
+
+/-- [inline_hook_core::sync::MAX_EINTR_RETRIES]
+    Source: 'src/engine/sync.rs', lines 49:0-49:40
+    Visibility: public -/
+@[global_simps, irreducible] def sync.MAX_EINTR_RETRIES : Std.Usize := 64#usize
+
+/-- [inline_hook_core::sync::MAX_VMA_STEPS]
+    Source: 'src/engine/sync.rs', lines 51:0-51:40
+    Visibility: public -/
+@[global_simps, irreducible] def sync.MAX_VMA_STEPS : Std.Usize := 65536#usize
+
+/-- [inline_hook_core::sync::MAX_RT_SIGNALS]
+    Source: 'src/engine/sync.rs', lines 53:0-53:37
+    Visibility: public -/
+@[global_simps, irreducible] def sync.MAX_RT_SIGNALS : Std.Usize := 28#usize
+
+/-- [inline_hook_core::sync::{impl core::clone::Clone for inline_hook_core::sync::MutexStep}::clone]:
+    Source: 'src/engine/sync.rs', lines 55:9-55:14
+    Visibility: public -/
+def sync.MutexStep.Insts.CoreCloneClone.clone
+  (self : sync.MutexStep) : RustM sync.MutexStep := do
+  ok self
+
+/-- Trait implementation: [inline_hook_core::sync::{impl core::clone::Clone for inline_hook_core::sync::MutexStep}]
+    Source: 'src/engine/sync.rs', lines 55:9-55:14 -/
+@[reducible]
+impl_def sync.MutexStep.Insts.CoreCloneClone : core.clone.Clone sync.MutexStep
+  := {
+  clone := sync.MutexStep.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    sync.MutexStep.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [inline_hook_core::sync::{impl core::marker::Copy for inline_hook_core::sync::MutexStep}]
+    Source: 'src/engine/sync.rs', lines 55:16-55:20 -/
+@[reducible]
+def sync.MutexStep.Insts.CoreMarkerCopy : core.marker.Copy sync.MutexStep := {
+  cloneCloneInst := sync.MutexStep.Insts.CoreCloneClone
+}
+
+/-- [inline_hook_core::sync::{impl core::clone::Clone for inline_hook_core::sync::GateAcquire}::clone]:
+    Source: 'src/engine/sync.rs', lines 65:9-65:14
+    Visibility: public -/
+def sync.GateAcquire.Insts.CoreCloneClone.clone
+  (self : sync.GateAcquire) : RustM sync.GateAcquire := do
+  ok self
+
+/-- Trait implementation: [inline_hook_core::sync::{impl core::clone::Clone for inline_hook_core::sync::GateAcquire}]
+    Source: 'src/engine/sync.rs', lines 65:9-65:14 -/
+@[reducible]
+impl_def sync.GateAcquire.Insts.CoreCloneClone : core.clone.Clone
+  sync.GateAcquire := {
+  clone := sync.GateAcquire.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    sync.GateAcquire.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [inline_hook_core::sync::{impl core::marker::Copy for inline_hook_core::sync::GateAcquire}]
+    Source: 'src/engine/sync.rs', lines 65:16-65:20 -/
+@[reducible]
+def sync.GateAcquire.Insts.CoreMarkerCopy : core.marker.Copy sync.GateAcquire
+  := {
+  cloneCloneInst := sync.GateAcquire.Insts.CoreCloneClone
+}
+
+/-- [inline_hook_core::sync::encode_owner]:
+    Source: 'src/engine/sync.rs', lines 77:0-83:1
+    Visibility: public -/
+def sync.encode_owner
+  (pid : Std.U32) (waiters : Bool) (dirty : Bool) :
+  RustM (core.option.Option Std.U32)
+  := do
+  if pid = 0#u32
+  then ok core.option.Option.None
+  else
+    if pid > sync.MAX_PID
+    then ok core.option.Option.None
+    else
+      let i ← if waiters
+                then ok sync.WAITERS
+                else ok 0#u32
+      let i1 ← if dirty
+                 then ok sync.DIRTY
+                 else ok 0#u32
+      let flags ← lift (i ||| i1)
+      let i2 ← pid <<< 2#i32
+      let i3 ← lift (i2 ||| flags)
+      ok (core.option.Option.Some i3)
+
+/-- [inline_hook_core::sync::encode_mutex]:
+    Source: 'src/engine/sync.rs', lines 88:0-95:1
+    Visibility: public -/
+def sync.encode_mutex
+  (pid : Std.U32) (tid : Std.U32) (waiters : Bool) (dirty : Bool) :
+  RustM (core.option.Option Std.U64)
+  := do
+  if pid = 0#u32
+  then ok core.option.Option.None
+  else
+    if pid > sync.MAX_PID
+    then ok core.option.Option.None
+    else
+      if tid = 0#u32
+      then ok core.option.Option.None
+      else
+        let i ← if waiters
+                  then ok sync.WAITERS
+                  else ok 0#u32
+        let i1 ← if dirty
+                   then ok sync.DIRTY
+                   else ok 0#u32
+        let flags ← lift (i ||| i1)
+        let i2 ← pid <<< 2#i32
+        let low ← lift (i2 ||| flags)
+        let i3 ← lift (UScalar.cast .U64 tid)
+        let i4 ← i3 <<< 32#i32
+        let i5 ← lift (UScalar.cast .U64 low)
+        let i6 ← lift (i4 ||| i5)
+        ok (core.option.Option.Some i6)
+
+/-- [inline_hook_core::sync::needs_wake]:
+    Source: 'src/engine/sync.rs', lines 98:0-100:1
+    Visibility: public -/
+def sync.needs_wake (previous_lo : Std.U32) : RustM Bool := do
+  if previous_lo != sync.POISONED
+  then let i ← lift (previous_lo &&& sync.WAITERS)
+       ok (i != 0#u32)
+  else ok false
+
+/-- [inline_hook_core::sync::darwin_wait_micros]:
+    Source: 'src/engine/sync.rs', lines 104:0-116:1
+    Visibility: public -/
+def sync.darwin_wait_micros (timeout_ns : Std.Usize) : RustM Std.U32 := do
+  let clamped ←
+    if timeout_ns > sync.CONTROL_SLICE_NS
+    then ok sync.CONTROL_SLICE_NS
+    else ok timeout_ns
+  let micros ← clamped / 1000#usize
+  if micros = 0#usize
+  then ok 1#u32
+  else ok (UScalar.cast .U32 micros)
+
+/-- [inline_hook_core::sync::mutex_step]:
+    Source: 'src/engine/sync.rs', lines 127:0-200:1
+    Visibility: public -/
+def sync.mutex_step
+  (word : Std.U64) (my_pid : Std.U32) (my_tid : Std.U32) (attempt : Std.Usize)
+  (elapsed_ns : core.option.Option Std.Usize) (timeout_ns : Std.Usize) :
+  RustM sync.MutexStep
+  := do
+  if my_pid = 0#u32
+  then ok (sync.MutexStep.Fail abi.EOPNOTSUPP)
+  else
+    if my_pid > sync.MAX_PID
+    then ok (sync.MutexStep.Fail abi.EOPNOTSUPP)
+    else
+      let o ← sync.encode_mutex my_pid my_tid false false
+      match o with
+      | core.option.Option.None => ok (sync.MutexStep.Fail abi.EBUSY)
+      | core.option.Option.Some fresh =>
+        let lo ← lift (UScalar.cast .U32 word)
+        if word = sync.POISONED_U64
+        then ok (sync.MutexStep.Fail abi.EBUSY)
+        else
+          if lo = sync.POISONED
+          then ok (sync.MutexStep.Fail abi.EBUSY)
+          else
+            if word = 0#u64
+            then ok (sync.MutexStep.TryClaim 0#u64 fresh)
+            else
+              let held_pid ← lo >>> 2#i32
+              if held_pid != my_pid
+              then
+                let i ← lift (lo &&& sync.DIRTY)
+                if i != 0#u32
+                then ok (sync.MutexStep.TryPoison word)
+                else ok (sync.MutexStep.TryClaim word fresh)
+              else
+                let i ← word >>> 32#i32
+                let held_tid ← lift (UScalar.cast .U32 i)
+                if held_tid = my_tid
+                then ok (sync.MutexStep.Fail abi.EBUSY)
+                else
+                  if attempt >= sync.MAX_CONTROL_ATTEMPTS
+                  then ok (sync.MutexStep.Fail abi.EBUSY)
+                  else
+                    if attempt < sync.YIELD_LIMIT
+                    then ok sync.MutexStep.Yield
+                    else
+                      match elapsed_ns with
+                      | core.option.Option.None =>
+                        if attempt >= sync.FALLBACK_ITERS
+                        then ok (sync.MutexStep.Fail abi.EBUSY)
+                        else
+                          let i1 ← lift (lo &&& sync.WAITERS)
+                          if i1 = 0#u32
+                          then
+                            let i2 ← lift (UScalar.cast .U64 sync.WAITERS)
+                            let i3 ← lift (word ||| i2)
+                            ok (sync.MutexStep.MarkWaiters word i3)
+                          else
+                            if sync.CONTROL_SLICE_NS < sync.CONTROL_SLICE_NS
+                            then
+                              ok (sync.MutexStep.Sleep lo
+                                sync.CONTROL_SLICE_NS)
+                            else
+                              ok (sync.MutexStep.Sleep lo
+                                sync.CONTROL_SLICE_NS)
+                      | core.option.Option.Some elapsed =>
+                        if elapsed >= timeout_ns
+                        then ok (sync.MutexStep.Fail abi.EBUSY)
+                        else
+                          let remaining ← timeout_ns - elapsed
+                          let i1 ← lift (lo &&& sync.WAITERS)
+                          if i1 = 0#u32
+                          then
+                            let i2 ← lift (UScalar.cast .U64 sync.WAITERS)
+                            let i3 ← lift (word ||| i2)
+                            ok (sync.MutexStep.MarkWaiters word i3)
+                          else
+                            if remaining < sync.CONTROL_SLICE_NS
+                            then ok (sync.MutexStep.Sleep lo remaining)
+                            else
+                              ok (sync.MutexStep.Sleep lo
+                                sync.CONTROL_SLICE_NS)
+
+/-- [inline_hook_core::sync::gate_acquire]:
+    Source: 'src/engine/sync.rs', lines 203:0-225:1
+    Visibility: public -/
+def sync.gate_acquire
+  (word : Std.U32) (my_pid : Std.U32) : RustM sync.GateAcquire := do
+  let o ← sync.encode_owner my_pid false false
+  match o with
+  | core.option.Option.None => ok sync.GateAcquire.Busy
+  | core.option.Option.Some fresh =>
+    if word = sync.POISONED
+    then ok sync.GateAcquire.Busy
+    else
+      if word = 0#u32
+      then ok (sync.GateAcquire.TryClaim 0#u32 fresh false)
+      else
+        let i ← word >>> 2#i32
+        if i = my_pid
+        then ok sync.GateAcquire.Busy
+        else ok (sync.GateAcquire.TryClaim word fresh true)
+
+/-- [inline_hook_core::sync::gate_release]:
+    Source: 'src/engine/sync.rs', lines 228:0-239:1
+    Visibility: public -/
+def sync.gate_release
+  (poison : Bool) (keep_lock : Bool) (my_pid : Std.U32) : RustM Std.U32 := do
+  if poison
+  then ok sync.POISONED
+  else
+    if keep_lock
+    then
+      let o ← sync.encode_owner my_pid false false
+      match o with
+      | core.option.Option.None => ok sync.POISONED
+      | core.option.Option.Some owner => ok owner
+    else ok 0#u32
+
+/-- [inline_hook_core::sync::event_should_wait]:
+    Source: 'src/engine/sync.rs', lines 247:0-262:1
+    Visibility: public -/
+def sync.event_should_wait
+  (signaled : Std.U32) (waits : Std.Usize) (max_waits : Std.Usize)
+  (fallback_waits : Std.Usize) (elapsed_ns : core.option.Option Std.Usize)
+  (timeout_ns : Std.Usize) :
+  RustM Bool
+  := do
+  if signaled != 0#u32
+  then ok false
+  else
+    if waits >= max_waits
+    then ok false
+    else
+      match elapsed_ns with
+      | core.option.Option.None => ok (waits < fallback_waits)
+      | core.option.Option.Some elapsed => ok (elapsed < timeout_ns)
+
+/-- [inline_hook_core::sync::poll_should_continue]:
+    Source: 'src/engine/sync.rs', lines 265:0-272:1
+    Visibility: public -/
+def sync.poll_should_continue
+  (iter : Std.Usize) (max_iters : Std.Usize) (now_ns : Std.Usize)
+  (deadline_ns : Std.Usize) :
+  RustM Bool
+  := do
+  if iter < max_iters
+  then ok (now_ns < deadline_ns)
+  else ok false
+
+/-- [inline_hook_core::sync::budget_allows]:
+    Source: 'src/engine/sync.rs', lines 275:0-277:1
+    Visibility: public -/
+def sync.budget_allows
+  (step : Std.Usize) (limit : Std.Usize) : RustM Bool := do
+  ok (step < limit)
 
 /-- [inline_hook_core::x86::{impl core::clone::Clone for inline_hook_core::x86::Relative}::clone]:
     Source: 'src/engine/x86.rs', lines 18:9-18:14

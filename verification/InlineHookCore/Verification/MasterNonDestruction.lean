@@ -1,5 +1,6 @@
 import InlineHookCore.Verification.Probes
 import InlineHookCore.Verification.StackArgs
+import InlineHookCore.Verification.Sync
 import InlineHookCore.Verification.Boundary
 import InlineHookCore.Verification.WeakMemory
 import InlineHookCore.Verification.Registry
@@ -521,7 +522,104 @@ def BoundaryGuarantees : Prop :=
         { pos := start, sp := 0#i32, fp := 1#i32, saved := 0#i32, called := false }
       ∃ steps, 1 ≤ steps ∧ steps ≤ 256 ∧
         StackArgs.AcceptedRun code arm z false (Array.repeat 32#usize z) (Array.repeat 64#usize z)
-          1#usize 1#usize steps)
+          1#usize 1#usize steps) ∧
+  (∀ pid waiters dirty,
+    ((pid = 0#u32 ∨ sync.MAX_PID.val < pid.val) → sync.encode_owner pid waiters dirty = ok .None) ∧
+    (0 < pid.val → pid.val ≤ sync.MAX_PID.val →
+      ∃ word, sync.encode_owner pid waiters dirty = ok (.Some word) ∧
+        word ≠ 0#u32 ∧ word ≠ sync.POISONED ∧ word >>> 2#i32 = ok pid ∧
+        ((word &&& sync.WAITERS) != 0#u32) = waiters ∧ ((word &&& sync.DIRTY) != 0#u32) = dirty)) ∧
+  (∀ pid tid waiters dirty,
+    ((pid = 0#u32 ∨ sync.MAX_PID.val < pid.val ∨ tid = 0#u32) →
+      sync.encode_mutex pid tid waiters dirty = ok .None) ∧
+    (0 < pid.val → pid.val ≤ sync.MAX_PID.val → tid ≠ 0#u32 →
+      ∃ word, sync.encode_mutex pid tid waiters dirty = ok (.Some word) ∧
+        word ≠ 0#u64 ∧ word ≠ sync.POISONED_U64 ∧
+        UScalar.cast .U32 word ≠ 0#u32 ∧ UScalar.cast .U32 word ≠ sync.POISONED ∧
+        (UScalar.cast .U32 word) >>> 2#i32 = ok pid ∧
+        (do let hi ← word >>> 32#i32; ok (UScalar.cast .U32 hi)) = ok tid ∧
+        (((UScalar.cast .U32 word) &&& sync.WAITERS) != 0#u32) = waiters ∧
+        (((UScalar.cast .U32 word) &&& sync.DIRTY) != 0#u32) = dirty)) ∧
+  (∀ prev, sync.needs_wake prev =
+    ok (decide (prev ≠ sync.POISONED ∧ (prev &&& sync.WAITERS) ≠ 0#u32))) ∧
+  (∀ timeout_ns, ∃ us, sync.darwin_wait_micros timeout_ns = ok us ∧ 1 ≤ us.val ∧ us.val ≤ 100000) ∧
+  (∀ word my_pid my_tid attempt elapsed_ns timeout_ns,
+    (∃ step, sync.mutex_step word my_pid my_tid attempt elapsed_ns timeout_ns = ok step) ∧
+    ((my_pid = 0#u32 ∨ sync.MAX_PID.val < my_pid.val) →
+      sync.mutex_step word my_pid my_tid attempt elapsed_ns timeout_ns = ok (.Fail abi.EOPNOTSUPP)) ∧
+    (0 < my_pid.val → my_pid.val ≤ sync.MAX_PID.val →
+      (my_tid = 0#u32 ∨ word = sync.POISONED_U64 ∨ UScalar.cast .U32 word = sync.POISONED) →
+      sync.mutex_step word my_pid my_tid attempt elapsed_ns timeout_ns = ok (.Fail abi.EBUSY)) ∧
+    (0 < my_pid.val → my_pid.val ≤ sync.MAX_PID.val → my_tid ≠ 0#u32 → word = 0#u64 →
+      ∃ fresh, sync.encode_mutex my_pid my_tid false false = ok (.Some fresh) ∧
+        sync.mutex_step word my_pid my_tid attempt elapsed_ns timeout_ns = ok (.TryClaim 0#u64 fresh)) ∧
+    (0 < my_pid.val → my_pid.val ≤ sync.MAX_PID.val → my_tid ≠ 0#u32 →
+      word ≠ 0#u64 → word ≠ sync.POISONED_U64 → UScalar.cast .U32 word ≠ sync.POISONED →
+      ∀ hp, (UScalar.cast .U32 word) >>> 2#i32 = ok hp → hp ≠ my_pid →
+      ((UScalar.cast .U32 word) &&& sync.DIRTY) = 0#u32 →
+      ∃ fresh, sync.encode_mutex my_pid my_tid false false = ok (.Some fresh) ∧
+        sync.mutex_step word my_pid my_tid attempt elapsed_ns timeout_ns = ok (.TryClaim word fresh)) ∧
+    (0 < my_pid.val → my_pid.val ≤ sync.MAX_PID.val → my_tid ≠ 0#u32 →
+      word ≠ 0#u64 → word ≠ sync.POISONED_U64 → UScalar.cast .U32 word ≠ sync.POISONED →
+      ∀ hp, (UScalar.cast .U32 word) >>> 2#i32 = ok hp → hp ≠ my_pid →
+      ((UScalar.cast .U32 word) &&& sync.DIRTY) ≠ 0#u32 →
+      sync.mutex_step word my_pid my_tid attempt elapsed_ns timeout_ns = ok (.TryPoison word)) ∧
+    (0 < my_pid.val → my_pid.val ≤ sync.MAX_PID.val → my_tid ≠ 0#u32 →
+      word ≠ 0#u64 → word ≠ sync.POISONED_U64 → UScalar.cast .U32 word ≠ sync.POISONED →
+      (UScalar.cast .U32 word) >>> 2#i32 = ok my_pid →
+      (do let hi ← word >>> 32#i32; ok (UScalar.cast .U32 hi)) = ok my_tid →
+      sync.mutex_step word my_pid my_tid attempt elapsed_ns timeout_ns = ok (.Fail abi.EBUSY)) ∧
+    (0 < my_pid.val → my_pid.val ≤ sync.MAX_PID.val →
+      word ≠ 0#u64 → (UScalar.cast .U32 word) >>> 2#i32 = ok my_pid →
+      sync.MAX_CONTROL_ATTEMPTS.val ≤ attempt.val →
+      sync.mutex_step word my_pid my_tid attempt elapsed_ns timeout_ns = ok (.Fail abi.EBUSY)) ∧
+    (0 < my_pid.val → my_pid.val ≤ sync.MAX_PID.val →
+      word ≠ 0#u64 → (UScalar.cast .U32 word) >>> 2#i32 = ok my_pid →
+      sync.YIELD_LIMIT.val ≤ attempt.val →
+      ∀ e, elapsed_ns = .Some e → timeout_ns.val ≤ e.val →
+      sync.mutex_step word my_pid my_tid attempt elapsed_ns timeout_ns = ok (.Fail abi.EBUSY)) ∧
+    ((sync.FALLBACK_ITERS.val - sync.YIELD_LIMIT.val) * sync.CONTROL_SLICE_NS.val = 3200000000 ∧
+      (0 < my_pid.val → my_pid.val ≤ sync.MAX_PID.val →
+        word ≠ 0#u64 → (UScalar.cast .U32 word) >>> 2#i32 = ok my_pid →
+        elapsed_ns = .None → sync.FALLBACK_ITERS.val ≤ attempt.val →
+        sync.mutex_step word my_pid my_tid attempt elapsed_ns timeout_ns = ok (.Fail abi.EBUSY))) ∧
+    (∀ exp_lo slice,
+      sync.mutex_step word my_pid my_tid attempt elapsed_ns timeout_ns = ok (.Sleep exp_lo slice) →
+      exp_lo = UScalar.cast .U32 word ∧ (exp_lo &&& sync.WAITERS) ≠ 0#u32 ∧
+      0 < slice.val ∧ slice.val ≤ sync.CONTROL_SLICE_NS.val ∧
+      attempt.val < sync.MAX_CONTROL_ATTEMPTS.val ∧
+      (∀ e, elapsed_ns = .Some e → e.val + slice.val ≤ timeout_ns.val))) ∧
+  (∀ word my_pid,
+    (word = sync.POISONED → sync.gate_acquire word my_pid = ok .Busy) ∧
+    (0 < my_pid.val → my_pid.val ≤ sync.MAX_PID.val → word ≠ 0#u32 → word ≠ sync.POISONED →
+      ∀ hp, word >>> 2#i32 = ok hp → hp ≠ my_pid →
+      ∃ fresh, sync.encode_owner my_pid false false = ok (.Some fresh) ∧
+        sync.gate_acquire word my_pid = ok (.TryClaim word fresh true))) ∧
+  (∀ poison keep_lock my_pid,
+    (poison = true → sync.gate_release poison keep_lock my_pid = ok sync.POISONED) ∧
+    (poison = false → keep_lock = false → sync.gate_release poison keep_lock my_pid = ok 0#u32)) ∧
+  (∀ sig waits max_waits fallback_waits elapsed timeout,
+    (sig ≠ 0#u32 → sync.event_should_wait sig waits max_waits fallback_waits elapsed timeout = ok false) ∧
+    (max_waits.val ≤ waits.val → sync.event_should_wait sig waits max_waits fallback_waits elapsed timeout = ok false) ∧
+    (∀ e, elapsed = .Some e → timeout.val ≤ e.val →
+      sync.event_should_wait sig waits max_waits fallback_waits elapsed timeout = ok false) ∧
+    (elapsed = .None → fallback_waits.val ≤ waits.val →
+      sync.event_should_wait sig waits max_waits fallback_waits elapsed timeout = ok false) ∧
+    (sync.event_should_wait sig waits max_waits fallback_waits elapsed timeout = ok true →
+      sig = 0#u32 ∧ waits.val < max_waits.val ∧
+      (∀ e, elapsed = .Some e → e.val < timeout.val) ∧
+      (elapsed = .None → waits.val < fallback_waits.val))) ∧
+  (∀ iter max_iters now_ns deadline_ns,
+    sync.poll_should_continue iter max_iters now_ns deadline_ns =
+      ok (decide (iter.val < max_iters.val ∧ now_ns.val < deadline_ns.val))) ∧
+  (∀ step limit, sync.budget_allows step limit = ok (decide (step.val < limit.val))) ∧
+  (∀ site_sf ret_mode tls_owns,
+    (∀ m, site_sf = .Some m → return_stack.pop_mode site_sf ret_mode tls_owns = ok m) ∧
+    (∀ m, site_sf = .None → ret_mode = .Some m → return_stack.pop_mode site_sf ret_mode tls_owns = ok m) ∧
+    (site_sf = .None → ret_mode = .None → return_stack.pop_mode site_sf ret_mode tls_owns = ok (!tls_owns))) ∧
+  (∀ saved_pc fallback_bias pc bias, core.num.Usize.wrapping_sub pc bias = ok saved_pc →
+    return_stack.pop_destination saved_pc (.Some bias) fallback_bias = ok pc ∧
+    return_stack.pop_destination saved_pc .None bias = ok pc)
 
 theorem boundary_guarantees : BoundaryGuarantees := by
   refine ⟨OS.resource_abi, @OS.exchange_disjoint, @OS.boundary_trace, @OS.verified_protect, @OS.relro_restored, @OS.read_safe,
@@ -545,7 +643,24 @@ theorem boundary_guarantees : BoundaryGuarantees := by
     read_disp_spec, decode_meta_length,
     StackArgs.range_ok_sound, StackArgs.mem_access_sound,
     StackArgs.step_x86_sound, StackArgs.step_arm_sound,
-    StackArgs.push_target_sound, StackArgs.register_only_sound⟩
+    StackArgs.push_target_sound, StackArgs.register_only_sound,
+    Sync.encode_owner_spec,
+    Sync.encode_mutex_spec,
+    fun prev => (Sync.needs_wake_spec prev).1,
+    Sync.darwin_wait_micros_bounds,
+    fun word pid tid att el tmo =>
+      let hs := Sync.mutex_step_safety word pid tid att el tmo
+      let hb := Sync.mutex_step_bounded word pid tid att el tmo
+      ⟨Sync.mutex_step_total word pid tid att el tmo,
+       hs.1, hs.2.1, hs.2.2.1, hs.2.2.2.1, hs.2.2.2.2.1, hs.2.2.2.2.2,
+       hb.1, hb.2.1, hb.2.2.1, hb.2.2.2⟩,
+    fun word pid => ⟨(Sync.gate_acquire_spec word pid).2.1, (Sync.gate_acquire_spec word pid).2.2.2.2⟩,
+    fun p k pid => ⟨(Sync.gate_release_spec p k pid).1, (Sync.gate_release_spec p k pid).2.1⟩,
+    Sync.event_should_wait_spec,
+    Sync.poll_should_continue_spec,
+    Sync.budget_allows_spec,
+    Retention.pop_mode_spec,
+    fun sp fb pc bias h => (Retention.pop_destination_spec sp fb .None).2.2 pc bias h⟩
 
 def NonDestruction (sys : SystemAssumptions) (xs : WeakMemory.History) (s : World) :=
   Pinned s ∧ Visible s.log ∧ RC11 (graph s.log) ∧ ArmOrder (graph s.log) ∧

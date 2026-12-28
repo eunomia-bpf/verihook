@@ -4,6 +4,7 @@
 //! retries `mach_vm_protect` with `VM_PROT_COPY` when required, and rolls back
 //! via verified `abi::revert` whenever observed protections do not match.
 use super::*;
+use crate::engine::sync as model;
 
 unsafe extern "C" {
     static mach_task_self_: u32;
@@ -11,8 +12,13 @@ unsafe extern "C" {
     fn mmap(addr: usize, size: usize, prot: i32, flags: i32, fd: i32, offset: i64) -> usize;
     fn munmap(addr: usize, size: usize) -> i32;
     fn getpagesize() -> i32;
+    fn getpid() -> i32;
     fn sched_yield() -> i32;
+    fn pthread_self() -> usize;
+    fn pthread_mach_thread_np(thread: usize) -> u32;
     fn clock_gettime(clock_id: i32, tp: *mut [usize; 2]) -> i32;
+    fn __ulock_wait(op: u32, addr: *const u32, value: u64, timeout: u32) -> i32;
+    fn __ulock_wake(op: u32, addr: *const u32, value: u64) -> i32;
 }
 
 type Protect = unsafe extern "C" fn(u32, usize, usize, i32, i32) -> i32;
@@ -32,8 +38,8 @@ pub struct Vm {
 pub fn vm() -> Result<Vm> {
     const RTLD_DEFAULT: isize = -2;
     let resolve = |name: &CStr| {
-        let p = unsafe { dlsym(RTLD_DEFAULT, name.as_ptr()) };
-        (!p.is_null()).then_some(p).ok_or(abi::ENOSYS)
+        let sym = unsafe { dlsym(RTLD_DEFAULT, name.as_ptr()) };
+        (!sym.is_null()).then_some(sym).ok_or(abi::ENOSYS)
     };
     unsafe {
         Ok(Vm {
@@ -76,7 +82,9 @@ impl Vm {
     }
 
     fn region(&self, mut addr: usize) -> Result<(usize, usize, usize)> {
-        let (mut size, mut depth, mut count) = (0, u32::MAX, 32);
+        let mut size = 0usize;
+        let mut depth = u32::MAX;
+        let mut count = 32u32;
         let mut info = [MaybeUninit::<u32>::uninit(); 32];
         let data = info.as_mut_ptr().cast();
         let task = unsafe { mach_task_self_ };
@@ -90,24 +98,34 @@ impl Vm {
     }
 
     fn perms(&self, addr: usize, len: usize) -> Result<usize> {
-        let (end, mut at, mut want) = (addr.checked_add(len).ok_or(abi::ERANGE)?, addr, None);
-        while at < end {
-            let (lo, hi, f) = self.region(at)?;
-            let next = engine::maps::cover(at, end, lo, hi, f, *want.get_or_insert(f));
+        let end = addr.checked_add(len).ok_or(abi::ERANGE)?;
+        let mut at = addr;
+        let mut want = None;
+        for step in 0..model::MAX_VMA_STEPS {
+            if at >= end {
+                break;
+            }
+            ensure!(
+                model::budget_allows(step, model::MAX_VMA_STEPS),
+                abi::EOPNOTSUPP
+            );
+            let (lo, hi, flags) = self.region(at)?;
+            let next = engine::maps::cover(at, end, lo, hi, flags, *want.get_or_insert(flags));
             ensure!(next > at, abi::EOPNOTSUPP);
             at = next;
         }
+        ensure!(at >= end, abi::EOPNOTSUPP);
         want.ok_or(abi::EOPNOTSUPP)
     }
 
-    fn apply(&self, p: &abi::VerifiedProtect, copy: bool) -> i32 {
-        let mask = abi::mach_protection(p.flags(), copy);
-        unsafe { (self.protect_fn)(mach_task_self_, p.addr(), p.size(), 0, mask as i32) }
+    fn apply(&self, prot: &abi::VerifiedProtect, copy: bool) -> i32 {
+        let mask = abi::mach_protection(prot.flags(), copy);
+        unsafe { (self.protect_fn)(mach_task_self_, prot.addr(), prot.size(), 0, mask as i32) }
     }
 
     // A target in the shared cache must also spare the complete VM regions
     // containing the resolved callees, even under symbol interposition.
-    fn spares_callees(&self, p: &abi::VerifiedProtect) -> bool {
+    fn spares_callees(&self, prot: &abi::VerifiedProtect) -> bool {
         let code = [
             self.protect_fn as *const (),
             self.query as *const (),
@@ -115,17 +133,17 @@ impl Vm {
         ];
         code.into_iter().all(|pc| {
             self.region(pc as usize).is_ok_and(|(lo, hi, _)| {
-                lo <= pc as usize && abi::page_disjoint(p.addr(), p.size(), lo, hi, self.page)
+                lo <= pc as usize && abi::page_disjoint(prot.addr(), prot.size(), lo, hi, self.page)
             })
         })
     }
 
-    pub unsafe fn protect(&self, p: abi::VerifiedProtect) -> i32 {
-        let (addr, size, flags) = (p.addr(), p.size(), p.flags());
-        if flags & 4 == 0 && !self.spares_callees(&p) {
+    pub unsafe fn protect(&self, prot: abi::VerifiedProtect) -> i32 {
+        let (addr, size, flags) = (prot.addr(), prot.size(), prot.flags());
+        if flags & 4 == 0 && !self.spares_callees(&prot) {
             return abi::EACCES;
         }
-        if self.apply(&p, false) != 0 && (flags & 2 == 0 || self.apply(&p, true) != 0) {
+        if self.apply(&prot, false) != 0 && (flags & 2 == 0 || self.apply(&prot, true) != 0) {
             return abi::EACCES;
         }
         let observed = self.perms(addr, size).unwrap_or(0);
@@ -149,11 +167,19 @@ pub unsafe fn candidates(pc: usize, len: usize, page: usize) -> Result<super::Ca
     let rx = vm
         .region(pc)
         .ok()
-        .filter(|&(lo, hi, p)| lo <= pc && pc < hi && p == abi::RX)
+        .filter(|&(lo, hi, prot)| lo <= pc && pc < hi && prot == abi::RX)
         .map_or((pc, pc), |(lo, hi, _)| (lo, hi));
     let (mut low, end) = layout::search(pc, ARM);
-    let (mut out, mut count) = ([0; 64], 0);
-    while low < end {
+    let mut out = [0usize; 64];
+    let mut count = 0usize;
+    for step in 0..model::MAX_VMA_STEPS {
+        if low >= end {
+            break;
+        }
+        ensure!(
+            model::budget_allows(step, model::MAX_VMA_STEPS),
+            abi::EOPNOTSUPP
+        );
         let (high, next, _) = vm.region(low)?;
         count = layout::candidate(&mut out, count, pc, page, ARM, low, high);
         ensure!(next > low, abi::EOPNOTSUPP);
@@ -172,6 +198,10 @@ pub unsafe fn mask_signals(_: &mut u64) -> Result<()> {
 
 pub unsafe fn restore_signals(_: u64) {}
 
+pub fn yield_now() {
+    unsafe { sched_yield() };
+}
+
 pub fn now() -> Result<usize> {
     const CLOCK_MONOTONIC: i32 = 6;
     let mut ts = [0usize; 2];
@@ -182,6 +212,40 @@ pub fn now() -> Result<usize> {
     Ok(ts[0].wrapping_mul(1_000_000_000).wrapping_add(ts[1]))
 }
 
-pub fn yield_now() {
-    unsafe { sched_yield() };
+pub fn pid() -> Result<u32> {
+    let raw_pid = unsafe { getpid() };
+    ensure!(
+        raw_pid > 0 && (raw_pid as u32) <= model::MAX_PID,
+        abi::EOPNOTSUPP
+    );
+    Ok(raw_pid as u32)
+}
+
+pub fn tid() -> Result<u32> {
+    let port = unsafe { pthread_mach_thread_np(pthread_self()) };
+    ensure!(port != 0, abi::EOPNOTSUPP);
+    Ok(port)
+}
+
+/// Wait on a 32-bit word via XNU `__ulock_wait` (`ULF_NO_ERRNO` preserves caller `errno`).
+/// Returns `true` when the kernel waited or raced (`>= 0`, `-EAGAIN`, `-ETIMEDOUT`),
+/// and `false` on immediate failure/interruption.
+pub fn futex_wait(word: *const u32, expected: u32, timeout_ns: usize) -> bool {
+    const ULOCK_WAIT_NO_ERRNO: u32 = 0x0100_0001;
+    const EAGAIN: i32 = -35;
+    const ETIMEDOUT: i32 = -60;
+    let timeout_us = model::darwin_wait_micros(timeout_ns);
+    let rc = unsafe { __ulock_wait(ULOCK_WAIT_NO_ERRNO, word, expected as u64, timeout_us) };
+    rc >= 0 || rc == EAGAIN || rc == ETIMEDOUT
+}
+
+pub fn futex_wake(word: *const u32, count: u32) {
+    const ULOCK_WAKE_ONE: u32 = 0x0100_0001;
+    const ULOCK_WAKE_ALL: u32 = 0x0100_0101;
+    let op = if count > 1 {
+        ULOCK_WAKE_ALL
+    } else {
+        ULOCK_WAKE_ONE
+    };
+    unsafe { __ulock_wake(op, word, 0) };
 }

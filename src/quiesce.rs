@@ -1,73 +1,59 @@
+#![forbid(unsafe_code)]
 //! Linux live text publication. The writer already masks signals. Only static
-//! storage, lock-free atomics and raw syscalls are reachable from the handler.
-use super::{abi, now, sys, with_proc, yield_now, Result, Sys::*, ARM};
-use crate::engine::{lifecycle, maps};
+//! storage, unified bounded sync primitives, and raw OS wrappers are reachable.
+use super::{
+    abi, each_line, getdents64, now, park_handler_addr, park_sigaction, pid as current_pid,
+    sigaction, tgkill, tid as current_tid, with_proc, Result, SigAction,
+};
+use crate::engine::{lifecycle, maps, sync as model};
+use crate::sync::{wait_until, AtomicWord, BoundedEvent, ProcessGate};
 use core::ffi::CStr;
-use core::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering::*};
 
-static QUIESCE_LOCK: AtomicBool = AtomicBool::new(false);
-static WAKE: AtomicU32 = AtomicU32::new(0);
-const LEAVING: usize = 1 << 31;
-struct Slot(AtomicUsize, AtomicUsize);
-static SLOTS: [Slot; 1024] = [const { Slot(AtomicUsize::new(0), AtomicUsize::new(0)) }; 1024];
+pub(super) static QUIESCE_LOCK: ProcessGate = ProcessGate::new();
+pub(super) static WAKE: BoundedEvent = BoundedEvent::new();
+pub(super) const LEAVING: usize = 1 << 31;
 
-fn futex(op: usize, value: usize) {
-    // A short relative wait also covers a denied/lost wake. Always recheck
-    // the release flag on return (including EINTR, EAGAIN and timeout).
-    let ts = [0usize, 5_000_000];
-    let addr = WAKE.as_ptr() as usize;
-    let args = [addr, op, value, ts.as_ptr() as usize, 0, 0];
-    unsafe { sys(Futex, args) };
+pub(super) struct Slot {
+    pub(super) tid_state: AtomicWord,
+    pub(super) saved_pc: AtomicWord,
 }
 
-unsafe extern "C" fn park(_: i32, _: usize, context: *const u8) {
-    let tid = unsafe { sys(Tid, [0; 6]) } as usize;
-    if let Some(slot) = SLOTS.iter().find(|s| s.0.load(Acquire) == tid) {
-        // SAFETY: SA_SIGINFO supplies the aligned kernel ucontext_t.
-        let offset = abi::SIGNAL_PC[ARM as usize];
-        let pc = unsafe { context.add(offset).cast::<usize>().read() };
-        slot.1.store(pc, Release);
-        while WAKE.load(Acquire) == 0 {
-            futex(abi::FUTEX_WAIT_PRIVATE, 0);
+impl Slot {
+    const fn new() -> Self {
+        Self {
+            tid_state: AtomicWord::new(0),
+            saved_pc: AtomicWord::new(0),
         }
-        slot.0.store(tid | LEAVING, Release);
+    }
+}
+
+pub(super) static SLOTS: [Slot; 1024] = [const { Slot::new() }; 1024];
+
+pub(super) fn on_park(tid: usize, pc: usize) {
+    if let Some(slot) = SLOTS
+        .iter()
+        .find(|slot| slot.tid_state.load_acquire() == tid)
+    {
+        slot.saved_pc.store_release(pc);
+        WAKE.wait_bounded(
+            model::PARK_TIMEOUT_NS,
+            model::PARK_SLICE_NS,
+            model::PARK_FALLBACK_WAITS,
+            model::PARK_MAX_WAITS,
+        );
+        slot.tid_state.store_release(tid | LEAVING);
     }
 }
 
-#[cfg(target_arch = "x86_64")]
-#[unsafe(naked)]
-unsafe extern "C" fn restore_rt() -> ! {
-    core::arch::naked_asm!("mov eax, 15", "syscall");
-}
-
-// Kernel sigaction (both LP64 ABIs): handler, flags, restorer, mask.
-type SigAction = [usize; 4];
-fn action(sig: usize, new: Option<&SigAction>) -> Result<SigAction> {
-    let (mut old, set) = ([0; 4], new.map_or(0, |a| a.as_ptr() as usize));
-    let args = [sig, set, old.as_mut_ptr() as usize, abi::SIGSET_SIZE, 0, 0];
-    for _ in 0..3 {
-        if unsafe { sys(Action, args) } == 0 {
-            return Ok(old);
-        }
-    }
-    Err(abi::EOPNOTSUPP)
-}
-
-fn install(top: usize) -> Result<(usize, SigAction)> {
-    #[cfg(target_arch = "x86_64")]
-    let (flag, restorer) = (abi::SA_RESTORER, restore_rt as *const () as usize);
-    // Without SA_RESTORER Linux arm64 supplies the vDSO sigtramp (syscall 139).
-    #[cfg(target_arch = "aarch64")]
-    let (flag, restorer) = (0, 0);
-    let flags = abi::SA_SIGINFO | abi::SA_RESTART | flag;
-    let handler = [park as *const () as usize, flags, restorer, usize::MAX];
+pub(super) fn install(top: usize) -> Result<(usize, SigAction)> {
+    let handler = park_sigaction();
     for sig in (37..=top).rev() {
-        if action(sig, None)?[0] != 0 {
+        if sigaction(sig, None)?[0] != 0 {
             continue;
         }
-        let old = action(sig, Some(&handler))?;
+        let old = sigaction(sig, Some(&handler))?;
         if old[0] != 0 {
-            action(sig, Some(&old)).map_err(|_| abi::EIO)?;
+            sigaction(sig, Some(&old)).map_err(|_| abi::EIO)?;
             return Err(abi::EBUSY);
         }
         return Ok((sig, old));
@@ -75,75 +61,78 @@ fn install(top: usize) -> Result<(usize, SigAction)> {
     Err(abi::EOPNOTSUPP)
 }
 
-fn pause(deadline: usize) -> Result<()> {
-    ensure!(now()? < deadline, abi::EBUSY);
-    yield_now();
-    Ok(())
-}
-
 // Linux dirent64: d_reclen at 16, d_type at 18, then a NUL-terminated d_name.
 fn dirent(data: &[u8]) -> Option<(&[u8], &[u8])> {
     let len = u16::from_ne_bytes(data.get(16..18)?.try_into().ok()?) as usize;
     let name = data.get(19..len)?;
-    let end = name.iter().position(|&b| b == 0)?;
+    let end = name.iter().position(|&byte| byte == 0)?;
     Some((name.get(..end)?, data.get(len..)?))
 }
 
-fn number(bytes: &[u8], radix: u32) -> Result<usize> {
+fn parse_number(bytes: &[u8], radix: u32) -> Result<usize> {
     let digits = core::str::from_utf8(bytes).map_err(|_| abi::EBUSY)?;
     usize::from_str_radix(digits, radix).map_err(|_| abi::EBUSY)
 }
 
-fn status(path: &CStr, field: &[u8], radix: u32) -> Result<usize> {
-    let (mut raw, mut len, mut dup) = ([0u8; 64], None, false);
-    let scan = |line: &[u8], trunc: bool| {
-        if let Some(v) = line.strip_prefix(field).map(<[u8]>::trim_ascii) {
-            ensure!(!trunc, abi::EBUSY);
-            dup |= len.is_some();
-            if !dup {
-                raw.get_mut(..v.len()).ok_or(abi::EBUSY)?.copy_from_slice(v);
-                len = Some(v.len());
+fn status_field(path: &CStr, field: &[u8], radix: u32) -> Result<usize> {
+    let mut raw = [0u8; 64];
+    let mut len = None;
+    let mut duplicate = false;
+    let scan = |line: &[u8], truncated: bool| {
+        if let Some(value) = line.strip_prefix(field).map(<[u8]>::trim_ascii) {
+            ensure!(!truncated, abi::EBUSY);
+            duplicate |= len.is_some();
+            if !duplicate {
+                raw.get_mut(..value.len())
+                    .ok_or(abi::EBUSY)?
+                    .copy_from_slice(value);
+                len = Some(value.len());
             }
         }
-        Ok(dup)
+        Ok(duplicate)
     };
-    super::each_line(path, scan).map_err(|_| abi::EBUSY)?;
-    number(
-        maps::unique_field(len.and_then(|n| raw.get(..n)), dup)?,
+    each_line(path, scan).map_err(|_| abi::EBUSY)?;
+    parse_number(
+        maps::unique_field(len.and_then(|count| raw.get(..count)), duplicate)?,
         radix,
     )
 }
 
 // /proc/<tid>/status reports the individual task's signal mask.
 fn blocked(mut tid: usize, sig: usize) -> Result<bool> {
-    let (mut path, mut at) = (*b"/proc/0000000000/status\0", 16);
-    while tid != 0 && at > 6 {
-        at -= 1;
-        (path[at], tid) = (b'0' + (tid % 10) as u8, tid / 10);
+    let mut path = *b"/proc/0000000000/status\0";
+    let mut pos = 16usize;
+    while tid != 0 && pos > 6 {
+        pos -= 1;
+        path[pos] = b'0' + (tid % 10) as u8;
+        tid /= 10;
     }
-    path[at - 6..at].copy_from_slice(b"/proc/");
-    let name = CStr::from_bytes_with_nul(&path[at - 6..]).map_err(|_| abi::EBUSY)?;
-    Ok(status(name, b"SigBlk:", 16)? & (1 << (sig - 1)) != 0)
+    path[pos - 6..pos].copy_from_slice(b"/proc/");
+    let name = CStr::from_bytes_with_nul(&path[pos - 6..]).map_err(|_| abi::EBUSY)?;
+    Ok(status_field(name, b"SigBlk:", 16)? & (1 << (sig - 1)) != 0)
 }
 
-struct Round {
-    pid: usize,
-    me: usize,
-    sig: usize,
-    deadline: usize,
-    used: usize,
-    masked: bool,
+pub(super) struct Round {
+    pub(super) pid: usize,
+    pub(super) me: usize,
+    pub(super) sig: usize,
+    pub(super) deadline: usize,
+    pub(super) used: usize,
+    pub(super) masked: bool,
 }
 
 impl Round {
-    fn signal(&self, tid: usize, sig: usize) -> isize {
-        unsafe { sys(Signal, [self.pid, tid, sig, 0, 0, 0]) }
+    pub(super) fn signal(&self, tid: usize, sig: usize) -> isize {
+        tgkill(self.pid, tid, sig)
     }
 
-    fn invite(&mut self, tid: usize) -> Result<()> {
-        let mut slots = SLOTS.iter().take(self.used);
-        if slots.any(|s| s.0.load(Relaxed) == tid) {
-            return Ok(());
+    pub(super) fn invite(&mut self, tid: usize) -> Result<()> {
+        for slot in SLOTS.iter().take(self.used) {
+            let state = slot.tid_state.load_acquire();
+            if (state & !LEAVING) == tid {
+                ensure!((state & LEAVING) == 0, abi::EBUSY);
+                return Ok(());
+            }
         }
         let slot = SLOTS.get(self.used).ok_or(abi::EOPNOTSUPP)?;
         // Never queue a signal already known to be blocked. A racing mask
@@ -152,10 +141,10 @@ impl Round {
             self.masked = true;
             return Err(abi::EBUSY);
         }
-        slot.1.store(0, Relaxed);
-        slot.0.store(tid, Release);
+        slot.saved_pc.store_relaxed(0);
+        slot.tid_state.store_release(tid);
         if self.signal(tid, self.sig) != 0 {
-            slot.0.store(0, Relaxed);
+            slot.tid_state.store_relaxed(0);
             return Err(abi::EBUSY);
         }
         self.used += 1;
@@ -163,23 +152,28 @@ impl Round {
     }
 
     fn scan(&mut self, fd: usize) -> Result<usize> {
-        let (mut seen, mut found_self, mut buf) = (0, false, [0u8; 2048]);
-        loop {
+        let mut seen = 0usize;
+        let mut found_self = false;
+        let mut buffer = [0u8; 2048];
+        for step in 0..model::MAX_PROC_READS {
+            ensure!(
+                model::budget_allows(step, model::MAX_PROC_READS),
+                abi::EBUSY
+            );
             ensure!(now()? < self.deadline, abi::EBUSY);
-            let args = [fd, buf.as_mut_ptr() as usize, buf.len(), 0, 0, 0];
-            let n = unsafe { sys(Tasks, args) };
-            if n == 0 {
+            let count = getdents64(fd, &mut buffer);
+            if count == 0 {
                 ensure!(found_self, abi::EOPNOTSUPP);
                 return Ok(seen);
             }
-            let mut data = buf.get(..n as usize).ok_or(abi::EOPNOTSUPP)?;
+            let mut data = buffer.get(..count as usize).ok_or(abi::EOPNOTSUPP)?;
             while !data.is_empty() {
                 let (name, tail) = dirent(data).ok_or(abi::EBUSY)?;
                 data = tail;
                 if name == b"." || name == b".." {
                     continue;
                 }
-                let tid = number(name, 10)?;
+                let tid = parse_number(name, 10)?;
                 ensure!(tid != 0 && tid < LEAVING, abi::EBUSY);
                 if tid == self.me {
                     found_self = true;
@@ -189,79 +183,95 @@ impl Round {
                 }
             }
         }
+        Err(abi::EBUSY)
     }
 
     fn park_all(&mut self, start: usize, end: usize) -> Result<bool> {
-        let count = || status(c"/proc/self/status", b"Threads:", 10);
+        let thread_count = || status_field(c"/proc/self/status", b"Threads:", 10);
         for pass in 0..8 {
             let parked = self.used;
-            let before = count()?;
+            let before = thread_count()?;
             let seen = with_proc(c"/proc/self/task", |fd| self.scan(fd))?;
             let slots = SLOTS.get(..self.used).ok_or(abi::EBUSY)?;
             // A directory cursor can skip a survivor during thread exit.
             // Only a fresh scan bracketed by matching kernel counts suffices.
-            if pass != 0 && lifecycle::snapshot(parked, self.used, seen, before, count()?) {
+            if pass != 0 && lifecycle::snapshot(parked, self.used, seen, before, thread_count()?) {
                 ensure!(now()? < self.deadline, abi::EBUSY);
-                let ok = |s: &Slot| lifecycle::pc_disjoint(s.1.load(Acquire), start, end);
+                let ok = |slot: &Slot| {
+                    let state = slot.tid_state.load_acquire();
+                    let pc = slot.saved_pc.load_acquire();
+                    state != 0
+                        && (state & LEAVING) == 0
+                        && pc != 0
+                        && lifecycle::pc_disjoint(pc, start, end)
+                };
                 return Ok(slots.iter().all(ok));
             }
             for slot in slots {
-                while slot.1.load(Acquire) == 0 {
-                    pause(self.deadline)?;
-                    let tid = slot.0.load(Relaxed);
-                    ensure!(self.signal(tid, 0) != abi::ESRCH, abi::EBUSY);
-                }
+                let deadline = self.deadline;
+                let pid = self.pid;
+                wait_until(deadline, model::POLL_MAX_ITERS, || {
+                    if slot.saved_pc.load_acquire() != 0 {
+                        return Ok(true);
+                    }
+                    let tid = slot.tid_state.load_relaxed();
+                    ensure!(tgkill(pid, tid, 0) != abi::ESRCH, abi::EBUSY);
+                    Ok(false)
+                })?;
             }
         }
         Err(abi::EBUSY)
     }
 
-    fn release(&mut self) -> Result<()> {
-        WAKE.store(1, Release);
-        futex(abi::FUTEX_WAKE_PRIVATE, i32::MAX as usize);
+    pub(super) fn release(&mut self) -> Result<()> {
+        WAKE.signal_all();
         // Start a separate grace period even when publication timed out.
         let drain_by = now()?.saturating_add(100_000_000);
         // Every successful send owns its slot until thread death or kernel
         // signal return. LEAVING alone still permits execution in our DSO.
         for slot in SLOTS.iter().take(self.used) {
-            let tid = slot.0.load(Acquire) & !LEAVING;
+            let tid = slot.tid_state.load_acquire() & !LEAVING;
             if tid == 0 {
                 continue;
             }
-            loop {
-                let dead = self.signal(tid, 0) == abi::ESRCH;
-                let leaving = slot.0.load(Acquire) & LEAVING != 0;
-                let clear = !dead && leaving && blocked(tid, self.sig) == Ok(false);
-                if lifecycle::drained(dead, leaving, clear) {
-                    break;
-                }
-                pause(drain_by)?;
-            }
-            slot.0.store(0, Relaxed);
+            let pid = self.pid;
+            let sig = self.sig;
+            wait_until(drain_by, model::POLL_MAX_ITERS, || {
+                let dead = tgkill(pid, tid, 0) == abi::ESRCH;
+                let leaving = slot.tid_state.load_acquire() & LEAVING != 0;
+                let clear = !dead && leaving && blocked(tid, sig) == Ok(false);
+                Ok(lifecycle::drained(dead, leaving, clear))
+            })?;
+            slot.tid_state.store_relaxed(0);
         }
         self.used = 0;
         Ok(())
     }
 
-    fn settle(
+    pub(super) fn settle(
         &mut self,
         lo: usize,
         hi: usize,
-        f: &mut Option<impl FnOnce() -> Result<i32>>,
+        commit: &mut Option<impl FnOnce() -> Result<i32>>,
     ) -> Result<i32> {
         for _ in 0..16 {
-            (self.masked, _) = (false, WAKE.store(0, Release));
+            self.masked = false;
+            WAKE.reset();
             let ready = self.park_all(lo, hi);
-            let lower = |s| action(s, None).is_ok_and(|a| a[0] == 0);
-            if self.masked && (37..self.sig).rev().any(lower) {
+            let lower_free = |candidate| sigaction(candidate, None).is_ok_and(|cur| cur[0] == 0);
+            if self.masked && (37..self.sig).rev().any(lower_free) {
                 return Err(abi::EBUSY);
             }
             if !matches!(ready, Ok(false) | Err(abi::EBUSY)) {
-                return ready.and_then(|_| (f.take().ok_or(abi::EBUSY)?)());
+                return ready.and_then(|_| (commit.take().ok_or(abi::EBUSY)?)());
             }
             // A just-joined task can remain visible with a blocked mask until
             // kernel exit completes. Retry only after draining every accepted send.
-            if self.release().is_err() || pause(self.deadline).is_err() {
+            if self.release().is_err() {
+                break;
+            }
+            let _ = wait_until(self.deadline, 1, || Ok(false));
+            if !now().is_ok_and(|current| current < self.deadline) {
                 break;
             }
         }
@@ -269,17 +279,23 @@ impl Round {
         Err(abi::EBUSY)
     }
 
-    fn finish(&mut self, old: SigAction, result: Result<i32>, keep_lock: bool) -> Result<i32> {
+    pub(super) fn finish(
+        &mut self,
+        old: SigAction,
+        result: Result<i32>,
+        keep_lock: bool,
+    ) -> Result<i32> {
         // A host thread may install its own handler on the borrowed signal while
         // the window is open. Restore only the `park` handler we installed;
         // leave the host's own disposition alone. Keep the lock poisoned unless
         // both drain and disposition restore succeed.
+        let park_addr = park_handler_addr();
         let clean = self.release().is_ok()
-            && action(self.sig, None).is_ok_and(|cur| {
-                cur[0] != park as *const () as usize || action(self.sig, Some(&old)).is_ok()
+            && sigaction(self.sig, None).is_ok_and(|current| {
+                current[0] != park_addr || sigaction(self.sig, Some(&old)).is_ok()
             });
         let (poison, status) = lifecycle::finish(clean, result);
-        QUIESCE_LOCK.store(poison || keep_lock, Release);
+        QUIESCE_LOCK.finish(poison, keep_lock, self.pid as u32);
         status
     }
 }
@@ -290,40 +306,51 @@ pub fn with_quiesced_threads(
     commit: impl FnOnce() -> Result<i32>,
 ) -> Result<i32> {
     let deadline = now()?.saturating_add(90_000_000);
-    let (pid, me) = unsafe { (sys(Pid, [0; 6]), sys(Tid, [0; 6])) };
-    ensure!(pid > 0 && me > 0, abi::EOPNOTSUPP);
-    ensure!(!QUIESCE_LOCK.swap(true, Acquire), abi::EBUSY);
-    let (mut top, mut commit) = (64usize, Some(commit));
+    let owner_pid = current_pid()?;
+    let me = current_tid()? as usize;
+    ensure!(me > 0 && me < LEAVING, abi::EOPNOTSUPP);
+    if QUIESCE_LOCK.acquire(owner_pid)? {
+        WAKE.signal_all();
+        for slot in &SLOTS {
+            slot.tid_state.store_release(0);
+            slot.saved_pc.store_release(0);
+        }
+    }
+    let mut top = 64usize;
+    let mut commit = Some(commit);
     let mut round = Round {
-        pid: pid as usize,
-        me: me as usize,
+        pid: owner_pid as usize,
+        me,
         sig: 0,
         deadline,
         used: 0,
         masked: false,
     };
-    loop {
-        let err = |e| {
-            if top < 64 && e != abi::EIO {
+    for _ in 0..model::MAX_RT_SIGNALS {
+        let map_error = |err_code| {
+            if top < 64 && err_code != abi::EIO {
                 abi::EBUSY
             } else {
-                e
+                err_code
             }
         };
         let (sig, old) = install(top)
-            .inspect_err(|&e| QUIESCE_LOCK.store(e == abi::EIO, Release))
-            .map_err(err)?;
-        (round.sig, round.masked) = (sig, false);
+            .inspect_err(|&err_code| {
+                QUIESCE_LOCK.finish(err_code == abi::EIO, false, owner_pid);
+            })
+            .map_err(map_error)?;
+        round.sig = sig;
+        round.masked = false;
         let res = round.settle(start, end, &mut commit);
-        let retry = round.masked && res.is_err() && sig > 37 && now().is_ok_and(|t| t < deadline);
+        let retry = round.masked
+            && res.is_err()
+            && sig > 37
+            && now().is_ok_and(|current| current < deadline);
         let status = round.finish(old, res, retry);
         if !retry || status == Err(abi::EIO) {
             return status;
         }
         top = sig - 1;
     }
+    Err(abi::EBUSY)
 }
-
-#[cfg(test)]
-#[path = "../tests/linux/quiesce.rs"]
-mod tests;

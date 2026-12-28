@@ -11,6 +11,7 @@ import InlineHookCore.Verification.ArmMemoryModel
 import InlineHookCore.Verification.Interleaving
 import InlineHookCore.Verification.Probes
 import InlineHookCore.Verification.StackArgs
+import InlineHookCore.Verification.Sync
 import InlineHookCore.Isa.X86Relocation
 import InlineHookCore.Isa.Thunks
 import InlineHookCore.Isa.X86Dispatcher
@@ -77,7 +78,13 @@ run_cmd do
       ``inline_hook_core.read_disp_spec,``inline_hook_core.decode_meta_length,
       ``inline_hook_core.StackArgs.range_ok_sound,``inline_hook_core.StackArgs.mem_access_sound,
       ``inline_hook_core.StackArgs.step_x86_sound,``inline_hook_core.StackArgs.step_arm_sound,
-      ``inline_hook_core.StackArgs.push_target_sound,``inline_hook_core.StackArgs.register_only_sound] do
+      ``inline_hook_core.StackArgs.push_target_sound,``inline_hook_core.StackArgs.register_only_sound,
+      ``inline_hook_core.Sync.encode_owner_spec,``inline_hook_core.Sync.encode_mutex_spec,``inline_hook_core.Sync.needs_wake_spec,
+      ``inline_hook_core.Sync.darwin_wait_micros_bounds,``inline_hook_core.Sync.mutex_step_total,``inline_hook_core.Sync.mutex_step_safety,
+      ``inline_hook_core.Sync.mutex_step_bounded,``inline_hook_core.Sync.gate_acquire_spec,
+      ``inline_hook_core.Sync.gate_release_spec,``inline_hook_core.Sync.event_should_wait_spec,
+      ``inline_hook_core.Sync.poll_should_continue_spec,``inline_hook_core.Sync.budget_allows_spec,
+      ``Retention.pop_mode_spec,``Retention.pop_destination_spec] do
     unless seen.contains n do throwError "Missing trace proof dependency {n}"
 
 open Lean in
@@ -113,5 +120,5 @@ run_cmd do
   let indirect := functions.toArray.filter fun n => !mentioned.contains n
   let missing := functions.toArray.filter fun n => !reachable.contains n
   logInfo m!"Audited {count} declarations. Extraction: {functions.size - indirect.size}/{functions.size} named in theorem statements, {functions.size - missing.size}/{functions.size} reachable. Missing: {missing}. No direct reference: {indirect}"
-  unless functions.size ≥ 202 && missing.isEmpty && indirect.isEmpty do
+  unless functions.size ≥ 214 && missing.isEmpty && indirect.isEmpty do
     throwError "Extracted function coverage decreased"

@@ -4,7 +4,7 @@
 //! and potentially hooked libc functions (`mmap`, `mprotect`, `openat`, `read`)
 //! are never disturbed.
 use super::{errno, layout, Result, ARM};
-use crate::engine::{abi, maps};
+use crate::engine::{abi, maps, sync as model};
 use core::{arch::asm, ffi::CStr};
 
 #[path = "quiesce.rs"]
@@ -42,10 +42,13 @@ enum Call {
 #[inline(always)]
 unsafe fn syscall(call: Call) -> isize {
     let (nr, args) = match call {
-        Call::Sys(sys, a) => (sys as usize, a),
-        Call::Protect(p, guarded) => {
-            let flags = abi::linux_flags(p.flags(), guarded);
-            (NR[abi::SYS_MPROTECT], [p.addr(), p.size(), flags, 0, 0, 0])
+        Call::Sys(sys_nr, args) => (sys_nr as usize, args),
+        Call::Protect(prot, guarded) => {
+            let flags = abi::linux_flags(prot.flags(), guarded);
+            (
+                NR[abi::SYS_MPROTECT],
+                [prot.addr(), prot.size(), flags, 0, 0, 0],
+            )
         }
     };
     let ret: isize;
@@ -64,8 +67,76 @@ unsafe fn syscall(call: Call) -> isize {
 }
 
 #[inline(always)]
-unsafe fn sys(s: Sys, a: Args) -> isize {
-    unsafe { syscall(Call::Sys(s, a)) }
+unsafe fn sys(sys_nr: Sys, args: Args) -> isize {
+    unsafe { syscall(Call::Sys(sys_nr, args)) }
+}
+
+// Kernel sigaction layout (both LP64 ABIs): handler, flags, restorer, mask.
+pub(crate) type SigAction = [usize; 4];
+
+#[cfg(target_arch = "x86_64")]
+#[unsafe(naked)]
+unsafe extern "C" fn restore_rt() -> ! {
+    core::arch::naked_asm!("mov eax, 15", "syscall");
+}
+
+unsafe extern "C" fn park_trampoline(_: i32, _: *mut u8, context: *mut u8) {
+    let Ok(me) = tid() else {
+        return;
+    };
+    let offset = abi::SIGNAL_PC[ARM as usize];
+    // SAFETY: Linux passes a valid `ucontext_t` to `SA_SIGINFO` handlers; `SIGNAL_PC` holds
+    // the verified byte offset of the saved instruction pointer for the current architecture.
+    let pc = unsafe { context.add(offset).cast::<usize>().read() };
+    quiesce::on_park(me as usize, pc);
+}
+
+pub(crate) fn park_handler_addr() -> usize {
+    park_trampoline as *const () as usize
+}
+
+pub(crate) fn park_sigaction() -> SigAction {
+    #[cfg(target_arch = "x86_64")]
+    let (flag, restorer) = (abi::SA_RESTORER, restore_rt as *const () as usize);
+    // Without SA_RESTORER Linux arm64 supplies the vDSO sigtramp (syscall 139).
+    #[cfg(target_arch = "aarch64")]
+    let (flag, restorer) = (0, 0);
+    let flags = abi::SA_SIGINFO | abi::SA_RESTART | flag;
+    [park_handler_addr(), flags, restorer, usize::MAX]
+}
+
+pub(crate) fn sigaction(sig: usize, new_action: Option<&SigAction>) -> Result<SigAction> {
+    let mut old_action = [0usize; 4];
+    let new_ptr = new_action.map_or(0, |action| action.as_ptr() as usize);
+    let args = [
+        sig,
+        new_ptr,
+        old_action.as_mut_ptr() as usize,
+        abi::SIGSET_SIZE,
+        0,
+        0,
+    ];
+    for _ in 0..3 {
+        if unsafe { sys(Sys::Action, args) } == 0 {
+            return Ok(old_action);
+        }
+    }
+    Err(abi::EOPNOTSUPP)
+}
+
+pub fn tid() -> Result<u32> {
+    let raw = unsafe { sys(Sys::Tid, [0; 6]) };
+    ensure!(raw > 0 && raw <= i32::MAX as isize, abi::EOPNOTSUPP);
+    Ok(raw as u32)
+}
+
+pub(crate) fn tgkill(tgid: usize, thread_id: usize, sig: usize) -> isize {
+    unsafe { sys(Sys::Signal, [tgid, thread_id, sig, 0, 0, 0]) }
+}
+
+pub(crate) fn getdents64(fd: usize, buffer: &mut [u8]) -> isize {
+    let args = [fd, buffer.as_mut_ptr() as usize, buffer.len(), 0, 0, 0];
+    unsafe { sys(Sys::Tasks, args) }
 }
 
 #[cfg(target_arch = "x86_64")]
@@ -100,8 +171,8 @@ pub fn vm() -> Result<Vm> {
 
 impl Vm {
     #[inline(always)]
-    pub unsafe fn protect(&self, p: abi::VerifiedProtect) -> i32 {
-        unsafe { syscall(Call::Protect(p, self.0)) as i32 }
+    pub unsafe fn protect(&self, prot: abi::VerifiedProtect) -> i32 {
+        unsafe { syscall(Call::Protect(prot, self.0)) as i32 }
     }
 
     #[cfg(target_arch = "x86_64")]
@@ -135,7 +206,7 @@ impl Vm {
 
 /// Open a `/proc/*` pseudo-file with `O_CLOEXEC`, refusing stdio descriptors
 /// (`fd < 3`) and closing the descriptor unconditionally on every exit path.
-fn with_proc<T>(path: &CStr, read: impl FnOnce(usize) -> Result<T>) -> Result<T> {
+pub(crate) fn with_proc<T>(path: &CStr, read: impl FnOnce(usize) -> Result<T>) -> Result<T> {
     let fd = unsafe { sys(Sys::Open, abi::open_args(path.as_ptr() as usize)) };
     ensure!(fd >= 0, fd as i32);
     let res = if fd < abi::STDIO_FD_END {
@@ -148,11 +219,11 @@ fn with_proc<T>(path: &CStr, read: impl FnOnce(usize) -> Result<T>) -> Result<T>
 }
 
 /// Stream `/proc/*` lines through bounded 512B+512B stack buffers,
-/// retrying `EINTR` and skipping overlong path tails past the prefix buffer.
-fn each_line(path: &CStr, visit: impl FnMut(&[u8], bool) -> Result<bool>) -> Result<()> {
+/// retrying `EINTR` up to a bounded cap and skipping overlong path tails.
+pub(crate) fn each_line(path: &CStr, visit: impl FnMut(&[u8], bool) -> Result<bool>) -> Result<()> {
     let read = |fd| {
-        move |b: &mut [u8; 512]| unsafe {
-            sys(Sys::Read, [fd, b.as_mut_ptr() as usize, 512, 0, 0, 0])
+        move |buf: &mut [u8; 512]| unsafe {
+            sys(Sys::Read, [fd, buf.as_mut_ptr() as usize, 512, 0, 0, 0])
         }
     };
     with_proc(path, |fd| each_line_read(read(fd), visit))
@@ -162,34 +233,43 @@ fn each_line_read(
     mut read: impl FnMut(&mut [u8; 512]) -> isize,
     mut visit: impl FnMut(&[u8], bool) -> Result<bool>,
 ) -> Result<()> {
-    let (mut chunk, mut line, mut used, mut trunc) = ([0u8; 512], [0u8; 512], 0, false);
-    loop {
-        let n = read(&mut chunk);
-        if n == abi::EINTR {
+    let mut chunk = [0u8; 512];
+    let mut line = [0u8; 512];
+    let mut used = 0usize;
+    let mut truncated = false;
+    for step in 0..model::MAX_PROC_READS {
+        ensure!(
+            model::budget_allows(step, model::MAX_PROC_READS),
+            abi::EBUSY
+        );
+        let count = read(&mut chunk);
+        if count == abi::EINTR {
             continue;
         }
-        ensure!(n >= 0, n as i32);
-        if n == 0 {
-            if used != 0 || trunc {
-                visit(line.get(..used).ok_or(abi::ENOSPC)?, trunc)?;
+        ensure!(count >= 0, count as i32);
+        if count == 0 {
+            if used != 0 || truncated {
+                visit(line.get(..used).ok_or(abi::ENOSPC)?, truncated)?;
             }
             return Ok(());
         }
-        let mut rest = chunk.get(..n as usize).ok_or(abi::ENOSPC)?;
+        let mut rest = chunk.get(..count as usize).ok_or(abi::ENOSPC)?;
         while !rest.is_empty() {
-            let nl = rest.iter().position(|&c| c == b'\n');
-            let at = nl.map_or(rest.len(), |i| i + 1);
+            let nl = rest.iter().position(|&byte| byte == b'\n');
+            let at = nl.map_or(rest.len(), |idx| idx + 1);
             let (part, tail) = rest.split_at_checked(at).ok_or(abi::ENOSPC)?;
             rest = tail;
-            if maps::push_line(&mut line, &mut used, &mut trunc, part) {
-                let done = visit(line.get(..used).ok_or(abi::ENOSPC)?, trunc)?;
-                (used, trunc) = (0, false);
+            if maps::push_line(&mut line, &mut used, &mut truncated, part) {
+                let done = visit(line.get(..used).ok_or(abi::ENOSPC)?, truncated)?;
+                used = 0;
+                truncated = false;
                 if done {
                     return Ok(());
                 }
             }
         }
     }
+    Err(abi::EBUSY)
 }
 
 // VmFlags belongs to the preceding VMA, including when two adjacent RX
@@ -214,9 +294,10 @@ pub unsafe fn bti(at: usize) -> Result<bool> {
     if unsafe { aux_value(abi::AT_HWCAP2)? } & abi::HWCAP2_BTI == 0 {
         return Ok(false);
     }
-    let (mut target, mut found) = (false, None);
-    each_line(c"/proc/self/smaps", |l, t| {
-        found = guarded(l, at, &mut target, t)?;
+    let mut target = false;
+    let mut found = None;
+    each_line(c"/proc/self/smaps", |line, trunc| {
+        found = guarded(line, at, &mut target, trunc)?;
         Ok(found.is_some())
     })?;
     found.ok_or(abi::EOPNOTSUPP)
@@ -224,45 +305,61 @@ pub unsafe fn bti(at: usize) -> Result<bool> {
 
 pub unsafe fn perms(addr: usize, len: usize) -> Result<usize> {
     let mut found = None;
-    each_line(c"/proc/self/maps", |l, _| {
-        found = maps::lookup(l, addr, len).ok();
+    each_line(c"/proc/self/maps", |line, _| {
+        found = maps::lookup(line, addr, len).ok();
         Ok(found.is_some())
     })?;
     found.ok_or(abi::EOPNOTSUPP)
 }
 
 pub unsafe fn candidates(target: usize, len: usize, page: usize) -> Result<super::Cands> {
-    let (mut out, mut n, mut low, mut cov, mut rx) = ([0; 64], 0, 0, target, (target, target));
+    let mut out = [0usize; 64];
+    let mut count = 0usize;
+    let mut low = 0usize;
+    let mut covered = target;
+    let mut rx = (target, target);
     let end = target.checked_add(len).ok_or(abi::EOPNOTSUPP)?;
     each_line(c"/proc/self/maps", |line, _| {
-        if let Some((a, z, p)) = maps::parse_line(line) {
-            cov = maps::cover(cov, end, a, z, p, abi::RX);
-            if p == abi::RX && a <= target && target < z {
-                rx = (a, z);
+        if let Some((start, stop, prot)) = maps::parse_line(line) {
+            covered = maps::cover(covered, end, start, stop, prot, abi::RX);
+            if prot == abi::RX && start <= target && target < stop {
+                rx = (start, stop);
             }
-            n = layout::candidate(&mut out, n, target, page, ARM, low, a);
-            low = layout::larger(low, z);
+            count = layout::candidate(&mut out, count, target, page, ARM, low, start);
+            low = layout::larger(low, stop);
         }
         Ok(false)
     })?;
-    ensure!(target < end && cov == end, abi::EOPNOTSUPP);
-    Ok((out, n, rx))
+    ensure!(target < end && covered == end, abi::EOPNOTSUPP);
+    Ok((out, count, rx))
 }
 
 unsafe fn aux_value(key: usize) -> Result<usize> {
     let mut data = [0usize; 128];
     let bytes = core::mem::size_of_val(&data);
-    let n = with_proc(c"/proc/self/auxv", |fd| loop {
-        let rc = unsafe { sys(Sys::Read, [fd, data.as_mut_ptr() as usize, bytes, 0, 0, 0]) };
-        if rc != abi::EINTR {
-            return match abi::read_step(0, bytes, rc, false) {
-                abi::Read::Done(end) => Ok(end),
-                abi::Read::Failed(err) => Err(err),
-                abi::Read::More => Err(abi::ENOSPC),
-            };
+    let read_bytes = with_proc(c"/proc/self/auxv", |fd| {
+        for step in 0..model::MAX_EINTR_RETRIES {
+            ensure!(
+                model::budget_allows(step, model::MAX_EINTR_RETRIES),
+                abi::EBUSY
+            );
+            let rc = unsafe { sys(Sys::Read, [fd, data.as_mut_ptr() as usize, bytes, 0, 0, 0]) };
+            if rc != abi::EINTR {
+                return match abi::read_step(0, bytes, rc, false) {
+                    abi::Read::Done(end) => Ok(end),
+                    abi::Read::Failed(err) => Err(err),
+                    abi::Read::More => Err(abi::ENOSPC),
+                };
+            }
         }
+        Err(abi::EBUSY)
     })?;
-    layout::aux(data.get(..n / size_of::<usize>()).ok_or(abi::ENOSPC)?, key).map_err(errno)
+    layout::aux(
+        data.get(..read_bytes / size_of::<usize>())
+            .ok_or(abi::ENOSPC)?,
+        key,
+    )
+    .map_err(errno)
 }
 
 pub unsafe fn page_size() -> Result<usize> {
@@ -275,7 +372,8 @@ pub unsafe fn pac() -> Result<bool> {
 }
 
 pub unsafe fn single_threaded() -> bool {
-    let (mut found, mut ok) = (false, true);
+    let mut found = false;
+    let mut ok = true;
     let res = each_line(c"/proc/self/status", |line, trunc| {
         if line.starts_with(b"Threads:") {
             ok &= !found && !trunc && maps::single_threaded(line);
@@ -308,6 +406,55 @@ pub fn yield_now() {
     unsafe { sys(Sys::Yield, [0; 6]) };
 }
 
+pub fn pid() -> Result<u32> {
+    let raw_pid = unsafe { sys(Sys::Pid, [0; 6]) };
+    ensure!(
+        raw_pid > 0 && (raw_pid as usize) <= (model::MAX_PID as usize),
+        abi::EOPNOTSUPP
+    );
+    Ok(raw_pid as u32)
+}
+
+/// Wait on a 32-bit futex word with a relative timeout.
+/// Returns `true` when the kernel waited or raced (`0`, `-EAGAIN`, `-ETIMEDOUT`),
+/// and `false` on immediate failure/interruption (`-ENOSYS`, `-EPERM`, `-EINTR`, etc.).
+pub fn futex_wait(word: *const u32, expected: u32, timeout_ns: usize) -> bool {
+    const FUTEX_WAIT_PRIVATE: usize = 128;
+    const EAGAIN: isize = -11;
+    const ETIMEDOUT: isize = -110;
+    let ts = [timeout_ns / 1_000_000_000, timeout_ns % 1_000_000_000];
+    let rc = unsafe {
+        sys(
+            Sys::Futex,
+            [
+                word as usize,
+                FUTEX_WAIT_PRIVATE,
+                expected as usize,
+                ts.as_ptr() as usize,
+                0,
+                0,
+            ],
+        )
+    };
+    rc == 0 || rc == EAGAIN || rc == ETIMEDOUT
+}
+
+pub fn futex_wake(word: *const u32, count: u32) {
+    let args = [
+        word as usize,
+        abi::FUTEX_WAKE_PRIVATE,
+        count as usize,
+        0,
+        0,
+        0,
+    ];
+    unsafe { sys(Sys::Futex, args) };
+}
+
 #[cfg(test)]
 #[path = "../tests/linux/bti.rs"]
 mod bti_tests;
+
+#[cfg(test)]
+#[path = "../tests/linux/quiesce.rs"]
+mod quiesce_tests;

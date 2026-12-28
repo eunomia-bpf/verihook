@@ -21,7 +21,7 @@ for file in "$lib.so" "$lib.a"; do
 done
 tool=
 size=592
-versions='GLIBC_2\.(2\.5|3\.2|14)'
+versions='GLIBC_2\.(2\.5|14)'
 if [ "$loader" = ld-linux-aarch64.so.1 ]; then
   tool=aarch64-linux-gnu-
   versions='GLIBC_2\.17'
@@ -30,7 +30,7 @@ tls=$(readelf -lW "$lib.so" | awk '$1=="TLS"{print $5,$6,$NF}')
 test "$tls" = "$(printf '0x000000 0x%06x 0x8' "$size")"
 memsz=$(printf '%s\n' "$tls" | awk '{print $2}')
 test "$((memsz))" -le 600
-if readelf -Ws "$lib.so" | grep -E "__tls_get_addr|getauxval|__errno_location|\b(malloc|calloc|realloc|free)\b"; then exit 1; fi
+if readelf -Ws "$lib.so" | grep -E "__tls_get_addr|getauxval|__errno_location|__cxa_atexit|\b(malloc|calloc|realloc|free|pthread_atfork|abort|exit|_exit|printf|fprintf|vprintf|vfprintf|puts|fputs|fwrite|stdout|stderr)\b"; then exit 1; fi
 if readelf -V "$lib.so" | awk '/Name:/{print $3}' | grep -Ev "^($versions)$"; then exit 1; fi
 test "$(printf '%s\n' "$exports" | wc -l)" -eq 10
 # The stripped shared object has no local names. Inspect the release archive.

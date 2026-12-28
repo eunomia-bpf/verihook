@@ -8,10 +8,17 @@
 //!
 //! [integration contract]:
 //!     https://github.com/eunomia-bpf/verihook/blob/main/docs/bpftime-integration.md
-use core::sync::atomic::{Ordering::*, *};
 use core::{arch::global_asm, cell::UnsafeCell, ffi::*, marker::PhantomData, mem::MaybeUninit};
 use core::{num::NonZeroUsize, ptr, slice::from_raw_parts, slice::from_raw_parts_mut};
-use engine::{abi, layout, lifecycle, lifecycle::*, patch, registry, return_stack::*};
+use engine::{
+    abi, layout, lifecycle, lifecycle::*, patch, registry, return_stack::*, sync as sync_model,
+};
+#[cfg(target_arch = "x86_64")]
+use sync::AtomicU32Cell;
+use sync::{
+    patch_atomics, seq_cst_fence, AtomicRef, AtomicWord, BoundedDepth, BoundedMutex, MutexGuard,
+    ReentrantGuard,
+};
 pub mod engine;
 
 // Keep validation ahead of publication and preserve the original errno.
@@ -40,6 +47,7 @@ mod got;
 #[cfg_attr(target_os = "macos", path = "darwin.rs")]
 #[cfg_attr(target_os = "linux", path = "linux.rs")]
 mod os;
+mod sync;
 
 const ARM: bool = cfg!(target_arch = "aarch64");
 const MACHINE: u16 = if ARM { abi::EM_AARCH64 } else { abi::EM_X86_64 };
@@ -80,8 +88,8 @@ pub struct Options {
 
 #[repr(C)]
 pub struct Site {
-    enabled: AtomicUsize,
-    active: AtomicUsize,
+    enabled: AtomicWord,
+    active: AtomicWord,
     target: usize,
     code: usize,
     page: usize,
@@ -91,7 +99,7 @@ pub struct Site {
     arm: (bool, bool),
     plan: Plan,
     opts: Options,
-    leave: AtomicPtr<()>,
+    leave: AtomicRef<()>,
     index: u16,
     patch: Option<patch::Patch>,
 }
@@ -114,8 +122,8 @@ const _: () = {
 #[repr(C)]
 struct Tls {
     // 0 idle, 1 dispatch bookkeeping, ENTRY_GUARD in entry/replace, caller PC in leave.
-    guard: AtomicUsize,
-    depth: AtomicUsize,
+    guard: ReentrantGuard,
+    depth: BoundedDepth,
     frames: UnsafeCell<Frames>,
 }
 
@@ -128,9 +136,7 @@ unsafe extern "C" {
     fn ih_tls_address() -> Ptr;
     #[cfg(target_arch = "x86_64")]
     fn ih_stack_int_enter();
-    fn pthread_atfork(prepare: ForkHook, parent: ForkHook, child: ForkHook) -> i32;
 }
-type ForkHook = Option<unsafe extern "C" fn()>;
 extern_fns! {
     ih_entry ih_return ih_override ih_fast_entry ih_fast_return ih_int_entry ih_int_return
     ih_fast_override ih_stack_return ih_stack_enter ih_stack_fast_return ih_stack_int_return ih_stack_fast_enter
@@ -138,7 +144,7 @@ extern_fns! {
 
 #[cfg(target_arch = "x86_64")]
 #[cfg_attr(target_os = "linux", no_mangle)]
-static IH_XSAVE_MASK: AtomicU32 = AtomicU32::new(0);
+static IH_XSAVE_MASK: AtomicU32Cell = AtomicU32Cell::new(0);
 
 /// Rust hook handler bound to immutable static state `T`.
 ///
@@ -272,69 +278,20 @@ pub unsafe fn got_find(module: &CStr, symbol: &CStr) -> Result<GotSlot> {
     slot.map(GotSlot).ok_or(abi::EINVAL)
 }
 
-// Bounded, non-reentrant cold-plane control lock serializing registry and RELRO updates.
-// Stores 0 when free or the owning thread's TLS address (| 1) when held; reset in forked children.
-static RETURN_SITES: [AtomicPtr<Site>; registry::CAPACITY] =
-    [const { AtomicPtr::new(ptr::null_mut()) }; registry::CAPACITY];
-struct Control(AtomicUsize, UnsafeCell<registry::Registry>);
-unsafe impl Sync for Control {}
-static CONTROL: Control = Control(AtomicUsize::new(0), UnsafeCell::new(registry::INITIAL));
-static ATFORK_DONE: AtomicBool = AtomicBool::new(false);
-unsafe extern "C" fn after_fork() {
-    CONTROL.0.store(0, Release);
-}
-struct SlotGuard(());
-impl SlotGuard {
-    fn get(&mut self) -> &mut registry::Registry {
-        unsafe { &mut *CONTROL.1.get() }
-    }
-}
-impl Drop for SlotGuard {
-    fn drop(&mut self) {
-        CONTROL.0.store(0, Release);
-    }
-}
-const CONTROL_TIMEOUT_NS: usize = 5_000_000_000;
+// Unified bounded, fork-safe, zero-alloc cold-plane control lock serializing registry and RELRO updates.
+static RETURN_SITES: [AtomicRef<Site>; registry::CAPACITY] =
+    [const { AtomicRef::new(ptr::null_mut()) }; registry::CAPACITY];
+static CONTROL: BoundedMutex<registry::Registry> = BoundedMutex::new(registry::INITIAL);
 
-fn lock_control(lock: &AtomicUsize, owner: usize, timeout_ns: usize) -> Result<()> {
-    ensure!(lock.load(Acquire) != owner, abi::EBUSY);
-    let mut started = None;
-    for attempt in 0..100_000_000usize {
-        if lock.compare_exchange(0, owner, Acquire, Relaxed).is_ok() {
-            return Ok(());
-        }
-        if attempt < 64 {
-            core::hint::spin_loop();
-        } else {
-            match os::now() {
-                Ok(now) => {
-                    let start = *started.get_or_insert(now);
-                    ensure!(now.wrapping_sub(start) < timeout_ns, abi::EBUSY);
-                }
-                Err(_) => ensure!(attempt < 1_000_000, abi::EBUSY),
-            }
-            os::yield_now();
-        }
-    }
-    Err(abi::EBUSY)
-}
+type SlotGuard = MutexGuard<'static, registry::Registry>;
 
 fn slots() -> Result<SlotGuard> {
-    let owner = (unsafe { ih_tls_address() as usize }) | 1;
-    ensure!(CONTROL.0.load(Acquire) != owner, abi::EBUSY);
-    if ATFORK_DONE
-        .compare_exchange(false, true, AcqRel, Acquire)
-        .is_ok()
-        && unsafe { pthread_atfork(None, None, Some(after_fork)) } != 0
-    {
-        ATFORK_DONE.store(false, Release);
-    }
-    lock_control(&CONTROL.0, owner, CONTROL_TIMEOUT_NS)?;
-    Ok(SlotGuard(()))
+    CONTROL.lock(sync_model::CONTROL_TIMEOUT_NS)
 }
+
 fn set_return(index: usize, site: *mut Site) {
     if let Some(slot) = RETURN_SITES.get(index) {
-        slot.store(site, Release);
+        slot.store_release(site);
     }
 }
 
@@ -351,24 +308,24 @@ unsafe fn attach(target: usize, got: usize, opts: *const Options, out: *mut Hand
     let o = unsafe { (*out = ptr::null_mut(), &*opts).1 };
     let plan = lifecycle::plan(target, o.flags, got != 0, ARM).map_err(errno)?;
     let mut slots = slots()?;
-    let (index, _) = slots.get().plan(target, got).map_err(errno)?;
+    let (index, _) = slots.read().plan(target, got).map_err(errno)?;
     let site = unsafe { prepare(target, o, got, plan)? };
     let drop = |_: &_| unsafe { release(site) };
-    let id = slots.get().reserve(site as usize, target, got);
+    let id = slots.mutate(|reg| reg.reserve(site as usize, target, got));
     let id = id.inspect_err(drop).map_err(errno)?;
     // Serialized reserve repeats the same plan. A pending return pins this slot.
     // SAFETY: `site` is exclusively owned before publication.
     let s = unsafe { ((*site).index = index as u16, &*site).1 };
     set_return(index, site);
     if got != 0 {
-        s.enabled.store(State::Enabled as usize, Release);
+        s.enabled.store_release(State::Enabled as usize);
     }
     let result = unsafe { change(s, false) };
     if let Some(state) = lifecycle::published(result.is_ok(), matches!(result, Ok(0))) {
-        s.enabled.store(state as usize, Release);
+        s.enabled.store_release(state as usize);
         unsafe { *out = id as Handle };
     } else {
-        slots.get().take(id).map_err(errno)?;
+        slots.mutate(|reg| reg.take(id)).map_err(errno)?;
         set_return(index, ptr::null_mut());
         unsafe { release(site) };
     }
@@ -377,18 +334,20 @@ unsafe fn attach(target: usize, got: usize, opts: *const Options, out: *mut Hand
 
 unsafe fn toggle(handle: Handle, event: Option<Event>) -> Result<i32> {
     let mut slots = slots()?;
-    let (_, e) = slots.get().find(handle as usize).map_err(errno)?;
+    let (_, e) = slots.read().find(handle as usize).map_err(errno)?;
     // SAFETY: `slots` lock serializes reclamation against concurrent control calls.
     let s = unsafe { &*(e.site as *const Site) };
-    let next = lifecycle::toggle(s.enabled.load(Acquire), event, s.active.load(Acquire))?;
+    let next = lifecycle::toggle(s.enabled.load_acquire(), event, s.active.load_acquire())?;
     if next == State::Reclaimed {
         checked(unsafe { change(s, true)? })?;
-        let site = slots.get().take(handle as usize).map_err(errno)?;
-        s.enabled.store(next as usize, Release);
+        let site = slots
+            .mutate(|reg| reg.take(handle as usize))
+            .map_err(errno)?;
+        s.enabled.store_release(next as usize);
         set_return(s.index as usize, ptr::null_mut());
         unsafe { release(site as *mut Site) };
     } else {
-        s.enabled.store(next as usize, Release);
+        s.enabled.store_release(next as usize);
     }
     Ok(0)
 }
@@ -457,7 +416,7 @@ unsafe fn patch_text(s: &Site, p: &patch::Patch, restore: bool) -> Result<i32> {
     let mut word = None;
     if atomic {
         // SAFETY: Target text page is readable and `p.at & !7` is 8-byte aligned.
-        let cur = unsafe { (*((p.at & !7) as *const AtomicU64)).load(SeqCst) };
+        let cur = unsafe { patch_atomics::load_u64_seq_cst(p.at & !7) };
         word = Some(patch::qword(p, cur, restore).map_err(errno)?);
     }
     let commit = || unsafe { commit_text(s, p, bytes, word, restore) };
@@ -496,19 +455,19 @@ unsafe fn commit_text(
     checked(unsafe { vm.protect(write) })?;
     if let Some(word) = word {
         // SAFETY: `p.at..p.at+p.len` lies inside an aligned 8-byte writable text qword.
-        unsafe { (*((p.at & !7) as *const AtomicU64)).store(word, SeqCst) };
+        unsafe { patch_atomics::store_u64_seq_cst(p.at & !7, word) };
     } else if ARM && !restore {
         // SAFETY: AArch64 instructions are 4-byte aligned and writable under `prot`.
-        unsafe { (*(p.at as *const AtomicU32)).store(p.word, SeqCst) };
+        unsafe { patch_atomics::store_u32_seq_cst(p.at, p.word) };
     } else {
         // SAFETY: Caller ensured quiescence or single-threaded masked-signal execution.
         for (i, v) in bytes.iter().enumerate() {
             unsafe { ptr::write_volatile((p.at + i) as *mut u8, *v) };
         }
         if !restore && s.plan.hotpatch {
-            fence(SeqCst);
+            seq_cst_fence();
             // SAFETY: 2-byte short jump publishes the already-written 5-byte prologue entry.
-            unsafe { (*(s.target as *const AtomicU16)).store(engine::hotpatch::JUMP, SeqCst) };
+            unsafe { patch_atomics::store_u16_seq_cst(s.target, engine::hotpatch::JUMP) };
         }
     }
     unsafe {
@@ -541,7 +500,7 @@ fn checked(rc: i32) -> Result<()> {
 
 /// Saved caller return PC of the current leave callback, or zero outside one.
 pub fn saved_return_pc() -> usize {
-    match unsafe { (*ih_tls_address().cast::<Tls>()).guard.load(Acquire) } {
+    match unsafe { (*ih_tls_address().cast::<Tls>()).guard.load_acquire() } {
         1 | ENTRY_GUARD => 0,
         pc => pc,
     }
@@ -571,7 +530,7 @@ pac!(sign "pacia", authenticate "autia");
 /// `min_sp`, returns `pc` unchanged without updating `cursor`.
 pub fn resolve_return_pc(mut pc: usize, min_sp: usize, cursor: &mut usize) -> usize {
     let tls = unsafe { &*ih_tls_address().cast::<Tls>() };
-    let limit = pending_depth(tls.guard.load(Acquire), tls.depth.load(Acquire));
+    let limit = pending_depth(tls.guard.load_acquire(), tls.depth.load_acquire());
     let (frames, mut cur, mut hit_sp) = (unsafe { &*tls.frames.get() }, (*cursor).min(limit), None);
     while pc != 0 && cur > 0 {
         cur -= 1;
@@ -581,7 +540,7 @@ pub fn resolve_return_pc(mut pc: usize, min_sp: usize, cursor: &mut usize) -> us
             Peek::Frame(f) => f,
         };
         let slot = RETURN_SITES.get(f.site as usize);
-        let site = slot.and_then(|p| unsafe { p.load(Acquire).as_ref() });
+        let site = slot.and_then(|entry| unsafe { entry.load_acquire().as_ref() });
         #[cfg(target_arch = "aarch64")]
         let hit = |s: &Site| {
             pc == s.ret.0 || (s.arm.0 && pc == unsafe { sign(s.ret.0, sign_sp(s, f.sp)) })
@@ -606,11 +565,11 @@ pub unsafe extern "C" fn ih_resolve_return_pc(pc: usize, min_sp: usize, c: *mut 
 #[no_mangle]
 pub unsafe extern "C" fn ih_set_leave(handle: Handle, leave: Option<Callback>) -> i32 {
     let go = || {
-        let mut slots = slots()?;
-        let (_, e) = slots.get().find(handle as usize).map_err(errno)?;
+        let slots = slots()?;
+        let (_, e) = slots.read().find(handle as usize).map_err(errno)?;
         unsafe { check_leave(leave)? };
         let f = leave.map_or(ptr::null_mut(), |f| f as *mut ());
-        unsafe { (*(e.site as *const Site)).leave.store(f, Release) };
+        unsafe { (*(e.site as *const Site)).leave.store_release(f) };
         Ok(0)
     };
     go().unwrap_or_else(|e| e)
@@ -687,7 +646,7 @@ unsafe fn prepare(
     {
         let c = core::arch::x86_64::__cpuid(1);
         let xcr0 = abi::osxsave(c.ecx).then(|| unsafe { core::arch::x86_64::_xgetbv(0) as u32 });
-        IH_XSAVE_MASK.store(abi::xsave_mask(c.ecx, xcr0.unwrap_or(0)), Release);
+        IH_XSAVE_MASK.store_release(abi::xsave_mask(c.ecx, xcr0.unwrap_or(0)));
     }
     unsafe { check_leave(o.leave)? };
     let relro = got_slot != 0 && unsafe { pointer_perms(got_slot)? };
@@ -703,15 +662,15 @@ unsafe fn prepare(
     // SAFETY: `s` points to a fresh page-aligned anonymous RW allocation.
     unsafe {
         s.write(Site {
-            enabled: AtomicUsize::new(0),
-            active: AtomicUsize::new(0),
+            enabled: AtomicWord::new(0),
+            active: AtomicWord::new(0),
             target,
             patch: None,
             code,
             original: code + plan.continuation,
             page,
             opts: *o,
-            leave: AtomicPtr::new(o.leave.map_or(ptr::null_mut(), |f| f as *mut ())),
+            leave: AtomicRef::new(o.leave.map_or(ptr::null_mut(), |f| f as *mut ())),
             index: 0,
             arm: (false, false),
             got: (got_slot, relro),
@@ -855,15 +814,15 @@ unsafe fn pop(
         // Reclaimed sites clear `RETURN_SITES[idx]`; fall back to the saved return PC.
         let s = RETURN_SITES
             .get(idx as usize)
-            .and_then(|slot| unsafe { slot.load(Acquire).as_ref() });
+            .and_then(|slot| unsafe { slot.load_acquire().as_ref() });
         let tls_owns = base.wrapping_add(*d * 8).wrapping_sub(8) == *p as usize;
-        let stack_frame = s.map_or_else(|| r.unwrap_or(!tls_owns), |s| s.plan.stack_frame);
+        let stack_frame = pop_mode(s.map(|site| site.plan.stack_frame), r, tls_owns);
         let owns = owns_frame(stack_frame, returning, saved, sp, tls_owns);
         let Some((f, resume)) = frames.top(*d, sp, returning, owns) else {
             break;
         };
         let destination =
-            f.pc.wrapping_add(s.map_or_else(|| return_offset(stack_frame).1, |s| s.ret.1));
+            pop_destination(f.pc, s.map(|site| site.ret.1), return_offset(stack_frame).1);
         if resume {
             c.sp = f.sp as u64;
             if !stack_frame {
@@ -872,17 +831,17 @@ unsafe fn pop(
             if let Some(s) = s {
                 c.ip = s.target as u64;
                 // SAFETY: `s.leave` only ever stores null or a `Callback` pointer.
-                if let Some(cb) = unsafe { function_ptr!(s.leave.load(Acquire), Option<Callback>) }
+                if let Some(cb) = unsafe { function_ptr!(s.leave.load_acquire(), Option<Callback>) }
                 {
-                    t.guard.store(destination.max(1), Release);
+                    t.guard.set_stage(destination.max(1));
                     unsafe { cb(c, s.opts.user) };
-                    t.guard.store(1, Release);
+                    t.guard.set_stage(1);
                 }
             }
         }
-        let _ = t.depth.try_update(AcqRel, Acquire, release_step);
+        let _ = t.depth.decrement_bounded(release_step);
         if let Some(s) = s {
-            s.active.fetch_sub(1, Release);
+            s.active.fetch_sub_release(1);
         }
         if resume {
             return Some(destination);
@@ -909,7 +868,7 @@ unsafe fn reserve_leave(t: &Tls, s: &Site, d: usize, sp: usize, out: LeaveOut<'_
     let frames = unsafe { &mut *t.frames.get() };
     frames.save(d, s.index, sp, caller, *p as usize, s.ret.1);
     let base = frames.returns.as_ptr() as usize;
-    t.depth.store(next, Release);
+    t.depth.publish(next);
     if s.plan.stack_frame {
         *sf = [s.original, stub];
     } else {
@@ -930,36 +889,29 @@ unsafe fn route(
     let tls = unsafe { &*ih_tls_address().cast::<Tls>() };
     // Publish the guard before inspecting or reserving a TLS frame. An
     // interrupt must never inspect a partially initialized reservation.
-    struct Reset<'a>(&'a AtomicUsize, usize);
-    impl Drop for Reset<'_> {
-        fn drop(&mut self) {
-            self.0.store(self.1, Release);
-        }
-    }
-    let guard = tls.guard.swap(1, AcqRel);
-    let _reset = Reset(&tls.guard, guard);
+    let (guard, _reset) = tls.guard.enter();
     let returning = abi::is_return(s as usize);
-    if !returning && !enter(unsafe { (*s).enabled.load(Acquire) }, guard) {
+    if !returning && !enter(unsafe { (*s).enabled.load_acquire() }, guard) {
         return Some(unsafe { (*s).original });
     }
     let entry_sp = c.sp as usize;
-    let mut depth = tls.depth.load(Acquire);
+    let mut depth = tls.depth.load_acquire();
     let ret_mode = returning.then(|| abi::is_stack_return(s as usize));
     if let Some(dest) = unsafe { pop(tls, c, p, &mut depth, ret_mode) } {
         return Some(dest);
     }
     let s = unsafe { &*s };
-    s.active.fetch_add(1, AcqRel);
+    s.active.fetch_add_acq_rel(1);
     c.ip = s.target as u64;
     for cb in [s.opts.entry, s.opts.replace].into_iter().flatten() {
-        tls.guard.store(ENTRY_GUARD, Release);
+        tls.guard.set_stage(ENTRY_GUARD);
         unsafe { cb(c, s.opts.user) };
-        tls.guard.store(1, Release);
+        tls.guard.set_stage(1);
     }
     let original = (c.overridden == 0).then_some(s.original);
-    let returning = original.is_some() && !s.leave.load(Acquire).is_null();
+    let returning = original.is_some() && !s.leave.load_acquire().is_null();
     if !returning || !unsafe { reserve_leave(tls, s, depth, entry_sp, (r, p, sf)) } {
-        s.active.fetch_sub(1, Release);
+        s.active.fetch_sub_release(1);
     }
     original
 }
@@ -1024,7 +976,7 @@ pub unsafe extern "C" fn ih_got_attach(slot: Slot, opts: *const Options, out: *m
     }
     unsafe { *out = ptr::null_mut() };
     let go = |_| unsafe {
-        let t = (*slot.cast::<AtomicUsize>()).load(Acquire);
+        let t = patch_atomics::load_usize_acquire(slot as usize);
         attach(t, slot as usize, opts, out)
     };
     let r = unsafe { pointer_perms(slot as usize) }.and_then(go);
@@ -1048,17 +1000,17 @@ unsafe fn pointer_perms(addr: usize) -> Result<bool> {
 unsafe fn replace(at: usize, from: usize, to: usize, ro: bool, retry: bool) -> Result<i32> {
     use engine::got::{exchange_result, slot_action, SlotAction::*};
     // SAFETY: Caller validated `at` via `pointer_perms` as an aligned, mapped slot.
-    let ptr = unsafe { &*(at as *const AtomicUsize) };
     let (page, vm) = (unsafe { page_size()? }, os::vm()?);
     let rw = protection(at, 8, abi::RW, page)?;
     let read = protection(at, 8, abi::READ, page)?;
     let prot = |plan| if ro { unsafe { vm.protect(plan) } } else { 0 };
-    match slot_action(ptr.load(Acquire), from, to, retry) {
+    let current = unsafe { patch_atomics::load_usize_acquire(at) };
+    match slot_action(current, from, to, retry) {
         Reject => Err(abi::EEXIST),
         RestoreOnly => Ok(prot(read)),
         Exchange => {
             checked(prot(rw))?;
-            let ok = ptr.compare_exchange(from, to, SeqCst, Acquire).is_ok();
+            let ok = unsafe { patch_atomics::compare_exchange_usize_seq_cst(at, from, to) };
             exchange_result(ok, prot(read))
         }
     }

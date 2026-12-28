@@ -146,7 +146,7 @@ keeps `PROT_BTI` during a live write and regains it on every RX restore,
 including reclaim. If the writer cannot determine the attribute, attachment
 fails before modifying the page.
 
-On Linux, other relocatable entries use cooperative publication. Examples
+Under `bpftime`'s default `LD_PRELOAD` integration contract, default `IH_LIVE` attaches only to atomic prologues or single-threaded processes and returns `-EOPNOTSUPP` on multi-threaded non-atomic prologues so it never installs real-time signal handlers or parks sibling threads (`bpftime/attach/inline_hook_attach_impl` enforces this gate before calling `ih_attach`; `BPFTIME_INLINE_HOOK_QUIESCENT=1` remains fallback-only). In standalone `verihook`, other relocatable Linux entries can still enter cooperative publication when not gated by the embedder. Examples
 include GCC's five one-byte NOPs, short x86 pushes and Arm STP or SUB.
 The writer blocks maskable signals. If `/proc/self/status` reports one thread,
 it commits immediately. Otherwise it temporarily borrows the highest signal

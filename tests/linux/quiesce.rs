@@ -269,18 +269,40 @@ fn quiesce_lock_recovers_stale_parent_pid_after_fork() {
 }
 
 #[test]
+fn first_slice_wake_skips_writer_probe() {
+    let _guard = SIGNAL_TEST.lock().unwrap();
+    let event = crate::sync::BoundedEvent::new();
+    let path = std::format!("/proc/{}/stat", current_tid().unwrap());
+    thread::scope(|scope| {
+        scope.spawn(|| {
+            // Wait for the caller to sleep in the futex before signaling it.
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(1);
+            while crate::engine::maps::parse_stat_state(&std::fs::read(&path).unwrap())
+                != Some(b'S')
+            {
+                assert!(std::time::Instant::now() < deadline);
+                thread::yield_now();
+            }
+            event.signal_all();
+        });
+        event.wait_bounded(2_000_000_000, 2, |_| panic!("unexpected writer probe"));
+        assert!(event.is_signaled());
+    });
+}
+
+#[test]
 fn park_escapes_bounded_without_wake() {
     let _g = SIGNAL_TEST.lock().unwrap_or_else(|e| e.into_inner());
     let event = crate::sync::BoundedEvent::new();
     // Hard cap bounds wait even if writer stays alive without WAKE.
     let start = now().expect("monotonic clock");
-    event.wait_bounded(model::PARK_SLICE_NS, 4, || true);
+    event.wait_bounded(model::PARK_SLICE_NS, 4, |_| true);
     let elapsed = now().expect("monotonic clock").wrapping_sub(start);
     assert!(elapsed >= 15_000_000, "elapsed={elapsed}");
     assert!(elapsed < 250_000_000, "elapsed={elapsed}");
     event.signal_all();
     let mut checks = 0;
-    event.wait_bounded(model::PARK_SLICE_NS, 4, || {
+    event.wait_bounded(model::PARK_SLICE_NS, 4, |_| {
         checks += 1;
         true
     });
@@ -316,11 +338,11 @@ fn writer_liveness_tracks_thread_exit() {
     let pid = current_pid().unwrap() as usize;
     WRITER_PID.store_release(0);
     WRITER_TID.store_release(0);
-    assert!(!writer_alive());
+    assert!(!writer_alive_at(1));
     WRITER_PID.store_release(pid);
-    assert!(!writer_alive());
+    assert!(!writer_alive_at(1));
     WRITER_TID.store_release(current_tid().unwrap() as usize);
-    assert!(writer_alive());
+    assert!(writer_alive_at(1));
 
     let exited = thread::spawn(|| current_tid().unwrap() as usize)
         .join()
@@ -332,11 +354,11 @@ fn writer_liveness_tracks_thread_exit() {
         assert!(now().unwrap() < deadline);
         thread::yield_now();
     }
-    assert!(!writer_alive());
+    assert!(!writer_alive_at(1));
     let mut checks = 0;
-    crate::sync::BoundedEvent::new().wait_bounded(model::PARK_SLICE_NS, 4, || {
+    crate::sync::BoundedEvent::new().wait_bounded(model::PARK_SLICE_NS, 4, |waits| {
         checks += 1;
-        writer_alive()
+        writer_alive_at(waits)
     });
     assert_eq!(checks, 1);
     WRITER_TID.store_release(0);
@@ -411,14 +433,18 @@ fn zombie_leader_releases_sibling() {
             assert_eq!(WRITER_PID.load_acquire(), pid);
             assert_eq!(WRITER_TID.load_acquire(), pid);
             assert_eq!(super::tgkill(pid, pid, 0), 0);
-            assert!(!writer_alive());
-            let start = now().unwrap();
+            assert!(writer_alive_at(1));
+            assert!(!writer_alive_at(model::LEADER_PROBE_STRIDE));
+            let mut probed = 0;
             crate::sync::BoundedEvent::new().wait_bounded(
                 model::PARK_SLICE_NS,
                 model::PARK_MAX_WAITS,
-                writer_alive,
+                |waits| {
+                    probed = waits;
+                    writer_alive_at(waits)
+                },
             );
-            assert!(now().unwrap() - start < 500_000_000);
+            assert_eq!(probed, model::LEADER_PROBE_STRIDE);
         });
         std::process::exit(i32::from(result.is_err()));
     };
@@ -674,15 +700,17 @@ fn vfork_stall(recover_on_sibling: bool) {
     let pid = current_pid().unwrap();
     let draining = model::encode_owner(pid, false, true).unwrap();
     let (mut control, mut child) = UnixStream::pair().unwrap();
-    let sig = (37..=64)
-        .rev()
-        .find(|&sig| sigaction(sig, None).unwrap()[0] == 0)
-        .unwrap();
-    let old = sigaction(sig, None).unwrap();
+    // A transiently exiting test thread can mask 64 and make quiesce(1) fall back
+    // to a lower free RT signal, so record every candidate baseline and verify the
+    // signal that quiesce(1) actually left pending.
+    let olds: [super::SigAction; 28] = core::array::from_fn(|i| sigaction(37 + i, None).unwrap());
     let recover = move || {
+        let sig = PENDING_SIG.load_acquire();
+        assert!((37..=64).contains(&sig));
         assert_eq!(quiesce(2), Ok(2));
         assert_eq!(QUIESCE_LOCK.raw_load(), 0);
-        assert_eq!(sigaction(sig, None).unwrap(), old);
+        assert_eq!(PENDING_SIG.load_acquire(), 0);
+        assert_eq!(sigaction(sig, None).unwrap(), olds[sig - 37]);
     };
     for stream in [&control, &child] {
         stream
@@ -724,6 +752,8 @@ fn vfork_stall(recover_on_sibling: bool) {
     assert_eq!(QUIESCE_LOCK.raw_load(), draining);
     assert_eq!(quiesce(9), Err(abi::EBUSY));
     assert_eq!(QUIESCE_LOCK.raw_load(), draining);
+    let sig = PENDING_SIG.load_acquire();
+    assert!((37..=64).contains(&sig));
     assert_eq!(sigaction(sig, None).unwrap()[0], super::park_handler_addr());
     control.write_all(&[1]).unwrap();
     if !recover_on_sibling {

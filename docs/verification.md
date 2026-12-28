@@ -4,7 +4,7 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
 
 * [Runtime](../verification/InlineHookCore/Runtime.lean) contains Charon control
   flow for the entire Rust library on Linux and macOS, x86-64 and AArch64.
-  All 23 Rust source files contribute. Each of the 851 distinct bodies carries
+  All 23 Rust source files contribute. Each of the 853 distinct bodies carries
   a kernel-checked proof that its entry exists and all successor indices are
   in bounds. Identical bodies share a definition across targets.
   [Flow](../verification/InlineHookCore/Verification/Flow.lean) permits every
@@ -64,7 +64,8 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   poisoning, attempt/deadline rejection, the 3.2 s constant arithmetic for the
   clock-less fallback, bounded sleep slice values), the `ProcessGate` acquisition
   and release values (`gate_acquire_spec`, `gate_release_spec`), the
-  `BoundedEvent` wait predicate (`event_should_wait_spec`), and the poll predicate (`poll_should_continue_spec`).
+  `BoundedEvent` wait predicate (`event_should_wait_spec`), leader probe
+  schedule (`should_probe_leader_spec`) and poll predicate (`poll_should_continue_spec`).
   Each of these specifications describes one pure call. The 3.2 s fallback
   and 2 s default timeout are arithmetic on constants. Lean does not prove
   elapsed time or termination of the runtime loops. Finite Rust ranges
@@ -92,14 +93,16 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
 
   For cooperative Linux parking, `event_should_wait_spec` proves that the
   wait predicate holds exactly when the event is unsignaled, the writer is
-  reported alive and the wait count is below the cap. The handler assumes
-  liveness for the first wait so siblings avoid opening procfs files during
-  the writer's task scan. It probes only on subsequent iterations where
-  the acquire load still observes an unsignaled event.
-  The runtime requires nonzero PID and TID and treats `-ESRCH` from
-  `tgkill(pid, tid, 0)` as writer death.
+  reported alive and the wait count is below the cap.
+  The first wait skips the writer check. On each subsequent unsignaled
+  iteration, `writer_alive_at` requires nonzero PID and TID and treats
+  `-ESRCH` from `tgkill(pid, tid, 0)` as writer death.
   A zombie group leader can still answer `tgkill`. For a leader (`tid == pid`),
-  `writer_alive()` also checks `/proc/self/stat`. `stat_state_dead_spec` proves
+  siblings also read `/proc/self/stat` when `should_probe_leader` returns true.
+  `should_probe_leader_spec` proves that this predicate holds exactly at
+  positive multiples of 20 waits. Twenty full 5 ms slices total 100 ms,
+  beyond the 90 ms task scan budget. Interrupted or failed waits can advance
+  the count sooner. `stat_state_dead_spec` proves
   that the predicate accepts exactly `Z`, `X` and `x`. Stops (`T` and `t`) and
   failed reads do not by themselves release parked siblings.
   Cooperative parking assumes sibling seccomp policies permit `tgkill`,
@@ -169,14 +172,14 @@ The fuzz driver is compiled directly with rustc, so it needs its own format chec
 
 | Tracked production files | Physical lines | SLOC |
 | --- | ---: | ---: |
-| Safe core (`src/engine/*.rs`, `#![forbid(unsafe_code)]`) | 4,553 | 4,027 |
-| Safe Linux quiesce (`src/quiesce.rs`, `#![forbid(unsafe_code)]`) | 470 | 414 |
+| Safe core (`src/engine/*.rs`, `#![forbid(unsafe_code)]`) | 4,561 | 4,032 |
+| Safe Linux quiesce (`src/quiesce.rs`, `#![forbid(unsafe_code)]`) | 473 | 417 |
 | Fixed unsafe boundary (`src/{lib,sync,linux,darwin,got}.rs`) | 2,435 | 2,032 |
 | Assembly and macros (`src/*.S`, `src/dispatch.h`) | 658 | 598 |
 | Build script (`build.rs`) | 36 | 34 |
 | Public header (`bindings/c/inline_hook.h`) | 86 | 33 |
-| Total | 8,238 | 7,138 |
-| Safe core share (`src/engine/*.rs`) | 55.27% | 56.42% |
+| Total | 8,249 | 7,146 |
+| Safe core share (`src/engine/*.rs`) | 55.29% | 56.42% |
 
 CI prints this per-file breakdown on every run and enforces structural safety
 and complexity invariants rather than a tight total line cap:
@@ -188,7 +191,7 @@ zero `spin_loop` / `pthread_atfork` / `print` / stdio / `Mutex` / `RwLock`,
 `#![deny(unsafe_op_in_unsafe_fn)]` in `src/lib.rs`, at most 1 `transmute`,
 maximum FFI function cyclomatic complexity `<= 16` (measured 16 in `patch_text`),
 and safe-core share `>= 50%` of production SLOC. The theorem audit checks
-direct references to all 223 extracted value functions.
+direct references to all 224 extracted value functions.
 The strength and hypotheses of each theorem vary.
 Physical lines include blank lines and comments. SLOC excludes blank and
 comment-only lines (`//` and `/* ... */`). A line with code and a comment counts
@@ -500,7 +503,7 @@ declaration whose transitive dependencies include axioms other than
 `propext`, `Classical.choice` and `Quot.sound`. The instruction interpreters
 use Std. The extraction retains its pinned translation libraries.
 
-The audit finds all 223 value functions in theorem statements and reaches all 223
+The audit finds all 224 value functions in theorem statements and reaches all 224
 through dependencies. It counts extracted functions after filtering generated trait,
 match and loop helpers. It counts names in theorem types separately from
 functions reached through the extracted definitions they reference. It

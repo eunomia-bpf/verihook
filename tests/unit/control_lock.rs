@@ -7,28 +7,6 @@ use crate::{
 };
 use std::{sync::Arc, thread, time::Duration};
 
-#[cfg(target_os = "linux")]
-#[test]
-fn first_slice_wake_skips_writer_probe() {
-    let event = crate::sync::BoundedEvent::new();
-    let path = std::format!("/proc/{}/stat", os::tid().unwrap());
-    thread::scope(|scope| {
-        scope.spawn(|| {
-            // Wait for the caller to sleep in the futex before signaling it.
-            let deadline = std::time::Instant::now() + Duration::from_secs(1);
-            while crate::engine::maps::parse_stat_state(&std::fs::read(&path).unwrap())
-                != Some(b'S')
-            {
-                assert!(std::time::Instant::now() < deadline);
-                thread::yield_now();
-            }
-            event.signal_all();
-        });
-        event.wait_bounded(2_000_000_000, 2, || panic!("unexpected writer probe"));
-        assert!(event.is_signaled());
-    });
-}
-
 #[test]
 fn bounded_mutex_reentry_contention_wake_and_fork_recovery() {
     let lock = BoundedMutex::new(0usize);

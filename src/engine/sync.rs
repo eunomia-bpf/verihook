@@ -33,6 +33,8 @@ pub const MAX_CONTROL_ATTEMPTS: usize = 1_000_000;
 
 /// Relative futex wait slice inside the Linux RT signal handler `park()` (5 ms).
 pub const PARK_SLICE_NS: usize = 5_000_000;
+/// Twenty full 5 ms waits exceed the 90 ms task scan budget.
+pub const LEADER_PROBE_STRIDE: usize = 20;
 /// Hard outer wait cap inside `park()` even if `futex` returns instant errors under seccomp.
 pub const PARK_MAX_WAITS: usize = 65_536;
 
@@ -238,6 +240,12 @@ pub fn gate_release(draining: bool, keep_lock: bool, my_pid: u32) -> u32 {
     } else {
         0
     }
+}
+
+/// Probe procfs only after each group of waits, which may return early.
+#[allow(clippy::manual_is_multiple_of)] // Keep the remainder operation visible during extraction.
+pub fn should_probe_leader(waits: usize) -> bool {
+    waits >= LEADER_PROBE_STRIDE && waits % LEADER_PROBE_STRIDE == 0
 }
 
 /// Strictly bounded wait predicate for `BoundedEvent::wait_bounded`.

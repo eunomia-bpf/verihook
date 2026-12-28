@@ -15,9 +15,19 @@ include = ["/src/**", "/build.rs", "/tests/*.rs", "/tests/linux/*.rs", "/tests/u
 [dev-dependencies]
 iced-x86 = { version = "1", default-features = false, features = ["std", "decoder"] }
 
+[lints]
+workspace = true
+
 [workspace]
 members = ["bindings/c", ".cargo/lean"]
 resolver = "2"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+unused_unsafe = "warn"
+missing_abi = "warn"
+non_ascii_idents = "deny"
 
 [profile.release]
 panic = "abort"

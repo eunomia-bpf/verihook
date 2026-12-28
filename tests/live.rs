@@ -1,3 +1,4 @@
+#![allow(unsafe_code)]
 #![cfg(target_os = "linux")]
 
 use core::{
@@ -89,15 +90,17 @@ unsafe extern "C" fn entry(_: *mut Context, _: *mut c_void) {
     ENTRIES.fetch_add(1, Relaxed);
 }
 unsafe extern "C" fn leave(ctx: *mut Context, _: *mut c_void) {
-    if (*ctx).retval == 101 {
+    if unsafe { (*ctx).retval } == 101 {
         CONTROL_RETURNS.fetch_add(1, Relaxed);
     }
     LEAVES.fetch_add(1, Relaxed);
 }
 unsafe extern "C" fn replace(ctx: *mut Context, _: *mut c_void) {
-    if (*ctx).args[0] == 200 {
-        (*ctx).override_value = 999;
-        (*ctx).overridden = 1;
+    unsafe {
+        if (*ctx).args[0] == 200 {
+            (*ctx).override_value = 999;
+            (*ctx).overridden = 1;
+        }
     }
 }
 

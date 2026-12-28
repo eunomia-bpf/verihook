@@ -1,3 +1,4 @@
+#![allow(unsafe_code)]
 use std::sync::atomic::{
     AtomicUsize,
     Ordering::{AcqRel, Acquire, Relaxed},

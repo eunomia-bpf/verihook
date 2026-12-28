@@ -1,6 +1,6 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
-#![allow(clippy::missing_safety_doc)]
+#![allow(clippy::missing_safety_doc, unsafe_code)]
 //! Raw in-process callbacks. Serialize control operations. Keep target mappings,
 //! callbacks and user data alive until quiescent reclamation. Never dereference
 //! a site handle. Retain a non-null handle even when attachment returns an error.

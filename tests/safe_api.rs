@@ -1,3 +1,4 @@
+#![allow(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
 use std::hint::black_box;

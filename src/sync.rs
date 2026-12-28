@@ -384,7 +384,7 @@ impl<T> BoundedMutex<T> {
     }
 }
 
-/// PID-tagged, poison-preserving single-shot gate for process-wide Linux quiescing.
+/// PID-tagged gate with retryable cleanup for process-wide Linux quiescing.
 #[cfg(target_os = "linux")]
 pub struct ProcessGate(AtomicU32);
 
@@ -394,9 +394,14 @@ impl ProcessGate {
         Self(AtomicU32::new(0))
     }
 
+    pub fn is_busy(&self) -> bool {
+        self.0.load(Acquire) != 0
+    }
+
     /// Try to claim the gate for `owner_pid` within a bounded number of CAS attempts.
-    /// Returns `Ok(true)` when a stale parent-PID lock was recovered after `fork()`.
-    pub fn acquire(&self, owner_pid: u32) -> Result<bool> {
+    /// Returns `Ok((reset_stale, recover_drain))` when a stale parent-PID lock was
+    /// recovered after `fork()` or an undrained same-process round must be drained first.
+    pub fn acquire(&self, owner_pid: u32) -> Result<(bool, bool)> {
         for _ in 0..model::GATE_MAX_RETRIES {
             let current = self.0.load(Acquire);
             match model::gate_acquire(current, owner_pid) {
@@ -405,13 +410,14 @@ impl ProcessGate {
                     expected,
                     desired,
                     reset_stale,
+                    recover_drain,
                 } => {
                     if self
                         .0
                         .compare_exchange(expected, desired, Acquire, Relaxed)
                         .is_ok()
                     {
-                        return Ok(reset_stale);
+                        return Ok((reset_stale, recover_drain));
                     }
                 }
             }
@@ -419,10 +425,10 @@ impl ProcessGate {
         Err(abi::EBUSY)
     }
 
-    /// Release or poison the gate according to `engine::sync::gate_release`.
-    pub fn finish(&self, poison: bool, keep_lock: bool, owner_pid: u32) {
+    /// Release, mark draining, or retain the gate according to `engine::sync::gate_release`.
+    pub fn finish(&self, draining: bool, keep_lock: bool, owner_pid: u32) {
         self.0
-            .store(model::gate_release(poison, keep_lock, owner_pid), Release);
+            .store(model::gate_release(draining, keep_lock, owner_pid), Release);
     }
 
     #[cfg(test)]

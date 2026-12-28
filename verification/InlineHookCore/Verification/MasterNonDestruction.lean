@@ -2,6 +2,7 @@ import InlineHookCore.Verification.Probes
 import InlineHookCore.Verification.StackArgs
 import InlineHookCore.Verification.Sync
 import InlineHookCore.Verification.Quiesce
+import InlineHookCore.Verification.Live
 import InlineHookCore.Verification.RuntimeOrder
 import InlineHookCore.Verification.Boundary
 import InlineHookCore.Verification.WeakMemory
@@ -591,15 +592,15 @@ def BoundaryGuarantees : Prop :=
       0 < slice.val ∧ slice.val ≤ sync.CONTROL_SLICE_NS.val ∧
       attempt.val < sync.MAX_CONTROL_ATTEMPTS.val ∧
       (∀ e, elapsed_ns = .Some e → e.val + slice.val ≤ timeout_ns.val))) ∧
-  (∀ word my_pid,
-    (word = sync.POISONED → sync.gate_acquire word my_pid = ok .Busy) ∧
-    (0 < my_pid.val → my_pid.val ≤ sync.MAX_PID.val → word ≠ 0#u32 → word ≠ sync.POISONED →
-      ∀ hp, word >>> 2#i32 = ok hp → hp ≠ my_pid →
-      ∃ fresh, sync.encode_owner my_pid false false = ok (.Some fresh) ∧
-        sync.gate_acquire word my_pid = ok (.TryClaim word fresh true))) ∧
-  (∀ poison keep_lock my_pid,
-    (poison = true → sync.gate_release poison keep_lock my_pid = ok sync.POISONED) ∧
-    (poison = false → keep_lock = false → sync.gate_release poison keep_lock my_pid = ok 0#u32)) ∧
+  (∀ p w, Sync.GateTrace p w → Sync.GateSafe w) ∧
+  (∀ p w, Sync.GateTrace p w → Sync.GateRecoverable w) ∧
+  (∀ f p w owners, Sync.MutexTrace f p w owners → owners.length ≤ 1) ∧
+  (∀ p w owners, Sync.MutexTrace false p w owners → w ≠ sync.POISONED_U64) ∧
+  (∀ f p w owners t, Sync.MutexTrace f p w owners → (p,t) ∈ owners →
+    ∀ e limit, sync.mutex_step w p t 0#usize e limit = ok (.Fail abi.EBUSY)) ∧
+  (∀ f p w owners t, Sync.MutexTrace f p w ((p,t) :: owners) →
+    (UScalar.cast .U32 w &&& sync.WAITERS) ≠ 0#u32 →
+    sync.needs_wake (UScalar.cast .U32 w) = ok true ∧ Sync.MutexTrace f p 0#u64 owners) ∧
   (∀ sig waits max_waits fallback_waits elapsed timeout,
     (sig ≠ 0#u32 → sync.event_should_wait sig waits max_waits fallback_waits elapsed timeout = ok false) ∧
     (max_waits.val ≤ waits.val → sync.event_should_wait sig waits max_waits fallback_waits elapsed timeout = ok false) ∧
@@ -622,6 +623,10 @@ def BoundaryGuarantees : Prop :=
   (∀ saved_pc fallback_bias pc bias, core.num.Usize.wrapping_sub pc bias = ok saved_pc →
     return_stack.pop_destination saved_pc (.Some bias) fallback_bias = ok pc ∧
     return_stack.pop_destination saved_pc .None bias = ok pc) ∧
+  (∀ pre post done t dead leaving clear, Live.Round (pre ++ t :: post) done →
+    lifecycle.drained dead leaving clear = ok true →
+    Live.Round (pre ++ post) (t :: done) ∧
+    ∀ u ∈ pre ++ t :: post, u ≠ t → u ∈ pre ++ post ∧ u ∉ t :: done) ∧
   (∀ state pc start finish,
     lifecycle.slot_parked_outside state pc start finish =
       ok (decide (state ≠ 0#usize ∧ (state &&& 2147483648#usize) = 0#usize ∧
@@ -635,6 +640,11 @@ def BoundaryGuarantees : Prop :=
     ((sig = 0#usize ∨ sig > 64#usize) → b = true) ∧
     (1 ≤ sig.val → sig.val ≤ 64 →
       b = ((mask &&& UScalar.mk (1#usize.bv <<< (sig.val - 1))) != 0#usize))) ∧
+  (∀ line time, maps.parse_stat_starttime line = ok (.Some time) →
+    ∃ after lo hi token, Live.LastClose line after line.len ∧ Live.StatField line lo hi after after 19 ∧
+      core.slice.Slice.get (core.ops.range.RangeUsize.Insts.CoreSliceIndexSliceIndexSliceSlice Std.U8)
+        line {start := lo, «end» := hi} = ok (some token) ∧
+      maps.parse_uint token 10#u32 = ok (.Ok time)) ∧
   (∀ data : Slice Std.U8, data.val.length < 20 → maps.parse_dirent64 data = ok .None) ∧
   (∀ bytes radix, (bytes.val.length = 0 ∨ (radix ≠ 10#u32 ∧ radix ≠ 16#u32)) →
     maps.parse_uint bytes radix = ok (.Err abi.EBUSY)) ∧
@@ -680,6 +690,7 @@ def BoundaryGuarantees : Prop :=
     (AArch64.steps s 5).sp = s.sp - 32 ∧ (AArch64.steps t 4).sp = t.sp + 32) ∧
   Flow.Requires Flow.Runtime.attach_2 18 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "verihook::slots" ∧
   Flow.Requires Flow.Runtime.toggle 4 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "verihook::slots" ∧
+  Flow.Requires Flow.Runtime.patch_text_call_once_3 7 "verihook::patch_text::call" "verihook::os::quiesce::recover_if_pending" ∧
   Flow.Guarded Flow.Runtime.attach_2 37 "verihook::change" 18 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "Drop(verihook::sync::MutexGuard::DropGlue)" ∧
   Flow.Guarded Flow.Runtime.toggle 17 "verihook::change" 4 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "Drop(verihook::sync::MutexGuard::DropGlue)" ∧
   Flow.Guarded Flow.Runtime.sync_mutate 2 "Indirect" 0 "core::sync::atomic::fetch_or" "Drop(verihook::sync::DirtyGuard::DropGlue)" ∧
@@ -728,16 +739,19 @@ theorem boundary_guarantees : BoundaryGuarantees := by
       ⟨Sync.mutex_step_total word pid tid att el tmo,
        hs.1, hs.2.1, hs.2.2.1, hs.2.2.2.1, hs.2.2.2.2.1, hs.2.2.2.2.2,
        hb.1, hb.2.1, hb.2.2.1, hb.2.2.2⟩,
-    fun word pid => ⟨(Sync.gate_acquire_spec word pid).2.1, (Sync.gate_acquire_spec word pid).2.2.2.2⟩,
-    fun p k pid => ⟨(Sync.gate_release_spec p k pid).1, (Sync.gate_release_spec p k pid).2.1⟩,
+    @Sync.gate_trace_never_poisons, @Sync.gate_trace_always_recoverable,
+    @Sync.mutex_trace_mutual_exclusion, @Sync.mutex_trace_same_pid_never_poisons,
+    @Sync.mutex_trace_reentry_fails_immediately, @Sync.mutex_trace_unlock_wakes_waiters,
     Sync.event_should_wait_spec,
     Sync.poll_should_continue_spec,
     Sync.budget_allows_spec,
     Retention.pop_mode_spec,
     fun sp fb pc bias h => (Retention.pop_destination_spec sp fb .None).2.2 pc bias h,
+    @Live.partial_drain_preserves_pending,
     Live.slot_parked_outside_spec,
     Live.slot_invite_action_spec,
     Live.signal_is_blocked_spec,
+    Live.parse_stat_starttime_spec,
     Live.parse_dirent64_short_rejected,
     Live.parse_uint_rejects_empty_and_bad_radix,
     by obtain ⟨buf, h1, h2, h3, _, _, _, _, _, _, _, hlast⟩ := Live.format_proc_status_zero; exact ⟨buf, h1, h2, h3, hlast⟩,
@@ -760,6 +774,7 @@ theorem boundary_guarantees : BoundaryGuarantees := by
       ⟨h.2.2.1, h.2.2.2.2.2.1⟩,
     Flow.Runtime.attach_2_slots_before_guard_bind,
     Flow.Runtime.toggle_slots_before_guard_bind,
+    Flow.Runtime.recover_before_single_thread_commit,
     Flow.Runtime.attach_2_change_guarded,
     Flow.Runtime.toggle_change_guarded,
     Flow.Runtime.sync_mutate_body_guarded,

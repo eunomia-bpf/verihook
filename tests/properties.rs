@@ -363,7 +363,9 @@ fn maps_parse_line_and_push_line_boundaries() {
     // Lifted procfs/quiesce parsers and slot predicates (`src/engine/{maps,lifecycle}.rs`).
     use verihook::engine::{
         lifecycle::{slot_invite_action, slot_parked_outside, LEAVING_BIT},
-        maps::{format_proc_status, parse_dirent64, parse_uint, signal_is_blocked},
+        maps::{
+            format_proc_status, parse_dirent64, parse_stat_starttime, parse_uint, signal_is_blocked,
+        },
     };
     assert!(parse_dirent64(&[0u8; 19]).is_none());
     let mut rec = [0u8; 28];
@@ -378,6 +380,10 @@ fn maps_parse_line_and_push_line_boundaries() {
     assert!(parse_uint(b"", 10).is_err());
     assert!(parse_uint(b"12", 8).is_err());
     assert!(parse_uint(b"12g", 16).is_err());
+    let stat = b"42 (a ) b (c)) S 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21\t 345 23";
+    assert_eq!(parse_stat_starttime(stat), Some(345));
+    assert_eq!(parse_stat_starttime(&stat[..stat.len() - 6]), None);
+    assert_eq!(parse_stat_starttime(&stat[14..]), None);
     let (p0, s0) = format_proc_status(0);
     assert_eq!(&p0[s0..], b"/proc/0/status\0");
     let (p1, s1) = format_proc_status(42_195);

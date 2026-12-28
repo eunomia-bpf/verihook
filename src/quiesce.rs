@@ -12,10 +12,14 @@ use core::ffi::CStr;
 pub(super) static QUIESCE_LOCK: ProcessGate = ProcessGate::new();
 pub(super) static WAKE: BoundedEvent = BoundedEvent::new();
 pub(super) const LEAVING: usize = lifecycle::LEAVING_BIT;
+static PENDING_SIG: AtomicWord = AtomicWord::new(0);
+static PENDING_USED: AtomicWord = AtomicWord::new(0);
+static PENDING_OLD: [AtomicWord; 4] = [const { AtomicWord::new(0) }; 4];
 
 pub(super) struct Slot {
     pub(super) tid_state: AtomicWord,
     pub(super) saved_pc: AtomicWord,
+    pub(super) start_time: AtomicWord,
 }
 
 impl Slot {
@@ -23,11 +27,86 @@ impl Slot {
         Self {
             tid_state: AtomicWord::new(0),
             saved_pc: AtomicWord::new(0),
+            start_time: AtomicWord::new(0),
         }
+    }
+
+    fn retire(&self) {
+        self.start_time.store_release(0);
+        self.tid_state.store_release(0);
     }
 }
 
 pub(super) static SLOTS: [Slot; 1024] = [const { Slot::new() }; 1024];
+
+fn save_pending(sig: usize, old: SigAction) {
+    // A fork during a correction must see flags and restorer before the new handler.
+    for i in (0..old.len()).rev() {
+        PENDING_OLD[i].store_release(old[i]);
+    }
+    PENDING_SIG.store_release(sig);
+}
+
+fn clear_pending() {
+    PENDING_USED.store_release(0);
+    PENDING_SIG.store_release(0);
+}
+
+fn restore_disposition(sig: usize, old: &SigAction) -> bool {
+    let park_addr = park_handler_addr();
+    sigaction(sig, None)
+        .is_ok_and(|current| current[0] != park_addr || sigaction(sig, Some(old)).is_ok())
+}
+
+fn drain_slots(pid: usize, me: usize, sig: usize, used: usize, drain_by: usize) -> Result<()> {
+    // Every successful send owns its slot until thread death or kernel
+    // signal return. LEAVING alone still permits execution in our DSO.
+    let mut status = Ok(());
+    for slot in SLOTS.iter().take(used) {
+        let tid = slot.tid_state.load_acquire() & !LEAVING;
+        if tid == 0 {
+            continue;
+        }
+        let expected = slot.start_time.load_acquire();
+        match wait_until(drain_by, model::POLL_MAX_ITERS, || {
+            let dead = tgkill(pid, tid, 0) == abi::ESRCH
+                || (expected != 0 && task_starttime(tid).is_some_and(|cur| cur != expected));
+            let leaving = slot.tid_state.load_acquire() & LEAVING != 0;
+            // park_sigaction masks all signals and park_trampoline returns via
+            // rt_sigreturn immediately after LEAVING. Reaching recovery on that
+            // thread proves return even though the writer has masked signals again.
+            let clear = !dead && leaving && (tid == me || blocked(tid, sig) == Ok(false));
+            Ok(lifecycle::drained(dead, leaving, clear))
+        }) {
+            Ok(()) => slot.retire(),
+            Err(err) => status = Err(err),
+        }
+    }
+    status
+}
+
+fn recover_pending(pid: u32, me: usize, deadline: usize, reset_stale: bool) -> Result<()> {
+    WAKE.signal_all();
+    let sig = PENDING_SIG.load_acquire();
+    if reset_stale {
+        // The child inherited the disposition, but none of the parent's siblings.
+        PENDING_USED.store_release(0);
+        for slot in &SLOTS {
+            slot.retire();
+            slot.saved_pc.store_release(0);
+        }
+    }
+    let used = PENDING_USED.load_acquire();
+    if drain_slots(pid as usize, me, sig, used, deadline).is_err()
+        || (sig != 0
+            && !restore_disposition(sig, &PENDING_OLD.each_ref().map(AtomicWord::load_acquire)))
+    {
+        QUIESCE_LOCK.finish(true, false, pid);
+        return Err(abi::EBUSY);
+    }
+    clear_pending();
+    Ok(())
+}
 
 pub(super) fn on_park(tid: usize, pc: usize) {
     if let Some(slot) = SLOTS
@@ -48,12 +127,19 @@ pub(super) fn on_park(tid: usize, pc: usize) {
 pub(super) fn install(top: usize) -> Result<(usize, SigAction)> {
     let handler = park_sigaction();
     for sig in (37..=top).rev() {
-        if sigaction(sig, None)?[0] != 0 {
+        let observed = sigaction(sig, None)?;
+        if observed[0] != 0 {
             continue;
         }
-        let old = sigaction(sig, Some(&handler))?;
+        // Publish before installing so a concurrent fork can undo an active round.
+        save_pending(sig, observed);
+        let old = sigaction(sig, Some(&handler)).inspect_err(|_| clear_pending())?;
+        if old != observed {
+            save_pending(sig, old);
+        }
         if old[0] != 0 {
-            sigaction(sig, Some(&old)).map_err(|_| abi::EIO)?;
+            ensure!(restore_disposition(sig, &old), abi::EIO);
+            clear_pending();
             return Err(abi::EBUSY);
         }
         return Ok((sig, old));
@@ -83,6 +169,19 @@ fn status_field(path: &CStr, field: &[u8], radix: u32) -> Result<usize> {
         maps::unique_field(len.and_then(|count| raw.get(..count)), duplicate)?,
         radix,
     )
+}
+
+fn task_starttime(tid: usize) -> Option<usize> {
+    let (mut path, start) = maps::format_proc_status(tid);
+    path[21] = 0; // Shorten /status to /stat.
+    let name = CStr::from_bytes_with_nul(path.get(start..22)?).ok()?;
+    let mut time = None;
+    each_line(name, |line, _| {
+        time = maps::parse_stat_starttime(line);
+        Ok(time.is_some())
+    })
+    .ok()?;
+    time
 }
 
 // /proc/<tid>/status reports the individual task's signal mask.
@@ -125,11 +224,20 @@ impl Round {
             self.masked = true;
             return Err(abi::EBUSY);
         }
+        let before = task_starttime(tid);
         slot.saved_pc.store_relaxed(0);
+        slot.start_time.store_release(0);
         slot.tid_state.store_release(tid);
         if self.signal(tid, self.sig) != 0 {
-            slot.tid_state.store_relaxed(0);
+            slot.retire();
             return Err(abi::EBUSY);
+        }
+        // A reused TID may have received the signal. Leave the slot unbound
+        // unless both samples agree so drain_slots cannot retire it too early.
+        if let (Some(t0), Some(t1)) = (before, task_starttime(tid)) {
+            if t0 == t1 && t0 != 0 {
+                slot.start_time.store_release(t0);
+            }
         }
         self.used += 1;
         Ok(())
@@ -211,23 +319,7 @@ impl Round {
         WAKE.signal_all();
         // Start a separate grace period even when publication timed out.
         let drain_by = now()?.saturating_add(100_000_000);
-        // Every successful send owns its slot until thread death or kernel
-        // signal return. LEAVING alone still permits execution in our DSO.
-        for slot in SLOTS.iter().take(self.used) {
-            let tid = slot.tid_state.load_acquire() & !LEAVING;
-            if tid == 0 {
-                continue;
-            }
-            let pid = self.pid;
-            let sig = self.sig;
-            wait_until(drain_by, model::POLL_MAX_ITERS, || {
-                let dead = tgkill(pid, tid, 0) == abi::ESRCH;
-                let leaving = slot.tid_state.load_acquire() & LEAVING != 0;
-                let clear = !dead && leaving && blocked(tid, sig) == Ok(false);
-                Ok(lifecycle::drained(dead, leaving, clear))
-            })?;
-            slot.tid_state.store_relaxed(0);
-        }
+        drain_slots(self.pid, 0, self.sig, self.used, drain_by)?;
         self.used = 0;
         Ok(())
     }
@@ -271,17 +363,37 @@ impl Round {
     ) -> Result<i32> {
         // A host thread may install its own handler on the borrowed signal while
         // the window is open. Restore only the `park` handler we installed;
-        // leave the host's own disposition alone. Keep the lock poisoned unless
-        // both drain and disposition restore succeed.
-        let park_addr = park_handler_addr();
-        let clean = self.release().is_ok()
-            && sigaction(self.sig, None).is_ok_and(|current| {
-                current[0] != park_addr || sigaction(self.sig, Some(&old)).is_ok()
-            });
-        let (poison, status) = lifecycle::finish(clean, result);
-        QUIESCE_LOCK.finish(poison, keep_lock, self.pid as u32);
+        // leave the host's own disposition alone.
+        let clean = self.release().is_ok() && restore_disposition(self.sig, &old);
+        if clean {
+            clear_pending();
+        } else {
+            PENDING_USED.store_release(self.used);
+        }
+        let (draining, status) = lifecycle::finish(clean, result);
+        QUIESCE_LOCK.finish(draining, keep_lock, self.pid as u32);
         status
     }
+}
+
+fn acquire_round() -> Result<(u32, usize, usize)> {
+    let deadline = now()?.saturating_add(90_000_000);
+    let owner_pid = current_pid()?;
+    let me = current_tid()? as usize;
+    ensure!(me > 0 && me < LEAVING, abi::EOPNOTSUPP);
+    let (reset_stale, recover_drain) = QUIESCE_LOCK.acquire(owner_pid)?;
+    if reset_stale || recover_drain {
+        recover_pending(owner_pid, me, deadline, reset_stale)?;
+    }
+    Ok((owner_pid, me, deadline))
+}
+
+pub fn recover_if_pending() -> Result<()> {
+    if QUIESCE_LOCK.is_busy() {
+        let (pid, _, _) = acquire_round()?;
+        QUIESCE_LOCK.finish(false, false, pid);
+    }
+    Ok(())
 }
 
 pub fn with_quiesced_threads(
@@ -289,17 +401,7 @@ pub fn with_quiesced_threads(
     end: usize,
     commit: impl FnOnce() -> Result<i32>,
 ) -> Result<i32> {
-    let deadline = now()?.saturating_add(90_000_000);
-    let owner_pid = current_pid()?;
-    let me = current_tid()? as usize;
-    ensure!(me > 0 && me < LEAVING, abi::EOPNOTSUPP);
-    if QUIESCE_LOCK.acquire(owner_pid)? {
-        WAKE.signal_all();
-        for slot in &SLOTS {
-            slot.tid_state.store_release(0);
-            slot.saved_pc.store_release(0);
-        }
-    }
+    let (owner_pid, me, deadline) = acquire_round()?;
     let mut top = 64usize;
     let mut commit = Some(commit);
     let mut round = Round {

@@ -11,13 +11,16 @@ const LEAVING: usize = 1 << 31;
 struct Slot(AtomicUsize, AtomicUsize);
 static SLOTS: [Slot; 1024] = [const { Slot(AtomicUsize::new(0), AtomicUsize::new(0)) }; 1024];
 
-fn futex(op: usize, value: usize) {
+const PARK_TIMEOUT_NS: usize = 200_000_000; // > 90ms settle + 100ms drain
+const MAX_PARK_ITERS: usize = 4096;
+
+fn futex(op: usize, value: usize) -> isize {
     // A short relative wait also covers a denied/lost wake. Always recheck
     // the release flag on return (including EINTR, EAGAIN and timeout).
     let ts = [0usize, 5_000_000];
     let addr = WAKE.as_ptr() as usize;
     let args = [addr, op, value, ts.as_ptr() as usize, 0, 0];
-    unsafe { sys(Futex, args) };
+    unsafe { sys(Futex, args) }
 }
 
 unsafe extern "C" fn park(_: i32, _: usize, context: *const u8) {
@@ -27,8 +30,18 @@ unsafe extern "C" fn park(_: i32, _: usize, context: *const u8) {
         let offset = abi::SIGNAL_PC[ARM as usize];
         let pc = unsafe { context.add(offset).cast::<usize>().read() };
         slot.1.store(pc, Release);
-        while WAKE.load(Acquire) == 0 {
-            futex(abi::FUTEX_WAIT_PRIVATE, 0);
+        let deadline = now().ok().map(|t| t.saturating_add(PARK_TIMEOUT_NS));
+        for _ in 0..MAX_PARK_ITERS {
+            if WAKE.load(Acquire) != 0 {
+                break;
+            }
+            // Yield instead of hot-spinning if futex fails under seccomp (-ENOSYS/-EPERM).
+            if futex(abi::FUTEX_WAIT_PRIVATE, 0) < 0 {
+                yield_now();
+            }
+            if deadline.is_some_and(|end| now().is_ok_and(|t| t >= end)) {
+                break;
+            }
         }
         slot.0.store(tid | LEAVING, Release);
     }

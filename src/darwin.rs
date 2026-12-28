@@ -91,13 +91,16 @@ impl Vm {
 
     fn perms(&self, addr: usize, len: usize) -> Result<usize> {
         let (end, mut at, mut want) = (addr.checked_add(len).ok_or(abi::ERANGE)?, addr, None);
-        while at < end {
+        for _ in 0..4096 {
+            if at >= end {
+                return want.ok_or(abi::EOPNOTSUPP);
+            }
             let (lo, hi, f) = self.region(at)?;
             let next = engine::maps::cover(at, end, lo, hi, f, *want.get_or_insert(f));
             ensure!(next > at, abi::EOPNOTSUPP);
             at = next;
         }
-        want.ok_or(abi::EOPNOTSUPP)
+        Err(abi::EBUSY)
     }
 
     fn apply(&self, p: &abi::VerifiedProtect, copy: bool) -> i32 {
@@ -153,7 +156,10 @@ pub unsafe fn candidates(pc: usize, len: usize, page: usize) -> Result<super::Ca
         .map_or((pc, pc), |(lo, hi, _)| (lo, hi));
     let (mut low, end) = layout::search(pc, ARM);
     let (mut out, mut count) = ([0; 64], 0);
-    while low < end {
+    for _ in 0..65536 {
+        if low >= end {
+            break;
+        }
         let (high, next, _) = vm.region(low)?;
         count = layout::candidate(&mut out, count, pc, page, ARM, low, high);
         ensure!(next > low, abi::EOPNOTSUPP);

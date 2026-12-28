@@ -20,9 +20,9 @@ theorem publish_slot_before_send :
   · decide +kernel
 
 theorem save_pc_before_sleep :
-    Requires os_quiesce_park 12 "verihook::os::quiesce::futex" "core::sync::atomic::store" := by
+    Requires os_quiesce_park 19 "verihook::os::quiesce::futex" "core::sync::atomic::store" := by
   refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
-  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 16, 17, 18]
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 31, 32, 33]
   · decide +kernel
 
 theorem scan_before_snapshot :
@@ -225,9 +225,9 @@ theorem open_before_read :
   · decide +kernel
 
 theorem read_before_push :
-    Requires os_each_line_read 42 "verihook::engine::maps::push_line" "Indirect" := by
+    Requires os_each_line_read 46 "verihook::engine::maps::push_line" "verihook::os::read_retry" := by
   refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
-  · exact [0, 1]
+  · exact [0, 1, 2, 3, 4, 5, 6, 80, 82, 83, 84, 85, 86, 87]
   · decide +kernel
 
 theorem prefix_before_single_threaded :
@@ -267,9 +267,9 @@ theorem finish_before_fallback :
   · decide +kernel
 
 theorem push_before_visit :
-    Requires os_each_line_read 48 "Indirect" "verihook::engine::maps::push_line" := by
+    Requires os_each_line_read 52 "Indirect" "verihook::engine::maps::push_line" := by
   refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
-  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87]
   · decide +kernel
 
 -- Control lock and return-site cleanup ordering.

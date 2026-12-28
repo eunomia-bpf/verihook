@@ -158,24 +158,34 @@ fn each_line(path: &CStr, visit: impl FnMut(&[u8], bool) -> Result<bool>) -> Res
     with_proc(path, |fd| each_line_read(read(fd), visit))
 }
 
+const MAX_EINTR: usize = 64;
+const MAX_PROC_CHUNKS: usize = 131_072; // 64 MiB cap on procfs scans
+
+fn read_retry(mut read: impl FnMut(&mut [u8; 512]) -> isize, buf: &mut [u8; 512]) -> Result<usize> {
+    for _ in 0..MAX_EINTR {
+        let n = read(buf);
+        if n != abi::EINTR {
+            ensure!(n >= 0, n as i32);
+            return Ok(n as usize);
+        }
+    }
+    Err(abi::EBUSY)
+}
+
 fn each_line_read(
     mut read: impl FnMut(&mut [u8; 512]) -> isize,
     mut visit: impl FnMut(&[u8], bool) -> Result<bool>,
 ) -> Result<()> {
     let (mut chunk, mut line, mut used, mut trunc) = ([0u8; 512], [0u8; 512], 0, false);
-    loop {
-        let n = read(&mut chunk);
-        if n == abi::EINTR {
-            continue;
-        }
-        ensure!(n >= 0, n as i32);
+    for _ in 0..MAX_PROC_CHUNKS {
+        let n = read_retry(&mut read, &mut chunk)?;
         if n == 0 {
             if used != 0 || trunc {
                 visit(line.get(..used).ok_or(abi::ENOSPC)?, trunc)?;
             }
             return Ok(());
         }
-        let mut rest = chunk.get(..n as usize).ok_or(abi::ENOSPC)?;
+        let mut rest = chunk.get(..n).ok_or(abi::ENOSPC)?;
         while !rest.is_empty() {
             let nl = rest.iter().position(|&c| c == b'\n');
             let at = nl.map_or(rest.len(), |i| i + 1);
@@ -190,6 +200,7 @@ fn each_line_read(
             }
         }
     }
+    Err(abi::EBUSY)
 }
 
 // VmFlags belongs to the preceding VMA, including when two adjacent RX
@@ -252,15 +263,18 @@ pub unsafe fn candidates(target: usize, len: usize, page: usize) -> Result<super
 unsafe fn aux_value(key: usize) -> Result<usize> {
     let mut data = [0usize; 128];
     let bytes = core::mem::size_of_val(&data);
-    let n = with_proc(c"/proc/self/auxv", |fd| loop {
-        let rc = unsafe { sys(Sys::Read, [fd, data.as_mut_ptr() as usize, bytes, 0, 0, 0]) };
-        if rc != abi::EINTR {
-            return match abi::read_step(0, bytes, rc, false) {
-                abi::Read::Done(end) => Ok(end),
-                abi::Read::Failed(err) => Err(err),
-                abi::Read::More => Err(abi::ENOSPC),
-            };
+    let n = with_proc(c"/proc/self/auxv", |fd| {
+        for _ in 0..MAX_EINTR {
+            let rc = unsafe { sys(Sys::Read, [fd, data.as_mut_ptr() as usize, bytes, 0, 0, 0]) };
+            if rc != abi::EINTR {
+                return match abi::read_step(0, bytes, rc, false) {
+                    abi::Read::Done(end) => Ok(end),
+                    abi::Read::Failed(err) => Err(err),
+                    abi::Read::More => Err(abi::ENOSPC),
+                };
+            }
         }
+        Err(abi::EBUSY)
     })?;
     layout::aux(data.get(..n / size_of::<usize>()).ok_or(abi::ENOSPC)?, key).map_err(errno)
 }
@@ -306,6 +320,25 @@ pub fn now() -> Result<usize> {
 
 pub fn yield_now() {
     unsafe { sys(Sys::Yield, [0; 6]) };
+}
+
+#[cfg(test)]
+mod eintr_tests {
+    use super::*;
+
+    #[test]
+    fn eintr_retries_are_bounded() {
+        let mut calls = 0usize;
+        let rc = each_line_read(
+            |_| {
+                calls += 1;
+                abi::EINTR
+            },
+            |_, _| Ok(false),
+        );
+        assert_eq!(rc, Err(abi::EBUSY));
+        assert_eq!(calls, MAX_EINTR);
+    }
 }
 
 #[cfg(test)]

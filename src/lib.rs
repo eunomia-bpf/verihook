@@ -281,7 +281,7 @@ impl<H: Handler<T>, T: Sync + 'static> Hook<H, T> {
     /// pending return frame through this hook, and the calling thread must not already
     /// hold the non-reentrant control lock.
     pub unsafe fn reclaim_quiescent(self) -> core::result::Result<(), (Self, i32)> {
-        checked(unsafe { ih_reclaim_quiescent(self.0.get() as Handle) }).map_err(|e| (self, e))
+        checked(unsafe { ih_reclaim_quiescent(self.0.get() as Handle) }).map_err(|err| (self, err))
     }
 }
 /// Resolve an eagerly bound GOT slot for `symbol` in `module` (Linux ELF only).
@@ -317,7 +317,7 @@ fn set_return(index: usize, site: *mut Site) {
 #[no_mangle]
 #[cfg_attr(target_os = "linux", link_section = "vh_patch")]
 pub unsafe extern "C" fn ih_attach(target: Ptr, opts: *const Options, out: *mut Handle) -> i32 {
-    unsafe { attach(target as usize, 0, opts, out) }.unwrap_or_else(|e| e)
+    unsafe { attach(target as usize, 0, opts, out) }.unwrap_or_else(|err| err)
 }
 
 unsafe fn attach(target: usize, got: usize, opts: *const Options, out: *mut Handle) -> Result<i32> {
@@ -379,12 +379,12 @@ unsafe fn toggle(handle: Handle, event: Option<Event>) -> Result<i32> {
 
 #[no_mangle]
 pub unsafe extern "C" fn ih_detach(handle: Handle) -> i32 {
-    unsafe { toggle(handle, Some(Event::Disable)) }.unwrap_or_else(|e| e)
+    unsafe { toggle(handle, Some(Event::Disable)) }.unwrap_or_else(|err| err)
 }
 
 #[no_mangle]
 pub unsafe extern "C" fn ih_enable(handle: Handle) -> i32 {
-    unsafe { toggle(handle, Some(Event::Enable)) }.unwrap_or_else(|e| e)
+    unsafe { toggle(handle, Some(Event::Enable)) }.unwrap_or_else(|err| err)
 }
 
 /// Temporarily mask all maskable Linux signals while patching non-atomic live text,
@@ -504,7 +504,7 @@ unsafe fn commit_text(
 #[no_mangle]
 #[cfg_attr(target_os = "linux", link_section = "vh_patch")]
 pub unsafe extern "C" fn ih_reclaim_quiescent(handle: Handle) -> i32 {
-    unsafe { toggle(handle, None) }.unwrap_or_else(|e| e)
+    unsafe { toggle(handle, None) }.unwrap_or_else(|err| err)
 }
 
 unsafe fn release(site: *mut Site) {
@@ -608,7 +608,7 @@ pub unsafe extern "C" fn ih_set_leave(handle: Handle, leave: Option<Callback>) -
         };
         Ok(0)
     };
-    go().unwrap_or_else(|e| e)
+    go().unwrap_or_else(|err| err)
 }
 
 unsafe fn check_leave(_leave: Option<Callback>) -> Result<()> {
@@ -628,9 +628,13 @@ unsafe fn page_size() -> Result<usize> {
 
 type Cands = ([usize; 64], usize, (usize, usize));
 unsafe fn alloc_site_pages(plan: &Plan, page: usize) -> Result<(usize, *mut Site, (usize, usize))> {
-    let (cand, n, rx) = unsafe { os::candidates(plan.start, plan.window, page)? };
-    let ok = |a| unsafe { os::map(a, page, true) }.ok();
-    let code = cand.into_iter().take(n).find_map(ok).ok_or(abi::ENOMEM)?;
+    let (cand, count, rx) = unsafe { os::candidates(plan.start, plan.window, page)? };
+    let ok = |addr| unsafe { os::map(addr, page, true) }.ok();
+    let code = cand
+        .into_iter()
+        .take(count)
+        .find_map(ok)
+        .ok_or(abi::ENOMEM)?;
     let drop = |_: &_| unsafe { os::unmap(code, page) };
     let data = unsafe { os::map(0, page, false) }.inspect_err(drop)?;
     Ok((code, data as *mut Site, rx))
@@ -793,8 +797,9 @@ unsafe extern "C" fn ih_dispatch(site: *mut Site, raw_regs: *mut [u64; 16]) -> u
 // Volatile writes keep the integer path independent of SIMD and host memset.
 #[inline(always)]
 unsafe fn context(storage: &mut MaybeUninit<Context>) -> &mut Context {
-    let p = storage.as_mut_ptr().cast::<u64>();
-    (0..size_of::<Context>() / 8).for_each(|i| unsafe { ptr::write_volatile(p.add(i), 0) });
+    let words = storage.as_mut_ptr().cast::<u64>();
+    (0..size_of::<Context>() / 8)
+        .for_each(|index| unsafe { ptr::write_volatile(words.add(index), 0) });
     unsafe { storage.assume_init_mut() }
 }
 

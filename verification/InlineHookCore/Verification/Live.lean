@@ -121,7 +121,39 @@ private theorem stat_field (line : Slice U8) (pos skip start lo hi : Usize)
 termination_by Usize.max - pos.val
 decreasing_by all_goals scalar_tac
 
+theorem stat_unterminated (line : Slice U8) (h : line.val.getLast? ≠ some 10#u8) :
+    (∀ skip, maps.stat_field line skip = ok .None) ∧
+    maps.parse_stat_state line = ok .None ∧ maps.parse_stat_starttime line = ok .None := by
+  have field : ∀ skip, maps.stat_field line skip = ok .None := by
+    intro skip
+    simp only [maps.stat_field, core.slice.Slice.len, rust_primitives.slice.slice_length, bind_ok]
+    split
+    · rfl
+    have pos : 0 < line.val.length := by scalar_tac
+    obtain ⟨i,sub⟩ : ∃ i : Usize, line.len - 1#usize = ok i := by
+      change ∃ i, UScalar.sub _ _ = ok i
+      rw [UScalar.sub, ite_eq_right (by scalar_tac)]
+      exact ⟨_, rfl⟩
+    have dec : i.val = line.val.length - 1 := by
+      have := value Usize.sub_spec sub
+      scalar_tac
+    have last : Slice.index_usize line i = ok line.val[line.val.length - 1] := by
+      simp [Slice.index_usize, dec, List.getElem?_eq_getElem (by omega : line.val.length - 1 < line.val.length)]
+    rw [List.getLast?_eq_getElem?, List.getElem?_eq_getElem (by omega)] at h
+    simp only [sub, last, bind_ok]
+    split
+    · rfl
+    · exfalso
+      apply h
+      congr 1
+      scalar_tac
+  refine ⟨field, ?_, ?_⟩ <;>
+    simp [maps.parse_stat_state, maps.parse_stat_starttime, field,
+      core.option.Option.Insts.CoreOpsTry_traitTryTOptionInfallible.branch,
+      core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionInfallible.from_residual]
+
 def StatToken (line : Slice U8) (skip : Nat) (token : Slice U8) : Prop :=
+  line.val.getLast? = some 10#u8 ∧
   ∃ after lo hi, LastClose line after line.len ∧ StatField line lo hi after after skip ∧
     core.slice.Slice.get (core.ops.range.RangeUsize.Insts.CoreSliceIndexSliceIndexSliceSlice U8)
       line {start := lo, «end» := hi} = ok (some token)
@@ -130,6 +162,19 @@ theorem stat_field_spec (line : Slice U8) (skip : Usize) (token : Slice U8)
     (h : maps.stat_field line skip = ok (.Some token)) : StatToken line skip.val token := by
   simp only [maps.stat_field, core.slice.Slice.len,
     rust_primitives.slice.slice_length, bind_ok] at h
+  split at h
+  · simp at h
+  obtain ⟨i,hi,h⟩ := unbind h
+  obtain ⟨ch,hch,h⟩ := unbind h
+  split at h
+  · simp at h
+  constructor
+  · have dec := value Usize.sub_spec hi
+    obtain ⟨lt,eq⟩ := value (Slice.index_usize_spec line i) hch
+    rw [List.getLast?_eq_getElem?, show line.val.length - 1 = i.val by scalar_tac,
+      List.getElem?_eq_getElem lt, ← eq]
+    congr 1
+    scalar_tac
   obtain ⟨after,ha,h⟩ := unbind h
   split at h
   · simp at h

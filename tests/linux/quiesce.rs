@@ -418,7 +418,7 @@ fn zombie_leader_releases_sibling() {
                 model::PARK_MAX_WAITS,
                 writer_alive,
             );
-            assert!(now().unwrap() - start < 100_000_000);
+            assert!(now().unwrap() - start < 500_000_000);
         });
         std::process::exit(i32::from(result.is_err()));
     };

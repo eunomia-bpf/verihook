@@ -631,6 +631,9 @@ def BoundaryGuarantees : Prop :=
     ((sig = 0#usize ∨ sig > 64#usize) → b = true) ∧
     (1 ≤ sig.val → sig.val ≤ 64 →
       b = ((mask &&& UScalar.mk (1#usize.bv <<< (sig.val - 1))) != 0#usize))) ∧
+  (∀ line : Slice Std.U8, line.val.getLast? ≠ some 10#u8 →
+    (∀ skip, maps.stat_field line skip = ok .None) ∧
+    maps.parse_stat_state line = ok .None ∧ maps.parse_stat_starttime line = ok .None) ∧
   (∀ line skip token, maps.stat_field line skip = ok (.Some token) →
     Live.StatToken line skip.val token) ∧
   (∀ line state, maps.parse_stat_state line = ok (.Some state) →
@@ -686,9 +689,9 @@ def BoundaryGuarantees : Prop :=
   Flow.Requires Flow.Runtime.attach_2 18 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "verihook::slots" ∧
   Flow.Requires Flow.Runtime.toggle 4 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "verihook::slots" ∧
   Flow.Requires Flow.Runtime.patch_text_call_once_3 7 "verihook::patch_text::call" "verihook::os::quiesce::recover_if_pending" ∧
-  Flow.Requires Flow.Runtime.sync_wait_bounded 12 "verihook::os::futex_wait" "verihook::engine::sync::event_should_wait" ∧
-  Flow.Requires Flow.Runtime.sync_wait_bounded 15 "verihook::os::yield_now" "verihook::engine::sync::event_should_wait" ∧
-  Flow.Requires Flow.Runtime.os_read_proc_once_call_once 13 "core::slice::raw::from_raw_parts" "verihook::os::sys" ∧
+  Flow.Requires Flow.Runtime.sync_wait_bounded 15 "verihook::os::futex_wait" "verihook::engine::sync::event_should_wait" ∧
+  Flow.Requires Flow.Runtime.sync_wait_bounded 18 "verihook::os::yield_now" "verihook::engine::sync::event_should_wait" ∧
+  Flow.Requires Flow.Runtime.os_read_proc_once_call_once 25 "core::slice::raw::from_raw_parts" "verihook::os::sys" ∧
   (∀ pc, pc = 0 ∨ pc = 1 → Flow.Guarded Flow.Runtime.os_quiesce_settle 7
     "verihook::os::quiesce::park_all" pc "verihook::sync::store_release" "verihook::os::quiesce::finish") ∧
   Flow.Requires Flow.Runtime.os_quiesce_settle 32 "core::result::and_then" "verihook::os::quiesce::park_all" ∧
@@ -759,6 +762,7 @@ theorem boundary_guarantees : BoundaryGuarantees := by
     Live.slot_parked_outside_spec,
     Live.slot_invite_action_spec,
     Live.signal_is_blocked_spec,
+    Live.stat_unterminated,
     Live.stat_field_spec,
     Live.parse_stat_state_spec,
     Live.stat_state_dead_spec,

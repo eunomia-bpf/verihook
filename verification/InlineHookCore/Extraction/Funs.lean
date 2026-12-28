@@ -12432,7 +12432,7 @@ def maps.signal_is_blocked
       ok (i2 != 0#usize)
 
 /-- [inline_hook_core::maps::stat_field]: loop body 0:
-    Source: 'src/engine/maps.rs', lines 279:4-281:5 -/
+    Source: 'src/engine/maps.rs', lines 282:4-284:5 -/
 @[rust_loop_body]
 def maps.stat_field_loop0.body
   (line : Slice Std.U8) (pos : Std.Usize) :
@@ -12448,7 +12448,7 @@ def maps.stat_field_loop0.body
   else ok (done pos)
 
 /-- [inline_hook_core::maps::stat_field]: loop 0:
-    Source: 'src/engine/maps.rs', lines 279:4-281:5 -/
+    Source: 'src/engine/maps.rs', lines 282:4-284:5 -/
 @[rust_loop]
 def maps.stat_field_loop0
   (line : Slice Std.U8) (pos : Std.Usize) : RustM Std.Usize := do
@@ -12457,7 +12457,7 @@ def maps.stat_field_loop0
     pos
 
 /-- [inline_hook_core::maps::stat_field]: loop body 1:
-    Source: 'src/engine/maps.rs', lines 286:4-297:5 -/
+    Source: 'src/engine/maps.rs', lines 289:4-300:5 -/
 @[rust_loop_body]
 def maps.stat_field_loop1.body
   (line : Slice Std.U8) (skip : Std.Usize) (pos : Std.Usize)
@@ -12495,7 +12495,7 @@ def maps.stat_field_loop1.body
   else ok (done (skip, pos, start))
 
 /-- [inline_hook_core::maps::stat_field]: loop 1:
-    Source: 'src/engine/maps.rs', lines 286:4-297:5 -/
+    Source: 'src/engine/maps.rs', lines 289:4-300:5 -/
 @[rust_loop]
 def maps.stat_field_loop1
   (line : Slice Std.U8) (skip : Std.Usize) (pos : Std.Usize)
@@ -12508,26 +12508,34 @@ def maps.stat_field_loop1
     (skip, pos, start)
 
 /-- [inline_hook_core::maps::stat_field]:
-    Source: 'src/engine/maps.rs', lines 277:0-302:1 -/
+    Source: 'src/engine/maps.rs', lines 277:0-305:1 -/
 def maps.stat_field
   (line : Slice Std.U8) (skip : Std.Usize) :
   RustM (core.option.Option (Slice Std.U8))
   := do
   let pos ← core.slice.Slice.len line
-  let pos1 ← maps.stat_field_loop0 line pos
-  if pos1 = 0#usize
+  if pos = 0#usize
   then ok core.option.Option.None
   else
-    let (skip1, pos2, start) ← maps.stat_field_loop1 line skip pos1 pos1
-    if skip1 != 0#usize
+    let i ← pos - 1#usize
+    let i1 ← Slice.index_usize line i
+    if i1 != 10#u8
     then ok core.option.Option.None
     else
-      core.slice.Slice.get
-        (core.ops.range.RangeUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
-        Std.U8) line { start, «end» := pos2 }
+      let pos1 ← maps.stat_field_loop0 line pos
+      if pos1 = 0#usize
+      then ok core.option.Option.None
+      else
+        let (skip1, pos2, start) ← maps.stat_field_loop1 line skip pos1 pos1
+        if skip1 != 0#usize
+        then ok core.option.Option.None
+        else
+          core.slice.Slice.get
+            (core.ops.range.RangeUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+            Std.U8) line { start, «end» := pos2 }
 
 /-- [inline_hook_core::maps::parse_stat_state]:
-    Source: 'src/engine/maps.rs', lines 304:0-311:1
+    Source: 'src/engine/maps.rs', lines 307:0-314:1
     Visibility: public -/
 def maps.parse_stat_state
   (line : Slice Std.U8) : RustM (core.option.Option Std.U8) := do
@@ -12546,7 +12554,7 @@ def maps.parse_stat_state
       Std.U8 residual
 
 /-- [inline_hook_core::maps::stat_state_dead]:
-    Source: 'src/engine/maps.rs', lines 313:0-315:1
+    Source: 'src/engine/maps.rs', lines 316:0-318:1
     Visibility: public -/
 def maps.stat_state_dead (state : Std.U8) : RustM Bool := do
   match state with
@@ -12556,7 +12564,7 @@ def maps.stat_state_dead (state : Std.U8) : RustM Bool := do
   | _ => ok false
 
 /-- [inline_hook_core::maps::parse_stat_starttime]:
-    Source: 'src/engine/maps.rs', lines 318:0-320:1
+    Source: 'src/engine/maps.rs', lines 321:0-323:1
     Visibility: public -/
 def maps.parse_stat_starttime
   (line : Slice Std.U8) : RustM (core.option.Option Std.Usize) := do

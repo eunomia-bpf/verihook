@@ -88,7 +88,7 @@ run_cmd do
       ``Retention.pop_mode_spec,``Retention.pop_destination_spec,
       ``inline_hook_core.Live.partial_drain_preserves_pending,``inline_hook_core.Live.parse_stat_starttime_spec,
       ``inline_hook_core.Live.stat_field_spec,``inline_hook_core.Live.parse_stat_state_spec,
-      ``inline_hook_core.Live.stat_state_dead_spec,
+      ``inline_hook_core.Live.stat_state_dead_spec,``inline_hook_core.Live.stat_unterminated,
       ``Flow.Runtime.recover_before_single_thread_commit,
       ``Flow.Runtime.event_bound_before_wait,``Flow.Runtime.event_bound_before_yield,
       ``Flow.Runtime.stat_read_before_slice,

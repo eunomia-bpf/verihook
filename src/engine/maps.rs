@@ -276,6 +276,9 @@ pub fn signal_is_blocked(mask: usize, sig: usize) -> bool {
 /// Field 3 starts after the final ')' because comm can contain spaces and parentheses.
 fn stat_field(line: &[u8], mut skip: usize) -> Option<&[u8]> {
     let mut pos = line.len();
+    if pos == 0 || line[pos - 1] != b'\n' {
+        return None;
+    }
     while pos > 0 && line[pos - 1] != b')' {
         pos -= 1;
     }

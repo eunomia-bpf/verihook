@@ -492,8 +492,14 @@ impl BoundedEvent {
     ) {
         for waits in 0..max_waits {
             let signaled = self.0.load(Acquire);
+            // Avoid competing with the writer's task scan for procfs descriptors on entry.
             if signaled != 0
-                || !model::event_should_wait(signaled, writer_alive(), waits, max_waits)
+                || !model::event_should_wait(
+                    signaled,
+                    waits == 0 || writer_alive(),
+                    waits,
+                    max_waits,
+                )
             {
                 break;
             }

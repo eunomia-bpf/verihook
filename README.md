@@ -196,9 +196,10 @@ For AArch64 cross-builds, pass `-DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc -DINLIN
 | `ih_pointer_replace` | Direct ABI-compatible replacement with near-zero overhead | Swaps a resolved GOT/data slot atomically; no generic callback dispatch or trampoline |
 
 During cooperative Linux publication, a zombie thread-group leader can still
-answer `tgkill`. Parked siblings use `read_proc_once` to check `/proc/self/stat`
-when the writer is the leader. States `Z`, `X` and `x` indicate death.
-A stopped leader or a failed read alone does not release siblings.
+answer `tgkill`. Siblings defer liveness checks until the first futex wait
+returns and the event is still unsignaled. When the writer is the leader,
+only states `Z`, `X` and `x` in a newline-terminated `/proc/self/stat` record
+indicate death. A stopped leader or a failed read alone does not release siblings.
 
 Control plane notes: `ih_detach` logically disables callbacks in ~45 ns while retaining mappings (`ih_enable` reactivates); `ih_set_leave(site, cb)` dynamically toggles return probes; call `ih_reclaim_quiescent` only after draining all active/pending executions. Capacity is 1024 retained sites and 22 pending returns per thread (592 bytes of TLS). Deeper calls run without a new return callback.
 
@@ -239,7 +240,7 @@ Linux CI runs C, C++, Rust, Go, Python, Node and OpenJDK across all three ABI mo
 | **Dispatcher Machine Code** | `tests/checks/check_asm_proof_sync.py` verifies `889` x86-64 bytes and `258` AArch64 words (20 + 15 ELF `.eh_frame` ranges), including TLS-carrier and `IH_STACK_FRAME` return-stub CFI | Darwin Mach-O text, `__eh_frame`, `__compact_unwind` & TLS checked on both ISAs; macOS C++/`longjmp` unwind & Linux syscall-boundary tests in CI |
 | **Memory & Rust UB Freedom** | `#![forbid(unsafe_code)]` core, Miri tests on core, `32,775` deterministic fuzz inputs, reproducible offline builds | Assembly/C ABI & OS syscalls sit outside Miri |
 | **Concurrency, Signals & Reclaim** | Lean 4 linearized trace and pinning proofs, 851 extracted control-flow bodies, 129 intraprocedural CFG properties + 16-thread `160,000`-cycle live CMODX & `fork`/signal stress tests | Caller must serialize cold ops and ensure quiescence before `ih_reclaim_quiescent` |
-| **Production Code Discipline** | Official default 100-col `rustfmt` (zero overrides/skips), `7,124` production SLOC (`56.49%` safe core `>= 50%`, `#![deny(unsafe_op_in_unsafe_fn)]`, max FFI CC `16 <= 16`, `1` transmute), Clippy `-D warnings` | See [`docs/verification.md`](docs/verification.md) for the complete theorem list, assumptions, and open TCB work |
+| **Production Code Discipline** | Official default 100-col `rustfmt` (zero overrides/skips), `7,138` production SLOC (`56.42%` safe core `>= 50%`, `#![deny(unsafe_op_in_unsafe_fn)]`, max FFI CC `16 <= 16`, `1` transmute), Clippy `-D warnings` | See [`docs/verification.md`](docs/verification.md) for the complete theorem list, assumptions, and open TCB work |
 
 ---
 

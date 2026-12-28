@@ -515,15 +515,15 @@ theorem gate_release_before_store :
   · decide +kernel
 
 theorem event_bound_before_wait :
-    Requires sync_wait_bounded 12 "verihook::os::futex_wait" "verihook::engine::sync::event_should_wait" := by
+    Requires sync_wait_bounded 15 "verihook::os::futex_wait" "verihook::engine::sync::event_should_wait" := by
   refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
-  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 19, 20, 21, 22, 23, 24, 25]
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 22, 23, 24, 25, 26, 27, 28]
   · decide +kernel
 
 theorem event_bound_before_yield :
-    Requires sync_wait_bounded 15 "verihook::os::yield_now" "verihook::engine::sync::event_should_wait" := by
+    Requires sync_wait_bounded 18 "verihook::os::yield_now" "verihook::engine::sync::event_should_wait" := by
   refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
-  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 19, 20, 21, 22, 23, 24, 25]
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 22, 23, 24, 25, 26, 27, 28]
   · decide +kernel
 
 theorem poll_bound_before_yield :
@@ -539,9 +539,9 @@ theorem darwin_wait_micros_before_ulock :
   · decide +kernel
 
 theorem stat_read_before_slice :
-    Requires os_read_proc_once_call_once 13 "core::slice::raw::from_raw_parts" "verihook::os::sys" := by
+    Requires os_read_proc_once_call_once 25 "core::slice::raw::from_raw_parts" "verihook::os::sys" := by
   refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
-  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 23, 24, 25, 26, 27]
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 39, 40, 41, 42, 43, 44]
   · decide +kernel
 
 -- Bracketed guard-liveness (`Flow.Guarded`), zero-leak release (`Flow.MustReachBefore`),

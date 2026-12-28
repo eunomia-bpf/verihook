@@ -39,8 +39,10 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   Retiring any slot leaves every other pending slot owned and disjoint from
   retired slots. `retire_middle_example` checks two retries behind a stalled slot.
   [Live](../verification/InlineHookCore/Verification/Live.lean) proves that
-  successful stat parses use the final closing parenthesis of the task name.
-  `parse_stat_state` returns the single byte in the first token (field 3).
+  `stat_field` and both stat parsers return `None` when the final newline
+  is missing. Successful parses use the final closing parenthesis of the task
+  name, which can itself contain newlines. On success, `parse_stat_state`
+  returns the single byte in the first token (field 3).
   `parse_stat_starttime` parses the twentieth token (field 22) as decimal
   using the extracted `parse_uint`.
   Quiesce also checks Linux write and BTI flags, unique status
@@ -90,8 +92,10 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
 
   For cooperative Linux parking, `event_should_wait_spec` proves that the
   wait predicate holds exactly when the event is unsignaled, the writer is
-  reported alive and the wait count is below the cap. Once the acquire load
-  observes a wakeup, the handler skips both `tgkill` and the procfs check.
+  reported alive and the wait count is below the cap. The handler assumes
+  liveness for the first wait so siblings avoid opening procfs files during
+  the writer's task scan. It probes only on subsequent iterations where
+  the acquire load still observes an unsignaled event.
   The runtime requires nonzero PID and TID and treats `-ESRCH` from
   `tgkill(pid, tid, 0)` as writer death.
   A zombie group leader can still answer `tgkill`. For a leader (`tid == pid`),
@@ -106,10 +110,11 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
 
   The master boundary guarantee includes the wait and yield ordering proofs.
   In the `read_proc_once` closure, `stat_read_before_slice` proves that
-  `os::sys` precedes `from_raw_parts`. The Rust call uses `Sys::Read` with
-  a 512-byte uninitialized buffer and passes only the returned prefix to
-  the parser. The syscall argument, byte count and initialization of that
-  prefix are outside the CFG proof.
+  `os::sys` precedes `from_raw_parts`. Rust accumulates short reads in a
+  512-byte uninitialized buffer until EOF or capacity. It passes only the
+  nonempty initialized prefix to the parser. The 64-call cap includes
+  interrupted reads. Syscall arguments, byte counts and initialization
+  of the prefix are outside the CFG proof.
 
   Seven further CFG theorems cover publication and cleanup. In `settle`,
   both writer stores precede `park_all`, which precedes `Result::and_then`.
@@ -164,14 +169,14 @@ The fuzz driver is compiled directly with rustc, so it needs its own format chec
 
 | Tracked production files | Physical lines | SLOC |
 | --- | ---: | ---: |
-| Safe core (`src/engine/*.rs`, `#![forbid(unsafe_code)]`) | 4,550 | 4,024 |
+| Safe core (`src/engine/*.rs`, `#![forbid(unsafe_code)]`) | 4,553 | 4,027 |
 | Safe Linux quiesce (`src/quiesce.rs`, `#![forbid(unsafe_code)]`) | 470 | 414 |
-| Fixed unsafe boundary (`src/{lib,sync,linux,darwin,got}.rs`) | 2,421 | 2,021 |
+| Fixed unsafe boundary (`src/{lib,sync,linux,darwin,got}.rs`) | 2,435 | 2,032 |
 | Assembly and macros (`src/*.S`, `src/dispatch.h`) | 658 | 598 |
 | Build script (`build.rs`) | 36 | 34 |
 | Public header (`bindings/c/inline_hook.h`) | 86 | 33 |
-| Total | 8,221 | 7,124 |
-| Safe core share (`src/engine/*.rs`) | 55.35% | 56.49% |
+| Total | 8,238 | 7,138 |
+| Safe core share (`src/engine/*.rs`) | 55.27% | 56.42% |
 
 CI prints this per-file breakdown on every run and enforces structural safety
 and complexity invariants rather than a tight total line cap:

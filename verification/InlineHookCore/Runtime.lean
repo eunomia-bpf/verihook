@@ -12342,7 +12342,7 @@ def «sync_new_2» : Body := ⟨[
 def «sync_new_3» : Body := ⟨[
   ⟨"core::sync::atomic::new", [1, 2], "storage_live(_0); storage_live(_2); storage_live(_3); _3 = copy ptr; _2 = core::sync::atomic::{Atomic<*mut T>[{built_in impl Sized for *mut T}, {impl AtomicPrimitive for *mut T}<T>[TraitClause0]]}::new<T>[TraitClause0](move _3) -> bb1 (unwind: bb2);"⟩,
   ⟨"Return", [], "storage_dead(_3); _0 = AtomicRef { _0: move _2 }; storage_dead(_2); return;"⟩,
-  ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
+  ⟨"UndefinedBehavior", [], "undefined_behavior;"⟩], by decide +kernel⟩
 
 -- src/sync.rs:282 verihook::sync::new (LinuxX86, LinuxArm, DarwinX86, DarwinArm)
 def «sync_new_4» : Body := ⟨[

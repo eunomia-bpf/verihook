@@ -220,13 +220,13 @@ pub fn fast_frame(arm: bool, entry: bool, vector: bool) -> (usize, usize, usize)
 }
 
 #[inline(always)]
-pub fn intel_context(c: &mut Context, r: [u64; 16], sp: u64, returning: bool) {
-    let [r15, r14, r13, r12, r10, r9, r8, di, si, bp, bx, dx, cx, ax, flags, r11] = r;
-    c.args = [di, si, dx, cx, r8, r9, 0, 0];
-    c.retval = ax;
-    c.sp = if returning { sp.wrapping_sub(8) } else { sp };
-    c.flags = flags;
-    c.gpr[..16].copy_from_slice(&[
+pub fn intel_context(ctx: &mut Context, regs: [u64; 16], sp: u64, returning: bool) {
+    let [r15, r14, r13, r12, r10, r9, r8, di, si, bp, bx, dx, cx, ax, flags, r11] = regs;
+    ctx.args = [di, si, dx, cx, r8, r9, 0, 0];
+    ctx.retval = ax;
+    ctx.sp = if returning { sp.wrapping_sub(8) } else { sp };
+    ctx.flags = flags;
+    ctx.gpr[..16].copy_from_slice(&[
         ax, bx, cx, dx, si, di, bp, sp, r8, r9, r10, r11, r12, r13, r14, r15,
     ]);
 }

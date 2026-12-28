@@ -1,32 +1,32 @@
 //! Linux mapping boundaries and shared near-page selection.
 use super::{layout, Error, Result};
 
-fn hex(b: &[u8], i: &mut usize, sep: u8) -> Option<usize> {
-    let mut n = 0usize;
-    let start = *i;
-    while *i < b.len() {
-        let c = b[*i];
-        *i += 1;
-        if c == sep && *i > start + 1 {
-            return Some(n);
+fn hex(bytes: &[u8], pos: &mut usize, sep: u8) -> Option<usize> {
+    let mut acc = 0usize;
+    let start = *pos;
+    while *pos < bytes.len() {
+        let ch = bytes[*pos];
+        *pos += 1;
+        if ch == sep && *pos > start + 1 {
+            return Some(acc);
         }
-        let d = match c {
-            b'0'..=b'9' => c - b'0',
-            b'a'..=b'f' => c - b'a' + 10,
+        let digit = match ch {
+            b'0'..=b'9' => ch - b'0',
+            b'a'..=b'f' => ch - b'a' + 10,
             _ => return None,
         };
-        n = n.checked_mul(16)?.checked_add(d as usize)?;
+        acc = acc.checked_mul(16)?.checked_add(digit as usize)?;
     }
     None
 }
 
-fn region(b: &[u8], i: &mut usize) -> Option<(usize, usize, usize)> {
-    let start = hex(b, i, b'-')?;
-    let end = hex(b, i, b' ')?;
-    let flags = permissions(b, *i)?;
-    while *i < b.len() {
-        *i += 1;
-        if b[*i - 1] == b'\n' {
+fn region(bytes: &[u8], pos: &mut usize) -> Option<(usize, usize, usize)> {
+    let start = hex(bytes, pos, b'-')?;
+    let end = hex(bytes, pos, b' ')?;
+    let flags = permissions(bytes, *pos)?;
+    while *pos < bytes.len() {
+        *pos += 1;
+        if bytes[*pos - 1] == b'\n' {
             break;
         }
     }
@@ -34,14 +34,21 @@ fn region(b: &[u8], i: &mut usize) -> Option<(usize, usize, usize)> {
 }
 
 /// Parse a single `/proc/self/maps` VMA line into `(start, end, perms)`.
-pub fn parse_line(b: &[u8]) -> Option<(usize, usize, usize)> {
-    region(b, &mut 0)
+pub fn parse_line(bytes: &[u8]) -> Option<(usize, usize, usize)> {
+    region(bytes, &mut 0)
 }
 
 /// Advance contiguous coverage across adjacent regions with `perms == want`.
-pub fn cover(cov: usize, end: usize, a: usize, z: usize, perms: usize, want: usize) -> usize {
-    if cov < end && perms == want && a <= cov && cov < z {
-        layout::smaller(z, end)
+pub fn cover(
+    cov: usize,
+    end: usize,
+    start: usize,
+    limit: usize,
+    perms: usize,
+    want: usize,
+) -> usize {
+    if cov < end && perms == want && start <= cov && cov < limit {
+        layout::smaller(limit, end)
     } else {
         cov
     }
@@ -49,65 +56,69 @@ pub fn cover(cov: usize, end: usize, a: usize, z: usize, perms: usize, want: usi
 
 /// Accumulate a slice with at most a trailing `\n` into a 512-byte line prefix; return true on `\n`.
 pub fn push_line(line: &mut [u8; 512], used: &mut usize, trunc: &mut bool, part: &[u8]) -> bool {
-    let mut i = 0;
-    while i < part.len() {
-        let b = part[i];
-        if i + 1 == part.len() && b == b'\n' {
+    let mut idx = 0;
+    while idx < part.len() {
+        let byte = part[idx];
+        if idx + 1 == part.len() && byte == b'\n' {
             return true;
         }
         if *used < 512 {
-            line[*used] = b;
+            line[*used] = byte;
             *used += 1;
         } else {
             *trunc = true;
         }
-        i += 1;
+        idx += 1;
     }
     false
 }
 
-pub fn lookup(b: &[u8], addr: usize, len: usize) -> Result<usize> {
+pub fn lookup(bytes: &[u8], addr: usize, len: usize) -> Result<usize> {
     let end = addr.checked_add(len).ok_or(Error::Range)?;
-    let mut i = 0;
-    while let Some((lo, hi, p)) = region(b, &mut i) {
+    let mut pos = 0;
+    while let Some((lo, hi, perms)) = region(bytes, &mut pos) {
         if lo <= addr && end <= hi {
-            return Ok(p);
+            return Ok(perms);
         }
     }
     Err(Error::Unsupported)
 }
 
 /// Keep the nearest 64 candidate pages in ascending distance order.
-pub fn rank(out: &mut [usize; 64], mut n: usize, pc: usize, v: usize) -> usize {
-    let mut j = n;
-    while j > 0 && j <= 64 && distance(out[j - 1], pc) > distance(v, pc) {
-        if j < 64 {
-            out[j] = out[j - 1]
+pub fn rank(out: &mut [usize; 64], mut count: usize, pc: usize, addr: usize) -> usize {
+    let mut idx = count;
+    while idx > 0 && idx <= 64 && distance(out[idx - 1], pc) > distance(addr, pc) {
+        if idx < 64 {
+            out[idx] = out[idx - 1]
         }
-        j -= 1;
+        idx -= 1;
     }
-    if j < 64 {
-        out[j] = v;
-        n = layout::smaller(n + 1, 64)
+    if idx < 64 {
+        out[idx] = addr;
+        count = layout::smaller(count + 1, 64)
     }
-    n
+    count
 }
 
 #[allow(
     clippy::manual_abs_diff,
     reason = "abs_diff is missing from the Lean core library"
 )]
-fn distance(a: usize, b: usize) -> usize {
-    if a >= b {
-        a - b
+fn distance(left: usize, right: usize) -> usize {
+    if left >= right {
+        left - right
     } else {
-        b - a
+        right - left
     }
 }
 
-fn permissions(b: &[u8], pos: usize) -> Option<usize> {
-    let p: [u8; 3] = super::window(b, pos, 3).ok()?.try_into().ok()?;
-    Some((p[0] == b'r') as usize | ((p[1] == b'w') as usize * 2) | ((p[2] == b'x') as usize * 4))
+fn permissions(bytes: &[u8], pos: usize) -> Option<usize> {
+    let perms: [u8; 3] = super::window(bytes, pos, 3).ok()?.try_into().ok()?;
+    Some(
+        (perms[0] == b'r') as usize
+            | ((perms[1] == b'w') as usize * 2)
+            | ((perms[2] == b'x') as usize * 4),
+    )
 }
 
 fn threads_header(status: &[u8], start: usize) -> bool {
@@ -122,18 +133,18 @@ fn threads_value(status: &[u8], start: usize, end: usize) -> bool {
     if start >= end || end > status.len() {
         return false;
     }
-    let mut i = start;
-    while i < end && i < status.len() && (status[i] == b' ' || status[i] == b'\t') {
-        i += 1;
+    let mut idx = start;
+    while idx < end && idx < status.len() && (status[idx] == b' ' || status[idx] == b'\t') {
+        idx += 1;
     }
-    if i == start || i >= end || i >= status.len() || status[i] != b'1' {
+    if idx == start || idx >= end || idx >= status.len() || status[idx] != b'1' {
         return false;
     }
-    i += 1;
-    if i < end && i < status.len() && status[i] == b'\r' {
-        i += 1;
+    idx += 1;
+    if idx < end && idx < status.len() && status[idx] == b'\r' {
+        idx += 1;
     }
-    i == end && end <= status.len()
+    idx == end && end <= status.len()
 }
 
 /// Accept only an exact, unique Linux Threads field containing the value one.
@@ -217,11 +228,11 @@ pub fn parse_uint(bytes: &[u8], radix: u32) -> core::result::Result<usize, i32> 
             _ => return Err(super::abi::EBUSY),
         };
         let scaled = match acc.checked_mul(base) {
-            Some(v) => v,
+            Some(val) => val,
             None => return Err(super::abi::EBUSY),
         };
         acc = match scaled.checked_add(digit) {
-            Some(v) => v,
+            Some(val) => val,
             None => return Err(super::abi::EBUSY),
         };
         idx += 1;

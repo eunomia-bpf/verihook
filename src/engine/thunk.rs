@@ -20,29 +20,29 @@ const TAIL: [u8; 12] = *b"\xdf\x24\x03\xd5\xf0\x47\x40\xa9\xff\x83\x00\x91";
 /// Build a full-register entry stub. Arm branches from the tail directly
 /// to `target`. Intel reaches its continuation through the dispatcher.
 pub fn build(machine: u16, pc: u64, site: u64, dispatch: u64, target: u64) -> Result<[u8; 80]> {
-    let mut b = [0; 80];
+    let mut buf = [0; 80];
     match machine {
         62 => {
-            write(&mut b, 0, &X86)?;
-            write(&mut b, 16, &site.to_le_bytes())?;
-            write(&mut b, 24, &[0xff, 0x25, 0, 0, 0, 0])?;
-            write(&mut b, 30, &dispatch.to_le_bytes())?;
+            write(&mut buf, 0, &X86)?;
+            write(&mut buf, 16, &site.to_le_bytes())?;
+            write(&mut buf, 24, &[0xff, 0x25, 0, 0, 0, 0])?;
+            write(&mut buf, 30, &dispatch.to_le_bytes())?;
         }
         183 => {
-            write(&mut b, 0, &ARM)?;
-            write(&mut b, 32, &site.to_le_bytes())?;
-            write(&mut b, 40, &dispatch.to_le_bytes())?;
-            write(&mut b, 64, &TAIL)?;
+            write(&mut buf, 0, &ARM)?;
+            write(&mut buf, 32, &site.to_le_bytes())?;
+            write(&mut buf, 40, &dispatch.to_le_bytes())?;
+            write(&mut buf, 64, &TAIL)?;
             write(
-                &mut b,
+                &mut buf,
                 76,
                 &aarch64::branch(pc.wrapping_add(76), target)?.to_le_bytes(),
             )?;
         }
         _ => return Err(Error::Unsupported),
     }
-    validate(machine, pc, site, dispatch, target, &b)?;
-    Ok(b)
+    validate(machine, pc, site, dispatch, target, &buf)?;
+    Ok(buf)
 }
 
 pub fn validate(
@@ -51,26 +51,30 @@ pub fn validate(
     site: u64,
     dispatch: u64,
     target: u64,
-    b: &[u8],
+    bytes: &[u8],
 ) -> Result<()> {
     if machine == 62 {
-        if window(b, 0, 16)? != X86
-            || window(b, 16, 8)? != site.to_le_bytes()
-            || window(b, 24, 6)? != [0xff, 0x25, 0, 0, 0, 0]
-            || window(b, 30, 8)? != dispatch.to_le_bytes()
+        if window(bytes, 0, 16)? != X86
+            || window(bytes, 16, 8)? != site.to_le_bytes()
+            || window(bytes, 24, 6)? != [0xff, 0x25, 0, 0, 0, 0]
+            || window(bytes, 30, 8)? != dispatch.to_le_bytes()
         {
             return Err(Error::Validation);
         }
-        instructions(b)?;
+        instructions(bytes)?;
     } else if machine == 183 {
-        if window(b, 0, 32)? != ARM
-            || window(b, 32, 8)? != site.to_le_bytes()
-            || window(b, 40, 8)? != dispatch.to_le_bytes()
-            || window(b, 64, 12)? != TAIL
+        if window(bytes, 0, 32)? != ARM
+            || window(bytes, 32, 8)? != site.to_le_bytes()
+            || window(bytes, 40, 8)? != dispatch.to_le_bytes()
+            || window(bytes, 64, 12)? != TAIL
         {
             return Err(Error::Validation);
         }
-        let branch = u32::from_le_bytes(window(b, 76, 4)?.try_into().map_err(|_| Error::Invalid)?);
+        let branch = u32::from_le_bytes(
+            window(bytes, 76, 4)?
+                .try_into()
+                .map_err(|_| Error::Invalid)?,
+        );
         if branch & 0xfc000000 != 0x14000000
             || aarch64::target(branch, pc.wrapping_add(76)) != Some(target)
         {
@@ -82,10 +86,10 @@ pub fn validate(
     Ok(())
 }
 
-fn instructions(b: &[u8]) -> Result<()> {
+fn instructions(bytes: &[u8]) -> Result<()> {
     let mut offset = 0;
     for len in [4, 8, 2, 10, 6] {
-        if x86::decode(b.get(offset..30).ok_or(Error::Validation)?)?.len != len {
+        if x86::decode(bytes.get(offset..30).ok_or(Error::Validation)?)?.len != len {
             return Err(Error::Validation);
         }
         offset += len;
@@ -107,29 +111,29 @@ const FAST_A: [u8; 16] = *b"\xdf\x24\x03\xd5\x70\0\0\x58\x91\0\0\x58\x20\x02\x1f
 /// Fast entry never spills scratch registers. Intel resumes at the body;
 /// Arm uses a BTI landing followed by a direct branch to the body or GOT target.
 pub fn fast(machine: u16, pc: u64, site: u64, dispatch: u64, target: u64) -> Result<[u8; 80]> {
-    let mut b = [0; 80];
+    let mut buf = [0; 80];
     match machine {
         62 => {
-            write(&mut b, 0, &FAST_X)?;
-            write(&mut b, 6, &site.to_le_bytes())?;
-            write(&mut b, 14, &[0xff, 0x25, 0, 0, 0, 0])?;
-            write(&mut b, 20, &dispatch.to_le_bytes())?;
+            write(&mut buf, 0, &FAST_X)?;
+            write(&mut buf, 6, &site.to_le_bytes())?;
+            write(&mut buf, 14, &[0xff, 0x25, 0, 0, 0, 0])?;
+            write(&mut buf, 20, &dispatch.to_le_bytes())?;
         }
         183 => {
-            write(&mut b, 0, &FAST_A)?;
-            write(&mut b, 16, &site.to_le_bytes())?;
-            write(&mut b, 24, &dispatch.to_le_bytes())?;
-            write(&mut b, 64, b"\xdf\x24\x03\xd5")?;
+            write(&mut buf, 0, &FAST_A)?;
+            write(&mut buf, 16, &site.to_le_bytes())?;
+            write(&mut buf, 24, &dispatch.to_le_bytes())?;
+            write(&mut buf, 64, b"\xdf\x24\x03\xd5")?;
             write(
-                &mut b,
+                &mut buf,
                 68,
                 &aarch64::branch(pc.wrapping_add(68), target)?.to_le_bytes(),
             )?;
         }
         _ => return Err(Error::Unsupported),
     }
-    check_fast(machine, pc, site, dispatch, target, &b)?;
-    Ok(b)
+    check_fast(machine, pc, site, dispatch, target, &buf)?;
+    Ok(buf)
 }
 
 fn check_fast(
@@ -138,21 +142,21 @@ fn check_fast(
     site: u64,
     dispatch: u64,
     target: u64,
-    b: &[u8],
+    bytes: &[u8],
 ) -> Result<()> {
     if machine == 62 {
-        if window(b, 0, 6)? != FAST_X
-            || window(b, 6, 8)? != site.to_le_bytes()
-            || window(b, 14, 6)? != [255, 37, 0, 0, 0, 0]
-            || window(b, 20, 8)? != dispatch.to_le_bytes()
+        if window(bytes, 0, 6)? != FAST_X
+            || window(bytes, 6, 8)? != site.to_le_bytes()
+            || window(bytes, 14, 6)? != [255, 37, 0, 0, 0, 0]
+            || window(bytes, 20, 8)? != dispatch.to_le_bytes()
         {
             return Err(Error::Validation);
         }
-    } else if window(b, 0, 16)? != FAST_A
-        || window(b, 16, 8)? != site.to_le_bytes()
-        || window(b, 24, 8)? != dispatch.to_le_bytes()
-        || window(b, 64, 4)? != [223, 36, 3, 213]
-        || window(b, 68, 4)? != aarch64::branch(pc.wrapping_add(68), target)?.to_le_bytes()
+    } else if window(bytes, 0, 16)? != FAST_A
+        || window(bytes, 16, 8)? != site.to_le_bytes()
+        || window(bytes, 24, 8)? != dispatch.to_le_bytes()
+        || window(bytes, 64, 4)? != [223, 36, 3, 213]
+        || window(bytes, 68, 4)? != aarch64::branch(pc.wrapping_add(68), target)?.to_le_bytes()
     {
         return Err(Error::Validation);
     }

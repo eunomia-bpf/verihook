@@ -5,76 +5,93 @@ use super::{
 };
 
 /// Re-decode both streams and independently resolve every PC-relative target.
-pub fn x86(src: &[u8], pc: u64, dst: u64, b: &Block) -> Result<()> {
-    if b.consumed == 0 || b.len == 0 || b.consumed > src.len() || b.len > b.bytes.len() {
+pub fn x86(src: &[u8], pc: u64, dst: u64, block: &Block) -> Result<()> {
+    if block.consumed == 0
+        || block.len == 0
+        || block.consumed > src.len()
+        || block.len > block.bytes.len()
+    {
         return Err(Error::Validation);
     }
-    if pc.checked_add(b.consumed as u64).is_none() || dst.checked_add(b.len as u64).is_none() {
+    if pc.checked_add(block.consumed as u64).is_none()
+        || dst.checked_add(block.len as u64).is_none()
+    {
         return Err(Error::Range);
     }
     // Require the canonical expansion before independently checking its targets.
-    let expected = x86::relocate(src, pc, dst, b.consumed)?;
-    if expected.len != b.len || expected.consumed != b.consumed {
+    let expected = x86::relocate(src, pc, dst, block.consumed)?;
+    if expected.len != block.len || expected.consumed != block.consumed {
         return Err(Error::Validation);
     }
-    if window(&expected.bytes, 0, b.len)? != window(&b.bytes, 0, b.len)? {
+    if window(&expected.bytes, 0, block.len)? != window(&block.bytes, 0, block.len)? {
         return Err(Error::Validation);
     }
-    stream(src, pc, dst, b)
+    stream(src, pc, dst, block)
 }
 
-fn stream(src: &[u8], pc: u64, dst: u64, b: &Block) -> Result<()> {
-    let (mut s, mut d) = (0, 0);
+fn stream(src: &[u8], pc: u64, dst: u64, block: &Block) -> Result<()> {
+    let (mut src_pos, mut dst_pos) = (0, 0);
     loop {
-        let a = x86::decode(src.get(s..).ok_or(Error::Invalid)?)?;
-        let z = x86::decode(b.bytes.get(d..b.len).ok_or(Error::Validation)?)?;
-        if a.relative != z.relative
-            || (a.terminal && s + a.len != b.consumed)
-            || (a.width == 1 && z.width != 4)
+        let orig = x86::decode(src.get(src_pos..).ok_or(Error::Invalid)?)?;
+        let reloc = x86::decode(
+            block
+                .bytes
+                .get(dst_pos..block.len)
+                .ok_or(Error::Validation)?,
+        )?;
+        if orig.relative != reloc.relative
+            || (orig.terminal && src_pos + orig.len != block.consumed)
+            || (orig.width == 1 && reloc.width != 4)
         {
             return Err(Error::Validation);
         }
-        compare(src, b, s, d, a, z)?;
-        if a.relative != Relative::None {
+        compare(src, block, src_pos, dst_pos, orig, reloc)?;
+        if orig.relative != Relative::None {
             let old = x86::target(
-                src.get(s..).ok_or(Error::Validation)?,
-                pc.wrapping_add(s as u64),
-                a,
+                src.get(src_pos..).ok_or(Error::Validation)?,
+                pc.wrapping_add(src_pos as u64),
+                orig,
             )?;
             let new = x86::target(
-                b.bytes.get(d..).ok_or(Error::Validation)?,
-                dst.wrapping_add(d as u64),
-                z,
+                block.bytes.get(dst_pos..).ok_or(Error::Validation)?,
+                dst.wrapping_add(dst_pos as u64),
+                reloc,
             )?;
-            let expected = if old >= pc && old < pc.wrapping_add(b.consumed as u64) {
-                remap(src, b, pc, dst, old, a.relative == Relative::Rip)?
+            let expected = if old >= pc && old < pc.wrapping_add(block.consumed as u64) {
+                remap(src, block, pc, dst, old, orig.relative == Relative::Rip)?
             } else {
                 old
             };
-            check_target(new, expected, dst + (d + z.len) as u64)?;
+            check_target(new, expected, dst + (dst_pos + reloc.len) as u64)?;
         }
-        s += a.len;
-        d += z.len;
-        if s >= b.consumed {
+        src_pos += orig.len;
+        dst_pos += reloc.len;
+        if src_pos >= block.consumed {
             break;
         }
     }
-    if s != b.consumed || d != b.len {
+    if src_pos != block.consumed || dst_pos != block.len {
         return Err(Error::Validation);
     }
     Ok(())
 }
 
-fn remap(src: &[u8], b: &Block, pc: u64, dst: u64, old: u64, rip: bool) -> Result<u64> {
-    let (mut x, mut y) = (0, 0);
-    while pc.wrapping_add(x as u64) < old {
-        x += x86::decode(src.get(x..).ok_or(Error::Validation)?)?.len;
-        y += x86::decode(b.bytes.get(y..b.len).ok_or(Error::Validation)?)?.len;
+fn remap(src: &[u8], block: &Block, pc: u64, dst: u64, old: u64, rip: bool) -> Result<u64> {
+    let (mut src_pos, mut dst_pos) = (0, 0);
+    while pc.wrapping_add(src_pos as u64) < old {
+        src_pos += x86::decode(src.get(src_pos..).ok_or(Error::Validation)?)?.len;
+        dst_pos += x86::decode(
+            block
+                .bytes
+                .get(dst_pos..block.len)
+                .ok_or(Error::Validation)?,
+        )?
+        .len;
     }
-    if pc.wrapping_add(x as u64) != old || rip {
+    if pc.wrapping_add(src_pos as u64) != old || rip {
         return Err(Error::Validation);
     }
-    Ok(dst.wrapping_add(y as u64))
+    Ok(dst.wrapping_add(dst_pos as u64))
 }
 
 fn check_target(new: u64, expected: u64, next: u64) -> Result<()> {
@@ -86,24 +103,24 @@ fn check_target(new: u64, expected: u64, next: u64) -> Result<()> {
 
 fn compare(
     src: &[u8],
-    b: &Block,
-    s: usize,
-    d: usize,
-    a: x86::Instruction,
-    z: x86::Instruction,
+    block: &Block,
+    src_pos: usize,
+    dst_pos: usize,
+    orig: x86::Instruction,
+    reloc: x86::Instruction,
 ) -> Result<()> {
-    if a.width == z.width && a.len == z.len {
-        let left = window(src, s, a.len)?;
-        let right = window(&b.bytes, d, z.len)?;
-        let end = a.displacement + a.width;
-        if left.get(..a.displacement) != right.get(..a.displacement)
+    if orig.width == reloc.width && orig.len == reloc.len {
+        let left = window(src, src_pos, orig.len)?;
+        let right = window(&block.bytes, dst_pos, reloc.len)?;
+        let end = orig.displacement + orig.width;
+        if left.get(..orig.displacement) != right.get(..orig.displacement)
             || left.get(end..) != right.get(end..)
         {
             return Err(Error::Validation);
         }
-    } else if a.width != 1
-        || z.width != 4
-        || !matches!(a.relative, Relative::Jump | Relative::Cond(_))
+    } else if orig.width != 1
+        || reloc.width != 4
+        || !matches!(orig.relative, Relative::Jump | Relative::Cond(_))
     {
         return Err(Error::Validation);
     }

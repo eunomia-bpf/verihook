@@ -33,12 +33,12 @@ pub const INITIAL: Registry = Registry {
 
 /// Inline hooks compete for a target. Slot hooks compete for a slot,
 /// allowing different slots to point at the same target.
-pub fn conflicts(e: Entry, target: usize, got: usize) -> bool {
-    e.site != 0
+pub fn conflicts(entry: Entry, target: usize, got: usize) -> bool {
+    entry.site != 0
         && if got != 0 {
-            e.got == got
+            entry.got == got
         } else {
-            e.target == target
+            entry.target == target
         }
 }
 
@@ -59,17 +59,17 @@ impl Registry {
         }
         let mut free = CAPACITY;
         let mut duplicate = false;
-        let mut i = 0;
-        while i < CAPACITY {
-            let e = self.slots[i];
-            if conflicts(e, target, got) {
+        let mut idx = 0;
+        while idx < CAPACITY {
+            let entry = self.slots[idx];
+            if conflicts(entry, target, got) {
                 duplicate = true;
                 break;
             }
-            if e.site == 0 && free == CAPACITY {
-                free = i
+            if entry.site == 0 && free == CAPACITY {
+                free = idx
             }
-            i += 1;
+            idx += 1;
         }
         if duplicate {
             return Err(Error::Duplicate);
@@ -100,23 +100,23 @@ impl Registry {
         if id == 0 {
             return Err(Error::Invalid);
         }
-        let mut i = 0;
-        while i < CAPACITY {
-            if self.slots[i].generation == id {
+        let mut idx = 0;
+        while idx < CAPACITY {
+            if self.slots[idx].generation == id {
                 break;
             }
-            i += 1
+            idx += 1
         }
-        let e = *self.slots.get(i).ok_or(Error::Invalid)?;
-        Ok((i, e))
+        let entry = *self.slots.get(idx).ok_or(Error::Invalid)?;
+        Ok((idx, entry))
     }
     // Used after restoration or to roll back an unpublished reservation.
     pub fn take(&mut self, id: usize) -> Result<usize> {
-        let (i, e) = self.find(id)?;
-        let Some(slot) = self.slots.get_mut(i) else {
+        let (idx, entry) = self.find(id)?;
+        let Some(slot) = self.slots.get_mut(idx) else {
             return Err(Error::Invalid);
         };
         *slot = EMPTY;
-        Ok(e.site)
+        Ok(entry.site)
     }
 }

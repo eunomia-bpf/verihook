@@ -14,15 +14,19 @@ pub struct Image<'a, const N: usize> {
     pub segments: [Segment<'a>; N],
 }
 
-fn u64at(b: &[u8], p: usize) -> Result<u64> {
+fn u64at(bytes: &[u8], pos: usize) -> Result<u64> {
     Ok(u64::from_le_bytes(
-        window(b, p, 8)?.try_into().map_err(|_| Error::Invalid)?,
+        window(bytes, pos, 8)?
+            .try_into()
+            .map_err(|_| Error::Invalid)?,
     ))
 }
 
-fn u32at(b: &[u8], p: usize) -> Result<u32> {
+fn u32at(bytes: &[u8], pos: usize) -> Result<u32> {
     Ok(u32::from_le_bytes(
-        window(b, p, 4)?.try_into().map_err(|_| Error::Invalid)?,
+        window(bytes, pos, 4)?
+            .try_into()
+            .map_err(|_| Error::Invalid)?,
     ))
 }
 
@@ -38,27 +42,27 @@ fn segment(bytes: &[u8], base: u64, address: u64, len: usize) -> Result<&[u8]> {
 mod loaded {
     use super::*;
     impl<'a, const N: usize> Image<'a, N> {
-        fn part(self, i: usize, address: u64, len: usize) -> Result<&'a [u8]> {
-            let s = self.segments[i];
-            segment(s.bytes, s.address, address, len)
+        fn part(self, idx: usize, address: u64, len: usize) -> Result<&'a [u8]> {
+            let seg = self.segments[idx];
+            segment(seg.bytes, seg.address, address, len)
         }
         pub fn read(self, address: u64, len: usize) -> Result<&'a [u8]> {
-            let mut i = 0;
+            let mut idx = 0;
             loop {
-                if i >= N {
+                if idx >= N {
                     return Err(Error::Invalid);
                 }
-                if let Ok(bytes) = self.part(i, address, len) {
+                if let Ok(bytes) = self.part(idx, address, len) {
                     return Ok(bytes);
                 }
-                i += 1;
+                idx += 1;
             }
         }
-        fn pointer(self, p: u64) -> Result<u64> {
-            if self.read(p, 1).is_ok() {
-                Ok(p)
+        fn pointer(self, ptr: u64) -> Result<u64> {
+            if self.read(ptr, 1).is_ok() {
+                Ok(ptr)
             } else {
-                self.base.checked_add(p).ok_or(Error::Range)
+                self.base.checked_add(ptr).ok_or(Error::Range)
             }
         }
         /// Return the first matching JUMP_SLOT/GLOB_DAT slot after eager binding.
@@ -71,9 +75,9 @@ mod loaded {
                 if pos >= 4096 * 16 {
                     return Err(Error::Invalid);
                 }
-                let d = window(dynamic, pos, 16)?;
-                let v = u64at(d, 8)?;
-                match u64at(d, 0)? {
+                let entry = window(dynamic, pos, 16)?;
+                let val = u64at(entry, 8)?;
+                match u64at(entry, 0)? {
                     0 => {
                         return self.lookup(
                             (sym, strtab, strsz, hash, gnu, pltrel),
@@ -81,17 +85,17 @@ mod loaded {
                             name,
                         )
                     }
-                    2 => jmpsz = v as usize,
-                    4 => hash = self.pointer(v)?,
-                    5 => strtab = self.pointer(v)?,
-                    6 => sym = self.pointer(v)?,
-                    7 => rela = self.pointer(v)?,
-                    8 => relasz = v as usize,
-                    9 | 11 if v != 24 => return Err(Error::Unsupported),
-                    10 => strsz = v as usize,
-                    20 => pltrel = v,
-                    23 => jmp = self.pointer(v)?,
-                    0x6ffffef5 => gnu = self.pointer(v)?,
+                    2 => jmpsz = val as usize,
+                    4 => hash = self.pointer(val)?,
+                    5 => strtab = self.pointer(val)?,
+                    6 => sym = self.pointer(val)?,
+                    7 => rela = self.pointer(val)?,
+                    8 => relasz = val as usize,
+                    9 | 11 if val != 24 => return Err(Error::Unsupported),
+                    10 => strsz = val as usize,
+                    20 => pltrel = val,
+                    23 => jmp = self.pointer(val)?,
+                    0x6ffffef5 => gnu = self.pointer(val)?,
                     _ => {}
                 }
                 pos += 16;
@@ -112,8 +116,8 @@ mod loaded {
                 u64::MAX
             };
             if gnu != 0 {
-                let h = self.read(gnu, 16)?;
-                if u32at(h, 0)? == 0 || u32at(h, 8)? == 0 {
+                let hdr = self.read(gnu, 16)?;
+                if u32at(hdr, 0)? == 0 || u32at(hdr, 8)? == 0 {
                     return Err(Error::Invalid);
                 }
             }
@@ -137,34 +141,34 @@ mod loaded {
             }
             let (sym, limit, strings, name) = query;
             let table = self.read(address, size)?;
-            let mut i = 0;
+            let mut pos = 0;
             loop {
-                if i >= size {
+                if pos >= size {
                     return Ok(None);
                 }
-                let r = window(table, i, 24)?;
-                let info = u64at(r, 8)?;
+                let reloc = window(table, pos, 24)?;
+                let info = u64at(reloc, 8)?;
                 if pointer_kind(self.machine, info as u32) {
                     let at = super::super::got::symbol(sym, info >> 32, limit)?;
-                    let s = self.read(at, 24)?;
-                    let offset = u32at(s, 0)? as usize;
+                    let sym_bytes = self.read(at, 24)?;
+                    let offset = u32at(sym_bytes, 0)? as usize;
                     if super::super::got::matches(strings, offset, name)? {
-                        return Ok(Some(super::super::got::slot(self.base, u64at(r, 0)?)?));
+                        return Ok(Some(super::super::got::slot(self.base, u64at(reloc, 0)?)?));
                     }
                 }
-                i += 24;
+                pos += 24;
             }
         }
     }
 }
 
 /// ELF64 program-header descriptor; the loader owns the referenced memory.
-pub fn headers(h: &[u8]) -> Result<(usize, u16)> {
-    if h.get(..6) != Some(&[0x7f, b'E', b'L', b'F', 2, 1]) || window(h, 54, 2)? != [56, 0] {
+pub fn headers(hdr: &[u8]) -> Result<(usize, u16)> {
+    if hdr.get(..6) != Some(&[0x7f, b'E', b'L', b'F', 2, 1]) || window(hdr, 54, 2)? != [56, 0] {
         return Err(Error::Unsupported);
     }
-    let count = u16::from_le_bytes(window(h, 56, 2)?.try_into().map_err(|_| Error::Invalid)?);
-    let offset = usize::try_from(u64at(h, 32)?).map_err(|_| Error::Range)?;
+    let count = u16::from_le_bytes(window(hdr, 56, 2)?.try_into().map_err(|_| Error::Invalid)?);
+    let offset = usize::try_from(u64at(hdr, 32)?).map_err(|_| Error::Range)?;
     if count > 32 || count == 0 || offset & 7 != 0 || offset > 1048576 {
         return Err(Error::Capacity);
     }
@@ -241,12 +245,12 @@ pub const EMPTY_SEGMENT: Segment<'static> = Segment {
 
 /// Require the entire pointer to belong to a readable load.
 pub fn loaded_slot(headers: &[Phdr], base: usize, slot: u64) -> Option<usize> {
-    let mut i = 0;
-    while i < headers.len() && i < super::got::PHDR_LIMIT {
-        if headers[i].readable_slot(base, slot) {
+    let mut idx = 0;
+    while idx < headers.len() && idx < super::got::PHDR_LIMIT {
+        if headers[idx].readable_slot(base, slot) {
             return Some(slot as usize);
         }
-        i += 1;
+        idx += 1;
     }
     None
 }

@@ -607,7 +607,6 @@ def BoundaryGuarantees : Prop :=
   (∀ iter max_iters now_ns deadline_ns,
     sync.poll_should_continue iter max_iters now_ns deadline_ns =
       ok (decide (iter.val < max_iters.val ∧ now_ns.val < deadline_ns.val))) ∧
-  (∀ step limit, sync.budget_allows step limit = ok (decide (step.val < limit.val))) ∧
   (∀ site_sf ret_mode tls_owns,
     (∀ m, site_sf = .Some m → return_stack.pop_mode site_sf ret_mode tls_owns = ok m) ∧
     (∀ m, site_sf = .None → ret_mode = .Some m → return_stack.pop_mode site_sf ret_mode tls_owns = ok m) ∧
@@ -693,8 +692,8 @@ def BoundaryGuarantees : Prop :=
     "verihook::sync::finish" pc "verihook::sync::store_release" "verihook::os::quiesce::release") ∧
   (∀ pc, pc = 13 ∨ pc = 14 → Flow.Guarded Flow.Runtime.os_quiesce_finish 15
     "verihook::sync::finish" pc "verihook::engine::lifecycle::finish" "verihook::os::quiesce::release") ∧
-  Flow.Guarded Flow.Runtime.attach_2 37 "verihook::change" 18 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "Drop(verihook::sync::MutexGuard::DropGlue)" ∧
-  Flow.Guarded Flow.Runtime.toggle 17 "verihook::change" 4 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "Drop(verihook::sync::MutexGuard::DropGlue)" ∧
+  Flow.Guarded Flow.Runtime.attach_2 38 "verihook::change" 18 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "Drop(verihook::sync::MutexGuard::DropGlue)" ∧
+  Flow.Guarded Flow.Runtime.toggle 18 "verihook::change" 4 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "Drop(verihook::sync::MutexGuard::DropGlue)" ∧
   Flow.Guarded Flow.Runtime.sync_mutate 2 "Indirect" 0 "core::sync::atomic::fetch_or" "Drop(verihook::sync::DirtyGuard::DropGlue)" ∧
   Flow.Guarded Flow.Runtime.route 12 "verihook::pop" 2 "verihook::sync::enter" "Drop(verihook::sync::ReentrantLease::DropGlue)" ∧
   Flow.MustReachBefore Flow.Runtime.attach_2 18 "Drop(verihook::sync::MutexGuard::DropGlue)" "Return" ∧
@@ -746,7 +745,6 @@ theorem boundary_guarantees : BoundaryGuarantees := by
     @Sync.mutex_trace_reentry_fails_immediately, @Sync.mutex_trace_unlock_wakes_waiters,
     Sync.event_should_wait_spec,
     Sync.poll_should_continue_spec,
-    Sync.budget_allows_spec,
     Retention.pop_mode_spec,
     fun sp fb pc bias h => (Retention.pop_destination_spec sp fb .None).2.2 pc bias h,
     @Live.partial_drain_preserves_pending,

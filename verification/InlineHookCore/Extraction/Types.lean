@@ -405,11 +405,11 @@ inductive sync.MutexStep where
 | Fail : Std.I32 → sync.MutexStep
 
 /-- [inline_hook_core::sync::GateAcquire]
-    Source: 'src/engine/sync.rs', lines 66:0-73:1
+    Source: 'src/engine/sync.rs', lines 66:0-74:1
     Visibility: public -/
 @[discriminant isize]
 inductive sync.GateAcquire where
-| TryClaim : Std.U32 → Std.U32 → Bool → sync.GateAcquire
+| TryClaim : Std.U32 → Std.U32 → Bool → Bool → sync.GateAcquire
 | Busy : sync.GateAcquire
 
 end inline_hook_core

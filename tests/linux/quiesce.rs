@@ -120,10 +120,10 @@ fn publish_during_thread_churn() {
 }
 
 #[test]
-fn failed_restoration_poison_preserves_publication() {
+fn failed_restoration_preserves_publication() {
     let _guard = SIGNAL_TEST.lock().unwrap();
     let mut round = Round {
-        pid: 0,
+        pid: current_pid().unwrap() as usize,
         me: 0,
         sig: 0,
         deadline: 0,
@@ -138,8 +138,10 @@ fn failed_restoration_poison_preserves_publication() {
         round.finish([0; 4], Ok(abi::EACCES), false),
         Ok(abi::EACCES)
     );
-    assert_eq!(with_quiesced_threads(0, 1, || Ok(0)), Err(abi::EBUSY));
-    QUIESCE_LOCK.raw_store(0);
+    let draining = model::encode_owner(round.pid as u32, false, true).unwrap();
+    assert_eq!(QUIESCE_LOCK.raw_load(), draining);
+    assert_eq!(quiesce(2), Ok(2));
+    assert_eq!(QUIESCE_LOCK.raw_load(), 0);
 }
 
 #[test]
@@ -280,4 +282,100 @@ fn park_escapes_bounded_without_wake() {
     assert_eq!(round.invite(me), Err(abi::EBUSY));
     SLOTS[0].tid_state.store_release(0);
     SLOTS[0].saved_pc.store_release(0);
+}
+
+fn quiesce(value: i32) -> super::Result<i32> {
+    unsafe { crate::with_signal_guard(true, || with_quiesced_threads(0, 1, || Ok(value))) }
+}
+
+#[test]
+fn transient_vfork_stall_recovers_after_clearing() {
+    use std::io::{Read, Write};
+    use std::os::{fd::AsRawFd, unix::net::UnixStream};
+    use std::time::Duration;
+
+    extern "C" {
+        fn clone(
+            entry: extern "C" fn(*mut u8) -> i32,
+            stack: *mut u8,
+            flags: i32,
+            arg: *mut u8,
+            ...
+        ) -> i32;
+        fn waitpid(pid: i32, status: *mut i32, options: i32) -> i32;
+        fn read(fd: i32, buf: *mut u8, len: usize) -> isize;
+        fn write(fd: i32, buf: *const u8, len: usize) -> isize;
+    }
+    extern "C" fn stall(arg: *mut u8) -> i32 {
+        let fd = arg.addr() as i32;
+        let mut byte = 1;
+        unsafe { i32::from(write(fd, &byte, 1) != 1 || read(fd, &mut byte, 1) != 1) }
+    }
+
+    let _guard = SIGNAL_TEST.lock().unwrap();
+    let pid = current_pid().unwrap();
+    let draining = model::encode_owner(pid, false, true).unwrap();
+    let (mut control, child) = UnixStream::pair().unwrap();
+    for stream in [&control, &child] {
+        stream
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
+    }
+    let sibling = thread::spawn(move || {
+        // CLONE_VFORK suspends this sibling until the child exits. Give the
+        // child a separate stack and use a handshake instead of timed sleeps.
+        const CLONE_VFORK: i32 = 0x4000;
+        const SIGCHLD: i32 = 17;
+        let mut stack = [0u128; 4096];
+        let top = stack.as_mut_ptr_range().end.cast();
+        let pid = unsafe {
+            clone(
+                stall,
+                top,
+                CLONE_VFORK | SIGCHLD,
+                core::ptr::without_provenance_mut(child.as_raw_fd() as usize),
+            )
+        };
+        assert!(pid > 0);
+        let mut status = 0;
+        assert_eq!(unsafe { waitpid(pid, &mut status, 0) }, pid);
+        assert_eq!(status, 0);
+    });
+    control.read_exact(&mut [0]).unwrap();
+    assert_eq!(quiesce(1), Err(abi::EIO));
+    assert_eq!(QUIESCE_LOCK.raw_load(), draining);
+    assert_eq!(quiesce(9), Err(abi::EBUSY));
+    assert_eq!(QUIESCE_LOCK.raw_load(), draining);
+    control.write_all(&[1]).unwrap();
+    sibling.join().unwrap();
+    assert_eq!(quiesce(2), Ok(2));
+    assert_eq!(QUIESCE_LOCK.raw_load(), 0);
+}
+
+#[test]
+fn fork_recovers_draining_quiesce_lock() {
+    let _guard = SIGNAL_TEST.lock().unwrap();
+    let pid = current_pid().unwrap();
+    let parent = if pid == 1 { 2 } else { pid - 1 };
+    let (sig, old) = install(64).unwrap();
+    let me = current_tid().unwrap() as usize;
+    // An unacknowledged live TID would block same-process recovery.
+    SLOTS[0].tid_state.store_release(me);
+    SLOTS[1023].saved_pc.store_release(42);
+    let mut round = Round {
+        pid: pid as usize,
+        me,
+        sig,
+        deadline: 0,
+        used: 1,
+        masked: false,
+    };
+    assert_eq!(round.finish(old, Err(abi::EBUSY), false), Err(abi::EIO));
+    assert_eq!(sigaction(sig, None).unwrap()[0], super::park_handler_addr());
+    QUIESCE_LOCK.raw_store(model::encode_owner(parent, false, true).unwrap());
+    assert_eq!(quiesce(2), Ok(2));
+    assert_eq!(QUIESCE_LOCK.raw_load(), 0);
+    assert_eq!(SLOTS[0].tid_state.load_acquire(), 0);
+    assert_eq!(SLOTS[1023].saved_pc.load_acquire(), 0);
+    assert_eq!(sigaction(sig, None).unwrap(), old);
 }

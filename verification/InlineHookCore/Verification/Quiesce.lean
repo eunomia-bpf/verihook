@@ -77,10 +77,10 @@ theorem exclusive {pending done : List Nat} (r : Round pending done) :
 
 abbrev Status := core.result.Result I32 I32
 
-theorem unlock_iff (drained restored poison : Bool) (before after : Status)
-    (out : lifecycle.finish (drained && restored) before = ok (poison, after)) :
-    (poison = false ↔ drained = true ∧ restored = true) ∧
-    (poison = false → after = before) := by
+theorem unlock_iff (drained restored draining : Bool) (before after : Status)
+    (out : lifecycle.finish (drained && restored) before = ok (draining, after)) :
+    (draining = false ↔ drained = true ∧ restored = true) ∧
+    (draining = false → after = before) := by
   cases drained <;> cases restored <;> cases before <;>
     simp [lifecycle.finish] at out ⊢ <;> (try split at out) <;> simp_all
 
@@ -91,7 +91,7 @@ theorem rx_precedence (rx : I32) (failed : rx ≠ 0#i32) (clean : Bool) :
   · exact (failed rfl).elim
   · simp
 
-theorem poisoned (e : I32) :
+theorem cleanup_pending (e : I32) :
     lifecycle.finish false (.Err e) = ok (true, .Err ((-5)#i32)) ∧
     lifecycle.finish false (.Ok 0#i32) = ok (true, .Ok ((-5)#i32)) := by
   simp [lifecycle.finish, abi.EIO]

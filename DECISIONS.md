@@ -15,6 +15,17 @@ Newest first. Read before starting a change. A pull request that reverses an
 entry is a design problem until a maintainer decides again. Every entry
 quotes the maintainer verbatim; changing a decision means adding a new entry.
 
+- **2026-12-28: unify strictly bounded locks in `src/sync.rs`, forbid permanent `QUIESCE_LOCK` poisoning, and formally verify safety boundaries**
+  > 我们这个里面的锁需要统一规范一下，禁止任何无界锁。这个里面可以参考 bpftime 的实现，然后 unsafe 也严格压缩到固定的文件里面去。
+  > 锁在固定的文件里面写好之后，所有地方必须复用那里面的锁的原语，包括原子原语，不允许自己做任何类似锁一样的东西。然后所有东西都必须形式化验证，确保不会存在任何无界锁的可能性。
+  > QUIESCE_LOCK 永久毒化（POISONED）确认 能不能形式化证明不存在类似的情况? 以后也不会出现任何可能死锁或者毒化的?
+  > bpftime 的安全边界都必须被形式化证明
+
+  For #58, the bounded process gate records unfinished cleanup as `DRAINING`.
+  A later call retries the drain and signal restoration. A fork child discards
+  inherited slots. Lean checks gate recovery and mutex ownership over finite
+  traces, with separate fail-closed handling for a mutex inherited mid-mutation.
+
 - **2026-12-27: inherit all `bpftime` safety and governance rules verbatim into `verihook` and track every violation as an issue**
   > inline_hook 那个仓库里面的各种各样的规则，尤其是安全的规则，要从 bpftime 里面原样提取并且继承进去，该有的文件都要有。
   > 看看有什么不符合规则的都要开 issue，然后一个一个去解决掉。

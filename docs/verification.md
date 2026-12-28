@@ -4,7 +4,7 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
 
 * [Runtime](../verification/InlineHookCore/Runtime.lean) contains Charon control
   flow for the entire Rust library on Linux and macOS, x86-64 and AArch64.
-  All 23 Rust source files contribute. Each of the 816 distinct bodies carries
+  All 23 Rust source files contribute. Each of the 827 distinct bodies carries
   a kernel-checked proof that its entry exists and all successor indices are
   in bounds. Identical bodies share a definition across targets.
   [Flow](../verification/InlineHookCore/Verification/Flow.lean) permits every
@@ -13,7 +13,7 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   `Drop(verihook::sync::DirtyGuard::DropGlue)`,
   `Drop(verihook::sync::ReentrantLease::DropGlue)`).
   [RuntimeOrder](../verification/InlineHookCore/Verification/RuntimeOrder.lean)
-  proves 115 kernel-checked CFG properties across arbitrary paths, including
+  proves 118 kernel-checked CFG properties across arbitrary paths, including
   loops: `Flow.Requires` proves call-order dominance, `Flow.Guarded` proves
   via two-state abstract interpretation that `MutexGuard`, `DirtyGuard`,
   `ReentrantLease`, signal masks, and `/proc` descriptors remain actively held
@@ -26,8 +26,7 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   `panic = "abort"`). Statements and operands are recorded as disassembly;
   these intraprocedural CFG proofs do not interpret operand strings or
   establish raw-pointer validity, lock ordering (or absence of lock-order
-  inversion), cross-function reentrancy/fork/deadlock freedom (modeled
-  separately at the state-machine level in `Sync.lean`), kernel behavior,
+  inversion), cross-function deadlock freedom, kernel behavior,
   atomic memory effects, or compiler/linker binary refinement.
 * Aeneas gives executable Rust value semantics to the safe functions in
   `src/engine/`. The extraction manifest points at the production module.
@@ -51,11 +50,11 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   `mutex_step_safety`, `mutex_step_bounded`: zero-window same-thread `-EBUSY`
   re-entry rejection, cross-fork clean recovery vs. `DIRTY` poisoning, hard
   attempt/deadline termination, bounded 3.2 s clock-less fallback, bounded sleep
-  slices), PID-tagged `ProcessGate` fork recovery and poison preservation
+  slices), PID-tagged `ProcessGate` acquisition and release
   (`gate_acquire_spec`, `gate_release_spec`), bounded `BoundedEvent` waiting
   (`event_should_wait_spec`), bounded polling (`poll_should_continue_spec`), and
   retry/scan budgets (`budget_allows_spec`). Every lock and atomic primitive
-  lives exclusively in `src/sync.rs`, and `RuntimeOrder` proves 115 CFG
+  lives exclusively in `src/sync.rs`, and `RuntimeOrder` proves 118 CFG
   dominance, guard-liveness, and zero-leak release properties including `os::pid`/`os::tid` lookup before `lock_inner`,
   all 3 `compare_exchange` sites, `futex_wait`, and yield sites in `lock_inner`
   dominated by `mutex_step`, `darwin_wait_micros` before `__ulock_wait`,
@@ -66,6 +65,28 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   parking uses an emergency `PARK_TIMEOUT_NS` (2 s) deadman escape; writer commit
   pauses must remain below 2 s for parked siblings to stay quiescent across
   non-atomic patching.
+
+  The master boundary theorem includes six results for arbitrary finite traces.
+  `gate_trace_never_poisons` restricts every reachable word to zero or a valid
+  PID with an optional drain bit. `gate_trace_always_recoverable` proves that
+  a different valid PID can claim either inherited state in one step. The
+  same PID can claim a free or draining gate immediately. An active holder
+  must first finish without retaining the gate. Both release outcomes then
+  permit a claim, and a clean release returns zero.
+
+  `MutexTrace` tracks outstanding guards separately from the packed word.
+  `mutex_trace_mutual_exclusion` bounds their count by one.
+  `mutex_trace_same_pid_never_poisons` excludes the sentinel in fork-free
+  traces, including mutations and contention. A child inheriting a dirty
+  mutex still fails closed. `mutex_trace_reentry_fails_immediately` gives
+  `EBUSY` at attempt zero. `mutex_trace_unlock_wakes_waiters` proves the
+  wake decision on unlock when the waiter bit is set.
+
+  These results assume atomic transitions and valid owner identities.
+  They do not guarantee scheduling, a winning CAS, kernel wake delivery,
+  or eventual signal restoration. A stalled sibling can keep cleanup
+  pending across bounded retries. The runtime control-flow checks include
+  saving the disposition before installation and draining before restoration.
   The two extractions do not establish an end-to-end refinement of unsafe
   execution to the safe functions.
 
@@ -79,14 +100,14 @@ The fuzz driver is compiled directly with rustc, so it needs its own format chec
 
 | Tracked production files | Physical lines | SLOC |
 | --- | ---: | ---: |
-| Safe core (`src/engine/*.rs`, `#![forbid(unsafe_code)]`) | 4,515 | 3,994 |
-| Safe Linux quiesce (`src/quiesce.rs`, `#![forbid(unsafe_code)]`) | 340 | 307 |
-| Fixed unsafe boundary (`src/{lib,sync,linux,darwin,got}.rs`) | 2,399 | 2,008 |
+| Safe core (`src/engine/*.rs`, `#![forbid(unsafe_code)]`) | 4,518 | 3,997 |
+| Safe Linux quiesce (`src/quiesce.rs`, `#![forbid(unsafe_code)]`) | 391 | 352 |
+| Fixed unsafe boundary (`src/{lib,sync,linux,darwin,got}.rs`) | 2,401 | 2,010 |
 | Assembly and macros (`src/*.S`, `src/dispatch.h`) | 658 | 598 |
 | Build script (`build.rs`) | 36 | 34 |
 | Public header (`bindings/c/inline_hook.h`) | 86 | 33 |
-| Total | 8,034 | 6,974 |
-| Safe core share (`src/engine/*.rs`) | 56.20% | 57.27% |
+| Total | 8,090 | 7,023 |
+| Safe core share (`src/engine/*.rs`) | 55.85% | 56.91% |
 
 CI prints this per-file breakdown on every run and enforces structural safety
 and complexity invariants rather than a tight total line cap:

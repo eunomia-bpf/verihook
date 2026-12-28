@@ -12,6 +12,9 @@ use core::ffi::CStr;
 pub(super) static QUIESCE_LOCK: ProcessGate = ProcessGate::new();
 pub(super) static WAKE: BoundedEvent = BoundedEvent::new();
 pub(super) const LEAVING: usize = lifecycle::LEAVING_BIT;
+static PENDING_SIG: AtomicWord = AtomicWord::new(0);
+static PENDING_USED: AtomicWord = AtomicWord::new(0);
+static PENDING_OLD: [AtomicWord; 4] = [const { AtomicWord::new(0) }; 4];
 
 pub(super) struct Slot {
     pub(super) tid_state: AtomicWord,
@@ -28,6 +31,66 @@ impl Slot {
 }
 
 pub(super) static SLOTS: [Slot; 1024] = [const { Slot::new() }; 1024];
+
+fn save_pending(sig: usize, old: SigAction) {
+    for (word, value) in PENDING_OLD.iter().zip(old) {
+        word.store_release(value);
+    }
+    PENDING_SIG.store_release(sig);
+}
+
+fn clear_pending() {
+    PENDING_USED.store_release(0);
+    PENDING_SIG.store_release(0);
+}
+
+fn restore_disposition(sig: usize, old: &SigAction) -> bool {
+    let park_addr = park_handler_addr();
+    sigaction(sig, None)
+        .is_ok_and(|current| current[0] != park_addr || sigaction(sig, Some(old)).is_ok())
+}
+
+fn drain_slots(pid: usize, sig: usize, used: usize, drain_by: usize) -> Result<()> {
+    // Every successful send owns its slot until thread death or kernel
+    // signal return. LEAVING alone still permits execution in our DSO.
+    for slot in SLOTS.iter().take(used) {
+        let tid = slot.tid_state.load_acquire() & !LEAVING;
+        if tid == 0 {
+            continue;
+        }
+        wait_until(drain_by, model::POLL_MAX_ITERS, || {
+            let dead = tgkill(pid, tid, 0) == abi::ESRCH;
+            let leaving = slot.tid_state.load_acquire() & LEAVING != 0;
+            let clear = !dead && leaving && blocked(tid, sig) == Ok(false);
+            Ok(lifecycle::drained(dead, leaving, clear))
+        })?;
+        slot.tid_state.store_relaxed(0);
+    }
+    Ok(())
+}
+
+fn recover_pending(pid: u32, deadline: usize, reset_stale: bool) -> Result<()> {
+    WAKE.signal_all();
+    let sig = PENDING_SIG.load_acquire();
+    if reset_stale {
+        // The child inherited the disposition, but none of the parent's siblings.
+        PENDING_USED.store_release(0);
+        for slot in &SLOTS {
+            slot.tid_state.store_release(0);
+            slot.saved_pc.store_release(0);
+        }
+    }
+    let used = PENDING_USED.load_acquire();
+    if drain_slots(pid as usize, sig, used, deadline).is_err()
+        || (sig != 0
+            && !restore_disposition(sig, &PENDING_OLD.each_ref().map(AtomicWord::load_acquire)))
+    {
+        QUIESCE_LOCK.finish(true, false, pid);
+        return Err(abi::EBUSY);
+    }
+    clear_pending();
+    Ok(())
+}
 
 pub(super) fn on_park(tid: usize, pc: usize) {
     if let Some(slot) = SLOTS
@@ -48,12 +111,19 @@ pub(super) fn on_park(tid: usize, pc: usize) {
 pub(super) fn install(top: usize) -> Result<(usize, SigAction)> {
     let handler = park_sigaction();
     for sig in (37..=top).rev() {
-        if sigaction(sig, None)?[0] != 0 {
+        let observed = sigaction(sig, None)?;
+        if observed[0] != 0 {
             continue;
         }
-        let old = sigaction(sig, Some(&handler))?;
+        // Publish before installing so a concurrent fork can undo an active round.
+        save_pending(sig, observed);
+        let old = sigaction(sig, Some(&handler)).inspect_err(|_| clear_pending())?;
+        if old != observed {
+            save_pending(sig, old);
+        }
         if old[0] != 0 {
-            sigaction(sig, Some(&old)).map_err(|_| abi::EIO)?;
+            ensure!(restore_disposition(sig, &old), abi::EIO);
+            clear_pending();
             return Err(abi::EBUSY);
         }
         return Ok((sig, old));
@@ -211,23 +281,7 @@ impl Round {
         WAKE.signal_all();
         // Start a separate grace period even when publication timed out.
         let drain_by = now()?.saturating_add(100_000_000);
-        // Every successful send owns its slot until thread death or kernel
-        // signal return. LEAVING alone still permits execution in our DSO.
-        for slot in SLOTS.iter().take(self.used) {
-            let tid = slot.tid_state.load_acquire() & !LEAVING;
-            if tid == 0 {
-                continue;
-            }
-            let pid = self.pid;
-            let sig = self.sig;
-            wait_until(drain_by, model::POLL_MAX_ITERS, || {
-                let dead = tgkill(pid, tid, 0) == abi::ESRCH;
-                let leaving = slot.tid_state.load_acquire() & LEAVING != 0;
-                let clear = !dead && leaving && blocked(tid, sig) == Ok(false);
-                Ok(lifecycle::drained(dead, leaving, clear))
-            })?;
-            slot.tid_state.store_relaxed(0);
-        }
+        drain_slots(self.pid, self.sig, self.used, drain_by)?;
         self.used = 0;
         Ok(())
     }
@@ -271,15 +325,15 @@ impl Round {
     ) -> Result<i32> {
         // A host thread may install its own handler on the borrowed signal while
         // the window is open. Restore only the `park` handler we installed;
-        // leave the host's own disposition alone. Keep the lock poisoned unless
-        // both drain and disposition restore succeed.
-        let park_addr = park_handler_addr();
-        let clean = self.release().is_ok()
-            && sigaction(self.sig, None).is_ok_and(|current| {
-                current[0] != park_addr || sigaction(self.sig, Some(&old)).is_ok()
-            });
-        let (poison, status) = lifecycle::finish(clean, result);
-        QUIESCE_LOCK.finish(poison, keep_lock, self.pid as u32);
+        // leave the host's own disposition alone.
+        let clean = self.release().is_ok() && restore_disposition(self.sig, &old);
+        if clean {
+            clear_pending();
+        } else {
+            PENDING_USED.store_release(self.used);
+        }
+        let (draining, status) = lifecycle::finish(clean, result);
+        QUIESCE_LOCK.finish(draining, keep_lock, self.pid as u32);
         status
     }
 }
@@ -293,12 +347,9 @@ pub fn with_quiesced_threads(
     let owner_pid = current_pid()?;
     let me = current_tid()? as usize;
     ensure!(me > 0 && me < LEAVING, abi::EOPNOTSUPP);
-    if QUIESCE_LOCK.acquire(owner_pid)? {
-        WAKE.signal_all();
-        for slot in &SLOTS {
-            slot.tid_state.store_release(0);
-            slot.saved_pc.store_release(0);
-        }
+    let (reset_stale, recover_drain) = QUIESCE_LOCK.acquire(owner_pid)?;
+    if reset_stale || recover_drain {
+        recover_pending(owner_pid, deadline, reset_stale)?;
     }
     let mut top = 64usize;
     let mut commit = Some(commit);

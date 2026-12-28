@@ -591,15 +591,15 @@ def BoundaryGuarantees : Prop :=
       0 < slice.val ∧ slice.val ≤ sync.CONTROL_SLICE_NS.val ∧
       attempt.val < sync.MAX_CONTROL_ATTEMPTS.val ∧
       (∀ e, elapsed_ns = .Some e → e.val + slice.val ≤ timeout_ns.val))) ∧
-  (∀ word my_pid,
-    (word = sync.POISONED → sync.gate_acquire word my_pid = ok .Busy) ∧
-    (0 < my_pid.val → my_pid.val ≤ sync.MAX_PID.val → word ≠ 0#u32 → word ≠ sync.POISONED →
-      ∀ hp, word >>> 2#i32 = ok hp → hp ≠ my_pid →
-      ∃ fresh, sync.encode_owner my_pid false false = ok (.Some fresh) ∧
-        sync.gate_acquire word my_pid = ok (.TryClaim word fresh true))) ∧
-  (∀ poison keep_lock my_pid,
-    (poison = true → sync.gate_release poison keep_lock my_pid = ok sync.POISONED) ∧
-    (poison = false → keep_lock = false → sync.gate_release poison keep_lock my_pid = ok 0#u32)) ∧
+  (∀ p w, Sync.GateTrace p w → Sync.GateSafe w) ∧
+  (∀ p w, Sync.GateTrace p w → Sync.GateRecoverable w) ∧
+  (∀ f p w owners, Sync.MutexTrace f p w owners → owners.length ≤ 1) ∧
+  (∀ p w owners, Sync.MutexTrace false p w owners → w ≠ sync.POISONED_U64) ∧
+  (∀ f p w owners t, Sync.MutexTrace f p w owners → (p,t) ∈ owners →
+    ∀ e limit, sync.mutex_step w p t 0#usize e limit = ok (.Fail abi.EBUSY)) ∧
+  (∀ f p w owners t, Sync.MutexTrace f p w ((p,t) :: owners) →
+    (UScalar.cast .U32 w &&& sync.WAITERS) ≠ 0#u32 →
+    sync.needs_wake (UScalar.cast .U32 w) = ok true ∧ Sync.MutexTrace f p 0#u64 owners) ∧
   (∀ sig waits max_waits fallback_waits elapsed timeout,
     (sig ≠ 0#u32 → sync.event_should_wait sig waits max_waits fallback_waits elapsed timeout = ok false) ∧
     (max_waits.val ≤ waits.val → sync.event_should_wait sig waits max_waits fallback_waits elapsed timeout = ok false) ∧
@@ -728,8 +728,9 @@ theorem boundary_guarantees : BoundaryGuarantees := by
       ⟨Sync.mutex_step_total word pid tid att el tmo,
        hs.1, hs.2.1, hs.2.2.1, hs.2.2.2.1, hs.2.2.2.2.1, hs.2.2.2.2.2,
        hb.1, hb.2.1, hb.2.2.1, hb.2.2.2⟩,
-    fun word pid => ⟨(Sync.gate_acquire_spec word pid).2.1, (Sync.gate_acquire_spec word pid).2.2.2.2⟩,
-    fun p k pid => ⟨(Sync.gate_release_spec p k pid).1, (Sync.gate_release_spec p k pid).2.1⟩,
+    @Sync.gate_trace_never_poisons, @Sync.gate_trace_always_recoverable,
+    @Sync.mutex_trace_mutual_exclusion, @Sync.mutex_trace_same_pid_never_poisons,
+    @Sync.mutex_trace_reentry_fails_immediately, @Sync.mutex_trace_unlock_wakes_waiters,
     Sync.event_should_wait_spec,
     Sync.poll_should_continue_spec,
     Sync.budget_allows_spec,

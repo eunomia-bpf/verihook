@@ -75,16 +75,21 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   handler waits exactly when the event is unsignaled, the writer is alive
   and the wait count is below the cap. The runtime requires nonzero PID and
   TID and treats only `-ESRCH` from `tgkill(pid, tid, 0)` as writer death.
+  Cooperative RT-signal parking assumes every sibling permits `tgkill(pid, tid, 0)`,
+  `futex` and `rt_sigreturn`, excluding per-thread seccomp policies that kill
+  a sibling on `tgkill`.
   A process stop such as `SIGSTOP` cannot exhaust the budget by elapsed time
   alone. The cap is 65,536 attempts with 5 ms futex slices. Immediate futex
   failures can exhaust it sooner, even with a live writer.
 
-  Five CFG theorems in the master boundary guarantee cover both writer
+  Six CFG theorems in the master boundary guarantee cover both writer
   stores before `park_all`, the `all_still_parked` check before the indirect
-  commit, the recheck on every normal return from that call, and both writer
-  clears after `release` and before gate completion. A pre-commit escape
-  rejects publication with `EBUSY`. A detected escape during commit reports
-  `EIO` and cannot undo a write. Only an incomplete drain or signal restoration
+  commit, the recheck on every normal return from that call, both writer
+  clears after `release` and both `lifecycle::finish` calls before gate completion.
+  A pre-commit escape rejects publication with `EBUSY`. An escape during
+  commit reports `EIO` unless an RX error takes precedence. If the patch
+  was written, `attach` retains the disabled handle and its trampoline.
+  Only an incomplete drain or signal restoration
   leaves cleanup pending in `DRAINING`. Recovery clears the stale writer
   identity before retrying cleanup.
 

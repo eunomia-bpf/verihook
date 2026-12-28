@@ -93,6 +93,7 @@ run_cmd do
       ``Flow.Runtime.parked_recheck_before_return,
       ``Flow.Runtime.release_before_writer_clear,
       ``Flow.Runtime.writer_clear_before_unlock,
+      ``Flow.Runtime.cleanup_before_unlock,
       ``inline_hook_core.Live.slot_parked_outside_spec,``inline_hook_core.Live.slot_invite_action_spec,
       ``inline_hook_core.Live.signal_is_blocked_spec,``inline_hook_core.Live.parse_dirent64_short_rejected,
       ``inline_hook_core.Live.parse_uint_rejects_empty_and_bad_radix,``inline_hook_core.Live.format_proc_status_zero,

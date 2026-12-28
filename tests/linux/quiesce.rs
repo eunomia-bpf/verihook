@@ -2,7 +2,7 @@ extern crate std;
 
 use super::quiesce::*;
 use super::{abi, now, pid as current_pid, sigaction, sys, tid as current_tid, Sys::*};
-use crate::engine::sync as model;
+use crate::engine::{lifecycle, sync as model};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::*};
 use std::{sync::Mutex, thread};
 
@@ -140,11 +140,14 @@ fn failed_restoration_preserves_publication() {
     };
     let pid_word = model::encode_owner(current_pid().unwrap(), false, false).unwrap();
     QUIESCE_LOCK.raw_store(pid_word);
-    assert_eq!(round.finish(old, Err(abi::EBUSY), false), Err(abi::EIO));
-    assert_eq!(round.finish(old, Ok(0), false), Ok(abi::EIO));
-    assert_eq!(round.finish(old, Ok(abi::EACCES), false), Ok(abi::EACCES));
     let draining = model::encode_owner(round.pid as u32, false, true).unwrap();
-    assert_eq!(QUIESCE_LOCK.raw_load(), draining);
+    for escaped in [false, true] {
+        round.escaped = escaped;
+        assert_eq!(round.finish(old, Err(abi::EBUSY), false), Err(abi::EIO));
+        assert_eq!(round.finish(old, Ok(0), false), Ok(abi::EIO));
+        assert_eq!(round.finish(old, Ok(abi::EACCES), false), Ok(abi::EACCES));
+        assert_eq!(QUIESCE_LOCK.raw_load(), draining);
+    }
     assert_eq!(sigaction(sig, None).unwrap()[0], super::park_handler_addr());
     assert_eq!(quiesce(2), Ok(2));
     assert_eq!(QUIESCE_LOCK.raw_load(), 0);
@@ -337,8 +340,8 @@ fn leaving_before_and_during_commit() {
     let _guard = SIGNAL_TEST.lock().unwrap();
     let pid = current_pid().unwrap();
     let me = current_tid().unwrap() as usize;
+    QUIESCE_LOCK.acquire(pid).unwrap();
     let (sig, old) = install(64).unwrap();
-    QUIESCE_LOCK.raw_store(model::encode_owner(pid, false, false).unwrap());
     let mut round = Round {
         pid: pid as usize,
         me,
@@ -356,29 +359,59 @@ fn leaving_before_and_during_commit() {
     let result = unsafe { crate::with_signal_guard(true, || round.settle(0, 1, &mut commit)) };
     assert_eq!(result, Err(abi::EBUSY));
     assert!(commit.is_some());
-    round.release().unwrap();
+    assert_eq!(round.finish(old, result, false), Err(abi::EBUSY));
 
-    // Simulate an escape after the pre-commit check on a real parked sibling.
-    round.deadline = now().unwrap() + 90_000_000;
-    let mut commit = Some(|| {
-        let state = &SLOTS[0].tid_state;
-        state.store_release(state.load_acquire() | LEAVING);
-        Ok(0)
+    thread::scope(|scope| {
+        let (ready, tid) = std::sync::mpsc::channel();
+        let (stop, wait) = std::sync::mpsc::channel::<()>();
+        scope.spawn(move || {
+            ready.send(current_tid().unwrap() as usize).unwrap();
+            let _ = wait.recv();
+        });
+        let sibling = tid.recv().unwrap();
+        for (outcome, expected) in [
+            (Ok(0), Ok(abi::EIO)),
+            (Ok(abi::EACCES), Ok(abi::EACCES)),
+            (Err(abi::EACCES), Err(abi::EIO)),
+        ] {
+            QUIESCE_LOCK.acquire(pid).unwrap();
+            let (sig, old) = install(64).unwrap();
+            round.sig = sig;
+            round.deadline = now().unwrap() + 90_000_000;
+            let mut commit = Some(|| {
+                // Wake the real handler after the pre-commit check and observe its exit.
+                WAKE.signal_all();
+                crate::sync::wait_until(now()? + 100_000_000, model::POLL_MAX_ITERS, || {
+                    Ok(SLOTS
+                        .iter()
+                        .any(|slot| slot.tid_state.load_acquire() == sibling | LEAVING))
+                })?;
+                outcome
+            });
+            let (result, used, status) = unsafe {
+                crate::with_signal_guard(true, || {
+                    let result = round.settle(0, 1, &mut commit);
+                    Ok((result, round.used, round.finish(old, result, false)))
+                })
+            }
+            .unwrap();
+            assert!(used >= 1);
+            assert_eq!(result, outcome);
+            assert!(round.escaped);
+            assert_eq!(status, expected);
+            assert_eq!(
+                lifecycle::published(status.is_ok(), matches!(status, Ok(0))),
+                outcome.is_ok().then_some(lifecycle::State::Disabled)
+            );
+            assert_eq!(QUIESCE_LOCK.raw_load(), 0);
+            assert_eq!(PENDING_SIG.load_acquire(), 0);
+            assert_eq!(PENDING_USED.load_acquire(), 0);
+            assert_eq!(WRITER_PID.load_acquire(), 0);
+            assert_eq!(WRITER_TID.load_acquire(), 0);
+            assert_eq!(sigaction(sig, None), Ok(old));
+        }
+        drop(stop);
     });
-    let status = unsafe {
-        crate::with_signal_guard(true, || {
-            let outcome = round.settle(0, 1, &mut commit);
-            round.finish(old, outcome, false)
-        })
-    };
-    assert!(round.escaped);
-    assert_eq!(status, Err(abi::EIO));
-    assert_eq!(WRITER_TID.load_acquire(), 0);
-    assert_eq!(WRITER_PID.load_acquire(), 0);
-    assert_eq!(PENDING_SIG.load_acquire(), 0);
-    assert_eq!(PENDING_USED.load_acquire(), 0);
-    assert_eq!(QUIESCE_LOCK.raw_load(), 0);
-    assert_eq!(sigaction(sig, None).unwrap(), old);
 }
 
 #[test]
@@ -387,14 +420,12 @@ fn sigstop_during_commit_keeps_sibling_parked() {
 
     const CHILD: &str = "VERIHOOK_SIGSTOP_CHILD";
     if std::env::var(CHILD).as_deref() != Ok("1") {
-        extern "C" {
-            fn kill(pid: i32, sig: i32) -> i32;
-        }
         let mut child = std::process::Command::new(std::env::current_exe().unwrap())
             .args([
                 "--exact",
                 "os::quiesce_tests::sigstop_during_commit_keeps_sibling_parked",
                 "--nocapture",
+                "--test-threads=1",
             ])
             .env(CHILD, "1")
             .spawn()
@@ -409,7 +440,10 @@ fn sigstop_during_commit_keeps_sibling_parked() {
                 .is_ok_and(|s| s.lines().any(|line| line.starts_with("State:\tT")))
             {
                 thread::sleep(Duration::from_secs(3));
-                assert_eq!(unsafe { kill(child.id() as i32, 18) }, 0);
+                assert_eq!(
+                    super::tgkill(child.id() as usize, child.id() as usize, 18),
+                    0
+                );
                 assert!(child.wait().unwrap().success());
                 return;
             }
@@ -420,38 +454,60 @@ fn sigstop_during_commit_keeps_sibling_parked() {
         panic!("child never stopped");
     }
 
-    let stop = AtomicBool::new(false);
-    let ticks = AtomicUsize::new(0);
+    const SIGUSR1: usize = 10;
+    static STOP: AtomicBool = AtomicBool::new(false);
+    static TICKS: AtomicUsize = AtomicUsize::new(0);
+    extern "C" fn tick(_: i32, _: *mut u8, _: *mut u8) {
+        while !STOP.load(Acquire) {
+            TICKS.fetch_add(1, SeqCst);
+        }
+    }
     let pid = current_pid().unwrap() as usize;
     let me = current_tid().unwrap() as usize;
     let (mut entered, mut moved) = (false, false);
     let (mut t0, mut t1) = (0, 0);
     let result = thread::scope(|scope| {
-        scope.spawn(|| {
-            while !stop.load(Acquire) {
-                ticks.fetch_add(1, SeqCst);
-            }
-        });
-        while ticks.load(SeqCst) == 0 {
-            thread::yield_now();
-        }
+        let old = if me == pid {
+            scope.spawn(|| tick(0, core::ptr::null_mut(), core::ptr::null_mut()));
+            None
+        } else {
+            // libtest can keep its main thread waiting even with one worker.
+            // Run the ticker there with RT signals unmasked to avoid a third thread.
+            let [_, flags, restorer, _] = super::park_sigaction();
+            let action = [tick as *const () as usize, flags, restorer, 0];
+            let old = sigaction(SIGUSR1, Some(&action)).unwrap();
+            assert_eq!(super::tgkill(pid, pid, SIGUSR1), 0);
+            Some(old)
+        };
         let result = unsafe {
             crate::with_signal_guard(true, || {
-                with_quiesced_threads(0, 1, || {
-                    entered = true;
-                    t0 = now()?;
-                    if super::tgkill(pid, me, 19) != 0 {
-                        return Err(abi::EIO);
+                crate::sync::wait_until(now()? + 1_000_000_000, model::POLL_MAX_ITERS, || {
+                    Ok(TICKS.load(SeqCst) != 0)
+                })?;
+                for _ in 0..32 {
+                    let result = with_quiesced_threads(0, 1, || {
+                        entered = true;
+                        t0 = now()?;
+                        if super::tgkill(pid, me, 19) != 0 {
+                            return Err(abi::EIO);
+                        }
+                        t1 = now()?;
+                        let before = TICKS.load(SeqCst);
+                        thread::sleep(Duration::from_millis(20));
+                        moved = TICKS.load(SeqCst) != before;
+                        Ok(0)
+                    });
+                    if entered || result != Err(abi::EBUSY) {
+                        return result;
                     }
-                    t1 = now()?;
-                    let before = ticks.load(SeqCst);
-                    thread::sleep(Duration::from_millis(20));
-                    moved = ticks.load(SeqCst) != before;
-                    Ok(0)
-                })
+                }
+                Err(abi::EBUSY)
             })
         };
-        stop.store(true, Release);
+        STOP.store(true, Release);
+        if let Some(old) = old {
+            sigaction(SIGUSR1, Some(&old)).unwrap();
+        }
         result
     });
     assert!(entered, "commit never ran: {result:?}");

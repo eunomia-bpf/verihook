@@ -689,8 +689,10 @@ def BoundaryGuarantees : Prop :=
   Flow.MustReachBefore Flow.Runtime.os_quiesce_settle_call_once_2 7 "verihook::os::quiesce::all_still_parked" "Return" ∧
   (∀ pc, pc = 6 ∨ pc = 7 → Flow.Requires Flow.Runtime.os_quiesce_finish pc
     "verihook::sync::store_release" "verihook::os::quiesce::release") ∧
-  (∀ pc, pc = 6 ∨ pc = 7 → Flow.Guarded Flow.Runtime.os_quiesce_finish 14
+  (∀ pc, pc = 6 ∨ pc = 7 → Flow.Guarded Flow.Runtime.os_quiesce_finish 15
     "verihook::sync::finish" pc "verihook::sync::store_release" "verihook::os::quiesce::release") ∧
+  (∀ pc, pc = 13 ∨ pc = 14 → Flow.Guarded Flow.Runtime.os_quiesce_finish 15
+    "verihook::sync::finish" pc "verihook::engine::lifecycle::finish" "verihook::os::quiesce::release") ∧
   Flow.Guarded Flow.Runtime.attach_2 37 "verihook::change" 18 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "Drop(verihook::sync::MutexGuard::DropGlue)" ∧
   Flow.Guarded Flow.Runtime.toggle 17 "verihook::change" 4 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "Drop(verihook::sync::MutexGuard::DropGlue)" ∧
   Flow.Guarded Flow.Runtime.sync_mutate 2 "Indirect" 0 "core::sync::atomic::fetch_or" "Drop(verihook::sync::DirtyGuard::DropGlue)" ∧
@@ -780,6 +782,7 @@ theorem boundary_guarantees : BoundaryGuarantees := by
     Flow.Runtime.parked_recheck_before_return,
     Flow.Runtime.release_before_writer_clear,
     Flow.Runtime.writer_clear_before_unlock,
+    Flow.Runtime.cleanup_before_unlock,
     Flow.Runtime.attach_2_change_guarded,
     Flow.Runtime.toggle_change_guarded,
     Flow.Runtime.sync_mutate_body_guarded,

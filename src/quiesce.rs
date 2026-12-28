@@ -394,9 +394,9 @@ impl Round {
             PENDING_USED.store_release(self.used);
         }
         let (draining, status) = lifecycle::finish(restored, result);
+        // An escape invalidates the commit without discarding a published trampoline handle.
+        let (_, status) = lifecycle::finish(!self.escaped, status);
         QUIESCE_LOCK.finish(draining, keep_lock, self.pid as u32);
-        // An escape invalidates the commit even if cleanup completed.
-        ensure!(!self.escaped, abi::EIO);
         status
     }
 }

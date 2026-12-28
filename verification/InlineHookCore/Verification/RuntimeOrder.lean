@@ -138,20 +138,26 @@ theorem release_before_writer_clear (pc : Nat) (site : pc = 6 ∨ pc = 7) :
     exact ⟨by decide +kernel, fun _ path => precedes _ _ _ [0] (by decide +kernel) path⟩
 
 theorem writer_clear_before_unlock (pc : Nat) (site : pc = 6 ∨ pc = 7) :
-    Guarded os_quiesce_finish 14 "verihook::sync::finish" pc
+    Guarded os_quiesce_finish 15 "verihook::sync::finish" pc
       "verihook::sync::store_release" "verihook::os::quiesce::release" := by
   rcases site with rfl | rfl <;>
     refine ⟨by decide +kernel, by decide +kernel, fun _ path =>
-      guarded_by _ _ _ _ ?_ (List.range 20) ?_ path⟩
-  · exact [0, 1, 2, 3, 4, 5, 6, 19]
+      guarded_by _ _ _ _ ?_ (List.range 18) ?_ path⟩
+  · exact [0, 1, 2, 3, 4, 5, 6, 17]
   · decide +kernel
-  · exact [0, 1, 2, 3, 4, 5, 6, 7, 19]
+  · exact [0, 1, 2, 3, 4, 5, 6, 7, 17]
   · decide +kernel
 
-theorem cleanup_before_unlock :
-    Requires os_quiesce_finish 14 "verihook::sync::finish" "verihook::engine::lifecycle::finish" := by
-  refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
-  · exact [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 19]
+-- Pin both calls so the cleanup decision alone cannot satisfy the escape check.
+theorem cleanup_before_unlock (pc : Nat) (site : pc = 13 ∨ pc = 14) :
+    Guarded os_quiesce_finish 15 "verihook::sync::finish" pc
+      "verihook::engine::lifecycle::finish" "verihook::os::quiesce::release" := by
+  rcases site with rfl | rfl <;>
+    refine ⟨by decide +kernel, by decide +kernel, fun _ path =>
+      guarded_by _ _ _ _ ?_ (List.range 18) ?_ path⟩
+  · exact List.range 14 ++ [17]
+  · decide +kernel
+  · exact List.range 15 ++ [17]
   · decide +kernel
 
 theorem unique_before_parse :

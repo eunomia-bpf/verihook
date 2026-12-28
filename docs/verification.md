@@ -4,7 +4,7 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
 
 * [Runtime](../verification/InlineHookCore/Runtime.lean) contains Charon control
   flow for the entire Rust library on Linux and macOS, x86-64 and AArch64.
-  All 23 Rust source files contribute. Each of the 852 distinct bodies carries
+  All 23 Rust source files contribute. Each of the 851 distinct bodies carries
   a kernel-checked proof that its entry exists and all successor indices are
   in bounds. Identical bodies share a definition across targets.
   [Flow](../verification/InlineHookCore/Verification/Flow.lean) permits every
@@ -79,7 +79,7 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   wakeup, the handler skips the writer check, including `tgkill` and procfs.
   The runtime requires nonzero PID and TID and treats `-ESRCH` from
   `tgkill(pid, tid, 0)` as writer death.
-  For a group leader (`tid == pid`), `writer_alive()` also reads `/proc/<pid>/stat`.
+  For a group leader (`tid == pid`), `writer_alive()` also reads `/proc/self/stat`.
   `stat_state_dead_spec` proves that only `Z`, `X` and `x` indicate death.
   Stops (`T` and `t`) and failed reads keep siblings parked.
   Cooperative parking assumes sibling seccomp policies permit `tgkill`,
@@ -145,13 +145,13 @@ The fuzz driver is compiled directly with rustc, so it needs its own format chec
 | Tracked production files | Physical lines | SLOC |
 | --- | ---: | ---: |
 | Safe core (`src/engine/*.rs`, `#![forbid(unsafe_code)]`) | 4,552 | 4,027 |
-| Safe Linux quiesce (`src/quiesce.rs`, `#![forbid(unsafe_code)]`) | 478 | 421 |
+| Safe Linux quiesce (`src/quiesce.rs`, `#![forbid(unsafe_code)]`) | 474 | 418 |
 | Fixed unsafe boundary (`src/{lib,sync,linux,darwin,got}.rs`) | 2,424 | 2,028 |
 | Assembly and macros (`src/*.S`, `src/dispatch.h`) | 658 | 598 |
 | Build script (`build.rs`) | 36 | 34 |
 | Public header (`bindings/c/inline_hook.h`) | 86 | 33 |
-| Total | 8,234 | 7,141 |
-| Safe core share (`src/engine/*.rs`) | 55.28% | 56.39% |
+| Total | 8,230 | 7,138 |
+| Safe core share (`src/engine/*.rs`) | 55.31% | 56.42% |
 
 CI prints this per-file breakdown on every run and enforces structural safety
 and complexity invariants rather than a tight total line cap:

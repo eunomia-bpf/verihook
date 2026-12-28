@@ -45,7 +45,7 @@ pub(super) fn writer_alive() -> bool {
     let pid = WRITER_PID.load_acquire();
     let tid = WRITER_TID.load_acquire();
     // A zombie group leader still answers tgkill while siblings survive.
-    pid != 0 && tid != 0 && tgkill(pid, tid, 0) != abi::ESRCH && (tid != pid || !task_is_dead(tid))
+    pid != 0 && tid != 0 && tgkill(pid, tid, 0) != abi::ESRCH && (tid != pid || !leader_is_dead())
 }
 
 fn save_pending(sig: usize, old: SigAction) {
@@ -177,20 +177,16 @@ fn status_field(path: &CStr, field: &[u8], radix: u32) -> Result<usize> {
     )
 }
 
-fn task_stat<T>(tid: usize, parse: impl FnOnce(&[u8]) -> Option<T>) -> Option<T> {
+fn task_starttime(tid: usize) -> Option<usize> {
     let (mut path, start) = maps::format_proc_status(tid);
     path[21] = 0; // Shorten /status to /stat.
     let name = CStr::from_bytes_with_nul(path.get(start..22)?).ok()?;
     // Keep comm intact even when it contains newlines or parentheses.
-    read_proc_once(name, parse)
+    read_proc_once(name, maps::parse_stat_starttime)
 }
 
-fn task_starttime(tid: usize) -> Option<usize> {
-    task_stat(tid, maps::parse_stat_starttime)
-}
-
-fn task_is_dead(tid: usize) -> bool {
-    task_stat(tid, maps::parse_stat_state).is_some_and(maps::stat_state_dead)
+fn leader_is_dead() -> bool {
+    read_proc_once(c"/proc/self/stat", maps::parse_stat_state).is_some_and(maps::stat_state_dead)
 }
 
 // /proc/<tid>/status reports the individual task's signal mask.

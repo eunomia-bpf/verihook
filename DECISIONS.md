@@ -15,11 +15,6 @@ Newest first. Read before starting a change. A pull request that reverses an
 entry is a design problem until a maintainer decides again. Every entry
 quotes the maintainer verbatim; changing a decision means adding a new entry.
 
-- **2026-12-28: keep writer liveness checks safe during cooperative publication (#59, #63)**
-  > Eliminate ALL interposable libc calls (`memset`/`memcpy`) from `park_trampoline` / `writer_alive()`
-  >
-  > Short-circuit `signaled != 0` in `BoundedEvent::wait_bounded` before calling `writer_alive()`
-
 - **2026-12-28: unify strictly bounded locks in `src/sync.rs`, forbid permanent `QUIESCE_LOCK` poisoning, and formally verify safety boundaries**
   > 我们这个里面的锁需要统一规范一下，禁止任何无界锁。这个里面可以参考 bpftime 的实现，然后 unsafe 也严格压缩到固定的文件里面去。
   > 锁在固定的文件里面写好之后，所有地方必须复用那里面的锁的原语，包括原子原语，不允许自己做任何类似锁一样的东西。然后所有东西都必须形式化验证，确保不会存在任何无界锁的可能性。

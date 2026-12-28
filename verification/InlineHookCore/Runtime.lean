@@ -10115,7 +10115,7 @@ def «os_quiesce_WRITER_TID» : Body := ⟨[
   ⟨"Return", [], "return;"⟩,
   ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:413 verihook::os::quiesce::acquire_round (LinuxX86, LinuxArm)
+-- src/quiesce.rs:409 verihook::os::quiesce::acquire_round (LinuxX86, LinuxArm)
 def «os_quiesce_acquire_round» : Body := ⟨[
   ⟨"verihook::os::now", [1, 44], "storage_live(_0); storage_live(_5); storage_live(_12); storage_live(_20); storage_live(_36); storage_live(_48); storage_live(deadline); storage_live(_2); storage_live(_3); storage_live(_4); _4 = now() -> bb1 (unwind: bb44);"⟩,
   ⟨"core::result::branch", [2, 44], "_3 = impl_Try_for_Result::branch<usize, i32>[{built_in impl Sized for usize}, {built_in impl Sized for i32}](move _4) -> bb2 (unwind: bb44);"⟩,
@@ -10163,7 +10163,7 @@ def «os_quiesce_acquire_round» : Body := ⟨[
   ⟨"UndefinedBehavior", [], "fake_read(_3); undefined_behavior;"⟩,
   ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:337 verihook::os::quiesce::all_still_parked (LinuxX86, LinuxArm)
+-- src/quiesce.rs:333 verihook::os::quiesce::all_still_parked (LinuxX86, LinuxArm)
 def «os_quiesce_all_still_parked» : Body := ⟨[
   ⟨"core::slice::iter", [1, 4], "storage_live(_0); storage_live(_2); storage_live(_3); storage_live(_4); storage_live(_5); storage_live(_6); storage_live(_7); _7 = &SLOTS; _6 = &(*_7); _5 = unsize_cast<&'35 [verihook::os::quiesce::Slot], 1024usize>(move _6); storage_dead(_6); _4 = iter<'39, verihook::os::quiesce::Slot>[{built_in impl Sized for verihook::os::quiesce::Slot}](move _5) -> bb1 (unwind: bb4);"⟩,
   ⟨"core::iter::traits::iterator::Iterator::take", [2, 4], "storage_dead(_5); storage_live(_8); _8 = copy (*self).used; _3 = core::iter::traits::iterator::Iterator::take<Iter<'51, verihook::os::quiesce::Slot>[{built_in impl Sized for verihook::os::quiesce::Slot}]>[impl_Iterator_for_Iter<'51, verihook::os::quiesce::Slot>[{built_in impl Sized for verihook::os::quiesce::Slot}], {built_in impl Sized for Iter<'51, verihook::os::quiesce::Slot>[{built_in impl Sized for verihook::os::quiesce::Slot}]}](move _4, move _8) -> bb2 (unwind: bb4);"⟩,
@@ -10171,19 +10171,19 @@ def «os_quiesce_all_still_parked» : Body := ⟨[
   ⟨"Return", [], "storage_dead(_9); storage_dead(_2); storage_dead(_7); storage_dead(_3); return;"⟩,
   ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:341 verihook::os::quiesce::all_still_parked::call_mut (LinuxX86, LinuxArm)
+-- src/quiesce.rs:337 verihook::os::quiesce::all_still_parked::call_mut (LinuxX86, LinuxArm)
 def «os_quiesce_all_still_parked_call_mut» : Body := ⟨[
   ⟨"verihook::sync::load_acquire", [1, 2], "storage_live(_0); storage_live(slot); slot = noretag move tupled_args._0; storage_live(_4); storage_live(_5); storage_live(_6); _6 = &(*slot).tid_state; _5 = verihook::sync::{AtomicWord}::load_acquire<'11>(move _6) -> bb1 (unwind: bb2);"⟩,
   ⟨"Return", [], "storage_dead(_6); _4 = move _5 & read LEAVING; storage_dead(_5); _0 = move _4 == const 0usize; storage_dead(_4); return;"⟩,
   ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:341 verihook::os::quiesce::all_still_parked::call_once (LinuxX86, LinuxArm)
+-- src/quiesce.rs:337 verihook::os::quiesce::all_still_parked::call_once (LinuxX86, LinuxArm)
 def «os_quiesce_all_still_parked_call_once» : Body := ⟨[
   ⟨"verihook::os::quiesce::all_still_parked::call_mut", [1, 2], "storage_live(_0); storage_live(_3); _3 = &mut _1; _0 = {impl FnMut<(&'_1 verihook::os::quiesce::Slot,)> for verihook::os::quiesce::{Round}::all_still_parked::{closure}<'_0, '_1>}::call_mut<'_0, '_1, '23>(move _3, move _2) -> bb1 (unwind: bb2);"⟩,
   ⟨"Return", [], "return;"⟩,
   ⟨"UndefinedBehavior", [], "undefined_behavior;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:197 verihook::os::quiesce::blocked (LinuxX86, LinuxArm)
+-- src/quiesce.rs:193 verihook::os::quiesce::blocked (LinuxX86, LinuxArm)
 def «os_quiesce_blocked» : Body := ⟨[
   ⟨"verihook::engine::maps::format_proc_status", [1, 25], "storage_live(_0); storage_live(_20); storage_live(_25); storage_live(_37); storage_live(_5); storage_live(_6); _6 = copy tid; _5 = format_proc_status(move _6) -> bb1 (unwind: bb25);"⟩,
   ⟨"core::slice::get", [2, 25], "storage_dead(_6); storage_live(path); path = copy _5._0; storage_live(start); start = copy _5._1; storage_dead(_5); storage_live(name); storage_live(_8); storage_live(_9); storage_live(_10); storage_live(_11); storage_live(_12); storage_live(_13); storage_live(_14); storage_live(_15); storage_live(_16); storage_live(_17); _17 = &path; _16 = unsize_cast<&'81 [u8], 24usize>(move _17); storage_dead(_17); storage_live(_18); storage_live(_19); _19 = copy start; _18 = RangeFrom { start: move _19 }; storage_dead(_19); _15 = core::slice::{[T]}::get<'85, u8, RangeFrom<usize>[{built_in impl Sized for usize}]>[{built_in impl Sized for u8}, {built_in impl Sized for RangeFrom<usize>[{built_in impl Sized for usize}]}, impl_SliceIndex_slice_for_RangeFrom_usize<u8>[{built_in impl Sized for u8}]](move _16, move _18) -> bb2 (unwind: bb25);"⟩,
@@ -10212,7 +10212,7 @@ def «os_quiesce_blocked» : Body := ⟨[
   ⟨"UndefinedBehavior", [], "fake_read(_13); undefined_behavior;"⟩,
   ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:200 verihook::os::quiesce::blocked::call_once (LinuxX86, LinuxArm)
+-- src/quiesce.rs:196 verihook::os::quiesce::blocked::call_once (LinuxX86, LinuxArm)
 def «os_quiesce_blocked_call_once» : Body := ⟨[
   ⟨"Return", [], "storage_live(_0); storage_live(_3); _3 = noretag move tupled_args._0; _0 = read EBUSY; return;"⟩], by decide +kernel⟩
 
@@ -10235,7 +10235,7 @@ def «os_quiesce_clear_pending» : Body := ⟨[
   ⟨"Return", [], "storage_dead(_5); storage_dead(_6); storage_dead(_4); _0 = (); return;"⟩,
   ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:344 verihook::os::quiesce::commit_if_parked (LinuxX86, LinuxArm)
+-- src/quiesce.rs:340 verihook::os::quiesce::commit_if_parked (LinuxX86, LinuxArm)
 def «os_quiesce_commit_if_parked» : Body := ⟨[
   ⟨"verihook::os::quiesce::all_still_parked", [1, 25], "storage_live(_0); storage_live(_11); storage_live(_3); storage_live(_4); _4 = &(*self); _3 = all_still_parked<'11>(move _4) -> bb1 (unwind: bb25);"⟩,
   ⟨"Switch", [2, 23], "if move _3 -> bb2 else -> bb23;"⟩,
@@ -10326,7 +10326,7 @@ def «os_quiesce_drain_slots_call_once» : Body := ⟨[
   ⟨"Return", [], "return;"⟩,
   ⟨"UndefinedBehavior", [], "undefined_behavior;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:388 verihook::os::quiesce::finish (LinuxX86, LinuxArm)
+-- src/quiesce.rs:384 verihook::os::quiesce::finish (LinuxX86, LinuxArm)
 def «os_quiesce_finish» : Body := ⟨[
   ⟨"verihook::os::quiesce::release", [1, 17], "storage_live(_0); storage_live(restored); storage_live(_6); storage_live(_7); storage_live(_8); storage_live(_9); // A host thread may install its own handler on the borrowed signal while // the window is open. Restore only the `park` handler we installed; // leave the host's own disposition alone. _9 = &two-phase-mut (*self); _8 = verihook::os::quiesce::{Round}::release<'21>(move _9) -> bb1 (unwind: bb17);"⟩,
   ⟨"core::result::is_ok", [2, 17], "_7 = &_8; storage_dead(_9); _6 = is_ok<'25, (), i32>[{built_in impl Sized for ()}, {built_in impl Sized for i32}](move _7) -> bb2 (unwind: bb17);"⟩,
@@ -10400,7 +10400,7 @@ def «os_quiesce_install_call_once» : Body := ⟨[
   ⟨"Return", [], "return;"⟩,
   ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:222 verihook::os::quiesce::invite (LinuxX86, LinuxArm)
+-- src/quiesce.rs:218 verihook::os::quiesce::invite (LinuxX86, LinuxArm)
 def «os_quiesce_invite» : Body := ⟨[
   ⟨"core::slice::iter", [1, 56], "storage_live(_0); storage_live(_14); storage_live(_34); storage_live(_45); storage_live(_69); storage_live(_70); storage_live(_81); storage_live(_3); storage_live(_4); storage_live(_5); storage_live(_6); storage_live(_7); storage_live(_8); _8 = &SLOTS; _7 = &(*_8); _6 = unsize_cast<&'99 [verihook::os::quiesce::Slot], 1024usize>(move _7); storage_dead(_7); _5 = iter<'103, verihook::os::quiesce::Slot>[{built_in impl Sized for verihook::os::quiesce::Slot}](move _6) -> bb1 (unwind: bb56);"⟩,
   ⟨"core::iter::traits::iterator::Iterator::take", [2, 56], "storage_dead(_6); storage_live(_9); _9 = copy (*self).used; _4 = core::iter::traits::iterator::Iterator::take<Iter<'115, verihook::os::quiesce::Slot>[{built_in impl Sized for verihook::os::quiesce::Slot}]>[impl_Iterator_for_Iter<'115, verihook::os::quiesce::Slot>[{built_in impl Sized for verihook::os::quiesce::Slot}], {built_in impl Sized for Iter<'115, verihook::os::quiesce::Slot>[{built_in impl Sized for verihook::os::quiesce::Slot}]}](move _5, move _9) -> bb2 (unwind: bb56);"⟩,
@@ -10460,9 +10460,16 @@ def «os_quiesce_invite» : Body := ⟨[
   ⟨"UndefinedBehavior", [], "fake_read(_11); undefined_behavior;"⟩,
   ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:233 verihook::os::quiesce::invite::call_once (LinuxX86, LinuxArm)
+-- src/quiesce.rs:229 verihook::os::quiesce::invite::call_once (LinuxX86, LinuxArm)
 def «os_quiesce_invite_call_once» : Body := ⟨[
   ⟨"Return", [], "storage_live(_0); storage_live(_3); _3 = noretag move tupled_args._0; _0 = read EBUSY; return;"⟩], by decide +kernel⟩
+
+-- src/quiesce.rs:188 verihook::os::quiesce::leader_is_dead (LinuxX86, LinuxArm)
+def «os_quiesce_leader_is_dead» : Body := ⟨[
+  ⟨"verihook::os::read_proc_once", [1, 3], "storage_live(_0); storage_live(_1); storage_live(_2); storage_live(_3); _3 = &verihook::os::quiesce::leader_is_dead::{promoted_const} with_metadata(const 16usize); _2 = &(*_3) with_metadata(read _3.metadata); _1 = read_proc_once<'20, u8, for<'_0_1> parse_stat_state<'_0_1>>[{built_in impl Sized for u8}, {built_in impl Sized for for<'_0_2> parse_stat_state<'_0_2>}, for<'_0_1> {impl FnOnce<(&'_0 [u8],)> for for<'_0_1> parse_stat_state<'_0_1>}<'11>](move _2, const parse_stat_state<'23>) -> bb1 (unwind: bb3);"⟩,
+  ⟨"core::option::is_some_and", [2, 3], "storage_dead(_2); _0 = is_some_and<u8, stat_state_dead>[{built_in impl Sized for u8}, {built_in impl Sized for stat_state_dead}, {impl FnOnce<(u8,)> for stat_state_dead}, {built_in impl Destruct for stat_state_dead}](move _1, const stat_state_dead) -> bb2 (unwind: bb3);"⟩,
+  ⟨"Return", [], "storage_dead(_1); storage_dead(_3); return;"⟩,
+  ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
 
 -- src/quiesce.rs:28 verihook::os::quiesce::new (LinuxX86, LinuxArm)
 def «os_quiesce_new» : Body := ⟨[
@@ -10497,7 +10504,7 @@ def «os_quiesce_on_park_call_once» : Body := ⟨[
   ⟨"Return", [], "return;"⟩,
   ⟨"UndefinedBehavior", [], "undefined_behavior;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:291 verihook::os::quiesce::park_all (LinuxX86, LinuxArm)
+-- src/quiesce.rs:287 verihook::os::quiesce::park_all (LinuxX86, LinuxArm)
 def «os_quiesce_park_all» : Body := ⟨[
   ⟨"core::iter::traits::collect::into_iter", [1, 66], "storage_live(_0); storage_live(_11); storage_live(_19); storage_live(_30); storage_live(_43); storage_live(_59); storage_live(_67); storage_live(_86); storage_live(_96); storage_live(thread_count); thread_count = verihook::os::quiesce::{Round}::park_all::{closure} {  }; fake_read(thread_count); storage_live(_5); storage_live(_6); _6 = Range { start: const 0i32, end: const 8i32 }; _5 = impl_IntoIterator_for_T::into_iter<Range<i32>[{built_in impl Sized for i32}]>[{built_in impl Sized for Range<i32>[{built_in impl Sized for i32}]}, impl_Iterator_for_Range<i32>[{built_in impl Sized for i32}, impl_Step_for_i32]](move _6) -> bb1 (unwind: bb66);"⟩,
   ⟨"Goto", [2], "storage_dead(_6); storage_live(iter_7); iter_7 = move _5; goto bb2;"⟩,
@@ -10567,13 +10574,13 @@ def «os_quiesce_park_all» : Body := ⟨[
   ⟨"UndefinedBehavior", [], "fake_read(_8); undefined_behavior;"⟩,
   ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:292 verihook::os::quiesce::park_all::call (LinuxX86, LinuxArm)
+-- src/quiesce.rs:288 verihook::os::quiesce::park_all::call (LinuxX86, LinuxArm)
 def «os_quiesce_park_all_call» : Body := ⟨[
   ⟨"verihook::os::quiesce::status_field", [1, 2], "storage_live(_0); storage_live(_3); storage_live(_4); _4 = &verihook::os::quiesce::{Round}::park_all::{impl Fn<()> for verihook::os::quiesce::{Round}::park_all::{closure}<'_0>}::call::{promoted_const} with_metadata(const 18usize); _3 = &(*_4) with_metadata(read _4.metadata); storage_live(_5); storage_live(_6); storage_live(_7); storage_live(_8); _8 = [const 84u8, const 104u8, const 114u8, const 101u8, const 97u8, const 100u8, const 115u8, const 58u8]; _7 = &_8; _6 = &(*_7); _5 = unsize_cast<&'12 [u8], 8usize>(move _6); storage_dead(_6); _0 = status_field<'19, '20>(move _3, move _5, const 10u32) -> bb1 (unwind: bb2);"⟩,
   ⟨"Return", [], "storage_dead(_7); storage_dead(_5); storage_dead(_4); storage_dead(_3); return;"⟩,
   ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:302 verihook::os::quiesce::park_all::call (LinuxX86, LinuxArm)
+-- src/quiesce.rs:298 verihook::os::quiesce::park_all::call (LinuxX86, LinuxArm)
 def «os_quiesce_park_all_call_2» : Body := ⟨[
   ⟨"verihook::sync::load_acquire", [1, 4], "storage_live(_0); storage_live(slot); slot = noretag move tupled_args._0; storage_live(_4); storage_live(_5); _5 = &(*slot).tid_state; _4 = verihook::sync::{AtomicWord}::load_acquire<'13>(move _5) -> bb1 (unwind: bb4);"⟩,
   ⟨"verihook::sync::load_acquire", [2, 4], "storage_dead(_5); storage_live(_6); storage_live(_7); _7 = &(*slot).saved_pc; _6 = verihook::sync::{AtomicWord}::load_acquire<'16>(move _7) -> bb2 (unwind: bb4);"⟩,
@@ -10581,19 +10588,19 @@ def «os_quiesce_park_all_call_2» : Body := ⟨[
   ⟨"Return", [], "storage_dead(_9); storage_dead(_8); storage_dead(_6); storage_dead(_4); return;"⟩,
   ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:292 verihook::os::quiesce::park_all::call_mut (LinuxX86, LinuxArm)
+-- src/quiesce.rs:288 verihook::os::quiesce::park_all::call_mut (LinuxX86, LinuxArm)
 def «os_quiesce_park_all_call_mut» : Body := ⟨[
   ⟨"verihook::os::quiesce::park_all::call", [1, 2], "storage_live(_0); storage_live(_3); _3 = &(*state); _0 = {impl Fn<()> for verihook::os::quiesce::{Round}::park_all::{closure}<'_0>}::call<'_0, '2>(move _3, move args) -> bb1 (unwind: bb2);"⟩,
   ⟨"Return", [], "return;"⟩,
   ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:302 verihook::os::quiesce::park_all::call_mut (LinuxX86, LinuxArm)
+-- src/quiesce.rs:298 verihook::os::quiesce::park_all::call_mut (LinuxX86, LinuxArm)
 def «os_quiesce_park_all_call_mut_2» : Body := ⟨[
   ⟨"verihook::os::quiesce::park_all::call", [1, 2], "storage_live(_0); storage_live(_3); _3 = &(*state); _0 = {impl Fn<(&'_3 verihook::os::quiesce::Slot,)> for verihook::os::quiesce::{Round}::park_all::{closure#2}<'_0, '_1, '_2>}::call<'_0, '_1, '_2, '_3, '2>(move _3, move args) -> bb1 (unwind: bb2);"⟩,
   ⟨"Return", [], "return;"⟩,
   ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:315 verihook::os::quiesce::park_all::call_mut (LinuxX86, LinuxArm)
+-- src/quiesce.rs:311 verihook::os::quiesce::park_all::call_mut (LinuxX86, LinuxArm)
 def «os_quiesce_park_all_call_mut_3» : Body := ⟨[
   ⟨"verihook::sync::load_acquire", [1, 9], "storage_live(_0); storage_live(_3); storage_live(_4); storage_live(_5); _5 = &(*(*_1)._0).saved_pc; _4 = verihook::sync::{AtomicWord}::load_acquire<'13>(move _5) -> bb1 (unwind: bb9);"⟩,
   ⟨"Switch", [2, 3], "storage_dead(_5); _3 = move _4 != const 0usize; if move _3 -> bb2 else -> bb3;"⟩,
@@ -10606,31 +10613,31 @@ def «os_quiesce_park_all_call_mut_3» : Body := ⟨[
   ⟨"Return", [], "return;"⟩,
   ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:292 verihook::os::quiesce::park_all::call_once (LinuxX86, LinuxArm)
+-- src/quiesce.rs:288 verihook::os::quiesce::park_all::call_once (LinuxX86, LinuxArm)
 def «os_quiesce_park_all_call_once» : Body := ⟨[
   ⟨"verihook::os::quiesce::park_all::call_mut", [1, 2], "storage_live(_0); storage_live(_3); _3 = &mut _1; _0 = {impl FnMut<()> for verihook::os::quiesce::{Round}::park_all::{closure}<'_0>}::call_mut<'_0, '7>(move _3, move _2) -> bb1 (unwind: bb2);"⟩,
   ⟨"Return", [], "return;"⟩,
   ⟨"UndefinedBehavior", [], "undefined_behavior;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:296 verihook::os::quiesce::park_all::call_once (LinuxX86, LinuxArm)
+-- src/quiesce.rs:292 verihook::os::quiesce::park_all::call_once (LinuxX86, LinuxArm)
 def «os_quiesce_park_all_call_once_2» : Body := ⟨[
   ⟨"verihook::os::quiesce::scan", [1, 2], "storage_live(_0); storage_live(fd); fd = noretag move tupled_args._0; storage_live(_4); _4 = &two-phase-mut (*_1._0); storage_live(_5); _5 = copy fd; _0 = verihook::os::quiesce::{Round}::scan<'8>(move _4, move _5) -> bb1 (unwind: bb2);"⟩,
   ⟨"Return", [], "storage_dead(_5); storage_dead(_4); return;"⟩,
   ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:302 verihook::os::quiesce::park_all::call_once (LinuxX86, LinuxArm)
+-- src/quiesce.rs:298 verihook::os::quiesce::park_all::call_once (LinuxX86, LinuxArm)
 def «os_quiesce_park_all_call_once_3» : Body := ⟨[
   ⟨"verihook::os::quiesce::park_all::call_mut", [1, 2], "storage_live(_0); storage_live(_3); _3 = &mut _1; _0 = {impl FnMut<(&'_3 verihook::os::quiesce::Slot,)> for verihook::os::quiesce::{Round}::park_all::{closure#2}<'_0, '_1, '_2>}::call_mut<'_0, '_1, '_2, '_3, '30>(move _3, move _2) -> bb1 (unwind: bb2);"⟩,
   ⟨"Return", [], "return;"⟩,
   ⟨"UndefinedBehavior", [], "undefined_behavior;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:315 verihook::os::quiesce::park_all::call_once (LinuxX86, LinuxArm)
+-- src/quiesce.rs:311 verihook::os::quiesce::park_all::call_once (LinuxX86, LinuxArm)
 def «os_quiesce_park_all_call_once_4» : Body := ⟨[
   ⟨"verihook::os::quiesce::park_all::call_mut", [1, 2], "storage_live(_0); storage_live(_3); _3 = &mut _1; _0 = {impl FnMut<()> for verihook::os::quiesce::{Round}::park_all::{closure#3}<'_0, '_1, '_2>}::call_mut<'_0, '_1, '_2, '18>(move _3, move _2) -> bb1 (unwind: bb2);"⟩,
   ⟨"Return", [], "return;"⟩,
   ⟨"UndefinedBehavior", [], "undefined_behavior;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:425 verihook::os::quiesce::recover_if_pending (LinuxX86, LinuxArm)
+-- src/quiesce.rs:421 verihook::os::quiesce::recover_if_pending (LinuxX86, LinuxArm)
 def «os_quiesce_recover_if_pending» : Body := ⟨[
   ⟨"verihook::sync::is_busy", [1, 13], "storage_live(_0); storage_live(_8); storage_live(_1); storage_live(_2); storage_live(_3); _3 = &QUIESCE_LOCK; _2 = &(*_3); _1 = is_busy<'9>(move _2) -> bb1 (unwind: bb13);"⟩,
   ⟨"Switch", [2, 10], "if move _1 -> bb2 else -> bb10;"⟩,
@@ -10684,7 +10691,7 @@ def «os_quiesce_recover_pending» : Body := ⟨[
   ⟨"Return", [], "return;"⟩,
   ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:328 verihook::os::quiesce::release (LinuxX86, LinuxArm)
+-- src/quiesce.rs:324 verihook::os::quiesce::release (LinuxX86, LinuxArm)
 def «os_quiesce_release» : Body := ⟨[
   ⟨"verihook::sync::signal_all", [1, 17], "storage_live(_0); storage_live(_9); storage_live(_19); storage_live(_2); storage_live(_3); storage_live(_4); _4 = &WAKE; _3 = &(*_4); _2 = signal_all<'9>(move _3) -> bb1 (unwind: bb17);"⟩,
   ⟨"verihook::os::now", [2, 17], "storage_dead(_3); storage_dead(_4); storage_dead(_2); storage_live(drain_by); storage_live(_6); storage_live(_7); storage_live(_8); // Start a separate grace period even when publication timed out. _8 = now() -> bb2 (unwind: bb17);"⟩,
@@ -10748,7 +10755,7 @@ def «os_quiesce_save_pending» : Body := ⟨[
   ⟨"UndefinedBehavior", [], "fake_read(_10); undefined_behavior;"⟩,
   ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:256 verihook::os::quiesce::scan (LinuxX86, LinuxArm)
+-- src/quiesce.rs:252 verihook::os::quiesce::scan (LinuxX86, LinuxArm)
 def «os_quiesce_scan» : Body := ⟨[
   ⟨"core::iter::traits::collect::into_iter", [1, 79], "storage_live(_0); storage_live(_12); storage_live(_20); storage_live(_43); storage_live(_56); storage_live(_71); storage_live(_86); storage_live(_90); storage_live(_91); storage_live(_92); storage_live(seen); seen = const 0usize; fake_read(seen); storage_live(found_self); found_self = const false; fake_read(found_self); storage_live(buffer); buffer = [const 0u8; 2048usize]; fake_read(buffer); storage_live(_6); storage_live(_7); _7 = Range { start: const 0usize, end: read MAX_PROC_READS }; _6 = impl_IntoIterator_for_T::into_iter<Range<usize>[{built_in impl Sized for usize}]>[{built_in impl Sized for Range<usize>[{built_in impl Sized for usize}]}, impl_Iterator_for_Range<usize>[{built_in impl Sized for usize}, impl_Step_for_usize]](move _7) -> bb1 (unwind: bb79);"⟩,
   ⟨"Goto", [2], "storage_dead(_7); storage_live(iter); iter = move _6; goto bb2;"⟩,
@@ -10831,15 +10838,15 @@ def «os_quiesce_scan» : Body := ⟨[
   ⟨"UndefinedBehavior", [], "fake_read(_9); undefined_behavior;"⟩,
   ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:275 verihook::os::quiesce::scan::PromotedConst (LinuxX86, LinuxArm)
+-- src/quiesce.rs:271 verihook::os::quiesce::scan::PromotedConst (LinuxX86, LinuxArm)
 def «os_quiesce_scan_PromotedConst» : Body := ⟨[
   ⟨"Return", [], "storage_live(_0); storage_live(_1); storage_live(_2); _2 = noretag const [46u8; 2usize]; _1 = &_2; _0 = &_1; return;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:275 verihook::os::quiesce::scan::PromotedConst1 (LinuxX86, LinuxArm)
+-- src/quiesce.rs:271 verihook::os::quiesce::scan::PromotedConst1 (LinuxX86, LinuxArm)
 def «os_quiesce_scan_PromotedConst1» : Body := ⟨[
   ⟨"Return", [], "storage_live(_0); storage_live(_1); storage_live(_2); _2 = [const 46u8]; _1 = &_2; _0 = &_1; return;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:354 verihook::os::quiesce::settle (LinuxX86, LinuxArm)
+-- src/quiesce.rs:350 verihook::os::quiesce::settle (LinuxX86, LinuxArm)
 def «os_quiesce_settle» : Body := ⟨[
   ⟨"verihook::sync::store_release", [1, 37], "storage_live(_0); storage_live(_19); storage_live(_36); storage_live(_5); storage_live(_6); storage_live(_7); _7 = &WRITER_PID; _6 = &(*_7); storage_live(_8); _8 = copy (*self).pid; _5 = verihook::sync::{AtomicWord}::store_release<'53>(move _6, move _8) -> bb1 (unwind: bb37);"⟩,
   ⟨"verihook::sync::store_release", [2, 37], "storage_dead(_8); storage_dead(_6); storage_dead(_7); storage_dead(_5); storage_live(_9); storage_live(_10); storage_live(_11); _11 = &WRITER_TID; _10 = &(*_11); storage_live(_12); _12 = copy (*self).me; _9 = verihook::sync::{AtomicWord}::store_release<'57>(move _10, move _12) -> bb2 (unwind: bb37);"⟩,
@@ -10880,52 +10887,52 @@ def «os_quiesce_settle» : Body := ⟨[
   ⟨"UndefinedBehavior", [], "fake_read(_16); undefined_behavior;"⟩,
   ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:367 verihook::os::quiesce::settle::Closure::call_once (LinuxX86, LinuxArm)
+-- src/quiesce.rs:363 verihook::os::quiesce::settle::Closure::call_once (LinuxX86, LinuxArm)
 def «os_quiesce_settle_Closure_call_once» : Body := ⟨[
   ⟨"Assert", [1, 2], "storage_live(_0); storage_live(cur); storage_live(_6); cur = noretag move tupled_args._0; storage_live(_4); storage_live(_5); _5 = const 0usize; fake_read(cur); _6 = copy _5 < const 4usize; assert assert(move _6 == true) (bounds_check) -> bb1 (unwind: bb2);"⟩,
   ⟨"Return", [], "_4 = copy cur[copy _5]; _0 = move _4 == const 0usize; storage_dead(_5); storage_dead(_4); return;"⟩,
   ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:367 verihook::os::quiesce::settle::call (LinuxX86, LinuxArm)
+-- src/quiesce.rs:363 verihook::os::quiesce::settle::call (LinuxX86, LinuxArm)
 def «os_quiesce_settle_call» : Body := ⟨[
   ⟨"verihook::os::sigaction", [1, 3], "storage_live(_0); storage_live(candidate); candidate = noretag move tupled_args._0; storage_live(_4); storage_live(_5); _5 = copy candidate; storage_live(_6); _6 = Option::None {  }; _4 = sigaction<'28>(move _5, move _6) -> bb1 (unwind: bb3);"⟩,
   ⟨"core::result::is_ok_and", [2, 3], "storage_dead(_6); storage_dead(_5); storage_live(_7); _7 = verihook::os::quiesce::{Round}::settle::{closure}::{closure} {  }; _0 = is_ok_and<[usize; 4usize], i32, verihook::os::quiesce::{Round}::settle::{closure}::{closure}<'57, '58, T0>[TraitClause0, TraitClause1]>[{built_in impl Sized for [usize; 4usize]}, {built_in impl Sized for i32}, {built_in impl Sized for verihook::os::quiesce::{Round}::settle::{closure}::{closure}<'57, '58, T0>[TraitClause0, TraitClause1]}, {impl FnOnce<([usize; 4usize],)> for verihook::os::quiesce::{Round}::settle::{closure}::{closure}<'_0, '_1, T0>[TraitClause0, TraitClause1]}<'57, '58, T0>[TraitClause0, TraitClause1], {built_in impl Destruct for verihook::os::quiesce::{Round}::settle::{closure}::{closure}<'57, '58, T0>[TraitClause0, TraitClause1]}, {built_in impl Destruct for [usize; 4usize]}, {built_in impl Destruct for i32}](move _4, move _7) -> bb2 (unwind: bb3);"⟩,
   ⟨"Return", [], "storage_dead(_7); storage_dead(_4); return;"⟩,
   ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:367 verihook::os::quiesce::settle::call_mut (LinuxX86, LinuxArm)
+-- src/quiesce.rs:363 verihook::os::quiesce::settle::call_mut (LinuxX86, LinuxArm)
 def «os_quiesce_settle_call_mut» : Body := ⟨[
   ⟨"verihook::os::quiesce::settle::call", [1, 2], "storage_live(_0); storage_live(_3); _3 = &(*state); _0 = {impl Fn<(usize,)> for verihook::os::quiesce::{Round}::settle::{closure}<'_0, '_1, T0>[TraitClause0, TraitClause1]}::call<'_0, '_1, '2, T0>[TraitClause0, TraitClause1](move _3, move args) -> bb1 (unwind: bb2);"⟩,
   ⟨"Return", [], "return;"⟩,
   ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:379 verihook::os::quiesce::settle::call_mut (LinuxX86, LinuxArm)
+-- src/quiesce.rs:375 verihook::os::quiesce::settle::call_mut (LinuxX86, LinuxArm)
 def «os_quiesce_settle_call_mut_2» : Body := ⟨[
   ⟨"Return", [], "storage_live(_0); _0 = core::result::Result::Ok { _0: const false }; return;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:367 verihook::os::quiesce::settle::call_once (LinuxX86, LinuxArm)
+-- src/quiesce.rs:363 verihook::os::quiesce::settle::call_once (LinuxX86, LinuxArm)
 def «os_quiesce_settle_call_once» : Body := ⟨[
   ⟨"verihook::os::quiesce::settle::call_mut", [1, 2], "storage_live(_0); storage_live(_3); _3 = &mut _1; _0 = {impl FnMut<(usize,)> for verihook::os::quiesce::{Round}::settle::{closure}<'_0, '_1, T0>[TraitClause0, TraitClause1]}::call_mut<'_0, '_1, '11, T0>[TraitClause0, TraitClause1](move _3, move _2) -> bb1 (unwind: bb2);"⟩,
   ⟨"Return", [], "return;"⟩,
   ⟨"UndefinedBehavior", [], "undefined_behavior;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:372 verihook::os::quiesce::settle::call_once (LinuxX86, LinuxArm)
+-- src/quiesce.rs:368 verihook::os::quiesce::settle::call_once (LinuxX86, LinuxArm)
 def «os_quiesce_settle_call_once_2» : Body := ⟨[
   ⟨"verihook::os::quiesce::commit_if_parked", [1, 2], "storage_live(_0); storage_live(_3); _3 = noretag move tupled_args._0; storage_live(_4); _4 = &two-phase-mut (*_1._0); storage_live(_5); _5 = &two-phase-mut (*_1._1); _0 = commit_if_parked<'16, '17, T0>[TraitClause0, TraitClause1](move _4, move _5) -> bb1 (unwind: bb2);"⟩,
   ⟨"Return", [], "storage_dead(_5); storage_dead(_4); return;"⟩,
   ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:379 verihook::os::quiesce::settle::call_once (LinuxX86, LinuxArm)
+-- src/quiesce.rs:375 verihook::os::quiesce::settle::call_once (LinuxX86, LinuxArm)
 def «os_quiesce_settle_call_once_3» : Body := ⟨[
   ⟨"verihook::os::quiesce::settle::call_mut", [1, 2], "storage_live(_0); storage_live(_3); _3 = &mut _1; _0 = {impl FnMut<()> for verihook::os::quiesce::{Round}::settle::{closure#2}<'_0, '_1, T0>[TraitClause0, TraitClause1]}::call_mut<'_0, '_1, '11, T0>[TraitClause0, TraitClause1](move _3, move _2) -> bb1 (unwind: bb2);"⟩,
   ⟨"Return", [], "return;"⟩,
   ⟨"UndefinedBehavior", [], "undefined_behavior;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:380 verihook::os::quiesce::settle::call_once (LinuxX86, LinuxArm)
+-- src/quiesce.rs:376 verihook::os::quiesce::settle::call_once (LinuxX86, LinuxArm)
 def «os_quiesce_settle_call_once_4» : Body := ⟨[
   ⟨"Return", [], "storage_live(_0); storage_live(current); current = noretag move tupled_args._0; storage_live(_4); _4 = copy current; storage_live(_5); _5 = copy (*_1._0); _0 = move _4 < move _5; storage_dead(_5); storage_dead(_4); return;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:218 verihook::os::quiesce::signal (LinuxX86, LinuxArm)
+-- src/quiesce.rs:214 verihook::os::quiesce::signal (LinuxX86, LinuxArm)
 def «os_quiesce_signal» : Body := ⟨[
   ⟨"verihook::os::tgkill", [1, 2], "storage_live(_0); storage_live(_4); _4 = copy (*self).pid; storage_live(_5); _5 = copy tid; storage_live(_6); _6 = copy sig; _0 = tgkill(move _4, move _5, move _6) -> bb1 (unwind: bb2);"⟩,
   ⟨"Return", [], "storage_dead(_6); storage_dead(_5); storage_dead(_4); return;"⟩,
@@ -10994,47 +11001,30 @@ def «os_quiesce_status_field_call_once_3» : Body := ⟨[
   ⟨"Return", [], "storage_dead(_6); storage_dead(_4); return;"⟩,
   ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:192 verihook::os::quiesce::task_is_dead (LinuxX86, LinuxArm)
-def «os_quiesce_task_is_dead» : Body := ⟨[
-  ⟨"verihook::os::quiesce::task_stat", [1, 3], "storage_live(_0); storage_live(_2); storage_live(_3); _3 = copy tid; _2 = task_stat<u8, for<'_0_1> parse_stat_state<'_0_1>>[{built_in impl Sized for u8}, {built_in impl Sized for for<'_0_2> parse_stat_state<'_0_2>}, for<'_0_1> {impl FnOnce<(&'_0 [u8],)> for for<'_0_1> parse_stat_state<'_0_1>}<'6>](move _3, const parse_stat_state<'15>) -> bb1 (unwind: bb3);"⟩,
-  ⟨"core::option::is_some_and", [2, 3], "storage_dead(_3); _0 = is_some_and<u8, stat_state_dead>[{built_in impl Sized for u8}, {built_in impl Sized for stat_state_dead}, {impl FnOnce<(u8,)> for stat_state_dead}, {built_in impl Destruct for stat_state_dead}](move _2, const stat_state_dead) -> bb2 (unwind: bb3);"⟩,
-  ⟨"Return", [], "storage_dead(_2); return;"⟩,
-  ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
-
--- src/quiesce.rs:188 verihook::os::quiesce::task_starttime (LinuxX86, LinuxArm)
+-- src/quiesce.rs:180 verihook::os::quiesce::task_starttime (LinuxX86, LinuxArm)
 def «os_quiesce_task_starttime» : Body := ⟨[
-  ⟨"verihook::os::quiesce::task_stat", [1, 2], "storage_live(_0); storage_live(_2); _2 = copy tid; _0 = task_stat<usize, for<'_0_1> parse_stat_starttime<'_0_1>>[{built_in impl Sized for usize}, {built_in impl Sized for for<'_0_2> parse_stat_starttime<'_0_2>}, for<'_0_1> {impl FnOnce<(&'_0 [u8],)> for for<'_0_1> parse_stat_starttime<'_0_1>}<'6>](move _2, const parse_stat_starttime<'15>) -> bb1 (unwind: bb2);"⟩,
-  ⟨"Return", [], "storage_dead(_2); return;"⟩,
+  ⟨"verihook::engine::maps::format_proc_status", [1, 19], "storage_live(_0); storage_live(_7); storage_live(_20); storage_live(_24); storage_live(_4); storage_live(_5); _5 = copy tid; _4 = format_proc_status(move _5) -> bb1 (unwind: bb19);"⟩,
+  ⟨"Assert", [2, 19], "storage_dead(_5); storage_live(path); path = copy _4._0; storage_live(start); start = copy _4._1; storage_dead(_4); storage_live(_6); _6 = const 21usize; fake_read(path); _7 = copy _6 < const 24usize; assert assert(move _7 == true) (bounds_check) -> bb2 (unwind: bb19);"⟩,
+  ⟨"core::slice::get", [3, 19], "path[copy _6] = const 0u8; storage_dead(_6); storage_live(name); storage_live(_9); storage_live(_10); storage_live(_11); storage_live(_12); storage_live(_13); storage_live(_14); storage_live(_15); storage_live(_16); storage_live(_17); _17 = &path; _16 = unsize_cast<&'66 [u8], 24usize>(move _17); storage_dead(_17); storage_live(_18); storage_live(_19); _19 = copy start; _18 = Range { start: move _19, end: const 22usize }; storage_dead(_19); _15 = core::slice::{[T]}::get<'70, u8, Range<usize>[{built_in impl Sized for usize}]>[{built_in impl Sized for u8}, {built_in impl Sized for Range<usize>[{built_in impl Sized for usize}]}, impl_SliceIndex_slice_for_Range_usize<u8>[{built_in impl Sized for u8}]](move _16, move _18) -> bb3 (unwind: bb19);"⟩,
+  ⟨"core::option::branch", [4, 19], "storage_dead(_18); storage_dead(_16); _14 = impl_Try_for_Option::branch<&'79 [u8]>[{built_in impl Sized for &'79 [u8]}](move _15) -> bb4 (unwind: bb19);"⟩,
+  ⟨"Switch", [5, 14, 18], "storage_dead(_15); _20 = @discriminant(_14); switch move _20 -> 0isize: bb5, 1isize: bb14, otherwise: bb18;"⟩,
+  ⟨"core::ffi::c_str::from_bytes_with_nul", [6, 19], "storage_live(val_23); val_23 = copy (_14 as variant ControlFlow::Continue)._0; _13 = &(*val_23) with_metadata(read val_23.metadata); storage_dead(val_23); _12 = &(*_13) with_metadata(read _13.metadata); _11 = from_bytes_with_nul<'102>(move _12) -> bb6 (unwind: bb19);"⟩,
+  ⟨"core::result::ok", [7, 19], "storage_dead(_12); _10 = ok<&'113 CStr, FromBytesWithNulError>[{built_in impl Sized for &'113 CStr}, {built_in impl Sized for FromBytesWithNulError}, {built_in impl Destruct for &'113 CStr}, {built_in impl Destruct for FromBytesWithNulError}](move _11) -> bb7 (unwind: bb19);"⟩,
+  ⟨"core::option::branch", [8, 19], "storage_dead(_11); _9 = impl_Try_for_Option::branch<&'140 CStr>[{built_in impl Sized for &'140 CStr}](move _10) -> bb8 (unwind: bb19);"⟩,
+  ⟨"Switch", [9, 11, 13], "storage_dead(_10); _24 = @discriminant(_9); switch move _24 -> 0isize: bb9, 1isize: bb11, otherwise: bb13;"⟩,
+  ⟨"verihook::os::read_proc_once", [10, 19], "storage_live(val_27); val_27 = copy (_9 as variant ControlFlow::Continue)._0; name = copy val_27; storage_dead(val_27); fake_read(name); storage_dead(_14); storage_dead(_13); storage_dead(_9); storage_live(_28); // Keep comm intact even when it contains newlines or parentheses. _28 = &(*name) with_metadata(read name.metadata); _0 = read_proc_once<'179, usize, for<'_0_1> parse_stat_starttime<'_0_1>>[{built_in impl Sized for usize}, {built_in impl Sized for for<'_0_2> parse_stat_starttime<'_0_2>}, for<'_0_1> {impl FnOnce<(&'_0 [u8],)> for for<'_0_1> parse_stat_starttime<'_0_1>}<'170>](move _28, const parse_stat_starttime<'182>) -> bb10 (unwind: bb19);"⟩,
+  ⟨"Goto", [17], "storage_dead(_28); storage_dead(name); storage_dead(start); storage_dead(path); goto bb17;"⟩,
+  ⟨"core::option::from_residual", [12, 19], "storage_live(residual_25); residual_25 = copy (_9 as variant ControlFlow::Break)._0; storage_live(_26); _26 = copy residual_25; _0 = impl_FromResidual_Option_for_Option::from_residual<usize>[{built_in impl Sized for usize}](move _26) -> bb12 (unwind: bb19);"⟩,
+  ⟨"Goto", [16], "storage_dead(_26); storage_dead(residual_25); goto bb16;"⟩,
+  ⟨"UndefinedBehavior", [], "fake_read(_9); undefined_behavior;"⟩,
+  ⟨"core::option::from_residual", [15, 19], "storage_live(residual_21); residual_21 = copy (_14 as variant ControlFlow::Break)._0; storage_live(_22); _22 = copy residual_21; _0 = impl_FromResidual_Option_for_Option::from_residual<usize>[{built_in impl Sized for usize}](move _22) -> bb15 (unwind: bb19);"⟩,
+  ⟨"Goto", [16], "storage_dead(_22); storage_dead(residual_21); storage_dead(_12); storage_dead(_11); storage_dead(_10); goto bb16;"⟩,
+  ⟨"Goto", [17], "storage_dead(_14); storage_dead(_13); storage_dead(_9); storage_dead(name); storage_dead(start); storage_dead(path); goto bb17;"⟩,
+  ⟨"Return", [], "return;"⟩,
+  ⟨"UndefinedBehavior", [], "fake_read(_14); undefined_behavior;"⟩,
   ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:180 verihook::os::quiesce::task_stat (LinuxX86, LinuxArm)
-def «os_quiesce_task_stat» : Body := ⟨[
-  ⟨"verihook::engine::maps::format_proc_status", [1, 21], "storage_live(_0); storage_live(_8); storage_live(_21); storage_live(_25); storage_live(_5); storage_live(_6); _6 = copy tid; _5 = format_proc_status(move _6) -> bb1 (unwind: bb21);"⟩,
-  ⟨"Assert", [2, 21], "storage_dead(_6); storage_live(path); path = copy _5._0; storage_live(start); start = copy _5._1; storage_dead(_5); storage_live(_7); _7 = const 21usize; fake_read(path); _8 = copy _7 < const 24usize; assert assert(move _8 == true) (bounds_check) -> bb2 (unwind: bb21);"⟩,
-  ⟨"core::slice::get", [3, 21], "path[copy _7] = const 0u8; storage_dead(_7); storage_live(name); storage_live(_10); storage_live(_11); storage_live(_12); storage_live(_13); storage_live(_14); storage_live(_15); storage_live(_16); storage_live(_17); storage_live(_18); _18 = &path; _17 = unsize_cast<&'67 [u8], 24usize>(move _18); storage_dead(_18); storage_live(_19); storage_live(_20); _20 = copy start; _19 = Range { start: move _20, end: const 22usize }; storage_dead(_20); _16 = core::slice::{[T]}::get<'71, u8, Range<usize>[{built_in impl Sized for usize}]>[{built_in impl Sized for u8}, {built_in impl Sized for Range<usize>[{built_in impl Sized for usize}]}, impl_SliceIndex_slice_for_Range_usize<u8>[{built_in impl Sized for u8}]](move _17, move _19) -> bb3 (unwind: bb21);"⟩,
-  ⟨"core::option::branch", [4, 21], "storage_dead(_19); storage_dead(_17); _15 = impl_Try_for_Option::branch<&'80 [u8]>[{built_in impl Sized for &'80 [u8]}](move _16) -> bb4 (unwind: bb21);"⟩,
-  ⟨"Switch", [5, 16, 20], "storage_dead(_16); _21 = @discriminant(_15); switch move _21 -> 0isize: bb5, 1isize: bb16, otherwise: bb20;"⟩,
-  ⟨"core::ffi::c_str::from_bytes_with_nul", [6, 21], "storage_live(val_24); val_24 = copy (_15 as variant ControlFlow::Continue)._0; _14 = &(*val_24) with_metadata(read val_24.metadata); storage_dead(val_24); _13 = &(*_14) with_metadata(read _14.metadata); _12 = from_bytes_with_nul<'103>(move _13) -> bb6 (unwind: bb21);"⟩,
-  ⟨"core::result::ok", [7, 21], "storage_dead(_13); _11 = ok<&'114 CStr, FromBytesWithNulError>[{built_in impl Sized for &'114 CStr}, {built_in impl Sized for FromBytesWithNulError}, {built_in impl Destruct for &'114 CStr}, {built_in impl Destruct for FromBytesWithNulError}](move _12) -> bb7 (unwind: bb21);"⟩,
-  ⟨"core::option::branch", [8, 21], "storage_dead(_12); _10 = impl_Try_for_Option::branch<&'141 CStr>[{built_in impl Sized for &'141 CStr}](move _11) -> bb8 (unwind: bb21);"⟩,
-  ⟨"Switch", [9, 13, 15], "storage_dead(_11); _25 = @discriminant(_10); switch move _25 -> 0isize: bb9, 1isize: bb13, otherwise: bb15;"⟩,
-  ⟨"verihook::os::read_proc_once", [10, 11], "storage_live(val_28); val_28 = copy (_10 as variant ControlFlow::Continue)._0; name = copy val_28; storage_dead(val_28); fake_read(name); storage_dead(_15); storage_dead(_14); storage_dead(_10); storage_live(_29); // Keep comm intact even when it contains newlines or parentheses. _29 = &(*name) with_metadata(read name.metadata); storage_live(_30); _30 = move parse; _0 = read_proc_once<'171, T, T1>[TraitClause0, TraitClause1, for<'_0_1> TraitClause2<'167>](move _29, move _30) -> bb10 (unwind: bb11);"⟩,
-  ⟨"Drop", [19, 22], "storage_dead(_30); storage_dead(_29); storage_dead(name); storage_dead(start); storage_dead(path); conditional_drop[{built_in impl Destruct for T1}::drop_glue<'173>] parse -> bb19 (unwind: bb22);"⟩,
-  ⟨"Drop", [21, 12], "conditional_drop[{built_in impl Destruct for T1}::drop_glue<'172>] _30 -> bb21 (unwind: bb12);"⟩,
-  ⟨"UnwindTerminate", [], "unwind_terminate(in_cleanup);"⟩,
-  ⟨"core::option::from_residual", [14, 21], "storage_live(residual_26); residual_26 = copy (_10 as variant ControlFlow::Break)._0; storage_live(_27); _27 = copy residual_26; _0 = impl_FromResidual_Option_for_Option::from_residual<T>[TraitClause0](move _27) -> bb14 (unwind: bb21);"⟩,
-  ⟨"Goto", [18], "storage_dead(_27); storage_dead(residual_26); goto bb18;"⟩,
-  ⟨"UndefinedBehavior", [], "fake_read(_10); undefined_behavior;"⟩,
-  ⟨"core::option::from_residual", [17, 21], "storage_live(residual_22); residual_22 = copy (_15 as variant ControlFlow::Break)._0; storage_live(_23); _23 = copy residual_22; _0 = impl_FromResidual_Option_for_Option::from_residual<T>[TraitClause0](move _23) -> bb17 (unwind: bb21);"⟩,
-  ⟨"Goto", [18], "storage_dead(_23); storage_dead(residual_22); storage_dead(_13); storage_dead(_12); storage_dead(_11); goto bb18;"⟩,
-  ⟨"Drop", [19, 22], "storage_dead(_15); storage_dead(_14); storage_dead(_10); storage_dead(name); storage_dead(start); storage_dead(path); conditional_drop[{built_in impl Destruct for T1}::drop_glue<'153>] parse -> bb19 (unwind: bb22);"⟩,
-  ⟨"Return", [], "return;"⟩,
-  ⟨"UndefinedBehavior", [], "fake_read(_15); undefined_behavior;"⟩,
-  ⟨"Drop", [22, 23], "conditional_drop[{built_in impl Destruct for T1}::drop_glue<'66>] parse -> bb22 (unwind: bb23);"⟩,
-  ⟨"UnwindResume", [], "unwind_continue;"⟩,
-  ⟨"UnwindTerminate", [], "unwind_terminate(in_cleanup);"⟩], by decide +kernel⟩
-
--- src/quiesce.rs:433 verihook::os::quiesce::with_quiesced_threads (LinuxX86, LinuxArm)
+-- src/quiesce.rs:429 verihook::os::quiesce::with_quiesced_threads (LinuxX86, LinuxArm)
 def «os_quiesce_with_quiesced_threads» : Body := ⟨[
   ⟨"verihook::os::quiesce::acquire_round", [1, 49], "storage_live(_0); storage_live(_10); storage_live(_28); storage_live(_42); storage_live(_72); storage_live(_73); storage_live(_7); storage_live(_8); storage_live(_9); _9 = acquire_round() -> bb1 (unwind: bb49);"⟩,
   ⟨"core::result::branch", [2, 49], "_8 = impl_Try_for_Result::branch<(u32, usize, usize), i32>[{built_in impl Sized for (u32, usize, usize)}, {built_in impl Sized for i32}](move _9) -> bb2 (unwind: bb49);"⟩,
@@ -11089,11 +11079,11 @@ def «os_quiesce_with_quiesced_threads» : Body := ⟨[
   ⟨"UnwindResume", [], "unwind_continue;"⟩,
   ⟨"UnwindTerminate", [], "unwind_terminate(in_cleanup);"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:472 verihook::os::quiesce::with_quiesced_threads::PromotedConst (LinuxX86, LinuxArm)
+-- src/quiesce.rs:468 verihook::os::quiesce::with_quiesced_threads::PromotedConst (LinuxX86, LinuxArm)
 def «os_quiesce_with_quiesced_threads_PromotedConst» : Body := ⟨[
   ⟨"Return", [], "storage_live(_0); storage_live(_1); _1 = core::result::Result::Err { _0: read EIO }; _0 = &_1; return;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:451 verihook::os::quiesce::with_quiesced_threads::call (LinuxX86, LinuxArm)
+-- src/quiesce.rs:447 verihook::os::quiesce::with_quiesced_threads::call (LinuxX86, LinuxArm)
 def «os_quiesce_with_quiesced_threads_call» : Body := ⟨[
   ⟨"Switch", [1, 4], "storage_live(_0); storage_live(err_code); err_code = noretag move tupled_args._0; storage_live(_4); storage_live(_5); _5 = copy (*(*_1)._0); _4 = move _5 < const 64usize; if move _4 -> bb1 else -> bb4;"⟩,
   ⟨"Switch", [2, 3], "storage_dead(_5); storage_live(_6); storage_live(_7); _7 = copy err_code; _6 = move _7 != read EIO; if move _6 -> bb2 else -> bb3;"⟩,
@@ -11103,25 +11093,25 @@ def «os_quiesce_with_quiesced_threads_call» : Body := ⟨[
   ⟨"Goto", [6], "_0 = copy err_code; goto bb6;"⟩,
   ⟨"Return", [], "storage_dead(_6); storage_dead(_4); return;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:451 verihook::os::quiesce::with_quiesced_threads::call_mut (LinuxX86, LinuxArm)
+-- src/quiesce.rs:447 verihook::os::quiesce::with_quiesced_threads::call_mut (LinuxX86, LinuxArm)
 def «os_quiesce_with_quiesced_threads_call_mut» : Body := ⟨[
   ⟨"verihook::os::quiesce::with_quiesced_threads::call", [1, 2], "storage_live(_0); storage_live(_3); _3 = &(*state); _0 = {impl Fn<(i32,)> for verihook::os::quiesce::with_quiesced_threads::{closure}<'_0, T0>[TraitClause0, TraitClause1]}::call<'_0, '2, T0>[TraitClause0, TraitClause1](move _3, move args) -> bb1 (unwind: bb2);"⟩,
   ⟨"Return", [], "return;"⟩,
   ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:451 verihook::os::quiesce::with_quiesced_threads::call_once (LinuxX86, LinuxArm)
+-- src/quiesce.rs:447 verihook::os::quiesce::with_quiesced_threads::call_once (LinuxX86, LinuxArm)
 def «os_quiesce_with_quiesced_threads_call_once» : Body := ⟨[
   ⟨"verihook::os::quiesce::with_quiesced_threads::call_mut", [1, 2], "storage_live(_0); storage_live(_3); _3 = &mut _1; _0 = {impl FnMut<(i32,)> for verihook::os::quiesce::with_quiesced_threads::{closure}<'_0, T0>[TraitClause0, TraitClause1]}::call_mut<'_0, '8, T0>[TraitClause0, TraitClause1](move _3, move _2) -> bb1 (unwind: bb2);"⟩,
   ⟨"Return", [], "return;"⟩,
   ⟨"UndefinedBehavior", [], "undefined_behavior;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:459 verihook::os::quiesce::with_quiesced_threads::call_once (LinuxX86, LinuxArm)
+-- src/quiesce.rs:455 verihook::os::quiesce::with_quiesced_threads::call_once (LinuxX86, LinuxArm)
 def «os_quiesce_with_quiesced_threads_call_once_2» : Body := ⟨[
   ⟨"verihook::sync::finish", [1, 2], "storage_live(_0); storage_live(_3); _3 = noretag move tupled_args._0; storage_live(err_code); err_code = copy (*_3); storage_live(_5); storage_live(_6); storage_live(_7); _7 = &QUIESCE_LOCK; _6 = &(*_7); storage_live(_8); storage_live(_9); _9 = copy err_code; _8 = move _9 == read EIO; storage_dead(_9); storage_live(_10); _10 = copy (*_1._0); _5 = verihook::sync::{ProcessGate}::finish<'12>(move _6, move _8, const false, move _10) -> bb1 (unwind: bb2);"⟩,
   ⟨"Return", [], "storage_dead(_10); storage_dead(_8); storage_dead(_6); storage_dead(_7); storage_dead(_5); _0 = (); storage_dead(err_code); return;"⟩,
   ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
 
--- src/quiesce.rs:470 verihook::os::quiesce::with_quiesced_threads::call_once (LinuxX86, LinuxArm)
+-- src/quiesce.rs:466 verihook::os::quiesce::with_quiesced_threads::call_once (LinuxX86, LinuxArm)
 def «os_quiesce_with_quiesced_threads_call_once_3» : Body := ⟨[
   ⟨"Return", [], "storage_live(_0); storage_live(current); current = noretag move tupled_args._0; storage_live(_4); _4 = copy current; storage_live(_5); _5 = copy (*_1._0); _0 = move _4 < move _5; storage_dead(_5); storage_dead(_4); return;"⟩], by decide +kernel⟩
 
@@ -11135,8 +11125,8 @@ def «os_quiesce_writer_alive» : Body := ⟨[
   ⟨"Switch", [6, 11], "storage_dead(_14); storage_dead(_13); _11 = move _12 != read ESRCH; if move _11 -> bb6 else -> bb11;"⟩,
   ⟨"Switch", [7, 8], "storage_dead(_12); storage_live(_15); storage_live(_16); _16 = copy tid; storage_live(_17); _17 = copy pid; _15 = move _16 != move _17; if move _15 -> bb7 else -> bb8;"⟩,
   ⟨"Goto", [10], "storage_dead(_17); storage_dead(_16); _0 = const true; goto bb10;"⟩,
-  ⟨"verihook::os::quiesce::task_is_dead", [9, 16], "storage_dead(_17); storage_dead(_16); storage_live(_18); storage_live(_19); _19 = copy tid; _18 = task_is_dead(move _19) -> bb9 (unwind: bb16);"⟩,
-  ⟨"Goto", [10], "storage_dead(_19); _0 = ~(move _18); storage_dead(_18); goto bb10;"⟩,
+  ⟨"verihook::os::quiesce::leader_is_dead", [9, 16], "storage_dead(_17); storage_dead(_16); storage_live(_18); _18 = leader_is_dead() -> bb9 (unwind: bb16);"⟩,
+  ⟨"Goto", [10], "_0 = ~(move _18); storage_dead(_18); goto bb10;"⟩,
   ⟨"Goto", [15], "storage_dead(_15); goto bb15;"⟩,
   ⟨"Goto", [14], "storage_dead(_12); goto bb14;"⟩,
   ⟨"Goto", [14], "storage_dead(_10); goto bb14;"⟩,

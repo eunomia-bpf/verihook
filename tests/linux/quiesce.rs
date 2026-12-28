@@ -548,8 +548,17 @@ fn sigstop_during_commit_keeps_sibling_parked() {
                     super::tgkill(child.id() as usize, child.id() as usize, 18),
                     0
                 );
-                assert!(child.wait().unwrap().success());
-                return;
+                let deadline = Instant::now() + Duration::from_secs(10);
+                while Instant::now() < deadline {
+                    if let Some(status) = child.try_wait().unwrap() {
+                        assert!(status.success(), "child failed after SIGCONT: {status}");
+                        return;
+                    }
+                    thread::sleep(Duration::from_millis(10));
+                }
+                let _ = child.kill();
+                let _ = child.wait();
+                panic!("child never exited after SIGCONT");
             }
             thread::sleep(Duration::from_millis(10));
         }

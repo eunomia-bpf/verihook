@@ -15,6 +15,24 @@ Newest first. Read before starting a change. A pull request that reverses an
 entry is a design problem until a maintainer decides again. Every entry
 quotes the maintainer verbatim; changing a decision means adding a new entry.
 
+- **2026-12-29: keep reducing `unsafe` and extending proofs across every production layer (#40)**
+  > verihook 我们是不是原话说过好多次所有东西都必须证明? 为啥原话没有加进去?
+  > unsafe 现在占据多少? 是不是也要大幅度压缩?
+  > 所有的部分 syscall 都必须白名单?
+  > 代码也要净减少?
+  > 注释不算
+  > 测试不算, lean 也不一定要减少
+
+  The 2026-12-28 rule (#60/#62) forbids overstating current proofs. The
+  2026-12-24 mandate (#40) remains in force. Keep shrinking `unsafe` and
+  extending source-bound proofs to every production layer. CI enforces
+  `unsafe fn <= 48`, `unsafe {} <= 155`, at most 166 SLOC inside those blocks,
+  `max FFI CC <= 15` and `safe-core >= 57%` of production SLOC. Exact event
+  allowlists cover 856/856 Runtime bodies under all per-path syscall and OS
+  policies. Theorem statements reference 239/239 extracted core functions.
+  Reduce non-comment production SLOC or keep it flat. Comments, tests and
+  Lean proofs are exempt from reduction targets.
+
 - **2026-12-28: state Lean 4 verification boundaries honestly, drop dead `budget_allows` checks, and hold `DIRTY` across `attach`/`toggle` `change()`**
   > Suggested fix: reword the claims in `src/engine/sync.rs`, `docs/verification.md` and the README to what is proved (single-step decision functions), drop the dead `budget_allows` checks or the termination claim built on them, and either extend `DIRTY` over the whole attach/toggle transaction or document that a fork during `change` is unsupported.
   > 里面有 agent.md 和 decision 说清楚边界吗

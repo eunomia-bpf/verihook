@@ -8,6 +8,7 @@ from pathlib import Path
 # Preserve quoted strings, including URLs. Count lines with code beside a comment,
 # preprocessor directives, assembly labels and Rust attributes as source.
 tokens = re.compile(r'"(?:\\.|[^"\\])*"|//[^\n]*|/\*.*?\*/', re.DOTALL)
+block_tokens = re.compile(tokens.pattern + r"|'[{}]'|\bunsafe\s*\{|[{}]", re.DOTALL)
 
 # Fixed allowlist of production Rust files permitted to contain `unsafe`.
 ALLOWED_UNSAFE_FILES = {
@@ -31,6 +32,10 @@ FORBIDDEN_PRELOAD_SYMBOLS = re.compile(
 )
 
 
+def count_sloc(code):
+    return sum(bool(line.strip()) for line in code.splitlines())
+
+
 def measure(*patterns):
     files = subprocess.check_output(["git", "ls-files", "-z", *patterns])
     physical = sloc = 0
@@ -38,7 +43,7 @@ def measure(*patterns):
         source = Path(name).read_text()
         code = tokens.sub(strip_comment, source)
         lines = len(source.splitlines())
-        count = sum(bool(line.strip()) for line in code.splitlines())
+        count = count_sloc(code)
         print(f"{lines:8} {count:5}  {name}")
         physical += lines
         sloc += count
@@ -48,6 +53,37 @@ def measure(*patterns):
 def strip_comment(match):
     text = match.group()
     return "\n" * text.count("\n") if text.startswith("/") else text
+
+
+def unsafe_block_stats(code):
+    # Count every block, but measure nested code only once. Ignore quoted braces.
+    blocks = lines = depth = 0
+    for match in block_tokens.finditer(code):
+        token = match.group()
+        if token.startswith("unsafe"):
+            blocks += 1
+            if depth == 0:
+                start = match.end()
+            depth += 1
+        elif depth and token == "{":
+            depth += 1
+        elif depth and token == "}":
+            depth -= 1
+            if depth == 0:
+                lines += count_sloc(code[start:match.start()])
+    if depth:
+        raise SystemExit("Unclosed unsafe block")
+    return blocks, lines
+
+
+def check_unsafe_limits(functions, blocks, inner):
+    for metric, count, limit in (
+        ("unsafe fn", functions, 48),
+        ("explicit unsafe blocks", blocks, 155),
+        ("SLOC inside unsafe blocks", inner, 166),
+    ):
+        if count > limit:
+            raise SystemExit(f"Exceeded limit for {metric}: {count} > {limit}")
 
 
 def audit_unsafe_and_complexity():
@@ -60,7 +96,7 @@ def audit_unsafe_and_complexity():
 
     max_cc = 0
     max_fn = ""
-    total_ufn = total_ublk = total_xmute = 0
+    total_ufn = total_ublk = total_inner = total_xmute = 0
     fn_re = re.compile(
         r'^[ \t]*(?:pub(?:\([^)]*\))?\s+)?(?:unsafe\s+)?(?:extern\s+"C"\s+)?fn\s+(\w+)',
         re.M,
@@ -85,7 +121,9 @@ def audit_unsafe_and_complexity():
             continue
 
         total_ufn += len(re.findall(r'\bunsafe\s+(?:extern\s+"C"\s+)?fn\b', code))
-        total_ublk += len(re.findall(r"\bunsafe\s*\{", code))
+        blocks, inner = unsafe_block_stats(code)
+        total_ublk += blocks
+        total_inner += inner
         total_xmute += len(re.findall(r"\btransmute\b", code))
         matches = list(fn_re.finditer(raw))
         for idx, m in enumerate(matches):
@@ -100,13 +138,14 @@ def audit_unsafe_and_complexity():
         f"Unsafe boundary audit: forbid(unsafe_code) in core+quiesce, "
         f"fixed unsafe allowlist={len(ALLOWED_UNSAFE_FILES)} files, "
         f"unified sync.rs, 0 unbounded loops; "
-        f"{total_ufn} unsafe fn, {total_ublk} explicit unsafe blocks, "
+        f"{total_ufn} unsafe fn, {total_ublk} explicit unsafe blocks ({total_inner} inner SLOC), "
         f"{total_xmute} transmute, max ffi fn CC={max_cc} ({max_fn})"
     )
+    check_unsafe_limits(total_ufn, total_ublk, total_inner)
     if total_xmute > 1:
         raise SystemExit(f"Unexpected transmute growth in ffi: {total_xmute}")
-    if max_cc > 16:
-        raise SystemExit(f"FFI function complexity too high: {max_fn} CC={max_cc} > 16")
+    if max_cc > 15:
+        raise SystemExit(f"FFI function complexity too high: {max_fn} CC={max_cc} > 15")
 
 
 print("Physical  SLOC  File")
@@ -121,5 +160,5 @@ print(f"{core_lines:8} {core_sloc:5}  Safe core "
       f"({core_lines / lines:.2%} physical, {core_sloc / sloc:.2%} SLOC)")
 print(f"{ffi_lines:8} {ffi_sloc:5}  Platform boundary (including assembly and build script)")
 audit_unsafe_and_complexity()
-if 100 * core_sloc < 50 * sloc:
-    raise SystemExit("Safe core is below 50% of production SLOC")
+if 100 * core_sloc < 57 * sloc:
+    raise SystemExit("Safe core is below 57% of production SLOC")

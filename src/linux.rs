@@ -171,6 +171,7 @@ pub fn vm() -> Result<Vm> {
 
 impl Vm {
     #[inline(always)]
+    // The caller owns the mapping transition. Validation alone cannot ensure that.
     pub unsafe fn protect(&self, prot: abi::VerifiedProtect) -> i32 {
         unsafe { syscall(Call::Protect(prot, self.0)) as i32 }
     }
@@ -189,18 +190,17 @@ impl Vm {
     #[inline(always)]
     pub unsafe fn flush(&self, start: usize, end: usize) {
         let ctr: usize;
-        unsafe {
-            asm!("mrs {}, ctr_el0", out(reg) ctr, options(nostack));
-            let (data, inst) = abi::cache_lines(ctr);
-            for addr in (start & !(data - 1)..end).step_by(data) {
-                asm!("dc cvau, {}", in(reg) addr, options(nostack));
-            }
-            asm!("dsb ish", options(nostack));
-            for addr in (start & !(inst - 1)..end).step_by(inst) {
-                asm!("ic ivau, {}", in(reg) addr, options(nostack));
-            }
-            asm!("dsb ish", "isb", options(nostack));
+        // SAFETY: The caller supplies a mapped interval for cache maintenance.
+        unsafe { asm!("mrs {}, ctr_el0", out(reg) ctr, options(nostack)) };
+        let (data, inst) = abi::cache_lines(ctr);
+        for addr in (start & !(data - 1)..end).step_by(data) {
+            unsafe { asm!("dc cvau, {}", in(reg) addr, options(nostack)) };
         }
+        unsafe { asm!("dsb ish", options(nostack)) };
+        for addr in (start & !(inst - 1)..end).step_by(inst) {
+            unsafe { asm!("ic ivau, {}", in(reg) addr, options(nostack)) };
+        }
+        unsafe { asm!("dsb ish", "isb", options(nostack)) };
     }
 }
 
@@ -314,8 +314,8 @@ fn guarded(line: &[u8], at: usize, target: &mut bool, trunc: bool) -> Result<Opt
 }
 
 #[cfg(target_arch = "aarch64")]
-pub unsafe fn bti(at: usize) -> Result<bool> {
-    if unsafe { aux_value(abi::AT_HWCAP2)? } & abi::HWCAP2_BTI == 0 {
+pub fn bti(at: usize) -> Result<bool> {
+    if aux_value(abi::AT_HWCAP2)? & abi::HWCAP2_BTI == 0 {
         return Ok(false);
     }
     let mut target = false;
@@ -327,7 +327,7 @@ pub unsafe fn bti(at: usize) -> Result<bool> {
     found.ok_or(abi::EOPNOTSUPP)
 }
 
-pub unsafe fn perms(addr: usize, len: usize) -> Result<usize> {
+pub fn perms(addr: usize, len: usize) -> Result<usize> {
     let mut found = None;
     each_line(c"/proc/self/maps", |line, _| {
         found = maps::lookup(line, addr, len).ok();
@@ -336,7 +336,7 @@ pub unsafe fn perms(addr: usize, len: usize) -> Result<usize> {
     found.ok_or(abi::EOPNOTSUPP)
 }
 
-pub unsafe fn candidates(target: usize, len: usize, page: usize) -> Result<super::Cands> {
+pub fn candidates(target: usize, len: usize, page: usize) -> Result<super::Cands> {
     let mut out = [0usize; 64];
     let mut count = 0usize;
     let mut low = 0usize;
@@ -358,11 +358,12 @@ pub unsafe fn candidates(target: usize, len: usize, page: usize) -> Result<super
     Ok((out, count, rx))
 }
 
-unsafe fn aux_value(key: usize) -> Result<usize> {
+fn aux_value(key: usize) -> Result<usize> {
     let mut data = [0usize; 128];
     let bytes = core::mem::size_of_val(&data);
     let read_bytes = with_proc(c"/proc/self/auxv", |fd| {
         for _ in 0..model::MAX_EINTR_RETRIES {
+            // SAFETY: The read is bounded by the writable array size in bytes.
             let rc = unsafe { sys(Sys::Read, [fd, data.as_mut_ptr() as usize, bytes, 0, 0, 0]) };
             if rc != abi::EINTR {
                 return match abi::read_step(0, bytes, rc, false) {
@@ -382,21 +383,21 @@ unsafe fn aux_value(key: usize) -> Result<usize> {
     .map_err(errno)
 }
 
-pub unsafe fn page_size() -> Result<usize> {
-    unsafe { aux_value(abi::AT_PAGESZ) }
+pub fn page_size() -> Result<usize> {
+    aux_value(abi::AT_PAGESZ)
 }
 
 #[cfg(target_arch = "aarch64")]
-pub unsafe fn pac() -> Result<bool> {
-    Ok(unsafe { aux_value(abi::AT_HWCAP)? } & abi::HWCAP_PACA != 0)
+pub fn pac() -> Result<bool> {
+    Ok(aux_value(abi::AT_HWCAP)? & abi::HWCAP_PACA != 0)
 }
 
 #[cfg(target_arch = "x86_64")]
-pub unsafe fn ibt() -> bool {
+pub fn ibt() -> bool {
     each_line(c"/proc/self/status", maps::ibt_line).is_err()
 }
 
-pub unsafe fn single_threaded() -> bool {
+pub fn single_threaded() -> bool {
     let mut found = false;
     let mut ok = true;
     let res = each_line(c"/proc/self/status", |line, trunc| {
@@ -409,14 +410,16 @@ pub unsafe fn single_threaded() -> bool {
     res.is_ok() && found && ok
 }
 
-pub unsafe fn mask_signals(old_mask: &mut u64) -> Result<()> {
+pub fn mask_signals(old_mask: &mut u64) -> Result<()> {
     let all = &abi::ALL_SIGNALS as *const u64 as usize;
     let args = abi::signal_args(abi::SIG_BLOCK, all, old_mask as *mut u64 as usize);
+    // SAFETY: Both masks are live kernel-sized words, with exclusive output.
     super::checked(unsafe { sys(Sys::Mask, args) } as i32)
 }
 
-pub unsafe fn restore_signals(old_mask: u64) {
+pub fn restore_signals(old_mask: u64) {
     let args = abi::signal_args(abi::SIG_SETMASK, &old_mask as *const u64 as usize, 0);
+    // SAFETY: The kernel reads a single live mask and has no output pointer.
     unsafe { sys(Sys::Mask, args) };
 }
 
@@ -448,19 +451,16 @@ pub fn futex_wait(word: *const u32, expected: u32, timeout_ns: usize) -> bool {
     const EAGAIN: isize = -11;
     const ETIMEDOUT: isize = -110;
     let ts = [timeout_ns / 1_000_000_000, timeout_ns % 1_000_000_000];
-    let rc = unsafe {
-        sys(
-            Sys::Futex,
-            [
-                word as usize,
-                FUTEX_WAIT_PRIVATE,
-                expected as usize,
-                ts.as_ptr() as usize,
-                0,
-                0,
-            ],
-        )
-    };
+    let args = [
+        word as usize,
+        FUTEX_WAIT_PRIVATE,
+        expected as usize,
+        ts.as_ptr() as usize,
+        0,
+        0,
+    ];
+    // SAFETY: The timeout lives through the call and the kernel checks the word.
+    let rc = unsafe { sys(Sys::Futex, args) };
     rc == 0 || rc == EAGAIN || rc == ETIMEDOUT
 }
 

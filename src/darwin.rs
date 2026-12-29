@@ -41,22 +41,25 @@ pub fn vm() -> Result<Vm> {
         let sym = unsafe { dlsym(RTLD_DEFAULT, name.as_ptr()) };
         (!sym.is_null()).then_some(sym).ok_or(abi::ENOSYS)
     };
-    unsafe {
-        Ok(Vm {
-            protect_fn: function_ptr!(resolve(c"mach_vm_protect")?, Protect),
-            query: function_ptr!(resolve(c"mach_vm_region_recurse")?, Region),
-            invalidate: function_ptr!(resolve(c"sys_icache_invalidate")?, Invalidate),
-            page: page_size()?,
-        })
-    }
+    let protect = resolve(c"mach_vm_protect")?;
+    let query = resolve(c"mach_vm_region_recurse")?;
+    let invalidate = resolve(c"sys_icache_invalidate")?;
+    // SAFETY: Each non-null symbol has the corresponding system ABI.
+    Ok(Vm {
+        protect_fn: unsafe { function_ptr!(protect, Protect) },
+        query: unsafe { function_ptr!(query, Region) },
+        invalidate: unsafe { function_ptr!(invalidate, Invalidate) },
+        page: page_size()?,
+    })
 }
 
-pub unsafe fn page_size() -> Result<usize> {
+pub fn page_size() -> Result<usize> {
+    // SAFETY: This query takes no arguments and returns an integer.
     Ok(unsafe { getpagesize() } as usize)
 }
 
 #[cfg(target_arch = "aarch64")]
-pub unsafe fn pac() -> Result<bool> {
+pub fn pac() -> Result<bool> {
     Ok(true)
 }
 
@@ -134,6 +137,7 @@ impl Vm {
         })
     }
 
+    // The caller owns the mapping transition. Validation alone cannot ensure that.
     pub unsafe fn protect(&self, prot: abi::VerifiedProtect) -> i32 {
         let (addr, size, flags) = (prot.addr(), prot.size(), prot.flags());
         if flags & 4 == 0 && !self.spares_callees(&prot) {
@@ -153,11 +157,11 @@ impl Vm {
     }
 }
 
-pub unsafe fn perms(addr: usize, len: usize) -> Result<usize> {
+pub fn perms(addr: usize, len: usize) -> Result<usize> {
     vm()?.perms(addr, len)
 }
 
-pub unsafe fn candidates(pc: usize, len: usize, page: usize) -> Result<super::Cands> {
+pub fn candidates(pc: usize, len: usize, page: usize) -> Result<super::Cands> {
     let vm = vm()?;
     ensure!(vm.perms(pc, len)? == abi::RX, abi::EOPNOTSUPP);
     let rx = vm
@@ -181,19 +185,19 @@ pub unsafe fn candidates(pc: usize, len: usize, page: usize) -> Result<super::Ca
 }
 
 #[cfg(target_arch = "x86_64")]
-pub unsafe fn ibt() -> bool {
+pub fn ibt() -> bool {
     false
 }
 
-pub unsafe fn single_threaded() -> bool {
+pub fn single_threaded() -> bool {
     false
 }
 
-pub unsafe fn mask_signals(_: &mut u64) -> Result<()> {
+pub fn mask_signals(_: &mut u64) -> Result<()> {
     Err(abi::EOPNOTSUPP)
 }
 
-pub unsafe fn restore_signals(_: u64) {}
+pub fn restore_signals(_: u64) {}
 
 pub fn yield_now() {
     unsafe { sched_yield() };

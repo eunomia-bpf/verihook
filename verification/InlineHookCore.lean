@@ -38,6 +38,8 @@ example (sys : WeakMemory.SystemAssumptions) {xs s b a u}
     WeakMemory.Pinned b ∧ SafeStep sys b u a ∧ WeakMemory.Pinned u ∧ WeakMemory.Visible u.log :=
   (universal_non_destruction sys run).2.2.2.2.2.2 b a u mem
 
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 8000000 in
 open Lean in
 run_cmd do
   let env ← getEnv
@@ -85,11 +87,37 @@ run_cmd do
       ``inline_hook_core.StackArgs.is_x86_grp_spec,``inline_hook_core.StackArgs.is_x86_vec_spec,
       ``inline_hook_core.StackArgs.is_x86_noop_spec,``inline_hook_core.StackArgs.is_x86_byte_op_spec,
       ``inline_hook_core.StackArgs.is_arm_reg_alu_spec,
+      ``inline_hook_core.Live.finish_spec, ``Retention.release_spec,
+      ``inline_hook_core.plain_spec, ``inline_hook_core.extended_spec, ``inline_hook_core.branch_class_spec,
+      ``inline_hook_core.smaller_spec, ``inline_hook_core.larger_spec, ``inline_hook_core.prefixes_limit,
+      ``inline_hook_core.prefixes_lock, ``inline_hook_core.operands_map, ``inline_hook_core.emit_resume,
+      ``inline_hook_core.arm_literal_overlap, ``inline_hook_core.select_modes,
+      ``inline_hook_core.cache_stride, ``inline_hook_core.mapping_exact, ``inline_hook_core.map_private,
+      ``inline_hook_core.mach_copy, ``inline_hook_core.slot_action_spec,
+      ``inline_hook_core.exchange_result_spec, ``inline_hook_core.published_spec,
+      ``inline_hook_core.reclaim_disabled, ``inline_hook_core.permitted_spec,
+      ``inline_hook_core.fast_gpr_indices, ``inline_hook_core.signal_architecture,
+      ``inline_hook_core.validated_entry, ``inline_hook_core.intel_tail_offset, ``inline_hook_core.arm_tail_branch,
+      ``inline_hook_core.readByte, ``inline_hook_core.layout_bounds, ``inline_hook_core.emit_window,
+      ``inline_hook_core.relocation_output, ``inline_hook_core.StackArgs.read_u32_spec,
+      ``inline_hook_core.StackArgs.x86_access_width_spec, ``inline_hook_core.StackArgs.x86_sib_spec,
+      ``inline_hook_core.StackArgs.x86_is_trap_spec, ``inline_hook_core.StackArgs.x86_min_off_spec,
+      ``inline_hook_core.StackArgs.arm_single_info_spec, ``inline_hook_core.StackArgs.reject_stack_interval,
+      ``inline_hook_core.StackArgs.reject_sp_in_sib_index,
+      ``inline_hook_core.StackArgs.reject_saved_fp_leak, ``inline_hook_core.StackArgs.reject_sp_escape_mov,
+      ``inline_hook_core.StackArgs.reject_x86_stack_imul_fp, ``inline_hook_core.StackArgs.reject_arm_prfm,
+      ``inline_hook_core.StackArgs.reject_arm_str_reg_x29,
+      ``inline_hook_core.StackArgs.arm_prfm_lit_preserves, ``inline_hook_core.StackArgs.reject_arm_multi,
+      ``inline_hook_core.StackArgs.step_x86_rejects_evex_disp8,
+      ``inline_hook_core.StackArgs.step_x86_rejects_c7_non_cmpxchg, ``inline_hook_core.OS.protect_fields,
+      ``inline_hook_core.emitted_block, ``inline_hook_core.StackArgs.arm_wb_sound,
+      ``inline_hook_core.StackArgs.arm_pair_op_sound, ``inline_hook_core.StackArgs.arm_single_op_sound,
+      ``inline_hook_core.StackArgs.step_one_sound, ``inline_hook_core.StackArgs.register_only_loop_sound,
       ``inline_hook_core.StackArgs.range_ok_sound,``inline_hook_core.StackArgs.mem_access_sound,
       ``inline_hook_core.StackArgs.step_x86_sound,``inline_hook_core.StackArgs.step_arm_sound,
       ``inline_hook_core.StackArgs.push_target_sound,``inline_hook_core.StackArgs.register_only_sound,
       ``inline_hook_core.Sync.encode_owner_spec,``inline_hook_core.Sync.encode_mutex_spec,``inline_hook_core.Sync.needs_wake_spec,
-      ``inline_hook_core.Sync.darwin_wait_micros_bounds,``inline_hook_core.Sync.mutex_step_total,``inline_hook_core.Sync.mutex_step_safety,
+      ``inline_hook_core.Sync.darwin_wait_micros_bounds,``inline_hook_core.Sync.mutex_step_result,``inline_hook_core.Sync.mutex_step_safety,
       ``inline_hook_core.Sync.mutex_step_bounded,``inline_hook_core.Sync.gate_acquire_spec,
       ``inline_hook_core.Sync.gate_release_spec,``inline_hook_core.Sync.event_should_wait_spec,
       ``inline_hook_core.Sync.poll_should_continue_spec,
@@ -126,6 +154,8 @@ run_cmd do
       ``Flow.Runtime.park_only_events,``Flow.Runtime.park_excludes_proc,
       ``Flow.Runtime.path_guarantees, ``Flow.Runtime.exact_events, ``Flow.Runtime.restrict_events,
       ``Flow.Runtime.selects_only, ``Flow.Runtime.Restricted.calls_selecting,
+      ``Flow.Runtime.support_only_events, ``Flow.Runtime.support_excludes_os,
+      ``Flow.Runtime.engine_only_events, ``Flow.Runtime.engine_excludes_os,
       ``Flow.Runtime.park_exact_events, ``Flow.Runtime.hot_only_events, ``Flow.Runtime.hot_excludes_os,
       ``Flow.Runtime.park_helper_events, ``Flow.Runtime.park_wrapper_events,
       ``Flow.Runtime.raw_only_events, ``Flow.Runtime.park_syscall_closure,
@@ -153,22 +183,23 @@ run_cmd do
       ``Flow.Runtime.signal_guard_restores_on_return,``Flow.Runtime.with_proc_closes_fd_on_return] do
     unless seen.contains n do throwError "Missing trace proof dependency {n}"
 
-  -- Count bodies through the tables in reachable ExactEvents statements.
-  -- An ordering lemma or a reference in a proof term alone does not count.
-  let mut tables := #[]
-  for n in seen do
-    let some info := env.find? n | continue
-    if info.isTheorem && info.type.isAppOf ``Flow.Runtime.ExactEvents then
-      tables := tables ++ info.type.getUsedConstants
-  let mut covered : NameSet := {}
-  while !tables.isEmpty do
-    let n := tables.back!
-    tables := tables.pop
-    if covered.contains n || !(`Flow.Runtime).isPrefixOf n then continue
-    covered := covered.insert n
-    let some info := env.find? n | continue
-    if info.type.isConstOf ``Flow.Body then continue
-    if let some v := info.value? then tables := tables ++ v.getUsedConstants
+  -- Reduce the lists and pairs, keeping each body constant intact.
+  let covered : NameSet ← Elab.Command.liftTermElabM do
+    let mut covered : NameSet := {}
+    for n in seen do
+      let some info := env.find? n | continue
+      unless info.isTheorem && info.type.isAppOf ``Flow.Runtime.ExactEvents do continue
+      let mut rows := info.type.appArg!
+      repeat
+        let row ← Meta.whnf rows
+        if row.isAppOf ``List.nil then break
+        unless row.isAppOf ``List.cons do throwError "Expected event list in {n}"
+        let pair ← Meta.whnf row.getAppArgs[1]!
+        unless pair.isAppOf ``Prod.mk do throwError "Expected event pair in {n}"
+        let .const bodyName _ := pair.getAppArgs[2]! | throwError "Expected runtime body in {n}"
+        covered := covered.insert bodyName
+        rows := row.getAppArgs[2]!
+    return covered
   let mut total : Nat := 0
   for mod in env.header.moduleNames, data in env.header.moduleData do
     unless mod == `InlineHookCore.Runtime do continue
@@ -176,7 +207,7 @@ run_cmd do
       let some info := env.find? n | continue
       unless info.type.isConstOf ``Flow.Body do continue
       if covered.contains n then total := total + 1
-      else if n.getString!.startsWith "os_" || n.getString!.startsWith "ih_" then
+      else
         throwError "Missing event allowlist for {n}"
   logInfo m!"Exact event allowlists cover {total} distinct Runtime bodies."
 
@@ -202,7 +233,7 @@ run_cmd do
               !n.isInternal && !n.toString.contains "Insts" &&
               !n.toString.contains "_loop" && !n.toString.contains ".match_" then
             functions := functions.insert n
-      else if info.isTheorem then
+      else if info.isTheorem && !n.isInternal && !(← Elab.Command.liftCoreM (Meta.isEqnThm n)) then
         for c in info.type.getUsedConstants do mentioned := mentioned.insert c
   let mut reachable := mentioned
   for _ in [:deps.size] do
@@ -213,5 +244,5 @@ run_cmd do
   let indirect := functions.toArray.filter fun n => !mentioned.contains n
   let missing := functions.toArray.filter fun n => !reachable.contains n
   logInfo m!"Audited {count} declarations. Extraction: {functions.size - indirect.size}/{functions.size} named in theorem statements, {functions.size - missing.size}/{functions.size} reachable. Missing: {missing}. No direct reference: {indirect}"
-  unless functions.size ≥ 224 && missing.isEmpty && indirect.isEmpty do
+  unless functions.size ≥ 239 && missing.isEmpty && indirect.isEmpty do
     throwError "Extracted function coverage decreased"

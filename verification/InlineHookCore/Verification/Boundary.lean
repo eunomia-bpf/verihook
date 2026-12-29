@@ -85,10 +85,15 @@ theorem intel_snapshot (c d : abi.Context) (r : Array U64 16#usize) (sp : U64)
   subst d
   exact ⟨rfl,rfl,rfl⟩
 
-theorem select_modes (a b c : Usize) :
-    abi.select 0#u64 a b c = ok a ∧ abi.select 8#u64 a b c = ok b ∧
-    abi.select 16#u64 a b c = ok c := by
-  exact ⟨rfl,rfl,rfl⟩
+theorem select_modes (mode : U64) (a b c : Usize) :
+    abi.select mode a b c = (match mode.val with
+      | 8 => ok b
+      | 16 => ok c
+      | _ => ok a) := by
+  have h8 : (8#64#uscalar : U64).val = 8 := rfl
+  have h16 : (16#64#uscalar : U64).val = 16 := rfl
+  unfold abi.select
+  split <;> split <;> simp_all
 
 theorem xsave_policy (ecx xcr : U32) :
     (abi.osxsave ecx = ok true ↔ ecx &&& 134217728#u32 ≠ 0#u32) ∧
@@ -117,16 +122,17 @@ theorem linux_abi (pathArg : Usize) :
   simp [abi.INTEL_NR,abi.ARM_NR,abi.INTEL_ARGS,abi.ARM_ARGS,abi.open_args,abi.AT_FDCWD,
     abi.CLOEXEC,Array.make]
 
-theorem cache_stride (data inst : Usize) (ctr : Usize)
-    (h : abi.cache_lines ctr = ok (data,inst)) :
-    ∃ a b : Usize, (4#usize <<< a) = ok data ∧ (4#usize <<< b) = ok inst := by
+theorem cache_stride (data inst ctr : Usize) (h : abi.cache_lines ctr = ok (data,inst)) :
+    ∃ high, (ctr >>> 16#i32) = ok high ∧
+      (4#usize <<< (high &&& 15#usize)) = ok data ∧
+      (4#usize <<< (ctr &&& 15#usize)) = ok inst := by
   simp only [abi.cache_lines,lift,bind_ok] at h
-  obtain ⟨_,_,h⟩ := unbind h
+  obtain ⟨high,hs,h⟩ := unbind h
   obtain ⟨_,ha,h⟩ := unbind h
   obtain ⟨_,hb,h⟩ := unbind h
   simp at h
   obtain ⟨rfl,rfl⟩ := h
-  exact ⟨_,_,ha,hb⟩
+  exact ⟨high,hs,ha,hb⟩
 
 theorem read_bounds (off cap : Usize) (rc : Isize) (all : Bool) (n : Usize)
     (h : abi.read_step off cap rc all = ok (.Done n)) : n.val ≤ cap.val := by
@@ -137,10 +143,9 @@ theorem read_bounds (off cap : Usize) (rc : Isize) (all : Bool) (n : Usize)
   cases o <;> simp at h
   split_ifs at h <;> simp_all
 
-theorem mapping_exact (p hint : Usize) (h : abi.accepted_address p hint true = ok true) :
-    p ≠ 0#usize ∧ p = hint := by
-  simp [abi.accepted_address] at h
-  split at h <;> simp_all
+theorem mapping_exact (p hint : Usize) (fixed : Bool) :
+    abi.accepted_address p hint fixed = ok (decide (p ≠ 0#usize ∧ (fixed → p = hint))) := by
+  cases fixed <;> simp [abi.accepted_address] <;> split <;> simp_all
 
 theorem signal_contract (set old : Usize) :
     abi.INTEL_SIGPROCMASK.val = 14 ∧ abi.ARM_SIGPROCMASK.val = 135 ∧
@@ -154,8 +159,9 @@ theorem signal_contract (set old : Usize) :
     abi.SIGSET_SIZE,abi.ALL_SIGNALS,core.num.U64.MAX,abi.signal_args]
   decide +kernel
 
-theorem map_private : abi.map_flags true = ok 1048610#usize ∧ abi.map_flags false = ok 34#usize := by
-  simp [abi.map_flags]
+theorem map_private (fixed : Bool) :
+    abi.map_flags fixed = ok (if fixed then 1048610#usize else 34#usize) := by
+  cases fixed <;> rfl
 
 theorem text_wx (live restore : Bool) :
     abi.text_write live restore = ok (if live then 7#usize else 3#usize) ∧
@@ -167,12 +173,11 @@ theorem relro (p : Usize) (change : Bool) (h : abi.slot_write p = ok (.Ok change
   unfold abi.slot_write at h
   split at h <;> simp_all
 
-theorem mach_copy :
-    abi.mach_protection 3#usize true = ok 19#usize ∧
-    abi.mach_protection 5#usize true = ok 5#usize ∧
-    abi.mach_protection 7#usize true = ok 23#usize := by
-  simp [abi.mach_protection,lift,abi.VM_PROT_COPY]
-  decide +kernel
+theorem mach_copy (flags : Usize) (copy : Bool) :
+    abi.mach_protection flags copy = ok
+      (if copy ∧ flags &&& 2#usize ≠ 0#usize then flags ||| 16#usize else flags) := by
+  cases copy <;> simp [abi.mach_protection, lift, abi.VM_PROT_COPY]
+  split <;> simp_all
 
 theorem mach_restore (p observed : Usize) :
     abi.revert p observed = ok .None ↔ p = observed := by
@@ -208,27 +213,44 @@ theorem loader_fuel (i : Nat) (h : i < got.WALK_LIMIT.val) :
   simp [got.WALK_LIMIT,got.PHDR_LIMIT,got.DARWIN_FIND] at *
   omega
 
-theorem retry_relro (fromV toV : Usize) (ne : toV ≠ fromV) (rc : I32) :
-    got.slot_action toV fromV toV true = ok .RestoreOnly ∧
-    got.exchange_result true rc = ok (.Ok rc) := by
-  simp [got.slot_action,got.exchange_result,ne]
+theorem slot_action_spec (cur expected replacement : Usize) (retry : Bool) :
+    got.slot_action cur expected replacement retry = ok
+      (if cur = expected then .Exchange
+       else if retry ∧ cur = replacement then .RestoreOnly else .Reject) := by
+  cases retry <;> simp [got.slot_action] <;> split_ifs <;> rfl
 
-theorem recover_once (restored : Bool) :
-    lifecycle.published false restored = ok .None ∧
-    lifecycle.published true false = ok (.Some .Disabled) ∧
-    lifecycle.toggle 2#usize .None 0#usize = ok (.Ok .Reclaimed) := by
-  simp [lifecycle.published,lifecycle.toggle,lifecycle.decode,lifecycle.transition]
+theorem exchange_result_spec (written : Bool) (rc : I32) :
+    got.exchange_result written rc =
+      ok (if written then .Ok rc else .Err (if rc < 0#i32 then rc else (-17)#i32)) := by
+  cases written <;> simp [got.exchange_result]
+  split <;> rfl
+
+theorem published_spec (written restored : Bool) :
+    lifecycle.published written restored =
+      ok (if written then some (if restored then .Enabled else .Disabled) else none) := by
+  cases written <;> cases restored <;> rfl
+
+theorem reclaim_disabled (active : Usize) :
+    lifecycle.toggle 2#usize .None active =
+      ok (if active = 0#usize then .Ok .Reclaimed else .Err (-16)#i32) := by
+  simp [lifecycle.toggle,lifecycle.decode,lifecycle.transition]
+  split_ifs <;> simp_all
 
 theorem busy_reclaim (active : Usize) (busy : active ≠ 0#usize) :
     lifecycle.toggle 2#usize .None active = ok (.Err (-16)#i32) := by
-  simp [lifecycle.toggle,lifecycle.decode,lifecycle.transition]
-  split <;> simp_all
+  simp [reclaim_disabled, busy]
 
-theorem got_modes (arm : Bool) :
-    lifecycle.permitted 1#u64 true arm = ok false ∧
-    lifecycle.permitted 2#u64 true arm = ok true ∧
-    lifecycle.permitted 6#u64 true arm = ok false := by
-  exact ⟨rfl,rfl,rfl⟩
+theorem permitted_spec (policy : U64) (got arm : Bool) :
+    lifecycle.permitted policy got arm = (match policy.val with
+      | 1 => ok (!got)
+      | 2 => ok true
+      | 6 => ok (!got && !arm)
+      | _ => ok false) := by
+  have h1 : (1#64#uscalar : U64).val = 1 := rfl
+  have h2 : (2#64#uscalar : U64).val = 2 := rfl
+  have h6 : (6#64#uscalar : U64).val = 6 := rfl
+  unfold lifecycle.permitted
+  split <;> split <;> cases got <;> simp_all
 
 theorem plan_allowed (pc : Usize) (flags : U64) (got arm : Bool) (p : lifecycle.Plan)
     (h : lifecycle.plan pc flags got arm = ok (.Ok p)) :
@@ -463,8 +485,9 @@ open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
 open RustM
 
-theorem fast_gpr_indices : abi.fast_gpr false = ok (6#usize,7#usize) ∧
-    abi.fast_gpr true = ok (29#usize,31#usize) := ⟨rfl,rfl⟩
+theorem fast_gpr_indices (arm : Bool) :
+    abi.fast_gpr arm = ok (if arm then (29#usize,31#usize) else (6#usize,7#usize)) := by
+  cases arm <;> rfl
 end inline_hook_core
 
 namespace inline_hook_core
@@ -472,9 +495,9 @@ open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
 open RustM
 
-theorem signal_architecture : abi.sigprocmask false = ok 14#usize ∧
-    abi.sigprocmask true = ok 135#usize := by
-  simp [abi.sigprocmask,abi.INTEL_SIGPROCMASK,abi.ARM_SIGPROCMASK]
+theorem signal_architecture (arm : Bool) :
+    abi.sigprocmask arm = ok (if arm then 135#usize else 14#usize) := by
+  cases arm <;> simp [abi.sigprocmask,abi.INTEL_SIGPROCMASK,abi.ARM_SIGPROCMASK]
 
 theorem replacement_restores (p : patch.Patch) (arm : Bool) :
     patch.replacement p true arm = ok p.saved := by simp [patch.replacement]
@@ -570,6 +593,10 @@ def dropExec (flags : Usize) := flags &&& 4#usize = 0#usize
 def pageSpan (addr size page pc : Nat) :=
   ∀ a b, PageCover addr size page a b → a ≤ pc ∧ pc < b
 
+theorem protect_fields (p : abi.VerifiedProtect) :
+    abi.VerifiedProtect.impl.addr p = ok p.addr ∧ abi.VerifiedProtect.impl.size p = ok p.size ∧
+    abi.VerifiedProtect.impl.flags p = ok p.flags := ⟨rfl, rfl, rfl⟩
+
 structure SafePlan (x n flags lo hi page : Usize) (p : abi.VerifiedProtect) : Prop where
   access : abi.VerifiedProtect.impl.addr p = ok p.addr ∧
     abi.VerifiedProtect.impl.size p = ok p.size ∧ abi.VerifiedProtect.impl.flags p = ok flags
@@ -622,7 +649,7 @@ theorem verified_protect {x n flags lo hi page : Usize} {p : abi.VerifiedProtect
     obtain ⟨rfl,sep⟩ := result
     have permitted : flags = 1#usize ∨ flags = 3#usize ∨ flags = 5#usize ∨ flags = 7#usize := by
       split at allowed <;> simp at allowed <;> scalar_tac
-    refine ⟨⟨rfl,rfl,rfl⟩,rfl,?_,?_,by scalar_tac,v,⟨hn,?_,?_⟩,?_,?_⟩
+    refine ⟨protect_fields _,rfl,?_,?_,by scalar_tac,v,⟨hn,?_,?_⟩,?_,?_⟩
     · change flags &&& 1#usize = 1#usize
       rcases permitted with rfl|rfl|rfl|rfl <;> decide +kernel
     · intro mask eq

@@ -13,7 +13,7 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   `Drop(verihook::sync::DirtyGuard::DropGlue)`,
   `Drop(verihook::sync::ReentrantLease::DropGlue)`).
   [RuntimeOrder](../verification/InlineHookCore/Verification/RuntimeOrder.lean)
-  contains 160 named CFG theorems covering 391 distinct bodies. Walks
+  contains 164 named CFG theorems covering all 856 distinct bodies. Walks
   can include loops. `Flow.Requires` proves call-order dominance, `Flow.Guarded` proves
   via two-state abstract interpretation that `MutexGuard`, `DirtyGuard`,
   `ReentrantLease`, signal masks, and `/proc` descriptors remain actively held
@@ -66,10 +66,11 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   flags` encoding (`encode_mutex_spec`), wake filtering (`needs_wake_spec`),
   non-zero bounded Darwin `__ulock_wait` microsecond clamping (`1..=100_000` us,
   ruling out XNU's `0 = infinite` wait), the `BoundedMutex` acquisition step
-  (`mutex_step_total`, `mutex_step_safety`, `mutex_step_bounded`: zero-window
+  (`mutex_step_result`, `mutex_step_safety`, `mutex_step_bounded`), including
+  action-specific word and error constraints, zero-window
   same-thread `-EBUSY` re-entry rejection, clean foreign-PID recovery vs. `DIRTY`
   poisoning, attempt/deadline rejection, the 3.2 s constant arithmetic for the
-  clock-less fallback, bounded sleep slice values), the `ProcessGate` acquisition
+  clock-less fallback, bounded sleep slice values, the `ProcessGate` acquisition
   and release values (`gate_acquire_spec`, `gate_release_spec`), the
   `BoundedEvent` wait predicate (`event_should_wait_spec`) and poll predicate
   (`poll_should_continue_spec`).
@@ -185,14 +186,30 @@ body. An event may occur only on an infeasible branch. `Restricted` derives
 `Excludes` for every OS name outside the indicated subset and for explicitly
 forbidden names. The sets include control flow, cleanup and unwind events.
 
-The 160 named theorems in `RuntimeOrder` cover 391 of 856 distinct bodies.
-Count each `Runtime` body once across
-theorem statements, expanding predicates and tables, excluding generated
-equation lemmas and the basic graph validity proofs. The exact event tables
-cover the same 391 bodies, including all 182 OS bodies and all ten C exports.
-The dependency audit counts body references in reachable `ExactEvents`
-statements and their tables. It reports a missing `os_*` or `ih_*` body
-even if a separate ordering theorem mentions it.
+The 164 named CFG theorems in `RuntimeOrder` include exact event checks
+for all 856 distinct bodies, up from 391. This count excludes basic graph
+validity proofs and generated equations. The audit evaluates the tables in
+reachable `ExactEvents` statements and counts distinct body constants in
+their rows. Any missing body fails the build, even if an ordering proof
+mentions it. The 182 OS bodies and ten C exports are included in the totals.
+
+| Source | Previous coverage | Current coverage |
+| --- | ---: | ---: |
+| `lib.rs` | 144/168 | 168/168 |
+| `sync.rs` | 50/51 | 51/51 |
+| `quiesce.rs` | 77/77 | 77/77 |
+| `got.rs` | 4/4 | 4/4 |
+| `linux.rs` | 67/67 | 67/67 |
+| `darwin.rs` | 38/38 | 38/38 |
+| Non-engine subtotal | 380/405 | 405/405 |
+| `engine/` | 11/451 | 451/451 |
+
+`Restricted` excludes direct `verihook::os::` events and every name in
+`hostCalls` from the 25 additional support bodies and all 451 engine bodies.
+The engine restriction also excludes `InlineAsm` and `Indirect`. Other paths
+have their own permissions below. Exact sets constrain direct event names.
+They do not characterize transitive effects, external callbacks, kernel
+behavior or the compiled binary.
 
 `BoundaryGuarantees` includes `DispatchGuarantees`, with all-input equations
 for eleven decisions. They specify retry priority, publication length, atomic
@@ -612,11 +629,32 @@ through dependencies. It counts extracted functions after filtering generated tr
 match and loop helpers. It counts names in theorem types separately from
 functions reached through the extracted definitions they reference. It
 requires 100% direct references and complete transitive reach.
-A function counts as referenced if its name appears anywhere in a theorem's
-type — including in hypotheses or trivial existence lemmas (such as
-`∃ b, f x = ok b := ⟨_, rfl⟩`). These counts measure syntactic extraction
-dependencies, not full behavioral specification, total correctness, termination
-or coverage of individual branches.
+The direct-reference count skips internal names and generated equation theorems.
+A success hypothesis can still supply a direct reference. The count alone
+does not establish a result for every input, termination or branch coverage.
+
+### Behavioral specification review
+
+The review of all 239 functions added or revised **52 public behavioral
+statements**. Each contributes to `BoundaryGuarantees` and is a required
+dependency of the main proof. The count includes three equivalent
+restatements of exhaustive Boolean cases and excludes unchanged classifiers,
+proof helpers and the conjunctions that group the results. A statement can
+cover multiple functions, and a function can have several statements.
+
+| Count | Earlier evidence | Current guarantee |
+| ---: | --- | --- |
+| 3 | `nop_classes` examples | `plain_spec`, `extended_spec` and `branch_class_spec` characterize the full opcode sets and branch masks. |
+| 7 | Generated equations for six helpers | `smaller_spec` and `larger_spec` select the extrema. `prefixes_limit`, `prefixes_lock`, `operands_map` and `arm_literal_overlap` give rejection conditions. `emit_resume` proves checked resume arithmetic. |
+| 4 | Layout capacity and last-emitter witnesses | `layout_bounds` bounds the count and consumed length. `emit_window`, `emitted_block` and `relocation_output` constrain the source read. |
+| 3 | Entry validation, a tail offset and a branch witness | `validated_entry` connects the built bytes to the validated prefix. `intel_tail_offset` specifies the `E9` byte written at that offset. `arm_tail_branch` binds the first write to the little-endian input word. |
+| 5 | Selected modes, partial stride and mapping bounds, copy examples and field projections | `select_modes`, `cache_stride`, `mapping_exact`, `mach_copy` and `protect_fields` bind the selected value, both cache fields, the acceptance predicate, the copy bit and all three protection getters. |
+| 3 | Both Boolean cases enumerated | `map_private`, `fast_gpr_indices` and `signal_architecture` now quantify over the selector. |
+| 5 | `retry_relro`, `recover_once` and `got_modes` | `slot_action_spec`, `exchange_result_spec`, `published_spec`, `reclaim_disabled` and `permitted_spec` cover retry decisions, error precedence, publication, disabled reclaim and policy admission. |
+| 3 | `mutex_step_total`, `cleanup_pending` with `rx_precedence`, and the zero-depth case of `overflow_safe` | `mutex_step_result` constrains each action. `finish_spec` gives the status for every cleanup outcome. `release_spec` rejects zero and over-capacity depths and returns the predecessor otherwise. The existing `stack_full` covers reservation overflow. |
+| 4 | `read_u32_bounds` and partial addressing facts | `read_u32_spec`, `x86_sib_spec`, `x86_is_trap_spec` and `x86_min_off_spec` specify byte order, register selection, trap detection and the exact stack floor. |
+| 9 | Thirteen fixed stack examples | Nine quantified rules plus the existing width and register classifiers cover the cases listed below. |
+| 6 | State and position bounds | `arm_wb_sound`, `arm_pair_op_sound`, `arm_single_op_sound`, `step_x86_sound`, `step_arm_sound` and `step_one_sound` carry the selected memory checks into accepted runs. |
 
 ## Instructions and control flow
 
@@ -635,7 +673,10 @@ exceptions and the concurrency of code publication are outside this semantics.
   and prefetch. ADR and ADRP preserve the destination register and
   reconstructed address, including page rounding. PACIASP takes a signing function, with identity as the
   default. This leaves key handling and authentication outside the proof.
-* On x86-64, the last successful emitter produces the returned block.
+* On x86-64, successful layout selects 1–32 steps and consumes at least
+  the requested minimum. For a nonzero minimum, the last successful emitter
+  produces the returned block and decodes a 1–15 byte instruction within
+  the source slice.
   The instruction lemmas cover relative conditions, RIP operands, calls
   and the pre-entry jump. They do not establish that every emitted byte
   stream meets the instruction lemmas' hypotheses. The length decoder
@@ -931,14 +972,24 @@ atomic retries and supplies raw loader slices. Debug formatting is excluded. The
   functions), worklist and seen-table invariants (`push_target_sound`),
   multi-step worklist exhaustion from the exact entry state `z`
   (`register_only_loop_sound` and `register_only_sound` witnessing
-  `1 <= steps <= 256` `AcceptedRun` steps to `wl = 0` and `cont = false` — note
-  that `SafeStep` constrains state well-formedness, position advance and branch
-  targets, and does not itself assert memory-access bounds across the run), and
-  15 adversarial rejection theorems directly on the extracted Rust code (including universal rejection of
-  EVEX compressed `disp8*N` and non-`/1` `0x0f 0xc7` memory forms, plus concrete
-  witnesses for `BT`/`BTS`/`BTR`/`BTC`, `PRFM`/`PRFUM`, register-offset
-  `STR X29`, `PRFM (literal)`, PAC `XPACI`, MTE `SUBP`/`IRG`, `CASP`, and
-  `ST64B`). [RuntimeOrder](../verification/InlineHookCore/Verification/RuntimeOrder.lean)
+  `1 <= steps <= 256` `AcceptedRun` steps to `wl = 0` and `cont = false`).
+  For a continuing step with no branch target, `SafeStep` carries `X86Memory` or `ArmMemory`. These connect ordinary
+  x86 ModR/M memory operands (excluding NOP and LEA) and Arm pair and immediate
+  transfers to the analyzer's access checks. The result is the non-stack
+  sentinel `(0,0)` or a nonempty interval from the applicable stack floor
+  through at most entry SP. This leaves implicit accesses and other forms
+  outside the interval claim.
+
+  `reject_stack_interval` covers caller-stack reads and accesses below the
+  floor, including the post-call red zone. `reject_sp_in_sib_index`,
+  `reject_saved_fp_leak`, `reject_sp_escape_mov` and `reject_x86_stack_imul_fp`
+  quantify over states and operands. `reject_arm_prfm`, `reject_arm_str_reg_x29`,
+  `arm_prfm_lit_preserves` and `reject_arm_multi` use instruction fields and
+  dispatch conditions for prefetch, register-offset stores, literal prefetch
+  and unhandled forms including CASP and ST64B. The general width and register
+  classifiers subsume the FXSAVE, bit-test, XPACI and MTE examples. Separate
+  rejection proofs cover EVEX compressed displacement and non-`/1` memory
+  forms of `0x0f 0xc7`. [RuntimeOrder](../verification/InlineHookCore/Verification/RuntimeOrder.lean)
   additionally proves `alloc_site_pages` precedes `auto_frame` across all
   platform `prepare` graphs. **Trusted boundary**: correspondence between the
   per-opcode abstract decode/transfer rules in `step_x86`/`step_arm` and

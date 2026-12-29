@@ -364,60 +364,71 @@ theorem darwin_wait_micros_bounds (timeout_ns : Usize) :
     · scalar_tac
     · scalar_tac
 
-theorem mutex_step_total (word : U64) (my_pid my_tid : U32) (attempt : Usize)
+-- Every result is tied to the observed word or to a permitted failure.
+def StepResult (word : U64) (pid tid : U32) (attempt : Usize) : sync.MutexStep → Prop
+  | .Fail rc => rc = abi.EOPNOTSUPP ∨ rc = abi.EBUSY
+  | .TryClaim old fresh => old = word ∧ sync.encode_mutex pid tid false false = ok (some fresh)
+  | .TryPoison old => old = word ∧ ((UScalar.cast .U32 word &&& sync.DIRTY) != 0#u32) = true
+  | .Yield => attempt < sync.YIELD_LIMIT
+  | .MarkWaiters old new => old = word ∧ UScalar.cast .U32 word &&& sync.WAITERS = 0#u32 ∧
+      new = word ||| UScalar.cast .U64 sync.WAITERS
+  | .Sleep lo _ => lo = UScalar.cast .U32 word ∧ lo &&& sync.WAITERS ≠ 0#u32
+
+theorem mutex_step_result (word : U64) (my_pid my_tid : U32) (attempt : Usize)
     (elapsed_ns : core.option.Option Usize) (timeout_ns : Usize) :
-    ∃ step, sync.mutex_step word my_pid my_tid attempt elapsed_ns timeout_ns = ok step := by
+    ∃ step, sync.mutex_step word my_pid my_tid attempt elapsed_ns timeout_ns = ok step ∧
+      StepResult word my_pid my_tid attempt step := by
   unfold sync.mutex_step
   by_cases hp0 : my_pid = 0#u32
-  · simp only [hp0, ite_true]; exact ⟨_, rfl⟩
+  · simp only [hp0, ite_true]; exact ⟨_, rfl, Or.inl rfl⟩
   simp only [hp0, ite_false]
   by_cases hpgt : my_pid > sync.MAX_PID
-  · simp only [hpgt, ite_true]; exact ⟨_, rfl⟩
+  · simp only [hpgt, ite_true]; exact ⟨_, rfl, Or.inl rfl⟩
   simp only [hpgt, ite_false]
   by_cases htid : my_tid = 0#u32
   · rw [(encode_mutex_spec my_pid my_tid false false).1 (.inr (.inr htid)), bind_ok]
-    exact ⟨_, rfl⟩
+    exact ⟨_, rfl, Or.inr rfl⟩
   have hpos : 0 < my_pid.val := by scalar_tac
   have hle : my_pid.val ≤ sync.MAX_PID.val := by scalar_tac
   obtain ⟨fresh, hfresh, _⟩ := (encode_mutex_spec my_pid my_tid false false).2 hpos hle htid
   rw [hfresh, bind_ok]
   simp only [lift, bind_ok]
   by_cases hpois64 : word = sync.POISONED_U64
-  · simp only [hpois64, ite_true]; exact ⟨_, rfl⟩
+  · simp only [hpois64, ite_true]; exact ⟨_, rfl, Or.inr rfl⟩
   simp only [hpois64, ite_false]
   by_cases hpois32 : UScalar.cast .U32 word = sync.POISONED
-  · simp only [hpois32, ite_true]; exact ⟨_, rfl⟩
+  · simp only [hpois32, ite_true]; exact ⟨_, rfl, Or.inr rfl⟩
   simp only [hpois32, ite_false]
   by_cases hzero : word = 0#u64
-  · simp only [hzero, ite_true]; exact ⟨_, rfl⟩
+  · simp only [hzero, ite_true]; exact ⟨_, rfl, ⟨rfl, hfresh⟩⟩
   simp only [hzero, ite_false, u32_shr2_eq, bind_ok]
   by_cases hdiff : ((UScalar.mk (ty := .U32) ((UScalar.cast .U32 word).bv >>> 2)) != my_pid) = true
   · simp only [hdiff, ite_true]
     by_cases hd : (((UScalar.cast .U32 word) &&& sync.DIRTY) != 0#u32) = true
-    · simp only [hd, ite_true]; exact ⟨_, rfl⟩
-    · simp only [hd]; exact ⟨_, rfl⟩
-  simp only [hdiff, u64_shr32_eq, bind_ok]
+    · simp only [hd, ite_true]; exact ⟨_, rfl, ⟨rfl, hd⟩⟩
+    · simp only [hd]; exact ⟨_, rfl, ⟨rfl, hfresh⟩⟩
+  simp only [hdiff, Bool.false_eq_true, ite_false, u64_shr32_eq, bind_ok]
   by_cases hre : UScalar.cast .U32 (UScalar.mk (ty := .U64) (word.bv >>> 32)) = my_tid
-  · simp only [hre, ite_true]; exact ⟨_, rfl⟩
+  · simp only [hre, ite_true]; exact ⟨_, rfl, Or.inr rfl⟩
   simp only [hre, ite_false]
   by_cases hmax : attempt >= sync.MAX_CONTROL_ATTEMPTS
-  · simp only [hmax, ite_true]; exact ⟨_, rfl⟩
+  · simp only [hmax, ite_true]; exact ⟨_, rfl, Or.inr rfl⟩
   simp only [hmax, ite_false]
   by_cases hyield : attempt < sync.YIELD_LIMIT
-  · simp only [hyield, ite_true]; exact ⟨_, rfl⟩
+  · simp only [hyield, ite_true]; exact ⟨_, rfl, hyield⟩
   simp only [hyield, ite_false]
   cases elapsed_ns with
   | none =>
     by_cases hfb : attempt >= sync.FALLBACK_ITERS
-    · simp only [hfb, ite_true]; exact ⟨_, rfl⟩
+    · simp only [hfb, ite_true]; exact ⟨_, rfl, Or.inr rfl⟩
     simp only [hfb, ite_false]
     by_cases hw : (UScalar.cast .U32 word) &&& sync.WAITERS = 0#u32
-    · simp only [hw, ite_true]; exact ⟨_, rfl⟩
+    · simp only [hw, ite_true]; exact ⟨_, rfl, ⟨rfl, hw, rfl⟩⟩
     · simp only [hw, ite_false]
-      split_ifs <;> exact ⟨_, rfl⟩
+      split <;> exact ⟨_, rfl, ⟨rfl, hw⟩⟩
   | some elapsed =>
     by_cases hexp : elapsed >= timeout_ns
-    · simp only [hexp, ite_true]; exact ⟨_, rfl⟩
+    · simp only [hexp, ite_true]; exact ⟨_, rfl, Or.inr rfl⟩
     simp only [hexp, ite_false]
     have hlt : elapsed.val < timeout_ns.val := by
       have : ¬ timeout_ns.val ≤ elapsed.val := by simpa [GE.ge] using hexp
@@ -425,9 +436,9 @@ theorem mutex_step_total (word : U64) (my_pid my_tid : U32) (attempt : Usize)
     obtain ⟨rem, hrem, _⟩ := usize_sub_ok timeout_ns elapsed (by omega)
     rw [hrem, bind_ok]
     by_cases hw : (UScalar.cast .U32 word) &&& sync.WAITERS = 0#u32
-    · simp only [hw, ite_true]; exact ⟨_, rfl⟩
+    · simp only [hw, ite_true]; exact ⟨_, rfl, ⟨rfl, hw, rfl⟩⟩
     · simp only [hw, ite_false]
-      split_ifs <;> exact ⟨_, rfl⟩
+      split <;> exact ⟨_, rfl, ⟨rfl, hw⟩⟩
 
 theorem mutex_step_safety (word : U64) (my_pid my_tid : U32) (attempt : Usize)
     (elapsed_ns : core.option.Option Usize) (timeout_ns : Usize) :

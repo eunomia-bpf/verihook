@@ -20,7 +20,7 @@ fn pop_reclaimed_tls_carrier_resumes_saved_pc_and_restores_carrier() {
     let sp = 0x7fff_0000usize;
     let caller_pc = 0x4012_3456usize;
     let prev_carrier = 0xdead_beefusize;
-    let b = return_offset(false).1;
+    let b = bias(tls_offset());
 
     let frames = unsafe { &mut *tls.frames.get() };
     assert!(frames.save(0, idx, sp, caller_pc, prev_carrier, b));
@@ -90,7 +90,7 @@ fn pop_reclaimed_return_mode_mismatch_does_not_confuse_stubs() {
     let sp = 0x7fff_1800usize;
     let caller_pc = 0x4044_2200usize;
     let frames = unsafe { &mut *tls.frames.get() };
-    assert!(frames.save(0, idx, sp, caller_pc, 0x1234, return_offset(false).1));
+    assert!(frames.save(0, idx, sp, caller_pc, 0x1234, bias(tls_offset())));
     tls.depth.publish(1);
 
     let mut ctx = blank_context(sp);
@@ -130,7 +130,7 @@ fn pop_reclaimed_multiframe_prunes_bypassed_inner_and_resumes_outer() {
     let outer_pc = 0x4055_0000usize;
     let inner_pc = 0x4055_1000usize;
     let prev_carrier = 0xfeed_faceusize;
-    let b = return_offset(false).1;
+    let b = bias(tls_offset());
 
     let frames = unsafe { &mut *tls.frames.get() };
     assert!(frames.save(0, idx, outer_sp, outer_pc, prev_carrier, b));
@@ -176,14 +176,7 @@ fn pop_reclaimed_entry_preserves_active_and_tail_call_prunes_bypassed() {
     //    unwound higher-SP prunes.
     let tls2 = blank_tls();
     let frames2 = unsafe { &mut *tls2.frames.get() };
-    assert!(frames2.save(
-        0,
-        idx,
-        outer_sp,
-        0x4000_2000,
-        0x5555,
-        return_offset(false).1
-    ));
+    assert!(frames2.save(0, idx, outer_sp, 0x4000_2000, 0x5555, bias(tls_offset())));
     tls2.depth.publish(1);
 
     let mut ctx2 = blank_context(inner_sp);

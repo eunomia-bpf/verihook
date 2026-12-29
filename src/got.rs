@@ -1,7 +1,7 @@
 //! Cold-plane loaded-image enumeration and callback GOT slot resolution.
 use super::*;
 use core::ffi::CStr;
-use engine::elf::{self, Debug, Image, Link, Phdr, Segment};
+use engine::elf::{self, Debug, Image, Link, Phdr};
 use engine::got::*;
 
 unsafe extern "C" {
@@ -12,17 +12,16 @@ unsafe fn visit(base: usize, headers: &[Phdr], symbol: &[u8]) -> Option<usize> {
     let (mut segments, mut dynamic) = ([elf::EMPTY_SEGMENT; PHDR_LIMIT], &[][..]);
     for (phdr, segment) in headers.iter().zip(&mut segments) {
         let address = phdr.address(base)?;
-        if phdr.metadata() {
+        if phdr.metadata() || phdr.kind == abi::PT_DYNAMIC {
             // SAFETY: Loaded ELF program header maps readable metadata at `address..address+memsz`.
             let bytes = unsafe { from_raw_parts(address as *const u8, phdr.memsz as usize) };
-            *segment = Segment {
-                address: address as u64,
-                bytes,
-            };
-        }
-        if phdr.kind == abi::PT_DYNAMIC {
-            // SAFETY: PT_DYNAMIC segment lies within the mapped image.
-            dynamic = unsafe { from_raw_parts(address as *const u8, phdr.memsz as usize) };
+            if phdr.kind == abi::PT_DYNAMIC {
+                // SAFETY: PT_DYNAMIC segment lies within the mapped image.
+                dynamic = bytes;
+            } else {
+                segment.address = address as u64;
+                segment.bytes = bytes;
+            }
         }
     }
     let image = Image {

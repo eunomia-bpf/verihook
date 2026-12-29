@@ -199,16 +199,11 @@ impl<H: Handler<T>, T: Sync + 'static> Hook<H, T> {
         cfg: HookConfig,
         attach: impl FnOnce(&Options, &mut Handle) -> i32,
     ) -> AttachResult<H, T> {
+        let callback = |enabled: bool, cb: Callback| enabled.then_some(cb);
         let opts = Options {
-            entry: cfg
-                .entry
-                .then_some(callback_trampoline::<H, T, 0> as Callback),
-            leave: cfg
-                .leave
-                .then_some(callback_trampoline::<H, T, 1> as Callback),
-            replace: cfg
-                .replace
-                .then_some(callback_trampoline::<H, T, 2> as Callback),
+            entry: callback(cfg.entry, callback_trampoline::<H, T, 0>),
+            leave: callback(cfg.leave, callback_trampoline::<H, T, 1>),
+            replace: callback(cfg.replace, callback_trampoline::<H, T, 2>),
             user: ptr::from_ref(state).cast_mut().cast(),
             flags: cfg.flags,
         };
@@ -329,15 +324,14 @@ unsafe fn attach(target: usize, got: usize, opts: *const Options, out: *mut Hand
     let plan = lifecycle::plan(target, opts_ref.flags, got != 0, ARM).map_err(errno)?;
     let mut slots = slots()?;
     let (index, _) = slots.read().plan(target, got).map_err(errno)?;
-    let site_ptr = prepare(target, opts_ref, got, plan)?;
+    // Serialized reserve repeats the same plan. A pending return pins this slot.
+    let site_ptr = prepare(target, opts_ref, got, index as u16, plan)?;
     // SAFETY: A failed reservation leaves both pages unpublished.
     let drop_site = |_: &_| unsafe { release(site_ptr) };
     slots.mark_dirty();
     let id = slots.mutate(|reg| reg.reserve(site_ptr as usize, target, got));
     let id = id.inspect_err(drop_site).map_err(errno)?;
-    // Serialized reserve repeats the same plan. A pending return pins this slot.
-    // SAFETY: `site_ptr` is exclusively owned before publication.
-    unsafe { (*site_ptr).index = index as u16 };
+    // SAFETY: The initialized site remains mapped until quiescent reclamation.
     let site = unsafe { &*site_ptr };
     set_return(index, site_ptr);
     if got != 0 {
@@ -439,19 +433,17 @@ fn change(site: &Site, restore: bool) -> Result<i32> {
 
 fn patch_text(site: &Site, patch: &patch::Patch, restore: bool) -> Result<i32> {
     protection(patch.at, patch.len, abi::RW, site.page)?;
-    let hot = !restore && site.plan.hotpatch;
-    let len = if hot { 5 } else { patch.len };
+    let (len, atomic, masked) = patch::publication(patch, &site.plan, restore, ARM);
     let buf = patch::replacement(patch, restore, ARM);
     let bytes = buf.get(..len).ok_or(abi::EINVAL)?;
-    let atomic = !ARM && patch.len <= 8 && (patch.at & 7) + patch.len <= 8 && !hot;
-    let mut word = None;
-    if atomic {
+    let word = if atomic {
         // SAFETY: Target text page is readable and `patch.at & !7` is 8-byte aligned.
         let cur = unsafe { patch_atomics::load_u64_seq_cst(patch.at & !7) };
-        word = Some(patch::qword(patch, cur, restore).map_err(errno)?);
-    }
+        Some(patch::qword(patch, cur, restore).map_err(errno)?)
+    } else {
+        None
+    };
     let commit = || commit_text(site, patch, bytes, word, restore);
-    let masked = !restore && site.plan.quiescent_live;
     with_signal_guard(masked, || {
         if !masked {
             return commit();
@@ -537,10 +529,7 @@ fn checked(rc: i32) -> Result<()> {
 pub fn saved_return_pc() -> usize {
     // SAFETY: The assembly accessor returns this thread's static TLS block.
     let tls = unsafe { &*ih_tls_address().cast::<Tls>() };
-    match tls.guard.load_acquire() {
-        1 | ENTRY_GUARD => 0,
-        pc => pc,
-    }
+    saved_pc(tls.guard.load_acquire())
 }
 
 #[no_mangle]
@@ -548,10 +537,6 @@ pub extern "C" fn ih_saved_return_pc() -> usize {
     saved_return_pc()
 }
 
-#[cfg(target_arch = "aarch64")]
-fn sign_sp(site: &Site, sp: usize) -> usize {
-    sp.wrapping_sub(site.plan.stack_frame as usize * abi::STACK_FRAME_BYTES)
-}
 #[cfg(target_arch = "aarch64")]
 macro_rules! pac {
     ($($name:ident $op:literal),+) => { $(fn $name(mut addr: usize, sp: usize) -> usize {
@@ -579,16 +564,20 @@ pub fn resolve_return_pc(mut pc: usize, min_sp: usize, cursor: &mut usize) -> us
             Peek::Frame(frame) => frame,
         };
         let slot = RETURN_SITES.get(frame.site as usize);
-        let site = slot.and_then(|entry| unsafe { entry.load_acquire().as_ref() });
-        #[cfg(target_arch = "aarch64")]
-        let hit = |candidate: &Site| {
-            pc == candidate.ret.0
-                || (candidate.arm.0 && pc == sign(candidate.ret.0, sign_sp(candidate, frame.sp)))
-        };
-        #[cfg(not(target_arch = "aarch64"))]
-        let hit = |candidate: &Site| pc == candidate.ret.0;
-        if let Some(matched) = site.filter(|candidate| hit(candidate)) {
-            (pc, *cursor, hit_sp) = (frame.pc.wrapping_add(matched.ret.1), cur, Some(frame.sp));
+        let next = slot.and_then(|entry| {
+            // SAFETY: The pending frame pins its site while resolving the saved link.
+            let site = unsafe { entry.load_acquire().as_ref() }?;
+            let signed = site.ret.0;
+            #[cfg(target_arch = "aarch64")]
+            let signed = if site.arm.0 {
+                sign(signed, abi::sign_sp(site.plan.stack_frame, frame.sp))
+            } else {
+                signed
+            };
+            resolve(pc, frame.pc, site.ret, signed)
+        });
+        if let Some(next) = next {
+            (pc, *cursor, hit_sp) = (next, cur, Some(frame.sp));
         } else if hit_sp.is_some() {
             break;
         }
@@ -643,11 +632,8 @@ fn alloc_site_pages(plan: &Plan, page: usize) -> Result<(usize, *mut Site, (usiz
     let (candidates, count, rx) = os::candidates(plan.start, plan.window, page)?;
     // SAFETY: Anonymous mappings cannot replace existing pages. Only roll back our own.
     let try_map = |addr| unsafe { os::map(addr, page, true) }.ok();
-    let code = candidates
-        .into_iter()
-        .take(count)
-        .find_map(try_map)
-        .ok_or(abi::ENOMEM)?;
+    let mut gaps = candidates.into_iter().take(count);
+    let code = gaps.find_map(try_map).ok_or(abi::ENOMEM)?;
     let unmap_code = |_: &_| unsafe { os::unmap(code, page) };
     let data = unsafe { os::map(0, page, false) }.inspect_err(unmap_code)?;
     Ok((code, data as *mut Site, rx))
@@ -668,30 +654,21 @@ fn auto_frame(target: usize, rx: (usize, usize), plan: &mut Plan) {
     plan.stack_frame = engine::stack_args::register_only(code, target - lo, ARM);
 }
 
-fn return_offset(stack_frame: bool) -> (usize, usize) {
+fn tls_offset() -> usize {
     #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-    let off = if stack_frame {
-        abi::RETURN_PC
-    } else {
-        unsafe { ih_return_offset() }
-    };
+    // SAFETY: The stub only compares unwind provider symbols.
+    return unsafe { ih_return_offset() };
     #[cfg(not(all(target_os = "linux", target_arch = "x86_64")))]
-    let off = abi::RETURN_PC;
-    (off, if stack_frame { 0 } else { bias(off) })
+    abi::RETURN_PC
 }
 
-fn return_stub(plan: &Plan) -> (usize, usize) {
-    let (off, ret_bias) = return_offset(plan.stack_frame);
-    let (full, fast, int_only) = (ih_stack_return, ih_stack_fast_return, ih_stack_int_return);
-    let base = if plan.stack_frame {
-        dispatcher!(plan.mode, full, fast, int_only)
-    } else {
-        dispatcher!(plan.mode, ih_return, ih_fast_return, ih_int_return)
-    };
-    (base + off, ret_bias)
-}
-
-fn prepare(target: usize, opts: &Options, got_slot: usize, mut plan: Plan) -> Result<*mut Site> {
+fn prepare(
+    target: usize,
+    opts: &Options,
+    got_slot: usize,
+    index: u16,
+    mut plan: Plan,
+) -> Result<*mut Site> {
     #[cfg(target_arch = "x86_64")]
     {
         let cpuid = core::arch::x86_64::__cpuid(1);
@@ -710,7 +687,10 @@ fn prepare(target: usize, opts: &Options, got_slot: usize, mut plan: Plan) -> Re
     if got_slot == 0 {
         auto_frame(target, rx, &mut plan);
     }
-    let ret = return_stub(&plan);
+    let tls = dispatcher!(plan.mode, ih_return, ih_fast_return, ih_int_return);
+    let (full, fast, int_only) = (ih_stack_return, ih_stack_fast_return, ih_stack_int_return);
+    let frame = dispatcher!(plan.mode, full, fast, int_only);
+    let ret = stub(plan.stack_frame, tls, frame, tls_offset());
     let initial = Site {
         enabled: AtomicWord::new(0),
         active: AtomicWord::new(0),
@@ -721,15 +701,15 @@ fn prepare(target: usize, opts: &Options, got_slot: usize, mut plan: Plan) -> Re
         page,
         opts: *opts,
         leave: AtomicRef::new(opts.leave.map_or(ptr::null_mut(), |cb| cb as *mut ())),
-        index: 0,
+        index,
         arm: (false, false),
         got: (got_slot, relro),
         ret,
         plan,
     };
     // SAFETY: Both fresh pages are exclusively owned until publication or cleanup.
-    unsafe { site.write(initial) };
-    synthesize(unsafe { &mut *site }, true)
+    let fresh = unsafe { &mut *site.cast::<MaybeUninit<Site>>() }.write(initial);
+    synthesize(fresh)
         .and_then(|_| {
             let rx = protection(code, page, abi::RX, page)?;
             checked(unsafe { vm.protect(rx) })
@@ -739,7 +719,7 @@ fn prepare(target: usize, opts: &Options, got_slot: usize, mut plan: Plan) -> Re
     Ok(site)
 }
 
-fn synthesize(site: &mut Site, retry_live: bool) -> Result<()> {
+fn synthesize(site: &mut Site) -> Result<()> {
     let page = patch::Page {
         base: site.code,
         site: site as *mut Site as u64,
@@ -753,26 +733,17 @@ fn synthesize(site: &mut Site, retry_live: bool) -> Result<()> {
     let bytes = unsafe { from_raw_parts_mut(site.code as *mut u8, site.page) };
     let source = unsafe { from_raw_parts(site.plan.start as *const u8, site.plan.window) };
     let res = patch::synthesize(&page, bytes, source).map_err(errno);
-    let live = cfg!(target_os = "linux") && retry_live && site.plan.live && !site.plan.hotpatch;
     if matches!(res, Err(abi::EOPNOTSUPP)) {
-        if live && !page.got {
-            site.plan.quiescent_live = true;
-            return synthesize(site, false);
+        match retry(&site.plan, MACHINE, page.got, cfg!(target_os = "linux")) {
+            Retry::Quiesce => site.plan.quiescent_live = true,
+            #[cfg(target_arch = "x86_64")]
+            Retry::CheckLanding if patch::has_endbr64(source) && !os::ibt() => {
+                site.plan.overwrite_landing = true;
+                return synthesize(site);
+            }
+            _ => return Err(abi::EOPNOTSUPP),
         }
-        #[cfg(target_arch = "x86_64")]
-        if lifecycle::can_overwrite_landing(
-            MACHINE,
-            site.plan.live,
-            site.plan.quiescent_live,
-            site.plan.hotpatch,
-            page.got,
-            site.plan.overwrite_landing,
-        ) && patch::has_endbr64(source)
-            && !os::ibt()
-        {
-            site.plan.overwrite_landing = true;
-            return synthesize(site, false);
-        }
+        return synthesize(site);
     }
     site.patch = res?;
     // Keep the original attribute even across retries of a failed RX restore.
@@ -790,11 +761,8 @@ fn synthesize(site: &mut Site, retry_live: bool) -> Result<()> {
 #[cfg(target_arch = "x86_64")]
 #[cfg_attr(target_os = "linux", no_mangle)]
 unsafe extern "C" fn ih_dispatch(site: *mut Site, raw_regs: *mut [u64; 16]) -> usize {
-    let (sp, mut storage, mut sf) = (
-        raw_regs as usize + abi::FRAME_X86,
-        MaybeUninit::uninit(),
-        [0; 2],
-    );
+    let sp = raw_regs as usize + abi::FRAME_X86;
+    let (mut storage, mut sf) = (MaybeUninit::uninit(), [0; 2]);
     // SAFETY: The entry stub lends its saved register frame for this dispatch.
     let (ctx, regs) = (context(&mut storage), unsafe { &mut *raw_regs });
     // TLS-carrier ih_return enters with rsp = entry_sp + 8; ih_stack_return pops rbp to entry_sp.
@@ -810,12 +778,17 @@ unsafe extern "C" fn ih_dispatch(site: *mut Site, raw_regs: *mut [u64; 16]) -> u
     }
     if sf[0] != 0 {
         // SAFETY: `[sp - 24..sp)` lies inside the 128-byte SysV red zone reserved by `ih_entry`.
-        unsafe { ((sp - 8) as *mut u64).write(regs[9]) };
-        unsafe { ((sp - 24) as *mut [usize; 2]).write(sf) };
+        unsafe { ((sp - 24) as *mut [usize; 3]).write([sf[0], sf[1], regs[9] as usize]) };
         regs[9] = (sp - 8) as u64;
         return ih_stack_enter as *const () as usize;
     }
     dest
+}
+
+#[inline(always)]
+fn snapshot(dst: &mut u64, value: u64) {
+    // SAFETY: The register snapshot owns this aligned word.
+    unsafe { ptr::write_volatile(dst, value) }
 }
 
 // Volatile writes keep the integer path independent of SIMD and host memset.
@@ -840,20 +813,23 @@ unsafe extern "C" fn ih_dispatch_fast(
     let is_entry = !abi::is_return(site as usize);
     let sr = abi::is_stack_return(site as usize);
     // SAFETY: Only entries carry a live site. Return stubs pass a sentinel.
-    let vec = ARM && is_entry && unsafe { (*site).plan.mode } == IH_FAST_ABI;
+    let mode = if is_entry {
+        unsafe { (*site).plan.mode }
+    } else {
+        0
+    };
+    let vec = ARM && mode == IH_FAST_ABI;
     let (arg_count, index, _) = abi::fast_frame(ARM, is_entry, vec);
     let sp = raw_regs as usize + abi::fast_sp_offset(ARM, is_entry, vec, sr);
     let ret = raw_regs.wrapping_add(abi::FAST_LINK).cast();
     let ((fp_r, sp_r), result) = (abi::fast_gpr(ARM), raw_regs.wrapping_add(index));
     // SAFETY: The stub saves the argument prefix and result word selected by fast_frame.
     for (idx, arg) in ctx.args.iter_mut().take(arg_count).enumerate() {
-        unsafe { ptr::write_volatile(arg, *raw_regs.add(idx)) };
+        snapshot(arg, unsafe { *raw_regs.add(idx) });
     }
     (ctx.sp, ctx.retval) = (sp as u64, unsafe { *result });
-    unsafe {
-        ptr::write_volatile(&mut ctx.gpr[fp_r], fp);
-        ptr::write_volatile(&mut ctx.gpr[sp_r], sp as u64);
-    }
+    snapshot(&mut ctx.gpr[fp_r], fp);
+    snapshot(&mut ctx.gpr[sp_r], sp as u64);
     let routed = unsafe { route(site, ctx, ret, &mut carrier, &mut sf) };
     #[cfg(target_arch = "aarch64")]
     if (routed.is_none() || sf[0] != 0) && unsafe { (*site).arm.0 } {
@@ -867,13 +843,8 @@ unsafe extern "C" fn ih_dispatch_fast(
     if sf[0] != 0 {
         // SAFETY: `[sp - 8]` is the alignment slot reserved by `ih_fast_entry`/`ih_int_entry`.
         unsafe { ((sp - 8) as *mut usize).write(sf[0]) };
-        let fast_enter = ih_stack_fast_enter;
-        dest = dispatcher!(
-            unsafe { (*site).plan.mode },
-            fast_enter,
-            fast_enter,
-            ih_stack_int_enter
-        );
+        let fast = ih_stack_fast_enter;
+        dest = dispatcher!(mode, fast, fast, ih_stack_int_enter);
     }
     #[cfg(target_arch = "aarch64")]
     if sf[0] != 0 {
@@ -893,29 +864,22 @@ fn pop(
     ret_mode: Option<bool>,
 ) -> Option<usize> {
     // SAFETY: `tls.guard` is held exclusively on the current thread during `pop`.
-    let (frames, sp, returning) = (
-        unsafe { &*tls.frames.get() },
-        ctx.sp as usize,
-        ret_mode.is_some(),
-    );
+    let frames = unsafe { &*tls.frames.get() };
+    let (sp, returning) = (ctx.sp as usize, ret_mode.is_some());
     let base = frames.returns.as_ptr() as usize;
     while let Some((idx, saved)) = frames.peek_top(*depth) {
         // Reclaimed sites clear `RETURN_SITES[idx]`; fall back to the saved return PC.
         // SAFETY: Pending frames pin live sites until the active count is released.
-        let site = RETURN_SITES
-            .get(idx as usize)
-            .and_then(|slot| unsafe { slot.load_acquire().as_ref() });
-        let tls_owns = base.wrapping_add(*depth * 8).wrapping_sub(8) == *carrier as usize;
+        let slot = RETURN_SITES.get(idx as usize);
+        let site = slot.and_then(|slot| unsafe { slot.load_acquire().as_ref() });
+        let tls_owns = carrier_address(base, *depth - 1) == *carrier as usize;
         let stack_frame = pop_mode(site.map(|entry| entry.plan.stack_frame), ret_mode, tls_owns);
         let owns = owns_frame(stack_frame, returning, saved, sp, tls_owns);
         let Some((frame, resume)) = frames.top(*depth, sp, returning, owns) else {
             break;
         };
-        let destination = pop_destination(
-            frame.pc,
-            site.map(|entry| entry.ret.1),
-            return_offset(stack_frame).1,
-        );
+        let fallback = if stack_frame { 0 } else { bias(tls_offset()) };
+        let destination = pop_destination(frame.pc, site.map(|s| s.ret.1), fallback);
         if resume {
             ctx.sp = frame.sp as u64;
             if !stack_frame {
@@ -924,9 +888,8 @@ fn pop(
             if let Some(site) = site {
                 ctx.ip = site.target as u64;
                 // SAFETY: `site.leave` only ever stores null or a `Callback` pointer.
-                if let Some(cb) =
-                    unsafe { function_ptr!(site.leave.load_acquire(), Option<Callback>) }
-                {
+                let leave = site.leave.load_acquire();
+                if let Some(cb) = unsafe { function_ptr!(leave, Option<Callback>) } {
                     tls.guard.set_stage(destination.max(1));
                     // SAFETY: The pending frame pins the registered callback and user data.
                     unsafe { cb(ctx, site.opts.user) };
@@ -955,7 +918,8 @@ fn reserve_leave(tls: &Tls, site: &Site, depth: usize, sp: usize, out: LeaveOut<
     let (caller, stub) = (*ret_slot, site.ret.0);
     #[cfg(target_arch = "aarch64")]
     let (caller, stub) = if site.arm.0 {
-        (authenticate(caller, sp), sign(stub, sign_sp(site, sp)))
+        let modifier = abi::sign_sp(site.plan.stack_frame, sp);
+        (authenticate(caller, sp), sign(stub, modifier))
     } else {
         (caller, stub)
     };
@@ -967,7 +931,7 @@ fn reserve_leave(tls: &Tls, site: &Site, depth: usize, sp: usize, out: LeaveOut<
     if site.plan.stack_frame {
         *sf = [site.original, stub];
     } else {
-        *carrier = (base + depth * 8) as u64;
+        *carrier = carrier_address(base, depth) as u64;
         *ret_slot = stub;
     }
     true
@@ -986,8 +950,8 @@ unsafe fn route(
     // Publish the guard before inspecting or reserving a TLS frame. An
     // interrupt must never inspect a partially initialized reservation.
     let (guard, _reset) = tls.guard.enter();
-    let returning = abi::is_return(site_ptr as usize);
-    if !returning {
+    let ret_mode = abi::return_mode(site_ptr as usize);
+    if ret_mode.is_none() {
         let site = unsafe { &*site_ptr };
         if !enter(site.enabled.load_acquire(), guard) {
             return Some(site.original);
@@ -995,7 +959,6 @@ unsafe fn route(
     }
     let entry_sp = ctx.sp as usize;
     let mut depth = tls.depth.load_acquire();
-    let ret_mode = returning.then(|| abi::is_stack_return(site_ptr as usize));
     if let Some(dest) = pop(tls, ctx, carrier, &mut depth, ret_mode) {
         return Some(dest);
     }
@@ -1009,37 +972,30 @@ unsafe fn route(
         unsafe { cb(ctx, site.opts.user) };
         tls.guard.set_stage(1);
     }
-    let original = (ctx.overridden == 0).then_some(site.original);
+    let original = abi::original(ctx.overridden, site.original);
     let returning = original.is_some() && !site.leave.load_acquire().is_null();
     // SAFETY: Only an entry with leave enabled borrows the stub's saved link slot.
-    if !returning
-        || !reserve_leave(
-            tls,
-            site,
-            depth,
-            entry_sp,
-            (unsafe { &mut *ret_slot }, carrier, sf),
-        )
-    {
-        site.active.fetch_sub_release(1);
+    if returning {
+        let out = (unsafe { &mut *ret_slot }, carrier, sf);
+        if reserve_leave(tls, site, depth, entry_sp, out) {
+            return original;
+        }
     }
+    site.active.fetch_sub_release(1);
     original
 }
 
 #[cfg(target_arch = "aarch64")]
 #[cfg_attr(target_os = "linux", no_mangle)]
 unsafe extern "C" fn ih_dispatch(site: *mut Site, raw_regs: *mut abi::Registers) -> abi::Transfer {
-    let (sp, mut storage, mut sf) = (
-        raw_regs as usize + abi::FRAME_ARM,
-        MaybeUninit::uninit(),
-        [0; 2],
-    );
+    let sp = raw_regs as usize + abi::FRAME_ARM;
+    let (mut storage, mut sf) = (MaybeUninit::uninit(), [0; 2]);
     // SAFETY: The entry stub lends its saved register frame for this dispatch.
     let (regs, ctx) = (unsafe { &mut *raw_regs }, context(&mut storage));
     // Keep snapshots independent of host memcpy, which may itself be hooked.
     // SAFETY: Both register prefixes fit their respective context arrays.
-    (0..31).for_each(|idx| unsafe { ptr::write_volatile(&mut ctx.gpr[idx], regs.x[idx]) });
-    (0..8).for_each(|idx| unsafe { ptr::write_volatile(&mut ctx.args[idx], regs.x[idx]) });
+    (0..31).for_each(|idx| snapshot(&mut ctx.gpr[idx], regs.x[idx]));
+    (0..8).for_each(|idx| snapshot(&mut ctx.args[idx], regs.x[idx]));
     let sp_words = sp as *const u64;
     (ctx.retval, ctx.sp, ctx.flags) = (regs.x[0], sp as u64, regs.flags);
     // SAFETY: Per-site entry stub spilled original x16/x17 at `[sp - 32]` and `[sp - 24]`.

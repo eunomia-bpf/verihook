@@ -379,6 +379,70 @@ theorem cfi_bias (offset : Usize) (pc : BitVec 64) :
   unfold return_stack.bias
   split_ifs <;> simp [X86Dispatcher.ordinaryRow]
 
+theorem clock_ns_spec (s ns : Usize) :
+    abi.clock_ns s ns = ok ((s.wrapping_mul 1000000000#usize).wrapping_add ns) := by
+  simp [abi.clock_ns, core.num.Usize.wrapping_mul, core.num.Usize.wrapping_add,
+    rust_primitives.arithmetic.wrapping_mul_usize, rust_primitives.arithmetic.wrapping_add_usize]
+
+theorem owner_pid_spec (pid : Isize) :
+    abi.owner_pid pid = ok (if 0 < pid.val ∧ pid.val ≤ 1073741822
+      then .Ok (IScalar.hcast .U32 pid) else .Err (-95)#i32) := by
+  have cap : UScalar.hcast .Isize sync.MAX_PID = 1073741822#isize := by
+    apply IScalar.eq_of_val_eq
+    rw [UScalar.hcast_val_eq, IScalarTy.Isize_numBits_eq]
+    simp only [sync.MAX_PID, IScalar.ofInt_val_eq]
+    cases System.Platform.numBits_eq with
+    | inl h | inr h => rw [h]; decide
+  simp only [abi.owner_pid, lift, bind_ok, cap, abi.EOPNOTSUPP]
+  split_ifs <;> first | rfl | scalar_tac
+
+theorem sign_sp_spec (stack : Bool) (sp : Usize) :
+    abi.sign_sp stack sp = ok (if stack then sp.wrapping_sub 16#usize else sp) := by
+  cases stack <;> simp [abi.sign_sp, abi.STACK_FRAME_BYTES, core.num.Usize.wrapping_sub,
+    rust_primitives.arithmetic.wrapping_sub_usize]
+  ext
+  simp
+
+theorem return_mode_spec (site : Usize) :
+    abi.return_mode site =
+      ok (if site.val ≤ 1 then .Some (decide (site = 1#usize)) else .None) := by
+  simp [abi.return_mode, abi.is_return, abi.is_stack_return, abi.STACK_RETURN]
+  split <;> simp_all
+
+theorem original_spec (flag : U64) (pc : Usize) :
+    abi.original flag pc = ok (if flag = 0#u64 then .Some pc else .None) := by
+  unfold abi.original
+  split <;> split <;> first | rfl | contradiction
+
+theorem saved_pc_spec (guard : Usize) :
+    return_stack.saved_pc guard =
+      ok (if guard.val = 1 ∨ guard.val = 18446744073709551615 then 0#usize else guard) := by
+  unfold return_stack.saved_pc
+  split <;> simp_all
+
+theorem carrier_address_spec (base index : Usize) :
+    return_stack.carrier_address base index = ok (base.wrapping_add (index.wrapping_mul 8#usize)) := by
+  simp [return_stack.carrier_address, core.num.Usize.wrapping_mul, core.num.Usize.wrapping_add,
+    rust_primitives.arithmetic.wrapping_mul_usize, rust_primitives.arithmetic.wrapping_add_usize]
+
+theorem stub_spec (stack : Bool) (tls frame offset : Usize) :
+    return_stack.stub stack tls frame offset =
+      ok (if stack then (frame.wrapping_add 4#usize, 0#usize)
+          else (tls.wrapping_add offset, if offset = 0#usize then 0#usize else 1#usize)) := by
+  cases stack
+  · simp [return_stack.stub, return_stack.bias, core.num.Usize.wrapping_add,
+      rust_primitives.arithmetic.wrapping_add_usize]
+    split <;> simp
+  · simp [return_stack.stub, abi.RETURN_PC, core.num.Usize.wrapping_add,
+      rust_primitives.arithmetic.wrapping_add_usize]
+
+theorem resolve_spec (pc saved raw bias signed : Usize) :
+    return_stack.resolve pc saved (raw, bias) signed =
+      ok (if pc = raw ∨ pc = signed then .Some (saved.wrapping_add bias) else .None) := by
+  simp [return_stack.resolve, core.num.Usize.wrapping_add,
+    rust_primitives.arithmetic.wrapping_add_usize]
+  split_ifs <;> simp_all
+
 theorem loader_stop (hs : Slice elf.Phdr) (base i : Usize) (slot : U64)
     (limit : 32 ≤ i.val) :
     elf.loaded_slot_loop.body hs base slot i = ok (.done .None) := by

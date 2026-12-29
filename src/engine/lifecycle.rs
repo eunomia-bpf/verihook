@@ -208,3 +208,21 @@ pub fn slot_invite_action(state: usize, tid: usize) -> i32 {
         1
     }
 }
+
+/// Next attempt after an unsupported encoding. Landing still requires ENDBR64 and IBT off.
+pub enum Retry {
+    Quiesce,
+    CheckLanding,
+    Stop,
+}
+
+pub fn retry(p: &Plan, machine: u16, got: bool, linux: bool) -> Retry {
+    let quiet = p.quiescent_live;
+    if linux && p.live && !quiet && !p.hotpatch && !got {
+        Retry::Quiesce
+    } else if can_overwrite_landing(machine, p.live, quiet, p.hotpatch, got, p.overwrite_landing) {
+        Retry::CheckLanding
+    } else {
+        Retry::Stop
+    }
+}

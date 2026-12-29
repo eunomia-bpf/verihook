@@ -4,7 +4,7 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
 
 * [Runtime](../verification/InlineHookCore/Runtime.lean) contains Charon control
   flow for the entire Rust library on Linux and macOS, x86-64 and AArch64.
-  All 23 Rust source files contribute. Each of the 859 distinct bodies carries
+  All 23 Rust source files contribute. Each of the 856 distinct bodies carries
   a kernel-checked proof that its entry exists and all successor indices are
   in bounds. Identical bodies share a definition across targets.
   [Flow](../verification/InlineHookCore/Verification/Flow.lean) permits every
@@ -13,7 +13,7 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   `Drop(verihook::sync::DirtyGuard::DropGlue)`,
   `Drop(verihook::sync::ReentrantLease::DropGlue)`).
   [RuntimeOrder](../verification/InlineHookCore/Verification/RuntimeOrder.lean)
-  contains 159 named CFG theorems covering 386 distinct bodies. Walks
+  contains 160 named CFG theorems covering 391 distinct bodies. Walks
   can include loops. `Flow.Requires` proves call-order dominance, `Flow.Guarded` proves
   via two-state abstract interpretation that `MutexGuard`, `DirtyGuard`,
   `ReentrantLease`, signal masks, and `/proc` descriptors remain actively held
@@ -185,14 +185,25 @@ body. An event may occur only on an infeasible branch. `Restricted` derives
 `Excludes` for every OS name outside the indicated subset and for explicitly
 forbidden names. The sets include control flow, cleanup and unwind events.
 
-The 159 named theorems in `RuntimeOrder` cover 386 of 859 distinct bodies,
-up from 133 theorems and 57 bodies. Count each `Runtime` body once across
+The 160 named theorems in `RuntimeOrder` cover 391 of 856 distinct bodies.
+Count each `Runtime` body once across
 theorem statements, expanding predicates and tables, excluding generated
 equation lemmas and the basic graph validity proofs. The exact event tables
-cover the same 386 bodies, including all 182 OS bodies and all ten C exports.
+cover the same 391 bodies, including all 182 OS bodies and all ten C exports.
 The dependency audit counts body references in reachable `ExactEvents`
 statements and their tables. It reports a missing `os_*` or `ih_*` body
 even if a separate ordering theorem mentions it.
+
+`BoundaryGuarantees` includes `DispatchGuarantees`, with all-input equations
+for eleven decisions. They specify retry priority, publication length, atomic
+eligibility and masking, clock conversion, PID admission, the signing stack
+pointer, return mode, original destination selection, saved PC filtering,
+carrier addressing, stub address and bias, and raw or signed PC resolution.
+The retry decision permits a landing check. The caller still checks ENDBR64
+and IBT before overwriting. `PublicationOrder` and `LandingRetry` check
+intraprocedural call order and selected operations separately. These facts
+do not bind the returned values to the operands of subsequent calls or
+prove that a retry loop terminates.
 
 1. **Dispatch and return.** Both architectures' full and fast dispatchers,
    routing, leave reservation, pop, context, saved and resolved return PCs,
@@ -265,14 +276,14 @@ The fuzz driver is compiled directly with rustc, so it needs its own format chec
 
 | Tracked production files | Physical lines | SLOC |
 | --- | ---: | ---: |
-| Safe core (`src/engine/*.rs`, `#![forbid(unsafe_code)]`) | 4,620 | 4,087 |
+| Safe core (`src/engine/*.rs`, `#![forbid(unsafe_code)]`) | 4,679 | 4,131 |
 | Safe Linux quiesce (`src/quiesce.rs`, `#![forbid(unsafe_code)]`) | 465 | 411 |
-| Fixed unsafe boundary (`src/{lib,sync,linux,darwin,got}.rs`) | 2,486 | 2,043 |
+| Fixed unsafe boundary (`src/{lib,sync,linux,darwin,got}.rs`) | 2,431 | 1,985 |
 | Assembly and macros (`src/*.S`, `src/dispatch.h`) | 658 | 598 |
 | Build script (`build.rs`) | 36 | 34 |
 | Public header (`bindings/c/inline_hook.h`) | 86 | 33 |
-| Total | 8,351 | 7,206 |
-| Safe core share (`src/engine/*.rs`) | 55.32% | 56.72% |
+| Total | 8,355 | 7,192 |
+| Safe core share (`src/engine/*.rs`) | 56.00% | 57.44% |
 
 CI prints this per-file breakdown on every run and enforces structural safety
 and complexity invariants rather than a tight total line cap:
@@ -282,9 +293,9 @@ single-source concurrency primitives in `src/sync.rs` (forbidding raw atomics
 elsewhere in `src/`), zero unbounded `loop {` outside the verified engine,
 zero `spin_loop` / `pthread_atfork` / `print` / stdio / `Mutex` / `RwLock`,
 `#![deny(unsafe_op_in_unsafe_fn)]` in `src/lib.rs`, at most 1 `transmute`,
-maximum FFI function cyclomatic complexity `<= 16` (measured 16 in `patch_text`),
+maximum FFI function cyclomatic complexity `<= 16` (measured 15 in `each_line_read`),
 and safe-core share `>= 50%` of production SLOC. The theorem audit checks
-direct references to all 228 extracted value functions.
+direct references to all 239 extracted value functions.
 The strength and hypotheses of each theorem vary.
 Physical lines include blank lines and comments. SLOC excludes blank and
 comment-only lines (`//` and `/* ... */`). A line with code and a comment counts
@@ -596,7 +607,7 @@ declaration whose transitive dependencies include axioms other than
 `propext`, `Classical.choice` and `Quot.sound`. The instruction interpreters
 use Std. The extraction retains its pinned translation libraries.
 
-The audit finds all 228 value functions in theorem statements and reaches all 228
+The audit finds all 239 value functions in theorem statements and reaches all 239
 through dependencies. It counts extracted functions after filtering generated trait,
 match and loop helpers. It counts names in theorem types separately from
 functions reached through the extracted definitions they reference. It

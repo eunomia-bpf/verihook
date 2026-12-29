@@ -427,7 +427,7 @@ pub fn now() -> Result<usize> {
     let mut ts = [0usize; 2];
     let args = [1, ts.as_mut_ptr() as usize, 0, 0, 0, 0];
     ensure!(unsafe { sys(Sys::Clock, args) } == 0, abi::EOPNOTSUPP);
-    Ok(ts[0].wrapping_mul(1_000_000_000).wrapping_add(ts[1]))
+    Ok(abi::clock_ns(ts[0], ts[1]))
 }
 
 pub fn yield_now() {
@@ -435,12 +435,7 @@ pub fn yield_now() {
 }
 
 pub fn pid() -> Result<u32> {
-    let raw_pid = unsafe { sys(Sys::Pid, [0; 6]) };
-    ensure!(
-        raw_pid > 0 && (raw_pid as usize) <= (model::MAX_PID as usize),
-        abi::EOPNOTSUPP
-    );
-    Ok(raw_pid as u32)
+    abi::owner_pid(unsafe { sys(Sys::Pid, [0; 6]) })
 }
 
 /// Wait on a 32-bit futex word with a relative timeout.

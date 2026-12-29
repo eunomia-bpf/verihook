@@ -22,7 +22,7 @@ fn u64at(bytes: &[u8], pos: usize) -> Result<u64> {
     ))
 }
 
-fn u32at(bytes: &[u8], pos: usize) -> Result<u32> {
+pub(crate) fn u32at(bytes: &[u8], pos: usize) -> Result<u32> {
     Ok(u32::from_le_bytes(
         window(bytes, pos, 4)?
             .try_into()

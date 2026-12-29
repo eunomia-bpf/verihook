@@ -458,7 +458,7 @@ def ShortTargetGuarantees : Prop :=
     let off := if overwrite = true ∧ live = false then 0 else 4
     p.at.val = target.val + off ∧ p.saved.val.take p.len.val = (src.val.drop off).take p.len.val) ∧
   (∀ s, maps.ibt_active s = ok true → s.val.take 20 = ThreadStatus.features.val ∧ ThreadStatus.Token s) ∧
-  (Flow.Runtime.LandingRetry Flow.Runtime.synthesize_3 ∧ Flow.Runtime.LandingRetry Flow.Runtime.synthesize_2) ∧
+  (Flow.Runtime.LandingRetry Flow.Runtime.synthesize ∧ Flow.Runtime.LandingRetry Flow.Runtime.synthesize_2) ∧
   Flow.Runtime.IbtScan
 
 theorem Installation.short_target_guarantees : ShortTargetGuarantees :=
@@ -509,7 +509,49 @@ theorem path_guarantees : PathGuarantees :=
 
 end Flow.Runtime
 
+-- Total value decisions are separate from call-order facts about their callers.
+def DispatchGuarantees : Prop :=
+  (∀ (p : lifecycle.Plan) (machine : U16) (got linux : Bool),
+    lifecycle.retry p machine got linux =
+      ok (if linux ∧ p.live ∧ !p.quiescent_live ∧ !p.hotpatch ∧ !got then .Quiesce
+          else if machine = 62#u16 ∧ !got ∧ !p.hotpatch ∧ !p.overwrite_landing ∧
+              (p.live = false ∨ p.quiescent_live = true) then .CheckLanding
+          else .Stop)) ∧
+  (∀ (p : patch.Patch) (plan : lifecycle.Plan) (restore arm : Bool),
+    patch.publication p plan restore arm =
+      ok (if !restore && plan.hotpatch then 5#usize else p.len,
+          decide (arm = false ∧ (restore = true ∨ plan.hotpatch = false) ∧
+            (p.at &&& 7#usize).val + p.len.val ≤ 8),
+          !restore && plan.quiescent_live)) ∧
+  (∀ (s ns : Usize),
+    abi.clock_ns s ns = ok ((s.wrapping_mul 1000000000#usize).wrapping_add ns)) ∧
+  (∀ (pid : Isize),
+    abi.owner_pid pid = ok (if 0 < pid.val ∧ pid.val ≤ 1073741822
+      then .Ok (IScalar.hcast .U32 pid) else .Err (-95)#i32)) ∧
+  (∀ (stack : Bool) (sp : Usize),
+    abi.sign_sp stack sp = ok (if stack then sp.wrapping_sub 16#usize else sp)) ∧
+  (∀ (site : Usize),
+    abi.return_mode site =
+      ok (if site.val ≤ 1 then .Some (decide (site = 1#usize)) else .None)) ∧
+  (∀ (flag : U64) (pc : Usize),
+    abi.original flag pc = ok (if flag = 0#u64 then .Some pc else .None)) ∧
+  (∀ (guard : Usize),
+    return_stack.saved_pc guard =
+      ok (if guard.val = 1 ∨ guard.val = 18446744073709551615 then 0#usize else guard)) ∧
+  (∀ (base index : Usize),
+    return_stack.carrier_address base index = ok (base.wrapping_add (index.wrapping_mul 8#usize))) ∧
+  (∀ (stack : Bool) (tls frame offset : Usize),
+    return_stack.stub stack tls frame offset =
+      ok (if stack then (frame.wrapping_add 4#usize, 0#usize)
+          else (tls.wrapping_add offset, if offset = 0#usize then 0#usize else 1#usize))) ∧
+  (∀ (pc saved raw bias signed : Usize),
+    return_stack.resolve pc saved (raw, bias) signed =
+      ok (if pc = raw ∨ pc = signed then .Some (saved.wrapping_add bias) else .None)) ∧
+  Flow.Runtime.PublicationOrder Flow.Runtime.patch_text ∧
+  Flow.Runtime.PublicationOrder Flow.Runtime.patch_text_2
+
 def BoundaryGuarantees : Prop :=
+  DispatchGuarantees ∧
   Flow.Runtime.PathGuarantees ∧
   ShortTargetGuarantees ∧
   OS.ResourceABI ∧
@@ -799,7 +841,9 @@ def BoundaryGuarantees : Prop :=
   Flow.Guarded Flow.Runtime.attach_2 38 "verihook::change" 18 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "Drop(verihook::sync::MutexGuard::DropGlue)" ∧
   Flow.Guarded Flow.Runtime.toggle 18 "verihook::change" 4 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "Drop(verihook::sync::MutexGuard::DropGlue)" ∧
   Flow.Guarded Flow.Runtime.sync_mutate 2 "Indirect" 0 "core::sync::atomic::fetch_or" "Drop(verihook::sync::DirtyGuard::DropGlue)" ∧
-  Flow.Guarded Flow.Runtime.route 12 "verihook::pop" 2 "verihook::sync::enter" "Drop(verihook::sync::ReentrantLease::DropGlue)" ∧
+  Flow.Guarded Flow.Runtime.route 14 "verihook::pop" 2 "verihook::sync::enter" "Drop(verihook::sync::ReentrantLease::DropGlue)" ∧
+  Flow.Guarded Flow.Runtime.route 34 "verihook::reserve_leave" 2 "verihook::sync::enter" "Drop(verihook::sync::ReentrantLease::DropGlue)" ∧
+  Flow.Guarded Flow.Runtime.route 46 "Indirect" 2 "verihook::sync::enter" "Drop(verihook::sync::ReentrantLease::DropGlue)" ∧
   Flow.MustReachBefore Flow.Runtime.attach_2 18 "Drop(verihook::sync::MutexGuard::DropGlue)" "Return" ∧
   Flow.MustReachBefore Flow.Runtime.attach_2 18 "Drop(verihook::sync::MutexGuard::DropGlue)" "UnwindResume" ∧
   Flow.MustReachBefore Flow.Runtime.toggle 4 "Drop(verihook::sync::MutexGuard::DropGlue)" "Return" ∧
@@ -812,7 +856,10 @@ def BoundaryGuarantees : Prop :=
   Flow.MustReachBefore Flow.Runtime.os_with_proc 4 "verihook::os::sys" "Return"
 
 theorem boundary_guarantees : BoundaryGuarantees := by
-  refine ⟨Flow.Runtime.path_guarantees, short_target_guarantees, OS.resource_abi, @OS.exchange_disjoint, @OS.boundary_trace, @OS.verified_protect, @OS.relro_restored, @OS.read_safe,
+  refine ⟨⟨Live.retry_spec, Live.publication_spec, clock_ns_spec, owner_pid_spec, sign_sp_spec,
+      return_mode_spec, original_spec, saved_pc_spec, carrier_address_spec, stub_spec, resolve_spec,
+      Flow.Runtime.publication_order⟩,
+    Flow.Runtime.path_guarantees, short_target_guarantees, OS.resource_abi, @OS.exchange_disjoint, @OS.boundary_trace, @OS.verified_protect, @OS.relro_restored, @OS.read_safe,
     darwin_unwind_contract, darwin_protect_rollback,
     ⟨X86Dispatcher.edge_stubs_decoded.2.2.2.2.2.1, AArch64Dispatcher.bridge_bytes.1⟩,
     ⟨AArch64Dispatcher.darwin_structure.2.2.2.2.1, AArch64Dispatcher.darwin_structure.2.2.2.2.2.1⟩,
@@ -898,7 +945,8 @@ theorem boundary_guarantees : BoundaryGuarantees := by
     Flow.Runtime.attach_2_change_guarded,
     Flow.Runtime.toggle_change_guarded,
     Flow.Runtime.sync_mutate_body_guarded,
-    Flow.Runtime.route_pop_guarded,
+    Flow.Runtime.route_pop_guarded, Flow.Runtime.route_reserve_leave_guarded,
+    Flow.Runtime.route_callback_guarded,
     Flow.Runtime.attach_2_drops_guard_on_return,
     Flow.Runtime.attach_2_drops_guard_on_unwind,
     Flow.Runtime.toggle_drops_guard_on_return,

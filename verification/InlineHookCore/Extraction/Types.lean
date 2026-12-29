@@ -256,8 +256,17 @@ structure lifecycle.Plan where
   window : Std.Usize
   continuation : Std.Usize
 
+/-- [inline_hook_core::lifecycle::Retry]
+    Source: 'src/engine/lifecycle.rs', lines 213:0-217:1
+    Visibility: public -/
+@[discriminant isize]
+inductive lifecycle.Retry where
+| Quiesce : lifecycle.Retry
+| CheckLanding : lifecycle.Retry
+| Stop : lifecycle.Retry
+
 /-- [inline_hook_core::patch::Patch]
-    Source: 'src/engine/patch.rs', lines 6:0-14:1
+    Source: 'src/engine/patch.rs', lines 7:0-15:1
     Visibility: public -/
 structure patch.Patch where
   «at» : Std.Usize
@@ -265,11 +274,6 @@ structure patch.Patch where
   saved : Array Std.U8 32#usize
   word : Std.U32
   pac : Bool
-
-/-- [inline_hook_core::thunk::validate::{closure}]
-    Source: 'src/engine/thunk.rs', lines 76:25-76:43 -/
-@[reducible]
-def thunk.validate.closure := Unit
 
 /-- [inline_hook_core::x86::Step]
     Source: 'src/engine/x86.rs', lines 303:0-303:26 -/
@@ -288,18 +292,8 @@ structure x86.Block where
 @[reducible]
 def x86.target.closure := Unit
 
-/-- [inline_hook_core::patch::emit_word::{closure}]
-    Source: 'src/engine/patch.rs', lines 253:15-259:5 -/
-@[reducible]
-def patch.emit_word.closure := Slice Std.U8
-
-/-- [inline_hook_core::patch::emit_word::{closure}::{closure}]
-    Source: 'src/engine/patch.rs', lines 257:25-257:43 -/
-@[reducible]
-def patch.emit_word.closure.closure := Unit
-
 /-- [inline_hook_core::patch::Page]
-    Source: 'src/engine/patch.rs', lines 267:0-275:1
+    Source: 'src/engine/patch.rs', lines 261:0-269:1
     Visibility: public -/
 structure patch.Page where
   base : Std.Usize
@@ -310,23 +304,8 @@ structure patch.Page where
   got : Bool
   plan : lifecycle.Plan
 
-/-- [inline_hook_core::patch::synthesize::{closure#2}]
-    Source: 'src/engine/patch.rs', lines 337:29-337:47 -/
-@[reducible]
-def patch.synthesize.closure_2 := Unit
-
-/-- [inline_hook_core::patch::synthesize::{closure#1}]
-    Source: 'src/engine/patch.rs', lines 332:29-332:47 -/
-@[reducible]
-def patch.synthesize.closure_1 := Unit
-
-/-- [inline_hook_core::patch::synthesize::{closure}]
-    Source: 'src/engine/patch.rs', lines 327:29-327:47 -/
-@[reducible]
-def patch.synthesize.closure := Unit
-
 /-- [inline_hook_core::patch::qword::{closure}]
-    Source: 'src/engine/patch.rs', lines 368:52-368:70 -/
+    Source: 'src/engine/patch.rs', lines 346:52-346:70 -/
 @[reducible]
 def patch.qword.closure := Unit
 

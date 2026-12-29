@@ -29,6 +29,36 @@ theorem in_bounds (f : Body) {i trace k} (path : Walk f i trace k)
     simp only [closed, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at valid
     exact ih (valid.2 _ (List.mem_of_getElem? atBlock) _ edge)
 
+-- Include the endpoint: terminal blocks have no outgoing step in Walk.
+def OnlyEvents (f : Body) (allowed : List String) : Prop :=
+  ∀ trace pc, Walk f 0 trace pc →
+    (∀ b ∈ trace, b.event ∈ allowed) ∧ ∀ b, f.code[pc]? = some b → b.event ∈ allowed
+
+theorem only_events {f : Body} {allowed : List String}
+    (cert : f.code.all (fun b => allowed.contains b.event) = true) :
+    OnlyEvents f allowed := by
+  simp only [List.all_eq_true, List.contains_iff_mem] at cert
+  intro trace pc path
+  refine ⟨?_, fun b h => cert b (List.mem_of_getElem? h)⟩
+  generalize 0 = start at path
+  induction path with
+  | nil => simp
+  | step block _ _ ih =>
+    exact List.forall_mem_cons.mpr ⟨cert _ (List.mem_of_getElem? block), ih⟩
+
+def Excludes (f : Body) (event : String) : Prop :=
+  ∀ trace pc, Walk f 0 trace pc →
+    (∀ b ∈ trace, b.event ≠ event) ∧ (f.code[pc]?).map Block.event ≠ some event
+
+theorem OnlyEvents.excludes {f : Body} {allowed : List String} {event : String}
+    (h : OnlyEvents f allowed) (absent : event ∉ allowed) : Excludes f event := by
+  intro trace pc path
+  obtain ⟨steps, last⟩ := h trace pc path
+  refine ⟨fun b hb eq => absent (eq ▸ steps b hb), ?_⟩
+  cases he : f.code[pc]? with
+  | none => simp
+  | some b => exact fun eq => absent (Option.some.inj eq ▸ last b he)
+
 -- A cut is closed under every successor up to the first required event.
 def cut (f : Body) (required : String) (forbidden : Nat) (region : List Nat) : Bool :=
   region.contains 0 && region.all fun i =>

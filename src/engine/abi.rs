@@ -390,3 +390,34 @@ pub fn linux_flags(flags: usize, guarded: bool) -> usize {
         flags
     }
 }
+
+pub fn clock_ns(seconds: usize, nanos: usize) -> usize {
+    seconds.wrapping_mul(1_000_000_000).wrapping_add(nanos)
+}
+
+pub fn owner_pid(pid: isize) -> core::result::Result<u32, i32> {
+    if pid > 0 && pid <= super::sync::MAX_PID as isize {
+        Ok(pid as u32)
+    } else {
+        Err(EOPNOTSUPP)
+    }
+}
+
+pub fn sign_sp(stack: bool, sp: usize) -> usize {
+    sp.wrapping_sub(if stack { STACK_FRAME_BYTES } else { 0 })
+}
+
+pub fn return_mode(site: usize) -> Option<bool> {
+    if is_return(site) {
+        Some(is_stack_return(site))
+    } else {
+        None
+    }
+}
+
+pub fn original(overridden: u64, pc: usize) -> Option<usize> {
+    match overridden {
+        0 => Some(pc),
+        _ => None,
+    }
+}

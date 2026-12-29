@@ -70,11 +70,7 @@ pub fn validate(
         {
             return Err(Error::Validation);
         }
-        let branch = u32::from_le_bytes(
-            window(bytes, 76, 4)?
-                .try_into()
-                .map_err(|_| Error::Invalid)?,
-        );
+        let branch = super::elf::u32at(bytes, 76)?;
         if branch & 0xfc000000 != 0x14000000
             || aarch64::target(branch, pc.wrapping_add(76)) != Some(target)
         {

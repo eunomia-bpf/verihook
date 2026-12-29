@@ -1,5 +1,6 @@
 //! Emission into bounded slots. Only the OS layer writes executable memory.
 use super::{aarch64 as arm, delta, hotpatch, layout, thunk, window, write, x86, Error, Result};
+use super::{elf::u32at, lifecycle::Plan};
 
 /// A validated write plan. The original bytes in `saved[..len]` start
 /// at `at`, which can precede the entry point for an Intel hotpatch.
@@ -250,14 +251,7 @@ fn emit_word(new: u32, dst: u64, next: u64, body: &mut [u8]) -> Result<()> {
     let tail = dst.checked_add(4).ok_or(Error::Range)?;
     write(body, 0, &new.to_le_bytes())?;
     write(body, 4, &arm::branch(tail, next)?.to_le_bytes())?;
-    let read = |off| -> Result<u32> {
-        Ok(u32::from_le_bytes(
-            window(body, off, 4)?
-                .try_into()
-                .map_err(|_| Error::Invalid)?,
-        ))
-    };
-    if arm::target(read(4)?, tail) != Some(next) || read(0)? != new {
+    if arm::target(u32at(body, 4)?, tail) != Some(next) || u32at(body, 0)? != new {
         return Err(Error::Validation);
     }
     Ok(())
@@ -271,7 +265,7 @@ pub struct Page {
     pub entry: u64,
     pub machine: u16,
     pub got: bool,
-    pub plan: super::lifecycle::Plan,
+    pub plan: Plan,
 }
 
 /// All slicing and emission happens before the mapping becomes executable.
@@ -320,23 +314,7 @@ pub fn synthesize(page: &Page, bytes: &mut [u8], source: &[u8]) -> Result<Option
         if page.target & 3 != 0 {
             return Err(Error::Invalid);
         }
-        let words = [
-            u32::from_le_bytes(
-                window(source, 0, 4)?
-                    .try_into()
-                    .map_err(|_| Error::Invalid)?,
-            ),
-            u32::from_le_bytes(
-                window(source, 4, 4)?
-                    .try_into()
-                    .map_err(|_| Error::Invalid)?,
-            ),
-            u32::from_le_bytes(
-                window(source, 8, 4)?
-                    .try_into()
-                    .map_err(|_| Error::Invalid)?,
-            ),
-        ];
+        let words = [u32at(source, 0)?, u32at(source, 4)?, u32at(source, 8)?];
         arm64(words, page.target, concurrent, page.base, body)?
     };
     Ok(Some(patch))
@@ -385,4 +363,12 @@ pub fn replacement(patch: &Patch, restore: bool, arm: bool) -> [u8; 32] {
     bytes[off + 2] = word[2];
     bytes[off + 3] = word[3];
     bytes
+}
+
+/// Byte count, aligned qword eligibility and signal masking for this publication.
+pub fn publication(p: &Patch, plan: &Plan, restore: bool, arm: bool) -> (usize, bool, bool) {
+    let hot = !restore && plan.hotpatch;
+    let atomic = p.len <= 8 - (p.at & 7) && !arm && !hot;
+    let len = if hot { 5 } else { p.len };
+    (len, atomic, !restore && plan.quiescent_live)
 }

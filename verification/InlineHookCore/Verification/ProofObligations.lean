@@ -388,7 +388,12 @@ theorem thunk_bounds (machine : U16) (pc site dispatch target : U64) (b : Slice 
       obtain ⟨_,_,h⟩ := unbind h
       split at h
       · simp at h
-      exact (checked_read h).1
+      obtain ⟨r,hr,h⟩ := unbind h
+      cases r <;> simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+        core.convert.From.Blanket.from] at h
+      unfold elf.u32at at hr
+      exact (checked_read hr).1
     · simp at h
 
 

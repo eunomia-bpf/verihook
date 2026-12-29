@@ -61,7 +61,13 @@ def atomicEvents : EventTable :=
 
 def hotEvents : EventTable :=
   same [authenticate, sign, strip_pac] ("InlineAsm" :: closure) ++
-  [(callback_trampoline, ["core::ptr::mut_ptr::cast", "Indirect"] ++ branches),
+  same [engine_abi_original, engine_return_stack_saved_pc] ["Switch", "Goto", "Return"] ++
+  [(engine_abi_return_mode, ["verihook::engine::abi::is_return", "verihook::engine::abi::is_stack_return"] ++ branches),
+   (engine_abi_sign_sp, "core::num::wrapping_sub" :: branches),
+   (engine_return_stack_carrier_address, ["core::num::wrapping_mul", "core::num::wrapping_add"] ++ exits),
+   (engine_return_stack_resolve, "core::num::wrapping_add" :: branches),
+   (snapshot, "core::ptr::write_volatile" :: exits),
+   (callback_trampoline, ["core::ptr::mut_ptr::cast", "Indirect"] ++ branches),
    (context, ["core::mem::maybe_uninit::as_mut_ptr", "core::ptr::mut_ptr::cast", "core::mem::size_of",
      "Assert", "core::iter::traits::iterator::Iterator::for_each",
      "core::mem::maybe_uninit::assume_init_mut"] ++ exits),
@@ -79,7 +85,7 @@ def hotEvents : EventTable :=
      "core::option::is_none", "verihook::authenticate", "verihook::engine::abi::is_return",
      "core::intrinsics::sub_with_overflow", "core::ptr::mut_ptr::write", "UndefinedBehavior"] ++ branches)] ++
   same [ih_dispatch_call_mut, ih_dispatch_call_mut_2]
-    (["Assert", "core::ptr::write_volatile"] ++ exits) ++
+    (["Assert", "verihook::snapshot"] ++ exits) ++
   same [ih_dispatch_call_once, ih_dispatch_call_once_2]
     ("verihook::ih_dispatch::call_mut" :: closure) ++
   [(ih_dispatch_fast, ["core::mem::maybe_uninit::uninit", "verihook::context", "verihook::engine::abi::is_return",
@@ -90,7 +96,7 @@ def hotEvents : EventTable :=
      "core::iter::traits::iterator::Iterator::take",
      "core::iter::traits::iterator::Iterator::enumerate",
      "core::iter::traits::collect::into_iter", "core::iter::adapters::enumerate::next",
-     "core::ptr::write_volatile", "verihook::route", "core::option::unwrap_or_else",
+     "verihook::snapshot", "verihook::route", "core::option::unwrap_or_else",
      "core::intrinsics::sub_with_overflow", "core::ptr::mut_ptr::write",
      "verihook::engine::abi::select", "UndefinedBehavior", "core::ptr::mut_ptr::add"] ++ branches),
    (ih_dispatch_fast_2, ["core::mem::maybe_uninit::uninit", "verihook::context", "verihook::engine::abi::is_return",
@@ -101,11 +107,10 @@ def hotEvents : EventTable :=
      "core::iter::traits::iterator::Iterator::take",
      "core::iter::traits::iterator::Iterator::enumerate",
      "core::iter::traits::collect::into_iter", "core::iter::adapters::enumerate::next",
-     "core::ptr::write_volatile", "verihook::route", "core::option::is_none",
+     "verihook::snapshot", "verihook::route", "core::option::is_none",
      "verihook::authenticate", "core::option::unwrap_or_else", "core::ptr::mut_ptr::write",
      "core::ptr::mut_ptr::add", "UndefinedBehavior"] ++ branches)] ++
-  same [ih_dispatch_fast_call_once, pop_call_once_3, pop_call_once_4, resolve_return_pc_call_2,
-        strip_pac_2]
+  same [ih_dispatch_fast_call_once, pop_call_once_3, pop_call_once_4, strip_pac_2, tls_offset]
     ["Return"] ++
   [(ih_resolve_return_pc, ["core::ptr::mut_ptr::is_aligned", "core::ptr::mut_ptr::is_null", "core::bool::then_some",
      "core::option::map_or"] ++ branches),
@@ -113,56 +118,49 @@ def hotEvents : EventTable :=
    (ih_saved_return_pc, "verihook::saved_return_pc" :: exits),
    (pop, ["core::cell::get", "core::option::is_some", "core::slice::as_ptr",
      "verihook::engine::return_stack::peek_top", "core::slice::get", "core::option::and_then",
-     "core::intrinsics::mul_with_overflow", "Assert", "core::num::wrapping_add",
-     "core::num::wrapping_sub", "core::option::map",
+     "verihook::engine::return_stack::carrier_address", "Assert", "core::option::map",
      "verihook::engine::return_stack::pop_mode", "verihook::engine::return_stack::owns_frame",
-     "verihook::engine::return_stack::top", "verihook::return_offset",
-     "verihook::engine::return_stack::pop_destination", "verihook::sync::load_acquire",
+     "verihook::engine::return_stack::top", "verihook::tls_offset",
+     "verihook::engine::return_stack::bias", "verihook::engine::return_stack::pop_destination", "verihook::sync::load_acquire",
      "core::intrinsics::transmute", "core::cmp::impls::max", "verihook::sync::set_stage",
      "Indirect", "verihook::sync::decrement_bounded", "verihook::sync::fetch_sub_release",
      "core::intrinsics::sub_with_overflow", "UndefinedBehavior"] ++ branches)] ++
-  same [pop_call_once, pop_call_once_2, resolve_return_pc_call_once,
-        resolve_return_pc_call_once_2]
+  same [pop_call_once, pop_call_once_2]
     (["verihook::sync::load_acquire", "core::ptr::mut_ptr::as_ref"] ++ exits) ++
   [(reserve_leave, ["verihook::engine::return_stack::reserve_step", "core::cell::get",
      "verihook::engine::return_stack::save", "core::slice::as_ptr", "verihook::sync::publish",
-     "core::intrinsics::mul_with_overflow", "Assert", "core::intrinsics::add_with_overflow",
-     "UndefinedBehavior"] ++ branches),
+     "verihook::engine::return_stack::carrier_address"] ++ branches),
    (reserve_leave_2, ["verihook::engine::return_stack::reserve_step", "verihook::authenticate",
-     "verihook::sign_sp", "verihook::sign", "core::cell::get",
+     "verihook::engine::abi::sign_sp", "verihook::sign", "core::cell::get",
      "verihook::engine::return_stack::save", "core::slice::as_ptr", "verihook::sync::publish",
-     "core::intrinsics::mul_with_overflow", "Assert", "core::intrinsics::add_with_overflow",
-     "UndefinedBehavior"] ++ branches)] ++
+     "verihook::engine::return_stack::carrier_address"] ++ branches)] ++
   same [resolve_return_pc, resolve_return_pc_2]
     (["verihook::ih_tls_address", "core::ptr::mut_ptr::cast", "verihook::sync::load_acquire",
      "verihook::engine::return_stack::pending_depth", "core::cell::get",
      "core::cmp::impls::min", "core::intrinsics::sub_with_overflow", "Assert",
      "verihook::engine::return_stack::peek", "core::slice::get", "core::option::and_then",
-     "core::option::filter", "core::num::wrapping_add", "core::option::is_some",
-     "UndefinedBehavior"] ++ branches) ++
-  [(resolve_return_pc_call, ["verihook::sign_sp", "verihook::sign"] ++ branches)] ++
-  same [resolve_return_pc_call_mut, resolve_return_pc_call_mut_2, resolve_return_pc_call_once_5,
-        resolve_return_pc_call_once_6]
-    ("verihook::resolve_return_pc::call" :: exits) ++
-  same [resolve_return_pc_call_once_3, resolve_return_pc_call_once_4]
-    ("verihook::resolve_return_pc::call_mut" :: closure) ++
-  [(return_offset, "verihook::engine::return_stack::bias" :: branches),
-   (return_offset_2, ["verihook::ih_return_offset", "verihook::engine::return_stack::bias"] ++ branches),
+     "core::option::is_some", "UndefinedBehavior"] ++ branches) ++
+  same [resolve_return_pc_call_once, resolve_return_pc_call_once_2]
+    (["verihook::sync::load_acquire", "core::ptr::mut_ptr::as_ref", "core::option::branch",
+      "core::option::from_residual", "verihook::engine::return_stack::resolve",
+      "UndefinedBehavior"] ++ branches) ++
+  [(resolve_return_pc_call_once_3, ["verihook::sync::load_acquire", "core::ptr::mut_ptr::as_ref",
+     "core::option::branch", "core::option::from_residual", "verihook::engine::abi::sign_sp",
+     "verihook::sign", "verihook::engine::return_stack::resolve", "UndefinedBehavior"] ++ branches),
+   (tls_offset_2, "verihook::ih_return_offset" :: exits),
    (route, ["verihook::ih_tls_address", "core::ptr::mut_ptr::cast", "verihook::sync::enter",
-     "Drop(DropGlue)", "verihook::engine::abi::is_return", "verihook::sync::load_acquire",
-     "verihook::engine::return_stack::enter", "core::bool::then", "verihook::pop",
+     "Drop(DropGlue)", "verihook::engine::abi::return_mode", "core::option::is_none", "verihook::sync::load_acquire",
+     "verihook::engine::return_stack::enter", "verihook::pop",
      "verihook::sync::fetch_add_acq_rel", "core::array::iter::into_iter",
      "core::iter::traits::iterator::Iterator::flatten",
      "core::iter::traits::collect::into_iter", "core::iter::adapters::flatten::next",
-     "Drop(core::iter::adapters::flatten::Flatten::DropGlue)", "core::bool::then_some",
+     "Drop(core::iter::adapters::flatten::Flatten::DropGlue)", "verihook::engine::abi::original",
      "core::option::is_some", "core::ptr::mut_ptr::is_null", "verihook::reserve_leave",
      "verihook::sync::fetch_sub_release", "Drop(verihook::sync::ReentrantLease::DropGlue)",
      "verihook::sync::set_stage", "Indirect", "UndefinedBehavior", "UnwindTerminate",
      "Drop(core::array::iter::IntoIter::DropGlue)"] ++ branches),
-   (route_call_once, "verihook::engine::abi::is_stack_return" :: exits),
-   (saved_return_pc, ["verihook::ih_tls_address", "core::ptr::mut_ptr::cast", "verihook::sync::load_acquire"] ++ branches),
-   (sign_sp, ["core::intrinsics::mul_with_overflow", "Assert", "core::num::wrapping_sub",
-     "UndefinedBehavior"] ++ exits),
+   (saved_return_pc, ["verihook::ih_tls_address", "core::ptr::mut_ptr::cast", "verihook::sync::load_acquire",
+     "verihook::engine::return_stack::saved_pc"] ++ exits),
    (sync_ReentrantLease_DropGlue, "verihook::sync::drop" :: exits),
    (sync_decrement_bounded, ["core::sync::atomic::load", "core::iter::traits::collect::into_iter",
      "core::iter::range::next", "Drop", "Indirect", "core::sync::atomic::compare_exchange",
@@ -190,7 +188,9 @@ def rawEvents : EventTable :=
      "UndefinedBehavior"] ++ branches)
 
 def lockEvents : EventTable :=
-  [(slots, "verihook::sync::lock" :: exits),
+  [(engine_abi_owner_pid, ["Switch", "Goto", "Return"]),
+   (engine_abi_clock_ns, ["core::num::wrapping_mul", "core::num::wrapping_add"] ++ exits),
+   (slots, "verihook::sync::lock" :: exits),
    (sync_MutexGuard_DropGlue, "verihook::sync::drop" :: exits),
    (sync_futex_word, ["core::sync::atomic::as_ptr", "core::ptr::mut_ptr::cast"] ++ exits),
    (sync_lock, ["verihook::os::pid", "verihook::os::tid", "verihook::sync::lock_inner"] ++ fallible),
@@ -285,7 +285,10 @@ def gotEvents : EventTable :=
      "verihook::got::find"] ++ branches)
 
 def heavyEvents : EventTable :=
-  [(alloc_site_pages, ["verihook::os::candidates", "core::array::iter::into_iter",
+  [(engine_lifecycle_retry, "verihook::engine::lifecycle::can_overwrite_landing" :: branches),
+   (engine_patch_publication, ["core::intrinsics::sub_with_overflow", "Assert", "UndefinedBehavior"] ++ branches),
+   (engine_return_stack_stub, ["core::num::wrapping_add", "verihook::engine::return_stack::bias"] ++ branches),
+   (alloc_site_pages, ["verihook::os::candidates", "core::array::iter::into_iter",
      "core::iter::traits::iterator::Iterator::take",
      "core::iter::traits::iterator::Iterator::find_map", "core::option::ok_or",
      "Drop(core::iter::adapters::take::Take::DropGlue)", "verihook::os::map",
@@ -342,7 +345,7 @@ def heavyEvents : EventTable :=
    (commit_text_call_mut, "verihook::commit_text::call" :: exits),
    (commit_text_call_once, "verihook::commit_text::call_mut" :: closure)] ++
   same [errno, ih_attach_call_once, ih_got_attach_call_once_2, ih_reclaim_quiescent_call_once,
-        open_call_once, prepare_call_once_2, reclaim_quiescent_call_once,
+        open_call_once_2, prepare_call_once_2, reclaim_quiescent_call_once,
         synthesize_call_once]
     ["Return"] ++
   [(ih_attach, ["verihook::attach", "core::result::unwrap_or_else"] ++ exits),
@@ -352,12 +355,15 @@ def heavyEvents : EventTable :=
    (ih_got_attach_call_mut, "verihook::ih_got_attach::call" :: exits),
    (ih_got_attach_call_once, "verihook::ih_got_attach::call_mut" :: closure),
    (ih_reclaim_quiescent, ["verihook::toggle", "core::result::unwrap_or_else"] ++ exits),
-   («open», ["core::bool::then_some", "core::ptr::from_ref", "core::ptr::const_ptr::cast_mut",
+   (open_call, "core::bool::then_some" :: exits),
+   (open_call_mut, "verihook::open::call" :: exits),
+   (open_call_once, "verihook::open::call_mut" :: closure),
+   («open», ["verihook::open::call", "core::ptr::from_ref", "core::ptr::const_ptr::cast_mut",
      "core::ptr::mut_ptr::cast", "core::ptr::null_mut", "Indirect", "core::num::nonzero::new",
      "core::option::map", "core::option::ok_or", "Drop", "UnwindTerminate"] ++ branches)] ++
   same [patch_text, patch_text_2]
     (["verihook::protection", "verihook::engine::patch::replacement", "core::slice::get",
-     "core::option::ok_or", "core::intrinsics::add_with_overflow", "Assert",
+     "core::option::ok_or", "verihook::engine::patch::publication",
      "verihook::sync::patch_atomics::load_u64_seq_cst", "verihook::engine::patch::qword",
      "core::result::map_err", "verihook::with_signal_guard"] ++ fallible) ++
   [(patch_text_call, "verihook::commit_text" :: exits),
@@ -374,23 +380,25 @@ def heavyEvents : EventTable :=
      "core::option::unwrap_or", "verihook::engine::abi::xsave_mask",
      "verihook::sync::store_release", "verihook::check_leave", "verihook::pointer_perms",
      "verihook::page_size", "verihook::protection", "verihook::os::vm",
-     "verihook::alloc_site_pages", "verihook::auto_frame", "verihook::return_stub",
+     "verihook::alloc_site_pages", "verihook::auto_frame", "verihook::engine::abi::select",
+     "verihook::tls_offset", "verihook::engine::return_stack::stub",
      "verihook::sync::new", "core::intrinsics::add_with_overflow", "Assert",
-     "core::ptr::null_mut", "core::option::map_or", "core::ptr::mut_ptr::write",
+     "core::ptr::null_mut", "core::option::map_or", "core::ptr::mut_ptr::cast",
+     "core::mem::maybe_uninit::write",
      "verihook::synthesize", "core::result::and_then", "core::result::inspect_err",
      "verihook::os::flush"] ++ fallible) ++
   [(prepare_3, ["verihook::check_leave", "verihook::pointer_perms", "verihook::page_size",
      "verihook::protection", "verihook::os::vm", "verihook::alloc_site_pages",
-     "verihook::auto_frame", "verihook::return_stub", "verihook::sync::new",
+     "verihook::auto_frame", "verihook::engine::abi::select",
+     "verihook::tls_offset", "verihook::engine::return_stack::stub", "verihook::sync::new",
      "core::intrinsics::add_with_overflow", "Assert", "core::ptr::null_mut",
-     "core::option::map_or", "core::ptr::mut_ptr::write", "verihook::synthesize",
+     "core::option::map_or", "core::ptr::mut_ptr::cast",
+     "core::mem::maybe_uninit::write", "verihook::synthesize",
      "core::result::and_then", "core::result::inspect_err", "verihook::os::flush"] ++ fallible),
    (prepare_call_once, "core::core_arch::x86::xsave::_xgetbv" :: exits),
    (prepare_call_once_3, ["verihook::protection", "verihook::os::protect", "verihook::checked"] ++ fallible),
    (reclaim_quiescent, ["core::num::nonzero::get", "verihook::ih_reclaim_quiescent", "verihook::checked",
      "core::result::map_err"] ++ exits),
-   (return_stub, ["verihook::return_offset", "verihook::engine::abi::select",
-     "core::intrinsics::add_with_overflow", "Assert", "UndefinedBehavior"] ++ branches),
    (set_return, ["core::slice::get", "verihook::sync::store_release"] ++ branches),
    (sync_DirtyGuard_DropGlue, "verihook::sync::drop" :: exits),
    (sync_acquire, ["core::iter::traits::collect::into_iter", "core::iter::range::next",
@@ -415,19 +423,18 @@ def heavyEvents : EventTable :=
    (sync_wait_until, ["core::iter::traits::collect::into_iter", "core::iter::range::next", "Drop", "Indirect",
      "verihook::os::now", "verihook::engine::sync::poll_should_continue",
      "verihook::os::yield_now", "UnwindTerminate"] ++ fallible),
-   (synthesize, ["verihook::engine::abi::select", "core::slice::raw::from_raw_parts_mut",
+   (synthesize_3, ["verihook::engine::abi::select", "core::slice::raw::from_raw_parts_mut",
      "core::slice::raw::from_raw_parts", "verihook::engine::patch::synthesize",
-     "core::result::map_err", "verihook::synthesize", "core::option::as_ref",
+     "core::result::map_err", "verihook::engine::lifecycle::retry", "verihook::synthesize", "core::option::as_ref",
      "core::option::is_some_and", "verihook::os::pac"] ++ fallible)] ++
-  same [synthesize_2, synthesize_3]
+  same [synthesize, synthesize_2]
     (["verihook::engine::abi::select", "core::slice::raw::from_raw_parts_mut",
      "core::slice::raw::from_raw_parts", "verihook::engine::patch::synthesize",
-     "core::result::map_err", "verihook::synthesize",
-     "verihook::engine::lifecycle::can_overwrite_landing",
+     "core::result::map_err", "verihook::engine::lifecycle::retry", "verihook::synthesize",
      "verihook::engine::patch::has_endbr64", "verihook::os::ibt"] ++ fallible) ++
   [(synthesize_4, ["verihook::engine::abi::select", "core::slice::raw::from_raw_parts_mut",
      "core::slice::raw::from_raw_parts", "verihook::engine::patch::synthesize",
-     "core::result::map_err", "verihook::synthesize", "verihook::os::bti",
+     "core::result::map_err", "verihook::engine::lifecycle::retry", "verihook::synthesize", "verihook::os::bti",
      "core::option::as_ref", "core::option::is_some_and", "verihook::os::pac"] ++ fallible),
    (with_signal_guard, ["verihook::os::mask_signals", "Indirect", "verihook::os::restore_signals",
      "Drop(core::result::Result::DropGlue)", "Drop", "UnwindTerminate"] ++ fallible),
@@ -486,15 +493,15 @@ def linuxEvents : EventTable :=
    (os_map_2, ["verihook::engine::abi::map_flags", "verihook::os::sys",
      "verihook::engine::abi::accepted_address", "verihook::os::unmap"] ++ branches),
    (os_mask_signals_2, ["verihook::engine::abi::signal_args", "verihook::os::sys", "verihook::checked"] ++ exits),
-   (os_now_2, ["core::slice::as_mut_ptr", "verihook::os::sys", "Assert", "core::num::wrapping_mul",
-     "core::num::wrapping_add"] ++ branches),
+   (os_now_2, ["core::slice::as_mut_ptr", "verihook::os::sys", "Assert",
+     "verihook::engine::abi::clock_ns"] ++ branches),
    (os_pac_2, "verihook::os::aux_value" :: fallible),
    (os_page_size_2, "verihook::os::aux_value" :: exits)] ++
   same [os_park_sigaction, os_park_sigaction_2] ("verihook::os::park_handler_addr" :: exits) ++
   [(os_perms_3, ["verihook::os::each_line", "core::option::ok_or"] ++ fallible),
    (os_perms_call_mut, ["verihook::engine::maps::lookup", "core::result::ok", "core::option::is_some"] ++ exits),
    (os_perms_call_once, "verihook::os::perms::call_mut" :: closure),
-   (os_pid_2, "verihook::os::sys" :: branches),
+   (os_pid_2, ["verihook::os::sys", "verihook::engine::abi::owner_pid"] ++ exits),
    (os_protect_2, "verihook::os::syscall" :: exits),
    (os_read_proc_once, ["verihook::os::with_proc", "core::result::ok", "core::option::branch", "Switch",
      "Drop(core::option::Option::DropGlue)",
@@ -537,14 +544,14 @@ def darwinEvents : EventTable :=
    (os_futex_wait, ["verihook::engine::sync::darwin_wait_micros", "verihook::os::__ulock_wait"] ++ branches),
    (os_futex_wake, "verihook::os::__ulock_wake" :: branches),
    (os_map, ["verihook::os::mmap", "verihook::engine::abi::accepted_address", "verihook::os::unmap"] ++ branches),
-   (os_now, ["verihook::os::clock_gettime", "Assert", "core::num::wrapping_mul",
-     "core::num::wrapping_add"] ++ branches),
+   (os_now, ["verihook::os::clock_gettime", "Assert",
+     "verihook::engine::abi::clock_ns"] ++ branches),
    (os_page_size, "verihook::os::getpagesize" :: exits),
    (os_perms, ["core::num::checked_add", "core::option::ok_or", "core::iter::traits::collect::into_iter",
      "core::iter::range::next", "verihook::os::region", "core::option::get_or_insert",
      "verihook::engine::maps::cover"] ++ fallible),
    (os_perms_2, ["verihook::os::vm", "verihook::os::perms"] ++ fallible),
-   (os_pid, "verihook::os::getpid" :: branches),
+   (os_pid, ["verihook::os::getpid", "verihook::engine::abi::owner_pid"] ++ exits),
    (os_protect, ["verihook::engine::abi::addr", "verihook::engine::abi::size", "verihook::engine::abi::flags",
      "verihook::os::spares_callees", "verihook::os::apply", "verihook::os::perms",
      "core::result::unwrap_or", "verihook::engine::abi::revert", "verihook::protection"] ++ branches),
@@ -702,7 +709,7 @@ def linuxSites : List Site := [
   ("verihook::os::map", os_map_2, 1, "Sys::Map", 222, 1),
   ("verihook::os::mask_signals", os_mask_signals_2, 1, "Sys::Mask", 189, 1),
   ("verihook::os::now", os_now_2, 1, "Sys::Clock", 252, 1),
-  ("verihook::os::pid", os_pid_2, 0, "Sys::Pid", 64, 0),
+  ("verihook::os::pid", os_pid_2, 0, "Sys::Pid", 59, 0),
   ("verihook::os::protect", os_protect_2, 0, "Call::Protect", 133, 0),
   ("verihook::os::read_proc_once::call_once", os_read_proc_once_call_once, 8, "Sys::Read", 43, 11),
   ("verihook::os::restore_signals", os_restore_signals_2, 1, "Sys::Mask", 168, 1),

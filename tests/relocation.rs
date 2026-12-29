@@ -153,6 +153,35 @@ fn linux_live_windows() {
     for word in [0xd503201f, 0x14000010, 0x94000010, 0xd43fffe0] {
         assert!(patch::arm64([word, 0, 0], target, true, page.base, &mut code).is_ok());
     }
+    // ENDBR64 + RET needs both retries. Only the install masks signals.
+    use lifecycle::Retry;
+    page.machine = abi::EM_X86_64;
+    page.plan = lifecycle::plan(target, lifecycle::IH_LIVE, false, false).unwrap();
+    src[..5].copy_from_slice(&[0xf3, 0x0f, 0x1e, 0xfa, 0xc3]);
+    let retry = |p: &patch::Page| lifecycle::retry(&p.plan, p.machine, p.got, true);
+    for quiet in [false, true] {
+        page.plan.quiescent_live = quiet;
+        assert!(matches!(
+            patch::synthesize(&page, &mut code, &src),
+            Err(Error::Unsupported)
+        ));
+        assert!(matches!(
+            (quiet, retry(&page)),
+            (false, Retry::Quiesce) | (true, Retry::CheckLanding)
+        ));
+    }
+    page.plan.overwrite_landing = true;
+    assert!(matches!(retry(&page), Retry::Stop));
+    let p = patch::synthesize(&page, &mut code, &src).unwrap().unwrap();
+    assert_eq!(
+        patch::publication(&p, &page.plan, false, false),
+        (5, true, true)
+    );
+    assert_eq!(
+        patch::publication(&p, &page.plan, true, false),
+        (5, true, false)
+    );
+
     for (pc, outside) in [(9, true), (10, false), (14, false), (15, true)] {
         assert_eq!(lifecycle::pc_disjoint(pc, 10, 15), outside);
     }

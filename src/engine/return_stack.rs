@@ -242,3 +242,31 @@ pub fn pop_destination(saved_pc: usize, site_bias: Option<usize>, fallback_bias:
     };
     saved_pc.wrapping_add(ret_bias)
 }
+
+pub fn saved_pc(guard: usize) -> usize {
+    match guard {
+        1 | ENTRY_GUARD => 0,
+        pc => pc,
+    }
+}
+
+pub fn carrier_address(base: usize, index: usize) -> usize {
+    base.wrapping_add(index.wrapping_mul(8))
+}
+
+/// Stack frames use ordinary CFI regardless of the TLS unwind provider.
+pub fn stub(stack: bool, tls: usize, frame: usize, offset: usize) -> (usize, usize) {
+    if stack {
+        (frame.wrapping_add(super::abi::RETURN_PC), 0)
+    } else {
+        (tls.wrapping_add(offset), bias(offset))
+    }
+}
+
+pub fn resolve(pc: usize, saved: usize, ret: (usize, usize), signed: usize) -> Option<usize> {
+    if pc == ret.0 || pc == signed {
+        Some(saved.wrapping_add(ret.1))
+    } else {
+        None
+    }
+}

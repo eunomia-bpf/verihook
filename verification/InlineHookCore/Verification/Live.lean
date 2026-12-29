@@ -767,4 +767,36 @@ theorem format_proc_status_spec (bits : System.Platform.numBits = 64) (tid : Usi
   refine ⟨v,hv,valueEq.trans num,fun h => UScalar.eq_of_val_eq ?_⟩
   rw [valueEq, num, Nat.mod_eq_of_lt h]
 
+-- Quiescence has priority. A landing candidate still needs the byte and OS checks.
+theorem retry_spec (p : lifecycle.Plan) (machine : U16) (got linux : Bool) :
+    lifecycle.retry p machine got linux =
+      ok (if linux ∧ p.live ∧ !p.quiescent_live ∧ !p.hotpatch ∧ !got then .Quiesce
+          else if machine = 62#u16 ∧ !got ∧ !p.hotpatch ∧ !p.overwrite_landing ∧
+              (p.live = false ∨ p.quiescent_live = true) then .CheckLanding
+          else .Stop) := by
+  have policy : lifecycle.can_overwrite_landing machine p.live p.quiescent_live
+      p.hotpatch got p.overwrite_landing =
+      ok (decide (machine = 62#u16 ∧ !got ∧ !p.hotpatch ∧ !p.overwrite_landing ∧
+        (p.live = false ∨ p.quiescent_live = true))) := by
+    unfold lifecycle.can_overwrite_landing
+    split_ifs <;> simp_all
+  simp only [lifecycle.retry, policy, bind_ok, decide_eq_true_eq]
+  split_ifs <;> simp_all
+
+-- The qword check is stated as containment in the remaining bytes, including
+-- the exact-fit case. Subtraction is total for every address.
+theorem publication_spec (p : patch.Patch) (plan : lifecycle.Plan) (restore arm : Bool) :
+    patch.publication p plan restore arm =
+      ok (if !restore && plan.hotpatch then 5#usize else p.len,
+          decide (arm = false ∧ (restore = true ∨ plan.hotpatch = false) ∧
+            (p.at &&& 7#usize).val + p.len.val ≤ 8),
+          !restore && plan.quiescent_live) := by
+  have off : (p.at &&& 7#usize).val ≤ 7 := by
+    rw [UScalar.val_and]
+    exact Nat.and_le_right
+  obtain ⟨space, sub, size⟩ := usize_sub_ok (x := 8#usize) (y := p.at &&& 7#usize) (by scalar_tac)
+  have fit : p.len ≤ space ↔ (p.at &&& 7#usize).val + p.len.val ≤ 8 := by scalar_tac
+  cases restore <;> cases arm <;> cases hot : plan.hotpatch <;>
+    simp [patch.publication, lift, sub, hot] <;> split <;> simp_all
+
 end inline_hook_core.Live

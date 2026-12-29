@@ -210,16 +210,11 @@ pub fn now() -> Result<usize> {
         unsafe { clock_gettime(CLOCK_MONOTONIC, &mut ts) } == 0,
         abi::EOPNOTSUPP
     );
-    Ok(ts[0].wrapping_mul(1_000_000_000).wrapping_add(ts[1]))
+    Ok(abi::clock_ns(ts[0], ts[1]))
 }
 
 pub fn pid() -> Result<u32> {
-    let raw_pid = unsafe { getpid() };
-    ensure!(
-        raw_pid > 0 && (raw_pid as u32) <= model::MAX_PID,
-        abi::EOPNOTSUPP
-    );
-    Ok(raw_pid as u32)
+    abi::owner_pid(unsafe { getpid() as isize })
 }
 
 pub fn tid() -> Result<u32> {

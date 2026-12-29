@@ -302,22 +302,30 @@ The fuzz driver is compiled directly with rustc, so it needs its own format chec
 | Total | 8,355 | 7,192 |
 | Safe core share (`src/engine/*.rs`) | 56.00% | 57.44% |
 
-CI prints this per-file breakdown on every run and enforces structural safety
-and complexity invariants rather than a tight total line cap:
+Under #40, keep shrinking `unsafe` and extending source-bound proofs across
+every production layer while reporting the current proof boundaries accurately.
+Each change must reduce production SLOC or keep it flat. Comments, tests and
+proofs are exempt from reduction targets.
+
+CI reports the per-file totals and enforces
 `#![forbid(unsafe_code)]` in both `src/engine/` and `src/quiesce.rs`,
 a fixed 5-file `unsafe` allowlist (`src/{lib,sync,linux,darwin,got}.rs`),
 single-source concurrency primitives in `src/sync.rs` (forbidding raw atomics
 elsewhere in `src/`), zero unbounded `loop {` outside the verified engine,
 zero `spin_loop` / `pthread_atfork` / `print` / stdio / `Mutex` / `RwLock`,
 `#![deny(unsafe_op_in_unsafe_fn)]` in `src/lib.rs`, at most 1 `transmute`,
-maximum FFI function cyclomatic complexity `<= 16` (measured 15 in `each_line_read`),
-and safe-core share `>= 50%` of production SLOC. The theorem audit checks
-direct references to all 239 extracted value functions.
+`unsafe fn <= 48`, `unsafe {} <= 155`, at most 166 SLOC inside those blocks,
+maximum FFI function cyclomatic complexity `<= 15` (15 in `each_line_read`),
+and safe-core share `>= 57%` of production SLOC. The theorem audit requires
+at least 239 extracted value functions and direct references to every one.
 The strength and hypotheses of each theorem vary.
+
 Physical lines include blank lines and comments. SLOC excludes blank and
 comment-only lines (`//` and `/* ... */`). A line with code and a comment counts
 once. Braces, attributes, preprocessor directives, assembler directives and
-labels count. Both totals use the same production files, including every
+labels count. Inner SLOC counts the code between each outermost `unsafe`
+block's braces, including inline code and counting nested code only once.
+Both totals use the same production files, including every
 tracked file under `src/`. Tests, fuzz inputs and proofs are outside this
 budget. The [counter](../tests/checks/check_lines.py) prints the per-file breakdown.
 

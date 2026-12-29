@@ -377,7 +377,7 @@ theorem safe_step {sys xs s a u} (run : Trace sys xs s) (op : Step sys s a u) :
     simp at bad
   | save p xs ys q pending pins =>
     exact ⟨saved_link _ _,by simp [pins]⟩
-  | overflow p n held depth full => exact ⟨(Retention.overflow_safe n full).1,rfl⟩
+  | overflow p n held depth full => exact ⟨stack_full n full,rfl⟩
   | finish p xs ys pins =>
     unfold SafeStep
     rw [next.1,inv.1,pins]
@@ -470,6 +470,8 @@ theorem Installation.short_target_guarantees : ShortTargetGuarantees :=
 namespace Flow.Runtime
 
 def PathGuarantees : Prop :=
+  ExactEvents supportEvents ∧ Restricted supportEvents [] hostCalls ∧
+  ExactEvents engineEvents ∧ Restricted engineEvents [] ("InlineAsm" :: "Indirect" :: hostCalls) ∧
   ExactEvents parkEvents ∧
   ExactEvents dispatchEvents ∧
   Restricted dispatchEvents [] hostCalls ∧
@@ -500,7 +502,8 @@ def PathGuarantees : Prop :=
   NoReclaim
 
 theorem path_guarantees : PathGuarantees :=
-  ⟨park_exact_events, hot_only_events, hot_excludes_os, park_helper_events, park_wrapper_events,
+  ⟨support_only_events, support_excludes_os, engine_only_events, engine_excludes_os,
+    park_exact_events, hot_only_events, hot_excludes_os, park_helper_events, park_wrapper_events,
     raw_only_events, park_syscall_closure, lock_only_events, lock_excludes_os, leave_only_events,
     leave_excludes_os, toggle_only_events, pointer_only_events, pointer_excludes_os, got_only_events,
     got_excludes_os, heavy_only_events, linux_only_events, quiesce_only_events, darwin_only_events,
@@ -550,8 +553,107 @@ def DispatchGuarantees : Prop :=
   Flow.Runtime.PublicationOrder Flow.Runtime.patch_text ∧
   Flow.Runtime.PublicationOrder Flow.Runtime.patch_text_2
 
+-- Include the full quantified statements without restating their masks or field equations.
+def OperandGuarantees : Prop :=
+  (type_of% plain_spec) ∧
+  (type_of% extended_spec) ∧
+  (type_of% branch_class_spec) ∧
+  (type_of% smaller_spec) ∧
+  (type_of% larger_spec) ∧
+  (type_of% prefixes_limit) ∧
+  (type_of% prefixes_lock) ∧
+  (type_of% operands_map) ∧
+  (type_of% emit_resume) ∧
+  (type_of% arm_literal_overlap)
+
+def AdapterGuarantees : Prop :=
+  (type_of% select_modes) ∧
+  (type_of% cache_stride) ∧
+  (type_of% mapping_exact) ∧
+  (type_of% map_private) ∧
+  (type_of% mach_copy) ∧
+  (type_of% slot_action_spec) ∧
+  (type_of% exchange_result_spec) ∧
+  (type_of% published_spec) ∧
+  (type_of% reclaim_disabled) ∧
+  (type_of% permitted_spec) ∧
+  (type_of% fast_gpr_indices) ∧
+  (type_of% signal_architecture) ∧
+  (type_of% OS.protect_fields) ∧
+  (type_of% Live.finish_spec) ∧
+  (type_of% Retention.release_spec)
+
+def EmissionGuarantees : Prop :=
+  (type_of% readByte) ∧
+  (type_of% layout_bounds) ∧
+  (type_of% emit_window) ∧
+  (type_of% relocation_output) ∧
+  (type_of% emitted_block) ∧
+  (type_of% validated_entry) ∧
+  (type_of% intel_tail_offset) ∧
+  (type_of% arm_tail_branch)
+
+def StackGuarantees : Prop :=
+  (type_of% StackArgs.read_u32_spec) ∧
+  (type_of% StackArgs.x86_access_width_spec) ∧
+  (type_of% StackArgs.x86_sib_spec) ∧
+  (type_of% StackArgs.x86_is_trap_spec) ∧
+  (type_of% StackArgs.x86_min_off_spec) ∧
+  (type_of% StackArgs.arm_single_info_spec) ∧
+  (type_of% StackArgs.reject_stack_interval) ∧
+  (type_of% StackArgs.reject_sp_in_sib_index) ∧
+  (type_of% StackArgs.reject_saved_fp_leak) ∧
+  (type_of% StackArgs.reject_sp_escape_mov) ∧
+  (type_of% StackArgs.reject_x86_stack_imul_fp) ∧
+  (type_of% StackArgs.reject_arm_prfm) ∧
+  (type_of% StackArgs.reject_arm_str_reg_x29) ∧
+  (type_of% StackArgs.arm_prfm_lit_preserves) ∧
+  (type_of% StackArgs.reject_arm_multi) ∧
+  (type_of% StackArgs.step_x86_rejects_evex_disp8) ∧
+  (type_of% StackArgs.step_x86_rejects_c7_non_cmpxchg) ∧
+  (type_of% StackArgs.arm_wb_sound) ∧
+  (type_of% StackArgs.arm_pair_op_sound) ∧
+  (type_of% StackArgs.arm_single_op_sound) ∧
+  (type_of% StackArgs.step_one_sound) ∧
+  (type_of% StackArgs.register_only_loop_sound)
+
+theorem inline_hook_core.operand_guarantees : OperandGuarantees :=
+  ⟨plain_spec, extended_spec, branch_class_spec, smaller_spec, larger_spec, prefixes_limit,
+      prefixes_lock, operands_map, emit_resume, arm_literal_overlap⟩
+
+theorem inline_hook_core.adapter_guarantees : AdapterGuarantees :=
+  ⟨select_modes, cache_stride, mapping_exact, map_private, mach_copy, slot_action_spec,
+      exchange_result_spec, published_spec, reclaim_disabled, permitted_spec, fast_gpr_indices,
+      signal_architecture,
+      OS.protect_fields,
+      Live.finish_spec,
+      Retention.release_spec⟩
+
+theorem inline_hook_core.emission_guarantees : EmissionGuarantees :=
+  ⟨readByte, layout_bounds, emit_window, relocation_output,
+      emitted_block, validated_entry, intel_tail_offset, arm_tail_branch⟩
+
+theorem inline_hook_core.stack_guarantees : StackGuarantees :=
+  ⟨StackArgs.read_u32_spec, StackArgs.x86_access_width_spec, StackArgs.x86_sib_spec,
+      StackArgs.x86_is_trap_spec, StackArgs.x86_min_off_spec, StackArgs.arm_single_info_spec,
+      StackArgs.reject_stack_interval, StackArgs.reject_sp_in_sib_index,
+      StackArgs.reject_saved_fp_leak, StackArgs.reject_sp_escape_mov,
+      StackArgs.reject_x86_stack_imul_fp, StackArgs.reject_arm_prfm,
+      StackArgs.reject_arm_str_reg_x29, StackArgs.arm_prfm_lit_preserves,
+      StackArgs.reject_arm_multi, StackArgs.step_x86_rejects_evex_disp8,
+      StackArgs.step_x86_rejects_c7_non_cmpxchg,
+      StackArgs.arm_wb_sound,
+      StackArgs.arm_pair_op_sound,
+      StackArgs.arm_single_op_sound,
+      StackArgs.step_one_sound,
+      StackArgs.register_only_loop_sound⟩
+
 def BoundaryGuarantees : Prop :=
   DispatchGuarantees ∧
+  OperandGuarantees ∧
+  AdapterGuarantees ∧
+  EmissionGuarantees ∧
+  StackGuarantees ∧
   Flow.Runtime.PathGuarantees ∧
   ShortTargetGuarantees ∧
   OS.ResourceABI ∧
@@ -642,11 +744,13 @@ def BoundaryGuarantees : Prop :=
   (∀ tail st st' cont tgt, StackArgs.StWf st →
     stack_args.step_x86 tail st = ok (some (st', cont, tgt)) →
     StackArgs.StWf st' ∧ (st.called = true → st'.called = true) ∧
-    (cont = true → st.pos.val < st'.pos.val)) ∧
+    (cont = true → st.pos.val < st'.pos.val) ∧
+    (cont = true → tgt = none → StackArgs.X86Memory tail st)) ∧
   (∀ tail st st' cont tgt, StackArgs.StWf st →
     stack_args.step_arm tail st = ok (some (st', cont, tgt)) →
     StackArgs.StWf st' ∧ (st.called = true → st'.called = true) ∧
-    (cont = true → st.pos.val + 4 = st'.pos.val)) ∧
+    (cont = true → st.pos.val + 4 = st'.pos.val) ∧
+    (cont = true → tgt = none → StackArgs.ArmMemory tail st)) ∧
   (∀ pos st code_len work work' seen seen' wl wl' sl sl',
     StackArgs.StWf st → StackArgs.WorkWf code_len.val work wl → StackArgs.SeenWf code_len.val seen sl →
     stack_args.push_target pos st code_len work seen wl sl = ok (true, work', seen', wl', sl') →
@@ -683,7 +787,8 @@ def BoundaryGuarantees : Prop :=
     ok (decide (prev ≠ sync.POISONED ∧ (prev &&& sync.WAITERS) ≠ 0#u32))) ∧
   (∀ timeout_ns, ∃ us, sync.darwin_wait_micros timeout_ns = ok us ∧ 1 ≤ us.val ∧ us.val ≤ 100000) ∧
   (∀ word my_pid my_tid attempt elapsed_ns timeout_ns,
-    (∃ step, sync.mutex_step word my_pid my_tid attempt elapsed_ns timeout_ns = ok step) ∧
+    (∃ step, sync.mutex_step word my_pid my_tid attempt elapsed_ns timeout_ns = ok step ∧
+      Sync.StepResult word my_pid my_tid attempt step) ∧
     ((my_pid = 0#u32 ∨ sync.MAX_PID.val < my_pid.val) →
       sync.mutex_step word my_pid my_tid attempt elapsed_ns timeout_ns = ok (.Fail abi.EOPNOTSUPP)) ∧
     (0 < my_pid.val → my_pid.val ≤ sync.MAX_PID.val →
@@ -859,6 +964,7 @@ theorem boundary_guarantees : BoundaryGuarantees := by
   refine ⟨⟨Live.retry_spec, Live.publication_spec, clock_ns_spec, owner_pid_spec, sign_sp_spec,
       return_mode_spec, original_spec, saved_pc_spec, carrier_address_spec, stub_spec, resolve_spec,
       Flow.Runtime.publication_order⟩,
+    operand_guarantees, adapter_guarantees, emission_guarantees, stack_guarantees,
     Flow.Runtime.path_guarantees, short_target_guarantees, OS.resource_abi, @OS.exchange_disjoint, @OS.boundary_trace, @OS.verified_protect, @OS.relro_restored, @OS.read_safe,
     darwin_unwind_contract, darwin_protect_rollback,
     ⟨X86Dispatcher.edge_stubs_decoded.2.2.2.2.2.1, AArch64Dispatcher.bridge_bytes.1⟩,
@@ -890,7 +996,7 @@ theorem boundary_guarantees : BoundaryGuarantees := by
     fun word pid tid att el tmo =>
       let hs := Sync.mutex_step_safety word pid tid att el tmo
       let hb := Sync.mutex_step_bounded word pid tid att el tmo
-      ⟨Sync.mutex_step_total word pid tid att el tmo,
+      ⟨Sync.mutex_step_result word pid tid att el tmo,
        hs.1, hs.2.1, hs.2.2.1, hs.2.2.2.1, hs.2.2.2.2.1, hs.2.2.2.2.2,
        hb.1, hb.2.1, hb.2.2.1, hb.2.2.2⟩,
     @Sync.gate_trace_never_poisons, @Sync.gate_trace_always_recoverable,

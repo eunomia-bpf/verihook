@@ -904,6 +904,18 @@ theorem ibt_read_error : IbtScan := by
 set_option maxRecDepth 8192
 set_option maxHeartbeats 8000000
 
+theorem support_only_events : ExactEvents supportEvents :=
+  exact_events (by decide +kernel)
+
+theorem support_excludes_os : Restricted supportEvents [] hostCalls :=
+  restrict_events (fun p hp => (support_only_events p hp).1) (by decide +kernel)
+
+theorem engine_only_events : ExactEvents engineEvents :=
+  exact_events (by decide +kernel)
+
+theorem engine_excludes_os : Restricted engineEvents [] ("InlineAsm" :: "Indirect" :: hostCalls) :=
+  restrict_events (fun p hp => (engine_only_events p hp).1) (by decide +kernel)
+
 -- Shared atomic helpers are also used by the park handler.
 def dispatchEvents := hotEvents ++ atomicEvents
 

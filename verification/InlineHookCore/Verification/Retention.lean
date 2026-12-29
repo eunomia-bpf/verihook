@@ -18,9 +18,23 @@ theorem drain (n d : Usize) (push : return_stack.reserve_step n = ok (.Some d)) 
   · rw [stack_full n (by omega)] at push
     simp at *
 
-theorem overflow_safe (n : Usize) (full : 22 ≤ n.val) :
-    return_stack.reserve_step n = ok .None ∧ return_stack.release_step 0#usize = ok .None :=
-  ⟨stack_full n full,by simp [return_stack.release_step]⟩
+theorem release_spec (n : Usize) :
+    (return_stack.release_step n = ok .None ↔ n.val = 0 ∨ 22 < n.val) ∧
+    (0 < n.val → n.val ≤ 22 → ∃ prev, return_stack.release_step n = ok (.Some prev) ∧
+      prev.val + 1 = n.val) := by
+  unfold return_stack.release_step return_stack.CAPACITY
+  split
+  · subst n
+    simp
+  split
+  · have : 22 < n.val := by scalar_tac
+    simp [this, Nat.not_le_of_gt this]
+  · have nz : 0 < n.val := by scalar_tac
+    have le : n.val ≤ 22 := by scalar_tac
+    have pos : (1#usize).val ≤ n.val := by scalar_tac
+    obtain ⟨prev, h, eq, _⟩ := WP.spec_imp_exists (Usize.sub_bv_spec pos)
+    simp [h, Nat.ne_of_gt nz, Nat.not_lt_of_le le]
+    scalar_tac
 
 theorem return_sites_pinned (n : Usize) (pin : 0 < n.val) (r : registry.Registry)
     (id : Usize) :

@@ -14,14 +14,110 @@ theorem mode_valid (flags m : U64) (h : thunk.mode flags = ok (.Ok m)) :
   subst m
   simp_all
 
-theorem nop_classes : x86.plain 144#u8 = ok true ∧ x86.extended 31#u8 = ok true ∧
-    patch.branch_class 3573751839#u32 = ok false ∧ patch.branch_class 335544320#u32 = ok true :=
-  by
-    refine ⟨?_,?_,?_,?_⟩
-    · simp [x86.plain]
-      repeat' first | contradiction | split | simp
-    · simp [x86.extended]
-    all_goals simp [patch.branch_class,lift]
+private theorem opcode_range (a b : Prop) [Decidable a] [Decidable b] :
+    (if a then if b then ok true else ok false else ok false) = ok (decide (a ∧ b)) := by
+  split_ifs <;> simp_all
+
+def plainOpcode (op : U8) : Bool :=
+  decide ((80 ≤ op.val ∧ op.val ≤ 95) ∨ op.val = 144 ∨ op.val = 152 ∨ op.val = 153 ∨
+    (155 ≤ op.val ∧ op.val ≤ 159) ∨ (164 ≤ op.val ∧ op.val ≤ 167) ∨
+    (170 ≤ op.val ∧ op.val ≤ 175) ∨ op.val = 201 ∨ op.val = 245 ∨
+    (248 ≤ op.val ∧ op.val ≤ 253))
+
+theorem plain_spec (op : U8) : x86.plain op = ok (plainOpcode op) := by
+  have h144 : (144#8#uscalar : U8).val = 144 := rfl
+  have h152 : (152#8#uscalar : U8).val = 152 := rfl
+  have h153 : (153#8#uscalar : U8).val = 153 := rfl
+  have h201 : (201#8#uscalar : U8).val = 201 := rfl
+  have h245 : (245#8#uscalar : U8).val = 245 := rfl
+  simp only [x86.plain, opcode_range, bind_ok]
+  unfold plainOpcode
+  repeat' first | split | contradiction
+  all_goals simp_all [Bool.or_assoc]
+
+def extendedOpcode (op : U8) : Bool :=
+  decide ((16#u8 ≤ op ∧ op ≤ 31#u8) ∨ (40#u8 ≤ op ∧ op ≤ 47#u8) ∨
+    (64#u8 ≤ op ∧ op ≤ 118#u8) ∨ (120#u8 ≤ op ∧ op ≤ 127#u8) ∨
+    (144#u8 ≤ op ∧ op ≤ 159#u8) ∨ (163#u8 ≤ op ∧ op ≤ 167#u8) ∨
+    (171#u8 ≤ op ∧ op ≤ 199#u8) ∨ (208#u8 ≤ op ∧ op ≤ 255#u8))
+
+theorem extended_spec (op : U8) : x86.extended op = ok (extendedOpcode op) := by
+  simp only [x86.extended, opcode_range, bind_ok]
+  simp [extendedOpcode, Bool.or_assoc]
+
+def branchOpcode (w : U32) : Bool :=
+  decide (w &&& 0x7c000000#u32 = 0x14000000#u32 ∨ w &&& 0xff000000#u32 = 0x54000000#u32 ∨
+    w &&& 0x7e000000#u32 = 0x34000000#u32 ∨ w &&& 0x7e000000#u32 = 0x36000000#u32)
+
+theorem branch_class_spec (w : U32) : patch.branch_class w = ok (branchOpcode w) := by
+  simp [patch.branch_class, branchOpcode, lift]
+  split_ifs <;> simp_all
+
+theorem smaller_spec (a b : Usize) :
+    layout.smaller a b = ok (if a.val ≤ b.val then a else b) := by
+  unfold layout.smaller
+  split_ifs <;> first | rfl | congr 1; apply UScalar.eq_of_val_eq; scalar_tac
+
+theorem larger_spec (a b : Usize) :
+    layout.larger a b = ok (if a.val ≤ b.val then b else a) := by
+  unfold layout.larger
+  split_ifs <;> first | rfl | congr 1; apply UScalar.eq_of_val_eq; scalar_tac
+
+theorem prefixes_limit (bytes : Slice U8) (pos : Usize) (allow : Bool)
+    (limit : ¬ pos < 15#usize) :
+    x86.prefixes bytes pos allow = ok (.Err .Unsupported, pos) := by
+  unfold x86.prefixes x86.prefixes_loop loop
+  simp [x86.prefixes_loop.body, x86.byte, limit,
+    core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+    core.convert.From.Blanket.from]
+
+theorem prefixes_lock (bytes : Slice U8) (pos next : Usize)
+    (lock : x86.byte bytes pos = ok (.Ok 240#u8, next)) :
+    x86.prefixes bytes pos false = ok (.Err .Unsupported, next) := by
+  unfold x86.prefixes x86.prefixes_loop loop
+  simp [x86.prefixes_loop.body, lock,
+    core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch]
+  split
+  · simp
+  all_goals
+    exfalso
+    first
+    | rename_i heq; exact absurd heq (by decide)
+    | exact (show 240#u8 = (240#8#uscalar : U8) → False by assumption) rfl
+
+theorem operands_map (op map : U8) (os : Usize) (addr rex vec broadcast : Bool)
+    (outside : 3 < map.val) :
+    x86.operands op map os addr rex vec broadcast = ok (.Err .Unsupported) := by
+  have h0 : map ≠ 0#u8 := by scalar_tac
+  have h1 : map ≠ 1#u8 := by scalar_tac
+  have h2 : map ≠ 2#u8 := by scalar_tac
+  have h3 : map ≠ 3#u8 := by scalar_tac
+  unfold x86.operands
+  simp only [h0, h1, h2, h3, ite_false, lift, bind_ok]
+
+theorem emit_resume (input body out : Slice U8) (pc : Usize) (dst : U64) (block after : x86.Block)
+    (h : patch.emit input pc dst block body = ok (.Ok (), after, out)) :
+    ∃ resume, core.num.Usize.checked_add pc block.consumed = ok (some resume) ∧
+      resume.val = pc.val + block.consumed.val := by
+  unfold patch.emit at h
+  obtain ⟨o, ho, h⟩ := unbind h
+  cases o with
+  | some resume => exact ⟨resume, ho, checked_size _ _ _ ho⟩
+  | none => simp [core.option.Option.ok_or,
+      core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+      core.convert.From.Blanket.from] at h
+
+theorem arm_literal_overlap (w : U32) (pc next dst addr stop : U64) (body : Slice U8)
+    (literal : w &&& 989855744#u32 = 402653184#u32)
+    (target : aarch64.target w pc = ok (some addr))
+    (extent : core.num.U64.saturating_add addr 16#u64 = ok stop)
+    (left : pc.val < stop.val) (right : addr.val < next.val) :
+    patch.arm_body w pc next dst body = ok (.Err .Unsupported, body) := by
+  simp [patch.arm_body, target, branch_class_spec, lift, literal, extent, left, right,
+    core.option.Option.Insts.CoreCmpPartialEqOption.eq, core.U64.Insts.CoreCmpPartialEqU64,
+    core.option.Option.ok_or, core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch]
 
 theorem permission_extent (b : Slice U8) (pos v : Usize)
     (h : maps.permissions b pos = ok (.Some v)) :
@@ -133,10 +229,10 @@ theorem intel_tail_offset (src body out : Slice U8) (pc : Usize) (dst tail resum
     (d : I32) (b after : x86.Block)
     (h : patch.finish src pc dst b body (tail,resume,d) = ok (.Ok (),after,out)) :
     ∃ i : Usize, i.val = 4 + b.len.val ∧
-      ∃ v tmp, write body i v = ok (.Ok (),tmp) := by
+      ∃ v tmp : Slice U8, v.val = [233#u8] ∧ write body i v = ok (.Ok (),tmp) := by
   unfold patch.finish at h
   obtain ⟨i,hi,h⟩ := unbind h
-  obtain ⟨v,_,h⟩ := unbind h
+  obtain ⟨v,hv,h⟩ := unbind h
   obtain ⟨⟨r,tmp⟩,hr,h⟩ := unbind h
   cases r with
   | Err => simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
@@ -144,21 +240,26 @@ theorem intel_tail_offset (src body out : Slice U8) (pc : Usize) (dst tail resum
     core.convert.From.Blanket.from] at h
   | Ok u =>
     have := value Usize.add_spec hi
-    exact ⟨i,by scalar_tac,v,tmp,hr⟩
+    refine ⟨i,by scalar_tac,v,tmp,?_,hr⟩
+    simp [core.array.Array.as_slice, rust_primitives.slice.array_as_slice] at hv
+    subst v
+    rfl
 
 theorem arm_tail_branch (w : U32) (dst next : U64) (body out : Slice U8)
     (h : patch.emit_word w dst next body = ok (.Ok (),out)) :
     ∃ t jump, core.num.U64.checked_add dst 4#u64 = ok (.Some t) ∧
-      aarch64.branch t next = ok (.Ok jump) := by
+      aarch64.branch t next = ok (.Ok jump) ∧
+      ∃ bytes data tmp, core.num.U32.to_le_bytes w = ok bytes ∧
+        core.array.Array.as_slice bytes = ok data ∧ write body 0#usize data = ok (.Ok (),tmp) := by
   unfold patch.emit_word at h
   obtain ⟨o,ho,h⟩ := unbind h
   cases o <;> simp [core.option.Option.ok_or,
     core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
     core.convert.From.Blanket.from] at h
-  obtain ⟨_,_,h⟩ := unbind h
-  obtain ⟨_,_,h⟩ := unbind h
-  obtain ⟨⟨r,_⟩,_,h⟩ := unbind h
+  obtain ⟨bytes,hbytes,h⟩ := unbind h
+  obtain ⟨data,hdata,h⟩ := unbind h
+  obtain ⟨⟨r,tmp⟩,hw,h⟩ := unbind h
   cases r <;> simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
     core.convert.From.Blanket.from] at h
@@ -166,7 +267,7 @@ theorem arm_tail_branch (w : U32) (dst next : U64) (body out : Slice U8)
   cases r <;> simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
     core.convert.From.Blanket.from] at h
-  exact ⟨_,_,ho,hr⟩
+  exact ⟨_,_,ho,hr,bytes,data,tmp,hbytes,hdata,hw⟩
 
 -- The planner reads a 32-byte window, but the probe is only 16 bytes.
 -- These are the canonical one-byte NOP and A64 hint sequences.

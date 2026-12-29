@@ -877,7 +877,10 @@ theorem arm_backup (words : Array U32 3#usize) (target base : Usize)
 
 theorem validated_entry (code out : Slice U8) (pc site dispatch target : U64) (machine : U16)
     (h : patch.entry code pc site dispatch machine target = ok (.Ok (),out)) :
-    ∃ b, thunk.validate machine pc site dispatch target b = ok (.Ok ()) ∧
+    ∃ bytes data b, thunk.build machine pc site dispatch target = ok (.Ok bytes) ∧
+      core.array.Array.as_slice bytes = ok data ∧ write code 0#usize data = ok (.Ok (),b) ∧
+      b.val.take data.length = data.val ∧
+      thunk.validate machine pc site dispatch target b = ok (.Ok ()) ∧
       ((machine = 62#u16 ∧ 38 ≤ b.length) ∨ (machine = 183#u16 ∧ 80 ≤ b.length)) := by
   unfold patch.entry at h
   obtain ⟨res,hbytes,h⟩ := unbind h
@@ -887,8 +890,8 @@ theorem validated_entry (code out : Slice U8) (pc site dispatch target : U64) (m
     core.convert.From.Blanket.from] at h
   rename_i bytes
   simp only [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,bind_ok] at h
-  obtain ⟨_,_,h⟩ := unbind h
-  obtain ⟨⟨res,_⟩,hwritten,h⟩ := unbind h
+  obtain ⟨data,hdata,h⟩ := unbind h
+  obtain ⟨⟨res,b⟩,hwritten,h⟩ := unbind h
   cases res
   case Err => simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
@@ -902,7 +905,9 @@ theorem validated_entry (code out : Slice U8) (pc site dispatch target : U64) (m
     core.convert.From.Blanket.from] at h
   rename_i valid
   simp only [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,bind_ok] at h
-  exact ⟨_,hvalid,thunk_bounds _ _ _ _ _ _ hvalid⟩
+  cases written
+  refine ⟨bytes,data,b,hbytes,hdata,hwritten,?_,hvalid,thunk_bounds _ _ _ _ _ _ hvalid⟩
+  simpa using (write_prefix _ _ _ _ hwritten).2
 
 theorem hole_reachable (lo hi pc page addr : Usize) (arm : Bool)
     (h : layout.hole lo hi pc page arm = ok (.Some addr)) :

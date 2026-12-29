@@ -26,7 +26,7 @@ private theorem increment (p q : Usize) (succ : p.val + 1 = q.val) : (p + 1#usiz
     show q.val < 2^System.Platform.numBits by scalar_tac]
   exact UScalar.eq_of_val_eq (by simp)
 
-private theorem readByte (xs : Slice U8) (p q : Usize) (x : U8)
+theorem readByte (xs : Slice U8) (p q : Usize) (x : U8)
     (fits : p.val < 15) (succ : p.val + 1 = q.val)
     (atPos : xs.val[p.val]? = some x) :
     x86.byte xs p = ok (.Ok x,q) := by
@@ -195,10 +195,85 @@ theorem reject_first (pc dst : U64) (s : Slice U8) (n : Usize) (nonzero : n ≠ 
 
 end
 
+private theorem layout_loop_bounds (src : Slice U8) (minimum : Usize)
+    (plan after : Array x86.Step 32#usize) (count pos out n consumed size : Usize)
+    (h : x86.layout_loop src minimum plan count pos out = ok (.Ok (n,consumed,size),after)) :
+    count.val < n.val ∧ n.val ≤ 32 ∧ minimum.val ≤ consumed.val := by
+  unfold x86.layout_loop loop at h
+  obtain ⟨step, hs, h⟩ := unbind h
+  dsimp only at hs
+  unfold x86.layout_loop.body at hs
+  split at hs
+  case isFalse => simp at hs; subst step; simp at h
+  obtain ⟨o, _, hs⟩ := unbind hs
+  cases o <;> simp [core.option.Option.ok_or,
+    core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+    core.convert.From.Blanket.from] at hs
+  · subst step; simp at h
+  obtain ⟨r, _, hs⟩ := unbind hs
+  cases r <;> simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+    core.convert.From.Blanket.from] at hs
+  case Err => subst step; simp at h
+  obtain ⟨⟨_, back⟩, _, hs⟩ := unbind hs
+  obtain ⟨j, hj, hs⟩ := unbind hs
+  have inc := value Usize.add_spec hj
+  obtain ⟨p, _, hs⟩ := unbind hs
+  obtain ⟨_, _, hs⟩ := unbind hs
+  obtain ⟨z, _, hs⟩ := unbind hs
+  split at hs
+  · simp at hs; subst step; simp at h
+    scalar_tac
+  split at hs <;> simp at hs <;> subst step
+  · simp at h
+  have ih := layout_loop_bounds src minimum (back (pos,out)) after j p z n consumed size h
+  scalar_tac
+termination_by 32 - count.val
+decreasing_by scalar_tac
+
+theorem layout_bounds (src : Slice U8) (minimum : Usize) (plan after : Array x86.Step 32#usize)
+    (n consumed size : Usize)
+    (h : x86.layout src minimum plan = ok (.Ok (n,consumed,size),after)) :
+    0 < n.val ∧ n.val ≤ 32 ∧ minimum.val ≤ consumed.val :=
+  layout_loop_bounds src minimum plan after 0#usize 0#usize 0#usize n consumed size h
+
+def EmitWindow (src : Slice U8) (i : x86.Step) : Prop :=
+  ∃ tail ins bytes, core.slice.Slice.get
+    (core.ops.range.RangeFromUsize.Insts.CoreSliceIndexSliceIndexSliceSlice U8)
+      src {start := i.1} = ok (some tail) ∧
+    x86.decode tail = ok (.Ok ins) ∧ window src i.1 ins.len = ok (.Ok bytes) ∧
+    0 < ins.len.val ∧ ins.len.val ≤ 15 ∧ i.1.val + ins.len.val ≤ src.length
+
+theorem emit_window (src : Slice U8) (pc dst : U64) (b : x86.Block) (plan : Slice x86.Step)
+    (i : x86.Step) (result : x86.Block)
+    (h : x86.emit src pc dst b plan i = ok (.Ok (), result)) : EmitWindow src i := by
+  unfold x86.emit at h
+  obtain ⟨o, ht, h⟩ := unbind h
+  cases o <;> simp only [core.option.Option.ok_or, bind_ok,
+    core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+    core.convert.From.Blanket.from] at h
+  · simp at h
+  obtain ⟨r, hd, h⟩ := unbind h
+  cases r <;> simp only [bind_ok, core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+    core.convert.From.Blanket.from] at h
+  case Err => simp at h
+  obtain ⟨_, _, h⟩ := unbind h
+  obtain ⟨⟨_, _⟩, _, h⟩ := unbind h
+  obtain ⟨win, hw, h⟩ := unbind h
+  cases win <;> simp only [bind_ok, core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+    core.convert.From.Blanket.from] at h
+  case Err => simp at h
+  have dec := decode_length _ _ hd
+  exact ⟨_, _, _, ht, hd, hw, dec.1, dec.2.1, (window_bounds _ _ _ _ hw).1⟩
+
 theorem emitted_block (src : Slice U8) (pc dst : U64) (n k : Usize)
     (plan : Slice x86.Step) (before result : x86.Block)
     (h : x86.relocate_loop src pc dst n before plan k = ok (.Ok result)) :
-    ∃ b i, x86.emit src pc dst b plan i = ok (.Ok (),result) := by
+    ∃ b i, x86.emit src pc dst b plan i = ok (.Ok (),result) ∧ EmitWindow src i := by
   unfold x86.relocate_loop at h
   unfold loop at h
   obtain ⟨step,hs,h⟩ := unbind h
@@ -224,14 +299,14 @@ theorem emitted_block (src : Slice U8) (pc dst : U64) (n k : Usize)
     split at hs <;> simp at hs <;> subst step
     · simp at h
       subst b
-      exact ⟨before,_,hr⟩
+      exact ⟨before,_,hr,emit_window _ _ _ _ _ _ _ hr⟩
     · exact emitted_block src pc dst n j plan b result h
 termination_by Usize.max - k.val
 decreasing_by scalar_tac
 
 theorem relocation_output (src : Slice U8) (pc dst : U64) (n : Usize) (out : x86.Block)
     (nz : n ≠ 0#usize) (h : x86.relocate src pc dst n = ok (.Ok out)) :
-    ∃ b plan i, x86.emit src pc dst b plan i = ok (.Ok (),out) := by
+    ∃ b plan i, x86.emit src pc dst b plan i = ok (.Ok (),out) ∧ EmitWindow src i := by
   unfold x86.relocate at h
   rw [ite_eq_right nz] at h
   obtain ⟨_,_,h⟩ := unbind h

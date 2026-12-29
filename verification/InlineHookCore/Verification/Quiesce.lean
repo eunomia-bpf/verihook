@@ -103,19 +103,13 @@ theorem unlock_iff (drained restored draining : Bool) (before after : Status)
   cases drained <;> cases restored <;> cases before <;>
     simp [lifecycle.finish] at out ⊢ <;> (try split at out) <;> simp_all
 
-theorem rx_precedence (rx : I32) (failed : rx ≠ 0#i32) (clean : Bool) :
-    lifecycle.finish clean (.Ok rx) = ok (!clean, .Ok rx) := by
-  cases clean <;> simp [lifecycle.finish]
-  split
-  · exact (failed rfl).elim
-  · simp
-
-theorem cleanup_pending (e : I32) :
-    lifecycle.finish false (.Err e) = ok (true, .Err ((-5)#i32)) ∧
-    lifecycle.finish false (.Ok 0#i32) = ok (true, .Ok ((-5)#i32)) := by
-  simp [lifecycle.finish, abi.EIO]
-  split <;> simp_all
-  contradiction
+theorem finish_spec (clean : Bool) (before : Status) :
+    lifecycle.finish clean before = ok (!clean,
+      if clean then before else match before with
+        | .Err _ => .Err (-5)#i32
+        | .Ok rc => .Ok (if rc = 0#i32 then (-5)#i32 else rc)) := by
+  cases clean <;> cases before <;> simp [lifecycle.finish, abi.EIO]
+  split <;> simp_all [show (0#32#iscalar : I32).val = 0 from rfl]
 
 -- The modifier cannot grant execute to RW data. A live target keeps execute
 -- through write and restore; quiescent reclamation alone uses RW.

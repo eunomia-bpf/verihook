@@ -53,6 +53,465 @@ private def fallible := ["core::result::branch", "core::result::from_residual",
   "UndefinedBehavior"] ++ branches
 private def closure := ["Return", "UndefinedBehavior"]
 
+-- Constants, compile-time assertions, default methods and trait implementations.
+def supportEvents : EventTable :=
+  same [«ARM», «ARM_2», «GotSlot», «Handler_on_entry», «Handler_on_leave», «Handler_on_replace»,
+    «RETURN_SITES», «assert_fields_are_eq», «assert_fields_are_eq_2», «clone», «clone_2», «clone_3»,
+    «set_override»] ["Return"] ++
+  same [«CONTROL», «IH_XSAVE_MASK»] ("verihook::sync::new" :: exits) ++
+  same [«MACHINE», «eq»] ["Goto", "Return", "Switch"] ++
+  same [«_», «__2»] (["Assert", "UndefinedBehavior", "core::intrinsics::add_with_overflow",
+    "core::intrinsics::sub_with_overflow", "core::mem::size_of", "core::panicking::panic"] ++ branches) ++
+  same [«default»] ("core::default::default" :: exits) ++
+  same [«eq_2»] ("core::num::nonzero::eq" :: exits) ++
+  same [«fmt»] ("core::fmt::debug_struct_field4_finish" :: exits) ++
+  same [«fmt_2»] ("core::fmt::debug_struct_field1_finish" :: exits) ++
+  same [«panic»] ["UndefinedBehavior", "UnwindResume", "verihook::ih_unreachable_panic"] ++
+  same [«sync__»] (["Switch", "UndefinedBehavior", "core::panicking::panic"] ++ exits)
+
+-- Independent, fixed sets for the engine, including helpers shared with other policies.
+def engineEvents : EventTable :=
+  same [engine_aarch64_branch] ("verihook::engine::aarch64::relocate" :: exits) ++
+  same [engine_aarch64_class, engine_abi_accepted_address, engine_abi_check_leave, engine_abi_fast_frame,
+    engine_abi_fast_gpr, engine_abi_linux_flags, engine_abi_mach_protection, engine_abi_map_flags,
+    engine_abi_original, engine_abi_owner_pid, engine_abi_revert, engine_abi_select, engine_abi_sigprocmask,
+    engine_abi_slot_write, engine_abi_text_write, engine_elf_metadata, engine_elf_pointer_kind,
+    engine_got_exchange, engine_got_exchange_result, engine_got_slot_action, engine_got_valid_slot,
+    engine_hotpatch_validate_call_mut, engine_layout_larger, engine_layout_slot, engine_layout_smaller,
+    engine_lifecycle_can_overwrite_landing, engine_lifecycle_decode, engine_lifecycle_drained,
+    engine_lifecycle_finish, engine_lifecycle_live_quiescent, engine_lifecycle_pc_disjoint,
+    engine_lifecycle_permitted, engine_lifecycle_published, engine_lifecycle_slot_invite_action,
+    engine_lifecycle_transition, engine_maps_next_vma, engine_maps_unique_field, engine_patch_branch_class,
+    engine_registry_conflicts, engine_return_stack_bias, engine_return_stack_bypassed,
+    engine_return_stack_enter, engine_return_stack_owns_frame, engine_return_stack_saved_pc,
+    engine_stack_args_eq, engine_stack_args_with_sp, engine_sync_event_should_wait, engine_sync_needs_wake,
+    engine_sync_poll_should_continue, engine_thunk_mode, engine_x86_expanded, engine_x86_extended,
+    engine_x86_plain] ["Goto", "Return", "Switch"] ++
+  same [engine_aarch64_landing] (["Drop(core::array::iter::IntoIter::DropGlue)",
+    "Drop(core::iter::adapters::enumerate::Enumerate::DropGlue)", "UndefinedBehavior", "UnwindTerminate",
+    "core::array::iter::into_iter", "core::iter::adapters::enumerate::next",
+    "core::iter::traits::collect::into_iter", "core::iter::traits::iterator::Iterator::enumerate"] ++
+    branches) ++
+  same [engine_aarch64_relocate] (["Assert", "core::intrinsics::add_with_overflow",
+    "core::intrinsics::sub_with_overflow", "core::option::ok_or", "verihook::engine::aarch64::class",
+    "verihook::engine::aarch64::target", "verihook::engine::delta"] ++ fallible) ++
+  same [engine_aarch64_signed] (["Assert", "UndefinedBehavior", "core::intrinsics::sub_with_overflow"] ++
+    exits) ++
+  same [engine_aarch64_target] (["Assert", "core::num::wrapping_add", "core::option::map",
+    "verihook::engine::aarch64::class", "verihook::engine::aarch64::signed"] ++ branches) ++
+  same [engine_aarch64_target_call_once] (["Assert", "core::num::wrapping_add",
+    "verihook::engine::aarch64::signed"] ++ exits) ++
+  same [engine_aarch64_validate, engine_aarch64_validate_2] (["core::cmp::PartialEq::ne",
+    "core::option::map", "core::option::unwrap_or", "verihook::engine::aarch64::class",
+    "verihook::engine::aarch64::target"] ++ branches) ++
+  same [engine_aarch64_validate_call_once, engine_abi_ALL_SIGNALS, engine_abi_ARCH_PRCTL,
+    engine_abi_ARM_ARGS, engine_abi_ARM_CARRIER, engine_abi_ARM_LINK, engine_abi_ARM_NR,
+    engine_abi_ARM_SIGPROCMASK, engine_abi_AT_FDCWD, engine_abi_AT_HWCAP, engine_abi_AT_HWCAP2,
+    engine_abi_AT_PAGESZ, engine_abi_CLOCK_GETTIME, engine_abi_CLOEXEC, engine_abi_DARWIN_MAP_PRIVATE_ANON,
+    engine_abi_EACCES, engine_abi_EBADF, engine_abi_EBUSY, engine_abi_EEXIST, engine_abi_EINTR,
+    engine_abi_EINVAL, engine_abi_EIO, engine_abi_EM_AARCH64, engine_abi_EM_X86_64, engine_abi_ENOMEM,
+    engine_abi_ENOSPC, engine_abi_ENOSYS, engine_abi_EOPNOTSUPP, engine_abi_ERANGE, engine_abi_ESRCH,
+    engine_abi_FAST_LINK, engine_abi_FRAME_ARM, engine_abi_FRAME_X86, engine_abi_FUTEX,
+    engine_abi_FUTEX_WAIT_PRIVATE, engine_abi_FUTEX_WAKE_PRIVATE, engine_abi_GETDENTS64, engine_abi_GETPID,
+    engine_abi_GETTID, engine_abi_INTEL_ARGS, engine_abi_INTEL_NR, engine_abi_INTEL_SIGPROCMASK,
+    engine_abi_PROT_BTI, engine_abi_PT_DYNAMIC, engine_abi_PT_GNU_RELRO, engine_abi_PT_LOAD,
+    engine_abi_READ, engine_abi_RETURN_PC, engine_abi_RT_SIGACTION, engine_abi_RW, engine_abi_RWX,
+    engine_abi_RX, engine_abi_SA_RESTART, engine_abi_SA_RESTORER, engine_abi_SA_SIGINFO,
+    engine_abi_SCHED_YIELD, engine_abi_SHSTK_STATUS, engine_abi_SIGNAL_PC, engine_abi_SIGSET_SIZE,
+    engine_abi_SIG_BLOCK, engine_abi_SIG_SETMASK, engine_abi_SITE_ORIGINAL_OFFSET,
+    engine_abi_STACK_FRAME_BYTES, engine_abi_STACK_RETURN, engine_abi_STDIO_FD_END, engine_abi_SYS_CLOSE,
+    engine_abi_SYS_MMAP, engine_abi_SYS_MPROTECT, engine_abi_SYS_MUNMAP, engine_abi_SYS_OPENAT,
+    engine_abi_SYS_READ, engine_abi_TGKILL, engine_abi_VM_PROT_COPY, engine_abi_X86_CARRIER,
+    engine_abi_X86_RESULT, engine_abi_addr, engine_abi_flags, engine_abi_is_return,
+    engine_abi_is_stack_return, engine_abi_open_args, engine_abi_osxsave, engine_abi_signal_args,
+    engine_abi_size, engine_clone, engine_elf_EMPTY_SEGMENT, engine_elf_EMPTY_SEGMENT_PromotedConst,
+    engine_elf_clone, engine_elf_clone_2, engine_elf_headers_PromotedConst,
+    engine_elf_headers_PromotedConst1, engine_elf_headers_call_once, engine_elf_headers_call_once_2,
+    engine_elf_segment_call_once, engine_elf_u32at_call_once, engine_elf_u64at_call_once,
+    engine_got_DARWIN_FIND, engine_got_HEADER_SIZE, engine_got_PHDR_LIMIT, engine_got_WALK_LIMIT,
+    engine_hotpatch_validate_PromotedConst, engine_layout_reachable_PromotedConst,
+    engine_layout_reachable_PromotedConst1, engine_lifecycle_IH_FAST_ABI, engine_lifecycle_IH_HOTPATCH,
+    engine_lifecycle_IH_INT_ONLY, engine_lifecycle_IH_LIVE, engine_lifecycle_IH_QUIESCENT,
+    engine_lifecycle_IH_STACK_FRAME, engine_lifecycle_clone, engine_lifecycle_clone_2,
+    engine_lifecycle_clone_3, engine_maps_ibt_token_PromotedConst, engine_maps_threads_header_PromotedConst,
+    engine_patch_finish_PromotedConst, engine_patch_has_endbr64_PromotedConst,
+    engine_patch_landing_PromotedConst, engine_patch_qword_call_once, engine_registry_CAPACITY,
+    engine_registry_EMPTY, engine_registry_INITIAL, engine_registry_clone, engine_return_stack_CAPACITY,
+    engine_return_stack_ENTRY_GUARD, engine_return_stack_PREVIOUS, engine_return_stack_SAVE_GUARD,
+    engine_return_stack_TLS_SIZE, engine_return_stack_clone, engine_stack_args_assert_fields_are_eq,
+    engine_stack_args_clone, engine_stack_args_entry_start_PromotedConst, engine_stack_args_is_x86_byte_op,
+    engine_stack_args_is_x86_grp, engine_stack_args_is_x86_noop, engine_stack_args_is_x86_vec,
+    engine_stack_args_overlap, engine_stack_args_step_x86_PromotedConst, engine_stack_args_with_fp,
+    engine_stack_args_x86_lea_PromotedConst, engine_stack_args_x86_lea_PromotedConst1,
+    engine_stack_args_x86_lea_PromotedConst2, engine_stack_args_x86_lea_PromotedConst3,
+    engine_stack_args_x86_lea_PromotedConst4, engine_stack_args_x86_lea_PromotedConst5,
+    engine_sync_CONTROL_SLICE_NS, engine_sync_CONTROL_TIMEOUT_NS, engine_sync_DEPTH_MAX_RETRIES,
+    engine_sync_DIRTY, engine_sync_FALLBACK_ITERS, engine_sync_GATE_MAX_RETRIES,
+    engine_sync_MAX_CONTROL_ATTEMPTS, engine_sync_MAX_EINTR_RETRIES, engine_sync_MAX_PID,
+    engine_sync_MAX_PROC_READS, engine_sync_MAX_RT_SIGNALS, engine_sync_MAX_VMA_STEPS,
+    engine_sync_PARK_MAX_WAITS, engine_sync_PARK_SLICE_NS, engine_sync_POISONED, engine_sync_POISONED_U64,
+    engine_sync_POLL_MAX_ITERS, engine_sync_WAITERS, engine_sync_YIELD_LIMIT, engine_sync_clone,
+    engine_sync_clone_2, engine_thunk_ARM, engine_thunk_FAST_A, engine_thunk_FAST_X, engine_thunk_TAIL,
+    engine_thunk_X86, engine_thunk_build_PromotedConst, engine_thunk_build_PromotedConst1,
+    engine_thunk_build_PromotedConst2, engine_thunk_build_PromotedConst3,
+    engine_thunk_check_fast_PromotedConst, engine_thunk_check_fast_PromotedConst1,
+    engine_thunk_check_fast_PromotedConst2, engine_thunk_check_fast_PromotedConst3,
+    engine_thunk_fast_PromotedConst, engine_thunk_fast_PromotedConst1, engine_thunk_fast_PromotedConst2,
+    engine_thunk_validate_PromotedConst, engine_thunk_validate_PromotedConst1,
+    engine_thunk_validate_PromotedConst2, engine_thunk_validate_PromotedConst3,
+    engine_validator_stream_PromotedConst, engine_validator_stream_PromotedConst1,
+    engine_x86_assert_fields_are_eq, engine_x86_clone, engine_x86_clone_2, engine_x86_clone_3,
+    engine_x86_clone_4, engine_x86_clone_6, engine_x86_emit_PromotedConst, engine_x86_emit_PromotedConst1,
+    engine_x86_emit_PromotedConst2, engine_x86_target_call_once] ["Return"] ++
+  same [engine_abi_HWCAP2_BTI, engine_abi_HWCAP_PACA, engine_abi_cache_lines, engine_lifecycle_LEAVING_BIT,
+    engine_stack_args_is_arm_reg_alu] ("Assert" :: exits) ++
+  same [engine_abi_clock_ns, engine_return_stack_carrier_address] (["core::num::wrapping_add",
+    "core::num::wrapping_mul"] ++ exits) ++
+  same [engine_abi_fast_sp_offset] ("verihook::engine::abi::fast_frame" :: branches) ++
+  same [engine_abi_intel_context] (["core::array::index_mut", "core::num::wrapping_sub",
+    "core::slice::copy_from_slice"] ++ branches) ++
+  same [engine_abi_new] (["Assert", "UndefinedBehavior", "core::intrinsics::add_with_overflow",
+    "verihook::engine::layout::pages"] ++ branches) ++
+  same [engine_abi_page_disjoint] (["core::option::is_some", "verihook::engine::abi::new"] ++ exits) ++
+  same [engine_abi_read_step, engine_got_contains] ("core::num::checked_add" :: branches) ++
+  same [engine_abi_return_mode] (["verihook::engine::abi::is_return",
+    "verihook::engine::abi::is_stack_return"] ++ branches) ++
+  same [engine_abi_sign_sp] ("core::num::wrapping_sub" :: branches) ++
+  same [engine_abi_xsave_mask] ("verihook::engine::abi::osxsave" :: branches) ++
+  same [engine_delta, engine_layout_valid_page, engine_maps_distance, engine_maps_signal_is_blocked,
+    engine_patch_publication, engine_return_stack_peek_top, engine_return_stack_pending_depth,
+    engine_return_stack_release_step, engine_stack_args_x86_min_off] (["Assert", "UndefinedBehavior",
+    "core::intrinsics::sub_with_overflow"] ++ branches) ++
+  same [engine_elf_address, engine_stack_args_range_ok] (["UndefinedBehavior", "core::num::checked_add",
+    "core::option::branch", "core::option::from_residual"] ++ branches) ++
+  same [engine_elf_headers] (["core::array::equality::ne", "core::cmp::PartialEq::ne",
+    "core::convert::num::ptr_try_from_impls::try_from", "core::convert::try_into",
+    "core::num::from_le_bytes", "core::result::map_err", "core::slice::get", "verihook::engine::elf::u64at",
+    "verihook::engine::window"] ++ fallible) ++
+  same [engine_elf_loaded_find] (["Assert", "core::intrinsics::add_with_overflow",
+    "core::intrinsics::mul_with_overflow", "verihook::engine::elf::loaded::lookup",
+    "verihook::engine::elf::loaded::pointer", "verihook::engine::elf::u64at", "verihook::engine::window"] ++
+    fallible) ++
+  same [engine_elf_loaded_lookup] (["core::option::ok_or", "verihook::engine::elf::loaded::read",
+    "verihook::engine::elf::loaded::search", "verihook::engine::elf::u32at"] ++ fallible) ++
+  same [engine_elf_loaded_part] (["Assert", "verihook::engine::elf::segment"] ++ exits) ++
+  same [engine_elf_loaded_pointer] (["core::num::checked_add", "core::option::ok_or", "core::result::is_ok",
+    "verihook::engine::elf::loaded::read"] ++ branches) ++
+  same [engine_elf_loaded_read] (["Assert", "UndefinedBehavior", "core::intrinsics::add_with_overflow",
+    "verihook::engine::elf::loaded::part"] ++ branches) ++
+  same [engine_elf_loaded_search] (["Assert", "core::intrinsics::add_with_overflow",
+    "verihook::engine::elf::loaded::read", "verihook::engine::elf::pointer_kind",
+    "verihook::engine::elf::table_size", "verihook::engine::elf::u32at", "verihook::engine::elf::u64at",
+    "verihook::engine::got::matches", "verihook::engine::got::slot", "verihook::engine::got::symbol",
+    "verihook::engine::window"] ++ fallible) ++
+  same [engine_elf_loaded_slot] (["Assert", "UndefinedBehavior", "core::intrinsics::add_with_overflow",
+    "core::slice::len", "verihook::engine::elf::readable_slot"] ++ branches) ++
+  same [engine_elf_readable_slot] (["UndefinedBehavior", "core::num::checked_add",
+    "verihook::engine::got::contains"] ++ branches) ++
+  same [engine_elf_segment] (["core::convert::num::ptr_try_from_impls::try_from", "core::num::checked_sub",
+    "core::option::ok_or", "core::result::map_err", "verihook::engine::window"] ++ fallible) ++
+  same [engine_elf_table_size] (["Assert", "UndefinedBehavior", "core::intrinsics::mul_with_overflow"] ++
+    branches) ++
+  same [engine_elf_u32at, engine_elf_u64at] (["core::convert::try_into", "core::num::from_le_bytes",
+    "core::result::map_err", "verihook::engine::window"] ++ fallible) ++
+  same [engine_eq, engine_lifecycle_eq] ("core::intrinsics::discriminant_value" :: exits) ++
+  same [engine_fmt] (["UndefinedBehavior", "core::fmt::debug_c_like_enum_write_str"] ++ branches) ++
+  same [engine_got_header_address] (["Assert", "UndefinedBehavior", "core::intrinsics::mul_with_overflow",
+    "core::num::checked_add", "core::option::branch", "core::option::from_residual"] ++ branches) ++
+  same [engine_got_matches] (["Assert", "core::cmp::impls::eq", "core::intrinsics::add_with_overflow",
+    "core::intrinsics::sub_with_overflow", "core::slice::len", "verihook::engine::window"] ++ fallible) ++
+  same [engine_got_module_matches] ("core::cmp::impls::eq" :: branches) ++
+  same [engine_got_slot] (["core::num::checked_add", "core::option::ok_or"] ++ fallible) ++
+  same [engine_got_symbol] (["core::num::checked_add", "core::num::checked_mul", "core::option::ok_or"] ++
+    fallible) ++
+  same [engine_hotpatch_JUMP] ("core::num::from_le_bytes" :: exits) ++
+  same [engine_hotpatch_validate] (["core::cmp::PartialEq::ne", "core::slice::get", "core::slice::iter",
+    "core::slice::iter::all", "core::slice::len", "verihook::engine::x86::decode"] ++ fallible) ++
+  same [engine_hotpatch_validate_call_once] ("verihook::engine::hotpatch::validate::call_mut" :: closure) ++
+  same [engine_layout_aux, engine_maps_push_line, engine_maps_threads_value] (["Assert",
+    "UndefinedBehavior", "core::intrinsics::add_with_overflow", "core::slice::len"] ++ branches) ++
+  same [engine_layout_candidate] (["UndefinedBehavior", "verihook::engine::layout::hole",
+    "verihook::engine::maps::rank"] ++ branches) ++
+  same [engine_layout_hole] (["Assert", "UndefinedBehavior", "core::intrinsics::sub_with_overflow",
+    "core::num::checked_add", "core::num::checked_sub", "core::option::branch",
+    "core::option::from_residual", "verihook::engine::layout::larger",
+    "verihook::engine::layout::reachable", "verihook::engine::layout::smaller",
+    "verihook::engine::layout::valid_page"] ++ branches) ++
+  same [engine_layout_pages] (["Assert", "core::intrinsics::sub_with_overflow", "core::num::checked_add",
+    "core::option::and_then", "core::option::ok_or", "verihook::engine::layout::valid_page"] ++ fallible) ++
+  same [engine_layout_pages_call_once] ("core::num::checked_add" :: exits) ++
+  same [engine_layout_reachable] (["Assert", "UndefinedBehavior", "core::intrinsics::sub_with_overflow",
+    "core::ops::range::contains"] ++ branches) ++
+  same [engine_layout_search] (["Assert", "core::num::saturating_add", "core::num::saturating_sub"] ++
+    branches) ++
+  same [engine_lifecycle_fmt] (["UndefinedBehavior", "core::fmt::write_str"] ++ branches) ++
+  same [engine_lifecycle_plan] (["Assert", "core::intrinsics::add_with_overflow", "core::num::checked_sub",
+    "core::option::ok_or", "verihook::engine::lifecycle::permitted", "verihook::engine::thunk::mode"] ++
+    fallible) ++
+  same [engine_lifecycle_retry] ("verihook::engine::lifecycle::can_overwrite_landing" :: branches) ++
+  same [engine_lifecycle_slot_parked_outside] ("verihook::engine::lifecycle::pc_disjoint" :: branches) ++
+  same [engine_lifecycle_snapshot, engine_registry_ticket, engine_return_stack_reserve_step,
+    engine_stack_args_arm_pair_info, engine_x86_finish] (["Assert", "UndefinedBehavior",
+    "core::intrinsics::add_with_overflow"] ++ branches) ++
+  same [engine_lifecycle_toggle] (["UndefinedBehavior", "verihook::engine::lifecycle::decode",
+    "verihook::engine::lifecycle::transition"] ++ branches) ++
+  same [engine_maps_bti_token, engine_maps_line_end] (["Assert", "core::slice::len"] ++ branches) ++
+  same [engine_maps_call_mut, engine_maps_call_once] ("verihook::engine::maps::ibt_line" :: closure) ++
+  same [engine_maps_call_mut_2, engine_maps_call_once_2] ("verihook::engine::maps::bti_token" :: closure) ++
+  same [engine_maps_call_once_3] ("verihook::engine::maps::parse_stat_starttime" :: closure) ++
+  same [engine_maps_cover] ("verihook::engine::layout::smaller" :: branches) ++
+  same [engine_maps_format_proc_status, engine_patch_length] (["Assert", "UndefinedBehavior",
+    "core::intrinsics::add_with_overflow", "core::intrinsics::sub_with_overflow"] ++ branches) ++
+  same [engine_maps_hex] (["Assert", "UndefinedBehavior", "core::intrinsics::add_with_overflow",
+    "core::intrinsics::sub_with_overflow", "core::num::checked_add", "core::num::checked_mul",
+    "core::option::branch", "core::option::from_residual", "core::slice::len"] ++ branches) ++
+  same [engine_maps_ibt_active] (["Assert", "UndefinedBehavior", "core::intrinsics::add_with_overflow",
+    "core::slice::len", "core::slice::starts_with", "verihook::engine::maps::ibt_token"] ++ branches) ++
+  same [engine_maps_ibt_line] (["core::slice::starts_with", "verihook::engine::maps::ibt_active"] ++
+    branches) ++
+  same [engine_maps_ibt_token] (["Assert", "UndefinedBehavior", "core::intrinsics::sub_with_overflow",
+    "core::result::eq", "verihook::engine::window"] ++ branches) ++
+  same [engine_maps_lookup, engine_maps_lookup_2] (["core::num::checked_add", "core::option::ok_or",
+    "verihook::engine::maps::region"] ++ fallible) ++
+  same [engine_maps_parse_dirent64] (["Assert", "UndefinedBehavior", "core::intrinsics::add_with_overflow",
+    "core::option::branch", "core::option::from_residual", "core::slice::get", "core::slice::len"] ++
+    branches) ++
+  same [engine_maps_parse_line, engine_maps_parse_line_2] ("verihook::engine::maps::region" :: exits) ++
+  same [engine_maps_parse_stat_starttime] (["UndefinedBehavior", "core::option::branch",
+    "core::option::from_residual", "core::result::ok", "verihook::engine::maps::parse_uint",
+    "verihook::engine::maps::stat_field"] ++ branches) ++
+  same [engine_maps_parse_uint] (["Assert", "UndefinedBehavior", "core::intrinsics::add_with_overflow",
+    "core::intrinsics::sub_with_overflow", "core::num::checked_add", "core::num::checked_mul",
+    "core::slice::is_empty", "core::slice::len"] ++ branches) ++
+  same [engine_maps_permissions] (["Assert", "UndefinedBehavior", "core::convert::try_into",
+    "core::intrinsics::mul_with_overflow", "core::option::branch", "core::option::from_residual",
+    "core::result::ok", "verihook::engine::window"] ++ branches) ++
+  same [engine_maps_rank] (["Assert", "UndefinedBehavior", "core::intrinsics::add_with_overflow",
+    "core::intrinsics::sub_with_overflow", "verihook::engine::layout::smaller",
+    "verihook::engine::maps::distance"] ++ branches) ++
+  same [engine_maps_region] (["Assert", "UndefinedBehavior", "core::intrinsics::add_with_overflow",
+    "core::intrinsics::sub_with_overflow", "core::option::branch", "core::option::from_residual",
+    "core::slice::len", "verihook::engine::maps::hex", "verihook::engine::maps::permissions"] ++ branches) ++
+  same [engine_maps_single_threaded] (["Assert", "UndefinedBehavior", "core::intrinsics::add_with_overflow",
+    "core::intrinsics::sub_with_overflow", "core::slice::len", "verihook::engine::maps::line_end",
+    "verihook::engine::maps::threads_header", "verihook::engine::maps::threads_value"] ++ branches) ++
+  same [engine_maps_stat_field] (["Assert", "UndefinedBehavior", "core::intrinsics::add_with_overflow",
+    "core::intrinsics::sub_with_overflow", "core::slice::get", "core::slice::len"] ++ branches) ++
+  same [engine_maps_threads_header] (["core::result::eq", "verihook::engine::window"] ++ exits) ++
+  same [engine_patch_arm64] (["Assert", "core::intrinsics::mul_with_overflow", "core::num::checked_add",
+    "core::num::to_le_bytes", "core::option::ok_or", "core::slice::get",
+    "verihook::engine::aarch64::branch", "verihook::engine::aarch64::landing",
+    "verihook::engine::patch::arm_body", "verihook::engine::patch::length", "verihook::engine::write"] ++
+    fallible) ++
+  same [engine_patch_arm_body] (["core::num::saturating_add", "core::option::eq", "core::option::ok_or",
+    "verihook::engine::aarch64::relocate", "verihook::engine::aarch64::target",
+    "verihook::engine::aarch64::validate", "verihook::engine::patch::branch_class",
+    "verihook::engine::patch::emit_word"] ++ fallible) ++
+  same [engine_patch_atomic_qword] (["Assert", "core::convert::num::from",
+    "verihook::engine::patch::mask_qword"] ++ exits) ++
+  same [engine_patch_continuation] (["core::array::equality::ne", "verihook::engine::window",
+    "verihook::engine::write"] ++ fallible) ++
+  same [engine_patch_emit] (["core::num::checked_add", "core::option::ok_or", "verihook::engine::delta",
+    "verihook::engine::patch::finish", "verihook::engine::window", "verihook::engine::write"] ++ fallible) ++
+  same [engine_patch_emit_word] (["core::cmp::PartialEq::ne", "core::num::checked_add",
+    "core::num::to_le_bytes", "core::option::ok_or", "verihook::engine::aarch64::branch",
+    "verihook::engine::aarch64::target", "verihook::engine::elf::u32at", "verihook::engine::write"] ++
+    fallible) ++
+  same [engine_patch_entry] (["verihook::engine::patch::continuation", "verihook::engine::thunk::build",
+    "verihook::engine::thunk::validate", "verihook::engine::write"] ++ fallible) ++
+  same [engine_patch_finish] (["Assert", "core::intrinsics::add_with_overflow", "core::num::to_le_bytes",
+    "verihook::engine::validator::x86", "verihook::engine::window", "verihook::engine::write",
+    "verihook::engine::x86::decode", "verihook::engine::x86::target"] ++ fallible) ++
+  same [engine_patch_has_endbr64] (["core::option::eq", "core::slice::get"] ++ exits) ++
+  same [engine_patch_indirect] (["core::array::equality::ne", "core::num::to_le_bytes",
+    "verihook::engine::window", "verihook::engine::write"] ++ fallible) ++
+  same [engine_patch_intel] ("verihook::engine::patch::intel_with" :: exits) ++
+  same [engine_patch_intel_skip] (["core::slice::is_empty", "verihook::engine::patch::landing"] ++ branches) ++
+  same [engine_patch_intel_with] (["Assert", "core::intrinsics::add_with_overflow",
+    "core::num::checked_add", "core::num::checked_sub", "core::option::ok_or", "core::slice::len",
+    "verihook::engine::delta", "verihook::engine::layout::reachable", "verihook::engine::patch::emit",
+    "verihook::engine::patch::intel_skip", "verihook::engine::patch::length",
+    "verihook::engine::patch::minimum", "verihook::engine::validator::x86", "verihook::engine::window",
+    "verihook::engine::write", "verihook::engine::x86::relocate"] ++ fallible) ++
+  same [engine_patch_landing] (["core::array::equality::eq", "verihook::engine::window"] ++ fallible) ++
+  same [engine_patch_mask_qword] (["Assert", "UndefinedBehavior", "core::intrinsics::add_with_overflow",
+    "core::intrinsics::mul_with_overflow", "core::intrinsics::sub_with_overflow"] ++ branches) ++
+  same [engine_patch_minimum] (["Assert", "core::intrinsics::add_with_overflow", "core::slice::len",
+    "verihook::engine::hotpatch::validate", "verihook::engine::x86::decode"] ++ fallible) ++
+  same [engine_patch_qword] (["core::array::index", "core::convert::try_into", "core::num::from_le_bytes",
+    "core::result::map_err", "verihook::engine::patch::atomic_qword", "verihook::engine::patch::mask_qword"]
+    ++ fallible) ++
+  same [engine_patch_replacement] (["Assert", "UndefinedBehavior", "core::intrinsics::add_with_overflow",
+    "core::num::to_le_bytes"] ++ branches) ++
+  same [engine_patch_synthesize] (["core::num::checked_add", "core::option::ok_or", "core::slice::get_mut",
+    "core::slice::len", "verihook::engine::elf::u32at", "verihook::engine::layout::slot",
+    "verihook::engine::patch::arm64", "verihook::engine::patch::entry", "verihook::engine::patch::indirect",
+    "verihook::engine::patch::intel_with", "verihook::engine::thunk::fast", "verihook::engine::window",
+    "verihook::engine::write"] ++ fallible) ++
+  same [engine_registry_find, engine_x86_byte, engine_x86_read_disp] (["Assert",
+    "core::intrinsics::add_with_overflow", "core::option::ok_or", "core::slice::get"] ++ fallible) ++
+  same [engine_registry_plan] (["Assert", "core::intrinsics::add_with_overflow",
+    "verihook::engine::registry::conflicts", "verihook::engine::registry::ticket"] ++ fallible) ++
+  same [engine_registry_reserve] (["core::slice::get_mut", "verihook::engine::registry::plan"] ++ fallible) ++
+  same [engine_registry_take] (["core::slice::get_mut", "verihook::engine::registry::find"] ++ fallible) ++
+  same [engine_return_stack_action] ("verihook::engine::return_stack::bypassed" :: branches) ++
+  same [engine_return_stack_call, engine_return_stack_call_mut, engine_return_stack_call_once]
+    ("verihook::engine::return_stack::release_step" :: closure) ++
+  same [engine_return_stack_peek] (["Assert", "UndefinedBehavior"] ++ branches) ++
+  same [engine_return_stack_pop_destination] (["UndefinedBehavior", "core::num::wrapping_add"] ++ branches) ++
+  same [engine_return_stack_pop_mode] (["Goto", "Switch"] ++ closure) ++
+  same [engine_return_stack_resolve] ("core::num::wrapping_add" :: branches) ++
+  same [engine_return_stack_save] (["Assert", "core::num::wrapping_sub"] ++ branches) ++
+  same [engine_return_stack_stub] (["core::num::wrapping_add", "verihook::engine::return_stack::bias"] ++
+    branches) ++
+  same [engine_return_stack_top] (["Assert", "UndefinedBehavior", "core::intrinsics::sub_with_overflow",
+    "verihook::engine::return_stack::action"] ++ branches) ++
+  same [engine_stack_args_arm_add_imm] (["Assert", "UndefinedBehavior", "core::num::checked_add",
+    "core::option::branch", "core::option::from_residual", "verihook::engine::stack_args::with_fp",
+    "verihook::engine::stack_args::with_sp"] ++ branches) ++
+  same [engine_stack_args_arm_alu_op] (["Assert", "verihook::engine::stack_args::arm_single_info",
+    "verihook::engine::stack_args::is_arm_reg_alu", "verihook::engine::stack_args::with_fp"] ++ branches) ++
+  same [engine_stack_args_arm_apply_wb] (["UndefinedBehavior", "core::num::checked_add",
+    "core::option::branch", "core::option::from_residual", "verihook::engine::stack_args::with_fp",
+    "verihook::engine::stack_args::with_sp"] ++ branches) ++
+  same [engine_stack_args_arm_pair_mem] (["Assert", "UndefinedBehavior",
+    "core::intrinsics::add_with_overflow", "core::option::branch", "core::option::from_residual",
+    "verihook::engine::stack_args::mem_load", "verihook::engine::stack_args::mem_store",
+    "verihook::engine::stack_args::with_fp"] ++ branches) ++
+  same [engine_stack_args_arm_pair_op] (["Assert", "UndefinedBehavior", "core::option::branch",
+    "core::option::from_residual", "verihook::engine::stack_args::arm_apply_wb",
+    "verihook::engine::stack_args::arm_pair_info", "verihook::engine::stack_args::arm_pair_mem",
+    "verihook::engine::stack_args::arm_wb"] ++ branches) ++
+  same [engine_stack_args_arm_single_info, engine_stack_args_x86_sib, engine_sync_darwin_wait_micros,
+    engine_sync_encode_mutex, engine_sync_encode_owner] ("Assert" :: branches) ++
+  same [engine_stack_args_arm_single_op] (["Assert", "UndefinedBehavior", "core::option::branch",
+    "core::option::from_residual", "verihook::engine::stack_args::arm_apply_wb",
+    "verihook::engine::stack_args::arm_single_info", "verihook::engine::stack_args::arm_wb",
+    "verihook::engine::stack_args::mem_load", "verihook::engine::stack_args::mem_store"] ++ branches) ++
+  same [engine_stack_args_arm_wb] (["UndefinedBehavior", "core::num::checked_add", "core::option::branch",
+    "core::option::from_residual", "verihook::engine::stack_args::mem_access"] ++ branches) ++
+  same [engine_stack_args_entry_start] (["UndefinedBehavior", "core::num::checked_add",
+    "core::option::branch", "core::option::eq", "core::option::from_residual", "core::slice::get",
+    "core::slice::is_empty", "verihook::engine::stack_args::read_u32"] ++ branches) ++
+  same [engine_stack_args_hits_saved] (["Assert", "UndefinedBehavior",
+    "core::intrinsics::add_with_overflow", "verihook::engine::stack_args::overlap"] ++ branches) ++
+  same [engine_stack_args_mem_access] (["UndefinedBehavior", "core::option::eq",
+    "verihook::engine::stack_args::range_ok"] ++ branches) ++
+  same [engine_stack_args_mem_load] (["core::cmp::PartialEq::ne", "core::num::checked_add",
+    "verihook::engine::stack_args::hits_saved", "verihook::engine::stack_args::with_fp"] ++ branches) ++
+  same [engine_stack_args_mem_store] (["Assert", "UndefinedBehavior", "core::intrinsics::add_with_overflow",
+    "core::num::checked_add", "core::option::eq", "verihook::engine::stack_args::hits_saved"] ++ branches) ++
+  same [engine_stack_args_push_target] (["Assert", "UndefinedBehavior",
+    "core::intrinsics::add_with_overflow", "core::slice::get_mut"] ++ branches) ++
+  same [engine_stack_args_read_u32] (["Assert", "UndefinedBehavior", "core::num::checked_add",
+    "core::option::branch", "core::option::from_residual", "core::slice::get"] ++ branches) ++
+  same [engine_stack_args_register_only] (["Assert", "UndefinedBehavior",
+    "core::intrinsics::add_with_overflow", "core::intrinsics::sub_with_overflow", "core::slice::get",
+    "core::slice::is_empty", "core::slice::len", "verihook::engine::stack_args::entry_start",
+    "verihook::engine::stack_args::push_target", "verihook::engine::stack_args::step_one"] ++ branches) ++
+  same [engine_stack_args_step_arm] (["Assert", "UndefinedBehavior", "core::num::checked_add",
+    "core::option::branch", "core::option::from_residual", "verihook::engine::aarch64::target",
+    "verihook::engine::stack_args::arm_add_imm", "verihook::engine::stack_args::arm_alu_op",
+    "verihook::engine::stack_args::arm_pair_op", "verihook::engine::stack_args::arm_single_op",
+    "verihook::engine::stack_args::read_u32"] ++ branches) ++
+  same [engine_stack_args_step_one] (["verihook::engine::stack_args::step_arm",
+    "verihook::engine::stack_args::step_x86"] ++ branches) ++
+  same [engine_stack_args_step_x86] (["Assert", "UndefinedBehavior", "core::num::checked_add",
+    "core::option::branch", "core::option::from_residual", "core::result::ok",
+    "verihook::engine::stack_args::mem_access", "verihook::engine::stack_args::x86_access_width",
+    "verihook::engine::stack_args::x86_ext_modrm", "verihook::engine::stack_args::x86_is_trap",
+    "verihook::engine::stack_args::x86_lea", "verihook::engine::stack_args::x86_min_off",
+    "verihook::engine::stack_args::x86_nomodrm", "verihook::engine::stack_args::x86_plain_modrm",
+    "verihook::engine::stack_args::x86_sib", "verihook::engine::x86::decode_meta",
+    "verihook::engine::x86::eq", "verihook::engine::x86::target"] ++ branches) ++
+  same [engine_stack_args_x86_access_width] ("verihook::engine::stack_args::is_x86_byte_op" :: branches) ++
+  same [engine_stack_args_x86_ext_modrm] (["verihook::engine::stack_args::hits_saved",
+    "verihook::engine::stack_args::is_x86_vec", "verihook::engine::stack_args::with_fp"] ++ branches) ++
+  same [engine_stack_args_x86_is_trap] (["UndefinedBehavior", "core::option::branch",
+    "core::option::from_residual", "core::slice::first", "core::slice::get"] ++ branches) ++
+  same [engine_stack_args_x86_lea] (["UndefinedBehavior", "core::num::checked_add", "core::option::branch",
+    "core::option::eq", "core::option::from_residual", "verihook::engine::stack_args::with_fp",
+    "verihook::engine::stack_args::with_sp"] ++ branches) ++
+  same [engine_stack_args_x86_mov_rr] (["verihook::engine::stack_args::with_fp",
+    "verihook::engine::stack_args::with_sp"] ++ branches) ++
+  same [engine_stack_args_x86_nomodrm] (["Assert", "UndefinedBehavior",
+    "core::intrinsics::add_with_overflow", "core::num::checked_add", "core::option::branch",
+    "core::option::from_residual", "verihook::engine::stack_args::is_x86_noop",
+    "verihook::engine::stack_args::mem_load", "verihook::engine::stack_args::mem_store",
+    "verihook::engine::stack_args::with_fp", "verihook::engine::stack_args::with_sp"] ++ branches) ++
+  same [engine_stack_args_x86_plain_modrm] (["Assert", "UndefinedBehavior", "core::num::checked_add",
+    "core::num::checked_sub", "core::option::branch", "core::option::from_residual", "core::slice::get",
+    "verihook::engine::stack_args::hits_saved", "verihook::engine::stack_args::is_x86_grp",
+    "verihook::engine::stack_args::mem_load", "verihook::engine::stack_args::mem_store",
+    "verihook::engine::stack_args::read_u32", "verihook::engine::stack_args::with_fp",
+    "verihook::engine::stack_args::with_sp", "verihook::engine::stack_args::x86_mov_rr"] ++ branches) ++
+  same [engine_sync_gate_acquire] (["Assert", "verihook::engine::sync::encode_owner"] ++ branches) ++
+  same [engine_sync_gate_release, engine_sync_gate_release_2] (["core::option::unwrap_or",
+    "verihook::engine::sync::encode_owner"] ++ branches) ++
+  same [engine_sync_mutex_step] (["Assert", "UndefinedBehavior", "core::intrinsics::sub_with_overflow",
+    "verihook::engine::sync::encode_mutex"] ++ branches) ++
+  same [engine_thunk_build] (["core::num::to_le_bytes", "core::num::wrapping_add",
+    "verihook::engine::aarch64::branch", "verihook::engine::thunk::validate", "verihook::engine::write"] ++
+    fallible) ++
+  same [engine_thunk_check_fast] (["core::array::equality::ne", "core::num::to_le_bytes",
+    "core::num::wrapping_add", "verihook::engine::aarch64::branch", "verihook::engine::window"] ++ fallible) ++
+  same [engine_thunk_fast] (["core::num::to_le_bytes", "core::num::wrapping_add",
+    "verihook::engine::aarch64::branch", "verihook::engine::thunk::check_fast", "verihook::engine::write"]
+    ++ fallible) ++
+  same [engine_thunk_instructions] (["Assert", "Drop(core::array::iter::IntoIter::DropGlue)",
+    "UnwindTerminate", "core::array::iter::into_iter", "core::array::iter::next",
+    "core::intrinsics::add_with_overflow", "core::option::ok_or", "core::slice::get",
+    "verihook::engine::x86::decode"] ++ fallible) ++
+  same [engine_thunk_validate] (["core::array::equality::ne", "core::cmp::PartialEq::ne",
+    "core::num::to_le_bytes", "core::num::wrapping_add", "verihook::engine::aarch64::target",
+    "verihook::engine::elf::u32at", "verihook::engine::thunk::instructions", "verihook::engine::window"] ++
+    fallible) ++
+  same [engine_validator_check_target] (["core::result::is_err", "verihook::engine::delta"] ++ branches) ++
+  same [engine_validator_compare] (["Assert", "core::cmp::PartialEq::ne",
+    "core::intrinsics::add_with_overflow", "core::slice::get", "verihook::engine::window"] ++ fallible) ++
+  same [engine_validator_remap] (["Assert", "core::intrinsics::add_with_overflow",
+    "core::num::wrapping_add", "core::option::ok_or", "core::slice::get", "verihook::engine::x86::decode"]
+    ++ fallible) ++
+  same [engine_validator_stream] (["Assert", "core::cmp::PartialEq::ne",
+    "core::intrinsics::add_with_overflow", "core::num::wrapping_add", "core::option::ok_or",
+    "core::slice::get", "verihook::engine::validator::check_target", "verihook::engine::validator::compare",
+    "verihook::engine::validator::remap", "verihook::engine::x86::decode", "verihook::engine::x86::eq",
+    "verihook::engine::x86::target"] ++ fallible) ++
+  same [engine_validator_x86] (["core::cmp::impls::ne", "core::num::checked_add", "core::option::is_none",
+    "core::slice::len", "verihook::engine::validator::stream", "verihook::engine::window",
+    "verihook::engine::x86::relocate"] ++ fallible) ++
+  same [engine_window] (["core::num::checked_add", "core::option::ok_or", "core::slice::get"] ++ fallible) ++
+  same [engine_write] (["core::num::checked_add", "core::option::ok_or", "core::slice::copy_from_slice",
+    "core::slice::get_mut", "core::slice::len"] ++ fallible) ++
+  same [engine_x86_addressing] (["Assert", "core::intrinsics::add_with_overflow",
+    "verihook::engine::x86::byte"] ++ fallible) ++
+  same [engine_x86_boundary, engine_x86_boundary_2] (["UndefinedBehavior", "core::slice::iter::into_iter",
+    "core::slice::iter::next"] ++ branches) ++
+  same [engine_x86_clone_5] (["core::array::clone", "core::clone::impls::clone"] ++ exits) ++
+  same [engine_x86_decode] ("verihook::engine::x86::decode_meta" :: fallible) ++
+  same [engine_x86_decode_meta] (["Assert", "core::slice::len", "verihook::engine::x86::addressing",
+    "verihook::engine::x86::byte", "verihook::engine::x86::finish", "verihook::engine::x86::operands",
+    "verihook::engine::x86::prefixes", "verihook::engine::x86::read_disp"] ++ fallible) ++
+  same [engine_x86_emit] (["Assert", "core::cmp::PartialEq::ne", "core::intrinsics::add_with_overflow",
+    "core::intrinsics::sub_with_overflow", "core::num::to_le_bytes", "core::num::wrapping_add",
+    "core::option::ok_or", "core::slice::get", "verihook::engine::delta", "verihook::engine::window",
+    "verihook::engine::write", "verihook::engine::x86::boundary", "verihook::engine::x86::decode",
+    "verihook::engine::x86::expanded", "verihook::engine::x86::target"] ++ fallible) ++
+  same [engine_x86_eq] (["core::cmp::impls::eq", "core::intrinsics::discriminant_value"] ++ branches) ++
+  same [engine_x86_fmt] (["UndefinedBehavior", "core::fmt::debug_struct_field1_finish",
+    "core::fmt::write_str"] ++ branches) ++
+  same [engine_x86_fmt_2] ("core::fmt::debug_struct_field5_finish" :: exits) ++
+  same [engine_x86_layout] (["Assert", "core::intrinsics::add_with_overflow", "core::option::ok_or",
+    "core::slice::get", "verihook::engine::x86::decode", "verihook::engine::x86::expanded"] ++ fallible) ++
+  same [engine_x86_operands] (["verihook::engine::x86::extended", "verihook::engine::x86::plain"] ++
+    branches) ++
+  same [engine_x86_prefixes] ("verihook::engine::x86::byte" :: fallible) ++
+  same [engine_x86_relocate] (["Assert", "core::intrinsics::add_with_overflow", "core::option::ok_or",
+    "core::slice::get", "verihook::engine::x86::emit", "verihook::engine::x86::layout"] ++ fallible) ++
+  same [engine_x86_target] (["core::convert::try_into", "core::num::checked_add",
+    "core::num::from_le_bytes", "core::num::wrapping_add", "core::option::ok_or", "core::result::map_err",
+    "core::slice::first", "core::slice::get"] ++ fallible)
+
 def atomicEvents : EventTable :=
   same [sync_load_acquire, sync_load_acquire_2, sync_load_acquire_3, sync_load_acquire_4]
     ("core::sync::atomic::load" :: exits) ++

@@ -184,12 +184,6 @@ private theorem i32_div_const_ok (a b r : I32) (hb : b.val ≠ 0)
   rw [ite_eq_left h1, ite_eq_left h2]
   exact congrArg ok (IScalar.eq_of_val_eq (congrArg BitVec.toInt heq))
 
-private theorem u32_shr_i32_ok (a : U32) (s : I32) (h0 : 0 ≤ s.val) (h32 : s.val < 32) :
-    ∃ r : U32, (a >>> s) = ok r := by
-  change ∃ r, UScalar.shiftRight_IScalar a s = ok r
-  refine ⟨⟨a.bv >>> s.val.toNat⟩, ?_⟩
-  simp [UScalar.shiftRight_IScalar, UScalar.shiftRight, h0, h32]
-
 private theorem u32_shr_i32_val (a : U32) (s : I32) (r : U32)
     (h0 : 0 ≤ s.val) (h32 : s.val < 32) (hb : a.bv >>> s.val.toNat = r.bv) :
     (a >>> s) = ok r := by
@@ -531,19 +525,42 @@ theorem read_u32_bounds (b : Slice U8) (off : Usize) (v : U32)
 
 /-! ### 2. x86-64 predicate specs, access width, SIB, LEA, MOV, and transfer soundness -/
 
+def x86Group (op : U8) : Bool :=
+  decide (
+    op ∈ [128#u8,129#u8,131#u8,192#u8,193#u8,198#u8,199#u8] ∨
+    (208#u8 ≤ op ∧ op ≤ 211#u8) ∨ op ∈ [246#u8,247#u8,254#u8])
+
 theorem is_x86_grp_spec (op : U8) :
-    ∃ b, stack_args.is_x86_grp op = ok b := ⟨_, rfl⟩
+    stack_args.is_x86_grp op = ok (x86Group op) := by
+  simp [x86Group, stack_args.is_x86_grp, Bool.or_assoc]
+
+def x86Vector (op : U8) : Bool :=
+  decide (
+    (16#u8 ≤ op ∧ op ≤ 24#u8) ∨ op ∈ [40#u8,41#u8,43#u8,46#u8,47#u8] ∨
+    (81#u8 ≤ op ∧ op ≤ 109#u8) ∨ (111#u8 ≤ op ∧ op ≤ 118#u8) ∨
+    op ∈ [127#u8,194#u8,198#u8] ∨ (208#u8 ≤ op ∧ op ≤ 214#u8) ∨ 216#u8 ≤ op)
 
 theorem is_x86_vec_spec (op : U8) :
-    ∃ b, stack_args.is_x86_vec op = ok b := ⟨_, rfl⟩
+    stack_args.is_x86_vec op = ok (x86Vector op) := by
+  simp [x86Vector, stack_args.is_x86_vec, Bool.or_assoc]
+
+def x86Noop (op : U8) : Bool :=
+  decide (
+    op ∈ [144#u8,152#u8,153#u8,168#u8,169#u8,245#u8] ∨
+    (248#u8 ≤ op ∧ op ≤ 253#u8) ∨ (op < 64#u8 ∧ (op &&& 7#u8) ∈ [4#u8,5#u8]))
 
 theorem is_x86_noop_spec (op : U8) :
-    ∃ b, stack_args.is_x86_noop op = ok b := by
-  unfold stack_args.is_x86_noop; simp [lift]
+    stack_args.is_x86_noop op = ok (x86Noop op) := by
+  simp [x86Noop, stack_args.is_x86_noop, lift, Bool.or_assoc]
+
+def x86Byte (op : U8) : Bool :=
+  decide (
+    (op ≤ 63#u8 ∧ op &&& 1#u8 = 0#u8) ∨
+    op ∈ [128#u8,132#u8,136#u8,138#u8,198#u8,246#u8,254#u8])
 
 theorem is_x86_byte_op_spec (op : U8) :
-    ∃ b, stack_args.is_x86_byte_op op = ok b := by
-  unfold stack_args.is_x86_byte_op; simp [lift]
+    stack_args.is_x86_byte_op op = ok (x86Byte op) := by
+  simp [x86Byte, stack_args.is_x86_byte_op, lift, Bool.or_assoc]
 
 theorem x86_access_width_spec (map op rex : U8) (op16 : Bool) (vex : U8) :
     ∃ w, stack_args.x86_access_width map op rex op16 vex = ok w ∧
@@ -577,8 +594,7 @@ theorem x86_access_width_spec (map op rex : U8) (op16 : Bool) (vex : U8) :
       simp only [bind_ok]
       split
       · rename_i hm0
-        obtain ⟨bop, hbop⟩ := is_x86_byte_op_spec op
-        rw [hbop]; simp only [bind_ok]
+        simp only [is_x86_byte_op_spec, bind_ok]
         split_ifs
         all_goals
           refine ⟨_, rfl, by scalar_tac, by scalar_tac, (fun h2 => (hv2 h2).elim),
@@ -1392,12 +1408,20 @@ theorem arm_single_op_sound (st st' : stack_args.St) (w : U32) (rd rn : U8) (uim
     have haw := arm_apply_wb_sound s1 st' rn _ st.fp off wbres.2.2 hms.1 h
     exact ⟨haw.1, by rw [haw.2.1, hms.2.2.2.2.1], by rw [haw.2.2, hms.2.2.2.1]⟩
 
+def armRegAlu (w : U32) : Bool :=
+  let op2 := (UScalar.mk (w.bv >>> 10) : U32) &&& 63#u32
+  decide (
+    w &&& 0x1f000000#u32 = 0x0a000000#u32 ∨ w &&& 0x1f200000#u32 = 0x0b000000#u32 ∨
+    w &&& 0x1fe0fc00#u32 = 0x1a000000#u32 ∨ w &&& 0x3fe00800#u32 = 0x1a800000#u32 ∨
+    (w &&& 0x7fe00000#u32 = 0x1ac00000#u32 ∧ (op2 ∈ [2#u32,3#u32] ∨
+      (8#u32 ≤ op2 ∧ op2 ≤ 11#u32) ∨ (16#u32 ≤ op2 ∧ op2 ≤ 23#u32))) ∨
+    (w &&& 0x7fff0000#u32 = 0x5ac00000#u32 ∧ op2 ≤ 8#u32) ∨
+    w &&& 0x7f000000#u32 = 0x1b000000#u32 ∨ w &&& 0x3fe00410#u32 = 0x3a400000#u32)
+
 theorem is_arm_reg_alu_spec (w : U32) :
-    ∃ b, stack_args.is_arm_reg_alu w = ok b := by
-  unfold stack_args.is_arm_reg_alu
-  obtain ⟨r, hr⟩ := u32_shr_i32_ok w 10#i32 (by decide) (by decide)
-  rw [hr]
-  simp [lift]
+    stack_args.is_arm_reg_alu w = ok (armRegAlu w) := by
+  have shift := u32_shr_i32_val w 10#i32 ⟨w.bv >>> 10⟩ (by decide) (by decide) rfl
+  simp [armRegAlu, stack_args.is_arm_reg_alu, shift, lift, Bool.or_assoc]
 
 theorem arm_alu_op_sound (st st' : stack_args.St) (w : U32) (rd rn rm rt2 : U8)
     (hwf : StWf st) (h : stack_args.arm_alu_op st w rd rn rm rt2 = ok (some st')) :

@@ -532,6 +532,11 @@ def BoundaryGuarantees : Prop :=
     (len ≠ 0#usize → len ≠ 1#usize → off.val + 4 ≤ b.length)) ∧
   (∀ b allow_lock m, x86.decode_meta b allow_lock = ok (.Ok m) →
     0 < m.ins.len.val ∧ m.ins.len.val ≤ 15 ∧ m.ins.len.val ≤ b.length) ∧
+  (∀ op, stack_args.is_x86_grp op = ok (StackArgs.x86Group op)) ∧
+  (∀ op, stack_args.is_x86_vec op = ok (StackArgs.x86Vector op)) ∧
+  (∀ op, stack_args.is_x86_noop op = ok (StackArgs.x86Noop op)) ∧
+  (∀ op, stack_args.is_x86_byte_op op = ok (StackArgs.x86Byte op)) ∧
+  (∀ w, stack_args.is_arm_reg_alu w = ok (StackArgs.armRegAlu w)) ∧
   (∀ base disp width min_off lo hi, stack_args.range_ok base disp width min_off = ok (some (lo, hi)) →
     0 < width.val ∧ lo.val = base.val + disp.val ∧ hi.val = lo.val + width.val ∧
     min_off.val ≤ lo.val ∧ lo.val < hi.val ∧ hi.val ≤ 0) ∧
@@ -684,11 +689,15 @@ def BoundaryGuarantees : Prop :=
     Live.StatToken line skip.val token) ∧
   (∀ line time, maps.parse_stat_starttime line = ok (.Some time) →
     ∃ token, Live.StatToken line 19 token ∧ maps.parse_uint token 10#u32 = ok (.Ok time)) ∧
-  (∀ data : Slice Std.U8, data.val.length < 20 → maps.parse_dirent64 data = ok .None) ∧
-  (∀ bytes radix, (bytes.val.length = 0 ∨ (radix ≠ 10#u32 ∧ radix ≠ 16#u32)) →
-    maps.parse_uint bytes radix = ok (.Err abi.EBUSY)) ∧
-  (∃ buf : Std.Array Std.U8 24#usize, maps.format_proc_status 0#usize = ok (buf, 9#usize) ∧
-    buf.val.length = 24 ∧ buf.val[9]? = some 47#u8 ∧ buf.val[23]? = some 0#u8) ∧
+  (∀ data, Live.DirentResult data (Live.reclen data) (maps.parse_dirent64 data)) ∧
+  (System.Platform.numBits = 64 → ∀ (bytes : Slice U8) (r : U32),
+    if bytes.val ≠ [] ∧ (r = 10#u32 ∨ r = 16#u32) then
+      Live.UIntResult r.val bytes.val 0 (maps.parse_uint bytes r)
+    else maps.parse_uint bytes r = ok (.Err abi.EBUSY)) ∧
+  (System.Platform.numBits = 64 → ∀ tid, ∃ buf start,
+    maps.format_proc_status tid = ok (buf,start) ∧ Live.StatusPath tid buf start) ∧
+  (∀ p ∈ Flow.Runtime.parkEvents, Flow.OnlyEvents p.1 p.2) ∧
+  (∀ p ∈ Flow.Runtime.parkEvents, ∀ e ∈ Flow.Runtime.procEvents, Flow.Excludes p.1 e) ∧
   (∀ p : Isa.Addr,
     (((X86Dispatcher.scan X86Dispatcher.stack_returnCode 8).take 5).map fun x => X86Dispatcher.deltaSP x.2).sum = (-128 : Isa.Addr) ∧
     p + 8 + (-128 : Isa.Addr) + (-8 : Isa.Addr) = p - 128) ∧
@@ -779,6 +788,8 @@ theorem boundary_guarantees : BoundaryGuarantees := by
     parse_line_spec,
     push_line_spec, cover_spec,
     read_disp_spec, decode_meta_length,
+    StackArgs.is_x86_grp_spec, StackArgs.is_x86_vec_spec, StackArgs.is_x86_noop_spec,
+    StackArgs.is_x86_byte_op_spec, StackArgs.is_arm_reg_alu_spec,
     StackArgs.range_ok_sound, StackArgs.mem_access_sound,
     StackArgs.step_x86_sound, StackArgs.step_arm_sound,
     StackArgs.push_target_sound, StackArgs.register_only_sound,
@@ -806,9 +817,11 @@ theorem boundary_guarantees : BoundaryGuarantees := by
     Live.stat_unterminated,
     Live.stat_field_spec,
     Live.parse_stat_starttime_spec,
-    Live.parse_dirent64_short_rejected,
-    Live.parse_uint_rejects_empty_and_bad_radix,
-    by obtain ⟨buf, h1, h2, h3, _, _, _, _, _, _, _, hlast⟩ := Live.format_proc_status_zero; exact ⟨buf, h1, h2, h3, hlast⟩,
+    Live.parse_dirent64_spec,
+    Live.parse_uint_spec,
+    Live.format_proc_status_spec,
+    Flow.Runtime.park_only_events,
+    Flow.Runtime.park_excludes_proc,
     X86Dispatcher.stack_return_sp_balance,
     X86Dispatcher.stack_enter_frame_balance,
     X86Dispatcher.stack_fast_return_balance,

@@ -13,7 +13,7 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   `Drop(verihook::sync::DirtyGuard::DropGlue)`,
   `Drop(verihook::sync::ReentrantLease::DropGlue)`).
   [RuntimeOrder](../verification/InlineHookCore/Verification/RuntimeOrder.lean)
-  proves 131 kernel-checked CFG theorems across arbitrary paths, including
+  proves 133 kernel-checked CFG theorems across arbitrary paths, including
   loops: `Flow.Requires` proves call-order dominance, `Flow.Guarded` proves
   via two-state abstract interpretation that `MutexGuard`, `DirtyGuard`,
   `ReentrantLease`, signal masks, and `/proc` descriptors remain actively held
@@ -43,14 +43,23 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   is missing. Successful parses use the final closing parenthesis of the task
   name, which can itself contain newlines. `parse_stat_starttime` parses the
   twentieth token (field 22) as decimal using the extracted `parse_uint`.
-  Quiesce also checks Linux write and BTI flags, unique status
-  selection, VMA association and exact token bytes, full functional
-  specifications for the lifted quiesce slot predicates (`slot_parked_outside`,
-  `slot_invite_action`) and 64-bit `signal_is_blocked`, plus entry-guard,
-  rejection, and loop-step invariant lemmas for `parse_dirent64`, `parse_uint`,
-  and `format_proc_status`. Kernel `/proc` record fidelity, line splitting, and
-  full end-to-end multi-byte numeric/path loop value equivalence remain
-  trusted.
+  For arbitrary input slices, `parse_dirent64_spec` decodes the little-endian
+  record length at offsets 16–17 and rejects lengths outside `20..=data.len()`
+  or a missing NUL in `[19, reclen)`. Success returns exactly the bytes before
+  the first NUL in that range and the tail starting at `reclen`.
+  On 64-bit targets, `parse_uint_spec` proves the positional value of every
+  nonempty decimal or hexadecimal string (both letter cases). Empty input,
+  other bases, invalid digits and values at least `2^64` return `EBUSY`.
+  `format_proc_status_spec` covers every 64-bit input. The returned start is
+  at most 9. The path consists of `/proc/`, decimal digits in
+  `[start + 6, 16)` and `/status\0` in `[16, 24)`. Below `10^10`, including
+  all 32-bit TIDs, the digits have no leading zero except for zero itself
+  and parse back to the input. Larger inputs fill all ten slots and parse
+  back to the input modulo `10^10`, possibly with leading zeros.
+  Quiesce also checks Linux write and BTI flags, unique status selection,
+  VMA association and exact token bytes, the lifted quiesce slot predicates
+  (`slot_parked_outside`, `slot_invite_action`) and 64-bit `signal_is_blocked`.
+  Kernel `/proc` record fidelity and line splitting remain trusted.
   [Sync](../verification/InlineHookCore/Verification/Sync.lean) proves the
   total single-step decision functions: collision-free 32-bit PID+flags encoding
   (`encode_owner_spec`) and 64-bit single-word `(tid << 32) | (pid << 2) |
@@ -94,10 +103,22 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   reported alive and the wait count is below the cap.
   The first wait skips the writer check. On each subsequent unsignaled
   iteration, `writer_alive` requires nonzero PID and TID and treats
-  `-ESRCH` from `tgkill(pid, tid, 0)` as writer death. Parked siblings never
-  open `/proc` or file descriptors in the signal handler, so cooperative
-  parking assumes sibling seccomp policies permit only `tgkill`, `futex` and
-  `rt_sigreturn`. A zombie thread-group leader that exited alone via
+  `-ESRCH` from `tgkill(pid, tid, 0)` as writer death.
+
+  `park_only_events` and `park_excludes_proc` check the six bodies shared
+  by Linux x86-64 and AArch64. On every walk, including its endpoint,
+  `park_trampoline`, `on_park`, its `call_mut` and `call_once` wrappers,
+  `writer_alive` and `wait_bounded` have no direct call to `os::with_proc`,
+  `os::read_proc_once`, `os::each_line` or `os::sys`. The event lists include
+  the trampoline's pointer operations, the slot search and atomic accesses,
+  the writer's `tgkill` probe and the wait loop's indirect call, futex wait
+  and yield. The no-descriptor conclusion also relies on the callback being
+  `writer_alive` and on the behavior of the callees. The CFG checks neither
+  resolve indirect calls nor interpret syscall arguments. In particular,
+  `tid`, `tgkill`, `futex_wait` and `yield_now` use `os::sys` internally.
+  Sibling seccomp policies must account for `gettid`, `tgkill`, `futex`,
+  `sched_yield` and `rt_sigreturn`.
+  A zombie thread-group leader that exited alone via
   `SYS_exit` can still answer `tgkill` and is bounded by the outer wait cap.
   A process stop such as `SIGSTOP` cannot exhaust the budget by elapsed time
   alone. The cap is 65,536 attempts with 5 ms futex slices. Immediate futex
@@ -806,8 +827,10 @@ atomic retries and supplies raw loader slices. Debug formatting is excluded. The
 - [StackArgs](../verification/InlineHookCore/Verification/StackArgs.lean) checks
   selected properties of the conservative `stack_args::register_only` static
   analyzer used to automatically select `IH_STACK_FRAME` on inline return-probe
-  attaches. It proves totality/panic-freedom only for trivial helper predicates;
-  the substantive lemmas are partial-correctness statements taking
+  attaches. It proves the exact opcode sets and ranges for `is_x86_grp`,
+  `is_x86_vec`, `is_x86_noop` and `is_x86_byte_op`, and the mask and field
+  tests for `is_arm_reg_alu`. These are classifier results. The analyzer
+  proofs are partial-correctness statements taking
   `f ... = ok ...` as a hypothesis: overflow-checked stack-interval containment
   (`range_ok_sound`), SIB-index and segment-override rejection
   (`mem_access_sound`), spilled caller-FP isolation and overwrite rules

@@ -4,6 +4,41 @@ import InlineHookCore.Verification.Parsing
 namespace Flow.Runtime
 set_option maxHeartbeats 4000000
 
+-- Both Linux targets share these bodies. Indirect is the wait callback.
+def parkEvents : List (Body × List String) :=
+  let exits := ["Return", "UnwindResume"]
+  let branches := "Switch" :: "Goto" :: exits
+  [(os_park_trampoline, ["verihook::os::tid", "Assert", "core::ptr::mut_ptr::add",
+      "core::ptr::mut_ptr::cast", "core::ptr::mut_ptr::read",
+      "verihook::os::quiesce::on_park"] ++ branches),
+   (os_quiesce_on_park, ["core::slice::iter", "core::slice::iter::find",
+      "verihook::sync::store_release", "verihook::sync::wait_bounded"] ++ branches),
+   (os_quiesce_on_park_call_mut, "verihook::sync::load_acquire" :: exits),
+   (os_quiesce_on_park_call_once, ["verihook::os::quiesce::on_park::call_mut",
+      "Return", "UndefinedBehavior"]),
+   (os_quiesce_writer_alive, ["verihook::sync::load_acquire", "verihook::os::tgkill"] ++ branches),
+   (sync_wait_bounded, ["core::iter::traits::collect::into_iter", "core::iter::range::next",
+      "core::sync::atomic::load", "Indirect", "verihook::engine::sync::event_should_wait",
+      "core::sync::atomic::as_ptr", "verihook::os::futex_wait", "verihook::os::yield_now",
+      "Drop", "UndefinedBehavior", "UnwindTerminate"] ++ branches)]
+
+def procEvents : List String :=
+  ["verihook::os::with_proc", "verihook::os::read_proc_once",
+   "verihook::os::each_line", "verihook::os::sys"]
+
+theorem park_only_events : ∀ p ∈ parkEvents, OnlyEvents p.1 p.2 := by
+  have cert : parkEvents.all (fun p => p.1.code.all (fun b => p.2.contains b.event)) = true := by
+    decide +kernel
+  exact fun p hp => only_events (List.all_eq_true.mp cert p hp)
+
+theorem park_excludes_proc : ∀ p ∈ parkEvents, ∀ e ∈ procEvents, Excludes p.1 e := by
+  have cert : parkEvents.all (fun p => procEvents.all (fun e => !p.2.contains e)) = true := by
+    decide +kernel
+  simp only [List.all_eq_true] at cert
+  intro p hp e he
+  apply (park_only_events p hp).excludes
+  simpa using cert p hp e he
+
 -- Each program counter identifies the call site, including cases with
 -- multiple atomic stores. Lean checks the separating region against every
 -- edge. Back edges and early exits need no unrolling.

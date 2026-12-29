@@ -277,15 +277,17 @@ fn first_slice_wake_skips_writer_probe() {
         scope.spawn(|| {
             // Wait for the caller to sleep in the futex before signaling it.
             let deadline = std::time::Instant::now() + std::time::Duration::from_secs(1);
-            while crate::engine::maps::parse_stat_state(&std::fs::read(&path).unwrap())
-                != Some(b'S')
+            while !std::fs::read_to_string(&path)
+                .unwrap()
+                .rsplit_once(')')
+                .is_some_and(|(_, rest)| rest.starts_with(" S "))
             {
                 assert!(std::time::Instant::now() < deadline);
                 thread::yield_now();
             }
             event.signal_all();
         });
-        event.wait_bounded(2_000_000_000, 2, |_| panic!("unexpected writer probe"));
+        event.wait_bounded(2_000_000_000, 2, || panic!("unexpected writer probe"));
         assert!(event.is_signaled());
     });
 }
@@ -296,13 +298,13 @@ fn park_escapes_bounded_without_wake() {
     let event = crate::sync::BoundedEvent::new();
     // Hard cap bounds wait even if writer stays alive without WAKE.
     let start = now().expect("monotonic clock");
-    event.wait_bounded(model::PARK_SLICE_NS, 4, |_| true);
+    event.wait_bounded(model::PARK_SLICE_NS, 4, || true);
     let elapsed = now().expect("monotonic clock").wrapping_sub(start);
     assert!(elapsed >= 15_000_000, "elapsed={elapsed}");
     assert!(elapsed < 250_000_000, "elapsed={elapsed}");
     event.signal_all();
     let mut checks = 0;
-    event.wait_bounded(model::PARK_SLICE_NS, 4, |_| {
+    event.wait_bounded(model::PARK_SLICE_NS, 4, || {
         checks += 1;
         true
     });
@@ -338,11 +340,11 @@ fn writer_liveness_tracks_thread_exit() {
     let pid = current_pid().unwrap() as usize;
     WRITER_PID.store_release(0);
     WRITER_TID.store_release(0);
-    assert!(!writer_alive_at(1));
+    assert!(!writer_alive());
     WRITER_PID.store_release(pid);
-    assert!(!writer_alive_at(1));
+    assert!(!writer_alive());
     WRITER_TID.store_release(current_tid().unwrap() as usize);
-    assert!(writer_alive_at(1));
+    assert!(writer_alive());
 
     let exited = thread::spawn(|| current_tid().unwrap() as usize)
         .join()
@@ -354,11 +356,11 @@ fn writer_liveness_tracks_thread_exit() {
         assert!(now().unwrap() < deadline);
         thread::yield_now();
     }
-    assert!(!writer_alive_at(1));
+    assert!(!writer_alive());
     let mut checks = 0;
-    crate::sync::BoundedEvent::new().wait_bounded(model::PARK_SLICE_NS, 4, |waits| {
+    crate::sync::BoundedEvent::new().wait_bounded(model::PARK_SLICE_NS, 4, || {
         checks += 1;
-        writer_alive_at(waits)
+        writer_alive()
     });
     assert_eq!(checks, 1);
     WRITER_TID.store_release(0);
@@ -376,8 +378,7 @@ fn spawn_isolated(test: &str, key: &str, value: &str) -> std::process::Child {
         .unwrap()
 }
 
-// A single park_all snapshot needs a stable task list, and SYS_exit must
-// never terminate the parent test runner's leader.
+// A single park_all snapshot needs a stable task list.
 fn run_isolated(test: &str) -> bool {
     const CHILD: &str = "VERIHOOK_QUIESCE_CHILD";
     if std::env::var(CHILD).as_deref() == Ok(test) {
@@ -395,71 +396,6 @@ fn run_isolated(test: &str) -> bool {
     let _ = child.kill();
     child.wait().unwrap();
     panic!("{test} timed out");
-}
-
-#[test]
-fn zombie_leader_releases_sibling() {
-    if run_isolated("os::quiesce_tests::zombie_leader_releases_sibling") {
-        return;
-    }
-
-    extern "C" fn exit_leader(_: i32, _: *mut u8, _: *mut u8) {
-        let pid = current_pid().unwrap() as usize;
-        WRITER_PID.store_release(pid);
-        WRITER_TID.store_release(pid);
-        // SYS_exit terminates only this thread, unlike exit_group.
-        unsafe {
-            #[cfg(target_arch = "x86_64")]
-            core::arch::asm!("syscall", in("rax") 60usize, in("rdi") 0usize, options(noreturn));
-            #[cfg(target_arch = "aarch64")]
-            core::arch::asm!("svc 0", in("x8") 93usize, in("x0") 0usize, options(noreturn));
-        }
-    }
-
-    let pid = current_pid().unwrap() as usize;
-    let sibling = move || {
-        // A panic on the last thread must also fail the subprocess.
-        let result = std::panic::catch_unwind(|| {
-            let path = std::format!("/proc/{pid}/stat");
-            let deadline = now().unwrap() + 1_000_000_000;
-            let zombie = || {
-                let stat = std::fs::read_to_string(&path).unwrap();
-                stat.rsplit_once(')').unwrap().1.starts_with(" Z ")
-            };
-            while !zombie() {
-                assert!(now().unwrap() < deadline);
-                thread::yield_now();
-            }
-            assert_eq!(WRITER_PID.load_acquire(), pid);
-            assert_eq!(WRITER_TID.load_acquire(), pid);
-            assert_eq!(super::tgkill(pid, pid, 0), 0);
-            assert!(writer_alive_at(1));
-            assert!(!writer_alive_at(model::LEADER_PROBE_STRIDE));
-            let mut probed = 0;
-            crate::sync::BoundedEvent::new().wait_bounded(
-                model::PARK_SLICE_NS,
-                model::PARK_MAX_WAITS,
-                |waits| {
-                    probed = waits;
-                    writer_alive_at(waits)
-                },
-            );
-            assert_eq!(probed, model::LEADER_PROBE_STRIDE);
-        });
-        std::process::exit(i32::from(result.is_err()));
-    };
-    if current_tid().unwrap() as usize == pid {
-        thread::spawn(sibling);
-        exit_leader(0, core::ptr::null_mut(), core::ptr::null_mut());
-    } else {
-        // With a libtest worker, run SYS_exit on the waiting leader.
-        const SIGUSR1: usize = 10;
-        let [_, flags, restorer, mask] = super::park_sigaction();
-        let action = [exit_leader as *const () as usize, flags, restorer, mask];
-        sigaction(SIGUSR1, Some(&action)).unwrap();
-        assert_eq!(super::tgkill(pid, pid, SIGUSR1), 0);
-        sibling();
-    }
 }
 
 #[test]

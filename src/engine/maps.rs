@@ -339,19 +339,6 @@ fn stat_field(line: &[u8], mut skip: usize) -> Option<&[u8]> {
     line.get(start..pos)
 }
 
-pub fn parse_stat_state(line: &[u8]) -> Option<u8> {
-    let token = stat_field(line, 0)?;
-    if token.len() == 1 {
-        Some(token[0])
-    } else {
-        None
-    }
-}
-
-pub fn stat_state_dead(state: u8) -> bool {
-    matches!(state, b'Z' | b'X' | b'x')
-}
-
 /// Field 22 follows 19 tokens after the task name.
 pub fn parse_stat_starttime(line: &[u8]) -> Option<usize> {
     parse_uint(stat_field(line, 19)?, 10).ok()

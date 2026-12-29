@@ -218,7 +218,7 @@ pub(crate) fn with_proc<T>(path: &CStr, read: impl FnOnce(usize) -> Result<T>) -
     res
 }
 
-/// Read a task stat record without calling host memset or copying lines in the park handler.
+/// Read a task stat record without splitting on embedded newlines in `comm`.
 pub(super) fn read_proc_once<T>(path: &CStr, parse: impl FnOnce(&[u8]) -> Option<T>) -> Option<T> {
     with_proc(path, |fd| {
         let mut buf = MaybeUninit::<[u8; 512]>::uninit();

@@ -123,7 +123,7 @@ decreasing_by all_goals scalar_tac
 
 theorem stat_unterminated (line : Slice U8) (h : line.val.getLast? ≠ some 10#u8) :
     (∀ skip, maps.stat_field line skip = ok .None) ∧
-    maps.parse_stat_state line = ok .None ∧ maps.parse_stat_starttime line = ok .None := by
+    maps.parse_stat_starttime line = ok .None := by
   have field : ∀ skip, maps.stat_field line skip = ok .None := by
     intro skip
     simp only [maps.stat_field, core.slice.Slice.len, rust_primitives.slice.slice_length, bind_ok]
@@ -147,10 +147,10 @@ theorem stat_unterminated (line : Slice U8) (h : line.val.getLast? ≠ some 10#u
       apply h
       congr 1
       scalar_tac
-  refine ⟨field, ?_, ?_⟩ <;>
-    simp [maps.parse_stat_state, maps.parse_stat_starttime, field,
-      core.option.Option.Insts.CoreOpsTry_traitTryTOptionInfallible.branch,
-      core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionInfallible.from_residual]
+  refine ⟨field, ?_⟩
+  simp [maps.parse_stat_starttime, field,
+    core.option.Option.Insts.CoreOpsTry_traitTryTOptionInfallible.branch,
+    core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionInfallible.from_residual]
 
 def StatToken (line : Slice U8) (skip : Nat) (token : Slice U8) : Prop :=
   line.val.getLast? = some 10#u8 ∧
@@ -189,33 +189,6 @@ theorem stat_field_spec (line : Slice U8) (skip : Usize) (token : Slice U8)
   obtain ⟨i,hi,idx⟩ := last.1
   obtain ⟨lt,_⟩ := value (Slice.index_usize_spec line i) idx
   scalar_tac
-
-theorem parse_stat_state_spec (line : Slice U8) (state : U8)
-    (h : maps.parse_stat_state line = ok (.Some state)) :
-    ∃ token, StatToken line 0 token ∧ token.len = 1#usize ∧
-      Slice.index_usize token 0#usize = ok state := by
-  unfold maps.parse_stat_state at h
-  obtain ⟨o,ho,h⟩ := unbind h
-  cases o <;> simp [core.option.Option.Insts.CoreOpsTry_traitTryTOptionInfallible.branch,
-    core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionInfallible.from_residual,
-    core.slice.Slice.len, rust_primitives.slice.slice_length] at h
-  split at h
-  · obtain ⟨ch,hch,h⟩ := unbind h
-    simp at h
-    subst state
-    exact ⟨_,stat_field_spec line 0#usize _ ho,by assumption,hch⟩
-  · simp at h
-
-theorem stat_state_dead_spec (state : U8) :
-    maps.stat_state_dead state =
-      ok (decide (state = 90#u8 ∨ state = 88#u8 ∨ state = 120#u8)) := by
-  unfold maps.stat_state_dead
-  split
-  · rfl
-  · rfl
-  · rfl
-  · rename_i hZ hX hx
-    simp [show state ≠ 90#u8 from hZ, show state ≠ 88#u8 from hX, show state ≠ 120#u8 from hx]
 
 theorem parse_stat_starttime_spec (line : Slice U8) (time : Usize)
     (h : maps.parse_stat_starttime line = ok (.Some time)) :

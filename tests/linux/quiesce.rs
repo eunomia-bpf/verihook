@@ -12,7 +12,7 @@ static SIGNAL_TEST: Mutex<()> = Mutex::new(());
 fn late_delivery_and_masked_exit() {
     let _guard = SIGNAL_TEST.lock().unwrap();
     let mut mask = 0;
-    unsafe { super::mask_signals(&mut mask).unwrap() };
+    super::mask_signals(&mut mask).unwrap();
     let (sig, old) = install(64).unwrap();
     let me = current_tid().expect("tid") as usize;
     let pid = current_pid().unwrap() as usize;
@@ -33,13 +33,13 @@ fn late_delivery_and_masked_exit() {
     assert_eq!(round.release(), Err(abi::EBUSY));
     assert_eq!(slot.tid_state.load_acquire(), me);
     assert_eq!(SLOTS[1].tid_state.load_acquire(), 0);
-    unsafe { super::restore_signals(mask) };
+    super::restore_signals(mask);
     assert_eq!(slot.tid_state.load_acquire(), me | LEAVING);
 
     // Even a completed acknowledgement cannot retire a masked signal frame.
-    unsafe { super::mask_signals(&mut mask).unwrap() };
+    super::mask_signals(&mut mask).unwrap();
     assert_eq!(round.release(), Err(abi::EBUSY));
-    unsafe { super::restore_signals(mask) };
+    super::restore_signals(mask);
     round.release().unwrap();
     sigaction(sig, Some(&old)).unwrap();
 }
@@ -96,17 +96,15 @@ fn publish_during_thread_churn() {
         let mut failure = None;
         for _ in 0..128 {
             let mut moved = false;
-            let result = unsafe {
-                crate::with_signal_guard(true, || {
-                    with_quiesced_threads(0, 1, || {
-                        let snapshot = || (ticks.load(SeqCst), births.load(SeqCst));
-                        let before = snapshot();
-                        super::yield_now();
-                        moved = snapshot() != before;
-                        Ok(0)
-                    })
+            let result = crate::with_signal_guard(true, || {
+                with_quiesced_threads(0, 1, || {
+                    let snapshot = || (ticks.load(SeqCst), births.load(SeqCst));
+                    let before = snapshot();
+                    super::yield_now();
+                    moved = snapshot() != before;
+                    Ok(0)
                 })
-            };
+            });
             match result {
                 Ok(0) if !moved => commits += 1,
                 Err(abi::EBUSY) => (),
@@ -170,10 +168,10 @@ fn masked_signal_falls_back_to_lower_rt_signal() {
         assert_eq!(unsafe { sys(Mask, args) }, 0);
         ready_tx.send(()).unwrap();
         let _ = stop_rx.recv();
-        unsafe { super::restore_signals(old) };
+        super::restore_signals(old);
     });
     ready_rx.recv().unwrap();
-    let res = unsafe { crate::with_signal_guard(true, || with_quiesced_threads(0, 1, || Ok(7))) };
+    let res = crate::with_signal_guard(true, || with_quiesced_threads(0, 1, || Ok(7)));
     let _ = stop_tx.send(());
     handle.join().unwrap();
     assert_eq!(res, Ok(7));
@@ -218,29 +216,27 @@ fn release_is_idempotent_on_retired_slots_and_transient_mask_retries() {
         while !WAKE.is_signaled() && now().unwrap() < wait_until_ns {
             thread::yield_now();
         }
-        unsafe { super::restore_signals(old) };
+        super::restore_signals(old);
         let _ = stop_rx.recv();
     });
     ready_rx.recv().unwrap();
-    let res = unsafe {
-        crate::with_signal_guard(true, || {
-            let (sig, old) = install(37)?;
-            assert_eq!(sig, 37);
-            QUIESCE_LOCK.raw_store(model::encode_owner(pid as u32, false, false).unwrap());
-            let mut r = Round {
-                pid,
-                me,
-                sig,
-                deadline: now()?.saturating_add(90_000_000),
-                used: 0,
-                masked: false,
-                escaped: false,
-            };
-            let mut commit = Some(|| Ok(9));
-            let out = r.settle(0, 1, &mut commit);
-            r.finish(old, out, false)
-        })
-    };
+    let res = crate::with_signal_guard(true, || {
+        let (sig, old) = install(37)?;
+        assert_eq!(sig, 37);
+        QUIESCE_LOCK.raw_store(model::encode_owner(pid as u32, false, false).unwrap());
+        let mut r = Round {
+            pid,
+            me,
+            sig,
+            deadline: now()?.saturating_add(90_000_000),
+            used: 0,
+            masked: false,
+            escaped: false,
+        };
+        let mut commit = Some(|| Ok(9));
+        let out = r.settle(0, 1, &mut commit);
+        r.finish(old, out, false)
+    });
     let _ = stop_tx.send(());
     worker.join().unwrap();
     assert_eq!(res, Ok(9));
@@ -437,16 +433,14 @@ fn leaving_before_and_during_commit() {
         };
         let (mut round, old) = begin();
         let mut commit = Some(|| Ok(0));
-        let result = unsafe {
-            crate::with_signal_guard(true, || {
-                WRITER_PID.store_release(round.pid);
-                WRITER_TID.store_release(me);
-                WAKE.reset();
-                assert_eq!(round.park_all(0, 1), Ok(true));
-                wake_sibling().unwrap();
-                round.commit_if_parked(&mut commit)
-            })
-        };
+        let result = crate::with_signal_guard(true, || {
+            WRITER_PID.store_release(round.pid);
+            WRITER_TID.store_release(me);
+            WAKE.reset();
+            assert_eq!(round.park_all(0, 1), Ok(true));
+            wake_sibling().unwrap();
+            round.commit_if_parked(&mut commit)
+        });
         assert_eq!(result, Err(abi::EBUSY));
         assert!(commit.is_some());
         assert_eq!(round.finish(old, result, false), Err(abi::EBUSY));
@@ -461,12 +455,10 @@ fn leaving_before_and_during_commit() {
                 wake_sibling()?;
                 outcome
             });
-            let (result, used, status) = unsafe {
-                crate::with_signal_guard(true, || {
-                    let result = round.settle(0, 1, &mut commit);
-                    Ok((result, round.used, round.finish(old, result, false)))
-                })
-            }
+            let (result, used, status) = crate::with_signal_guard(true, || {
+                let result = round.settle(0, 1, &mut commit);
+                Ok((result, round.used, round.finish(old, result, false)))
+            })
             .unwrap();
             assert!(used >= 1);
             assert_eq!(result, outcome);
@@ -556,31 +548,29 @@ fn sigstop_during_commit_keeps_sibling_parked() {
             assert_eq!(super::tgkill(pid, pid, SIGUSR1), 0);
             Some(old)
         };
-        let result = unsafe {
-            crate::with_signal_guard(true, || {
-                crate::sync::wait_until(now()? + 1_000_000_000, model::POLL_MAX_ITERS, || {
-                    Ok(TICKS.load(SeqCst) != 0)
-                })?;
-                for _ in 0..32 {
-                    let result = with_quiesced_threads(0, 1, || {
-                        entered = true;
-                        t0 = now()?;
-                        if super::tgkill(pid, me, 19) != 0 {
-                            return Err(abi::EIO);
-                        }
-                        t1 = now()?;
-                        let before = TICKS.load(SeqCst);
-                        thread::sleep(Duration::from_millis(20));
-                        moved = TICKS.load(SeqCst) != before;
-                        Ok(0)
-                    });
-                    if entered || result != Err(abi::EBUSY) {
-                        return result;
+        let result = crate::with_signal_guard(true, || {
+            crate::sync::wait_until(now()? + 1_000_000_000, model::POLL_MAX_ITERS, || {
+                Ok(TICKS.load(SeqCst) != 0)
+            })?;
+            for _ in 0..32 {
+                let result = with_quiesced_threads(0, 1, || {
+                    entered = true;
+                    t0 = now()?;
+                    if super::tgkill(pid, me, 19) != 0 {
+                        return Err(abi::EIO);
                     }
+                    t1 = now()?;
+                    let before = TICKS.load(SeqCst);
+                    thread::sleep(Duration::from_millis(20));
+                    moved = TICKS.load(SeqCst) != before;
+                    Ok(0)
+                });
+                if entered || result != Err(abi::EBUSY) {
+                    return result;
                 }
-                Err(abi::EBUSY)
-            })
-        };
+            }
+            Err(abi::EBUSY)
+        });
         STOP.store(true, Release);
         if let Some(old) = old {
             sigaction(SIGUSR1, Some(&old)).unwrap();
@@ -596,7 +586,7 @@ fn sigstop_during_commit_keeps_sibling_parked() {
 }
 
 fn quiesce(value: i32) -> super::Result<i32> {
-    unsafe { crate::with_signal_guard(true, || with_quiesced_threads(0, 1, || Ok(value))) }
+    crate::with_signal_guard(true, || with_quiesced_threads(0, 1, || Ok(value)))
 }
 
 #[test]

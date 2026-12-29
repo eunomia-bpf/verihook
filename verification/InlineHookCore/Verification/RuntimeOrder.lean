@@ -180,9 +180,9 @@ theorem header_before_visit :
   · decide +kernel
 
 theorem guard_before_callback :
-    Requires route 39 "Indirect" "verihook::sync::enter" := by
+    Requires route 41 "Indirect" "verihook::sync::enter" := by
   refine ⟨by decide +kernel, fun _ path => precedes _ _ _ ?_ ?_ path⟩
-  · exact [0, 1, 2, 57]
+  · exact [0, 1, 2, 59]
   · decide +kernel
 
 theorem mach_query_before_rollback :
@@ -685,22 +685,22 @@ theorem sync_mutate_body_guarded :
 theorem route_pop_guarded :
     Guarded route 12 "verihook::pop" 2 "verihook::sync::enter" "Drop(verihook::sync::ReentrantLease::DropGlue)" := by
   refine ⟨by decide +kernel, by decide +kernel, fun _ path => guarded_by _ _ _ _ ?_ ?_ ?_ path⟩
-  · exact [0, 1, 2, 37, 53, 54, 56, 57]
-  · exact [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 55, 57]
+  · exact [0, 1, 2, 39, 55, 56, 58, 59]
+  · exact [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 57, 59]
   · decide +kernel
 
 theorem route_reserve_leave_guarded :
     Guarded route 32 "verihook::reserve_leave" 2 "verihook::sync::enter" "Drop(verihook::sync::ReentrantLease::DropGlue)" := by
   refine ⟨by decide +kernel, by decide +kernel, fun _ path => guarded_by _ _ _ _ ?_ ?_ ?_ path⟩
-  · exact [0, 1, 2, 37, 53, 54, 56, 57]
-  · exact [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 55, 57]
+  · exact [0, 1, 2, 39, 55, 56, 58, 59]
+  · exact [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 57, 59]
   · decide +kernel
 
 theorem route_callback_guarded :
-    Guarded route 39 "Indirect" 2 "verihook::sync::enter" "Drop(verihook::sync::ReentrantLease::DropGlue)" := by
+    Guarded route 41 "Indirect" 2 "verihook::sync::enter" "Drop(verihook::sync::ReentrantLease::DropGlue)" := by
   refine ⟨by decide +kernel, by decide +kernel, fun _ path => guarded_by _ _ _ _ ?_ ?_ ?_ path⟩
-  · exact [0, 1, 2, 37, 53, 54, 56, 57]
-  · exact [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 55, 57]
+  · exact [0, 1, 2, 39, 55, 56, 58, 59]
+  · exact [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 57, 59]
   · decide +kernel
 
 theorem signal_guard_body_guarded :
@@ -770,12 +770,12 @@ theorem sync_mutate_drops_dirty_on_unwind :
 theorem route_drops_lease_on_return :
     MustReachBefore route 3 "Drop(verihook::sync::ReentrantLease::DropGlue)" "Return" := by
   intro _ _ path atStop
-  exact must_reach_before _ _ _ _ [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 55] (by decide +kernel) path atStop
+  exact must_reach_before _ _ _ _ [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 57] (by decide +kernel) path atStop
 
 theorem route_drops_lease_on_unwind :
     MustReachBefore route 3 "Drop(verihook::sync::ReentrantLease::DropGlue)" "UnwindResume" := by
   intro _ _ path atStop
-  exact must_reach_before _ _ _ _ [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 55] (by decide +kernel) path atStop
+  exact must_reach_before _ _ _ _ [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 57] (by decide +kernel) path atStop
 
 theorem signal_guard_restores_on_return :
     MustReachBefore with_signal_guard 4 "verihook::os::restore_signals" "Return" := by

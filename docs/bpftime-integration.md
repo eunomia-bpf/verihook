@@ -162,15 +162,12 @@ The writer blocks maskable signals. If `/proc/self/status` reports one thread,
 it commits immediately. Otherwise it temporarily borrows the highest signal
 from 64 down to 37 with disposition `SIG_DFL`, skipping handlers and ignored
 signals. Each sibling records its interrupted PC and parks on a futex.
-Cooperative Linux RT-signal parking requires every sibling to permit
+Cooperative Linux RT-signal parking requires every sibling to permit only
 `tgkill(pid, tid, 0)`, `futex` and `rt_sigreturn`, so per-thread seccomp
-policies that kill a sibling on `tgkill` are unsupported.
-For a writer that leads the thread group (`tid == pid`), `writer_alive_at`
-also checks `/proc/self/stat` every 20 waits because a zombie leader can
-still answer `tgkill`.
-States `Z`, `X` and `x` indicate death. Stops (`T` or `t`) and read failures
-keep siblings parked. Sibling policies must tolerate `openat`, `read` and
-`close` for this check.
+policies that kill a sibling on `tgkill` are unsupported. Parked siblings
+never open `/proc` or allocate file descriptors inside the signal handler;
+if a thread-group leader ever exits alone via `SYS_exit` into zombie state
+(which still answers `tgkill`), siblings remain bounded by `PARK_MAX_WAITS`.
 The writer reads `Threads:` in `/proc/self/status` before and after a fresh
 `/proc/self/task` scan. Both counts must equal the number of parked siblings
 plus the writer. The scan must find the same siblings and no new TIDs.

@@ -177,7 +177,7 @@ For AArch64 cross-builds, pass `-DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc -DINLIN
 
 ## Core Features & Primitives
 
-- **Formally Verified Safe Core (Lean 4)**: All instruction decoding, PC-relative relocation, trampoline layout, ELF64/GOT parsing, near-page planning, return-stack reservation, and lifecycle rules live in `#![forbid(unsafe_code)]` Rust (`src/engine/`) extracted directly to Lean 4 (`231/231` extracted functions referenced in theorem statements — a syntactic dependency audit that includes hypotheses and trivial lemmas for some helpers, not full behavioral proofs for every function — with `0 sorry`/`0 admit`/`0 axiom`/`0 bv_decide` and standard axioms only; see [verification scope](docs/verification.md)). The x86 decoder rejects LOCK and indirect calls (`FF /2`, `FF /3`) before patching. [Public instruction proofs](docs/verification.md#public-instruction-rules) cover a subset of the relocation language.
+- **Formally Verified Safe Core (Lean 4)**: All instruction decoding, PC-relative relocation, trampoline layout, ELF64/GOT parsing, near-page planning, return-stack reservation, and lifecycle rules live in `#![forbid(unsafe_code)]` Rust (`src/engine/`) extracted directly to Lean 4 (`228/228` extracted functions referenced in theorem statements — a syntactic dependency audit that includes hypotheses and trivial lemmas for some helpers, not full behavioral proofs for every function — with `0 sorry`/`0 admit`/`0 axiom`/`0 bv_decide` and standard axioms only; see [verification scope](docs/verification.md)). The x86 decoder rejects LOCK and indirect calls (`FF /2`, `FF /3`) before patching. [Public instruction proofs](docs/verification.md#public-instruction-rules) cover a subset of the relocation language.
 - **Production Hot-Path Safety**: Zero heap allocations, zero locks, zero syscalls, zero worker threads, and zero logging on the Linux hit path. Preserves host `errno`, bounds recursive return probes at 22 frames/thread, routes callback-induced reentry cleanly to the original target, and supports async signals and `fork()`.
 - **Three ABI Speed Tiers**:
   - `Full` *(default)*: Saves the documented register state (including 2,688-byte `XSAVE` on x86-64 and full NEON/FP state on AArch64) for nonstandard conventions or arbitrary instruction sites.
@@ -200,12 +200,12 @@ For shorter entries such as ENDBR64 followed by RET, `IH_QUIESCENT` and
 cooperative Linux `IH_LIVE` can patch from byte zero when IBT is inactive.
 See the [publication requirements](docs/bpftime-integration.md).
 
-During cooperative Linux publication, a zombie thread-group leader can still
-answer `tgkill`. Parked siblings check `tgkill` after each futex wait while
-the event remains unsignaled. For a leader, they also read `/proc/self/stat`
-every 20 waits. Twenty full 5 ms slices put the first read beyond the 90 ms
-task scan budget. Only states `Z`, `X` and `x` in a newline-terminated record
-indicate death. A stopped leader or a failed read alone does not release siblings.
+During cooperative Linux publication, parked siblings check writer liveness
+with `tgkill(pid, tid, 0)` after each futex wait while the event remains
+unsignaled and never open `/proc` or file descriptors in the signal handler.
+A stopped writer does not advance the wait count, and the `PARK_MAX_WAITS`
+outer cap (`65,536` five-millisecond slices) bounds even a synthetic zombie
+thread-group leader that still answers `tgkill`.
 
 Control plane notes: `ih_detach` logically disables callbacks in ~45 ns while retaining mappings (`ih_enable` reactivates); `ih_set_leave(site, cb)` dynamically toggles return probes; call `ih_reclaim_quiescent` only after draining all active/pending executions. Capacity is 1024 retained sites and 22 pending returns per thread (592 bytes of TLS). Deeper calls run without a new return callback.
 
@@ -225,7 +225,7 @@ Linux CI runs C, C++, Rust, Go, Python, Node and OpenJDK across all three ABI mo
 |  - Return-stack reservation, generation & lifecycle state rules   |
 |             │  hax / Aeneas extraction (CI diff-checked)          |
 |             ▼                                                     |
-|  Lean 4 Proofs (231/231 fns referenced, 0 sorry, 3 std axioms)    |
+|  Lean 4 Proofs (228/228 fns referenced, 0 sorry, 3 std axioms)    |
 +-------------------------------------------------------------------+
                                │
                                ▼

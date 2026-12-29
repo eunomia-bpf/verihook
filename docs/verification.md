@@ -4,7 +4,7 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
 
 * [Runtime](../verification/InlineHookCore/Runtime.lean) contains Charon control
   flow for the entire Rust library on Linux and macOS, x86-64 and AArch64.
-  All 23 Rust source files contribute. Each of the 866 distinct bodies carries
+  All 23 Rust source files contribute. Each of the 859 distinct bodies carries
   a kernel-checked proof that its entry exists and all successor indices are
   in bounds. Identical bodies share a definition across targets.
   [Flow](../verification/InlineHookCore/Verification/Flow.lean) permits every
@@ -39,12 +39,10 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   Retiring any slot leaves every other pending slot owned and disjoint from
   retired slots. `retire_middle_example` checks two retries behind a stalled slot.
   [Live](../verification/InlineHookCore/Verification/Live.lean) proves that
-  `stat_field` and both stat parsers return `None` when the final newline
+  `stat_field` and `parse_stat_starttime` return `None` when the final newline
   is missing. Successful parses use the final closing parenthesis of the task
-  name, which can itself contain newlines. On success, `parse_stat_state`
-  returns the single byte in the first token (field 3).
-  `parse_stat_starttime` parses the twentieth token (field 22) as decimal
-  using the extracted `parse_uint`.
+  name, which can itself contain newlines. `parse_stat_starttime` parses the
+  twentieth token (field 22) as decimal using the extracted `parse_uint`.
   Quiesce also checks Linux write and BTI flags, unique status
   selection, VMA association and exact token bytes, full functional
   specifications for the lifted quiesce slot predicates (`slot_parked_outside`,
@@ -64,8 +62,8 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   poisoning, attempt/deadline rejection, the 3.2 s constant arithmetic for the
   clock-less fallback, bounded sleep slice values), the `ProcessGate` acquisition
   and release values (`gate_acquire_spec`, `gate_release_spec`), the
-  `BoundedEvent` wait predicate (`event_should_wait_spec`), leader probe
-  schedule (`should_probe_leader_spec`) and poll predicate (`poll_should_continue_spec`).
+  `BoundedEvent` wait predicate (`event_should_wait_spec`) and poll predicate
+  (`poll_should_continue_spec`).
   Each of these specifications describes one pure call. The 3.2 s fallback
   and 2 s default timeout are arithmetic on constants. Lean does not prove
   elapsed time or termination of the runtime loops. Finite Rust ranges
@@ -95,18 +93,12 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   wait predicate holds exactly when the event is unsignaled, the writer is
   reported alive and the wait count is below the cap.
   The first wait skips the writer check. On each subsequent unsignaled
-  iteration, `writer_alive_at` requires nonzero PID and TID and treats
-  `-ESRCH` from `tgkill(pid, tid, 0)` as writer death.
-  A zombie group leader can still answer `tgkill`. For a leader (`tid == pid`),
-  siblings also read `/proc/self/stat` when `should_probe_leader` returns true.
-  `should_probe_leader_spec` proves that this predicate holds exactly at
-  positive multiples of 20 waits. Twenty full 5 ms slices total 100 ms,
-  beyond the 90 ms task scan budget. Interrupted or failed waits can advance
-  the count sooner. `stat_state_dead_spec` proves
-  that the predicate accepts exactly `Z`, `X` and `x`. Stops (`T` and `t`) and
-  failed reads do not by themselves release parked siblings.
-  Cooperative parking assumes sibling seccomp policies permit `tgkill`,
-  `futex` and `rt_sigreturn` and tolerate `openat`, `read` and `close` for the leader check.
+  iteration, `writer_alive` requires nonzero PID and TID and treats
+  `-ESRCH` from `tgkill(pid, tid, 0)` as writer death. Parked siblings never
+  open `/proc` or file descriptors in the signal handler, so cooperative
+  parking assumes sibling seccomp policies permit only `tgkill`, `futex` and
+  `rt_sigreturn`. A zombie thread-group leader that exited alone via
+  `SYS_exit` can still answer `tgkill` and is bounded by the outer wait cap.
   A process stop such as `SIGSTOP` cannot exhaust the budget by elapsed time
   alone. The cap is 65,536 attempts with 5 ms futex slices. Immediate futex
   failures can exhaust it sooner, even with a live writer.
@@ -172,14 +164,14 @@ The fuzz driver is compiled directly with rustc, so it needs its own format chec
 
 | Tracked production files | Physical lines | SLOC |
 | --- | ---: | ---: |
-| Safe core (`src/engine/*.rs`, `#![forbid(unsafe_code)]`) | 4,641 | 4,103 |
-| Safe Linux quiesce (`src/quiesce.rs`, `#![forbid(unsafe_code)]`) | 473 | 417 |
+| Safe core (`src/engine/*.rs`, `#![forbid(unsafe_code)]`) | 4,620 | 4,087 |
+| Safe Linux quiesce (`src/quiesce.rs`, `#![forbid(unsafe_code)]`) | 465 | 411 |
 | Fixed unsafe boundary (`src/{lib,sync,linux,darwin,got}.rs`) | 2,461 | 2,056 |
 | Assembly and macros (`src/*.S`, `src/dispatch.h`) | 658 | 598 |
 | Build script (`build.rs`) | 36 | 34 |
 | Public header (`bindings/c/inline_hook.h`) | 86 | 33 |
-| Total | 8,355 | 7,241 |
-| Safe core share (`src/engine/*.rs`) | 55.55% | 56.66% |
+| Total | 8,326 | 7,219 |
+| Safe core share (`src/engine/*.rs`) | 55.49% | 56.61% |
 
 CI prints this per-file breakdown on every run and enforces structural safety
 and complexity invariants rather than a tight total line cap:
@@ -191,7 +183,7 @@ zero `spin_loop` / `pthread_atfork` / `print` / stdio / `Mutex` / `RwLock`,
 `#![deny(unsafe_op_in_unsafe_fn)]` in `src/lib.rs`, at most 1 `transmute`,
 maximum FFI function cyclomatic complexity `<= 16` (measured 16 in `patch_text`),
 and safe-core share `>= 50%` of production SLOC. The theorem audit checks
-direct references to all 231 extracted value functions.
+direct references to all 228 extracted value functions.
 The strength and hypotheses of each theorem vary.
 Physical lines include blank lines and comments. SLOC excludes blank and
 comment-only lines (`//` and `/* ... */`). A line with code and a comment counts
@@ -503,7 +495,7 @@ declaration whose transitive dependencies include axioms other than
 `propext`, `Classical.choice` and `Quot.sound`. The instruction interpreters
 use Std. The extraction retains its pinned translation libraries.
 
-The audit finds all 231 value functions in theorem statements and reaches all 231
+The audit finds all 228 value functions in theorem statements and reaches all 228
 through dependencies. It counts extracted functions after filtering generated trait,
 match and loop helpers. It counts names in theorem types separately from
 functions reached through the extracted definitions they reference. It
@@ -977,11 +969,9 @@ The object checks reject imports of heap allocation and errno accessors.
 The raw syscall proof assumes kernel writes stay within supplied ranges
 disjoint from host allocator state and errno. Linux procfs reads use
 O_CLOEXEC and stack buffers without temporary mappings. The line reader
-uses a 512-byte read chunk and a 512-byte line prefix. Task state and
-start time use one raw read into 512 bytes of uninitialized storage, with
-at most 64 attempts on interruption. Only the prefix written by the kernel
-reaches the parser, preserving embedded newlines in the task name. This
-avoids calling host memory routines while the writer may be patching them.
+uses a 512-byte read chunk and a 512-byte line prefix. Task start time uses one raw read into 512 bytes of uninitialized storage,
+with at most 64 attempts on interruption. Only the prefix written by the
+kernel reaches the parser, preserving embedded newlines in the task name.
 Kernel behavior, loader pointer validity and system-library internals remain trusted.
 Quiescent text writes and fresh code use RW then RX. Live installation and
 its restoration explicitly require transient RWX. On x86-64, aligned 5–8 byte single-instruction

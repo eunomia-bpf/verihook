@@ -647,8 +647,6 @@ def BoundaryGuarantees : Prop :=
   (∀ f p w owners t, Sync.MutexTrace f p w ((p,t) :: owners) →
     (UScalar.cast .U32 w &&& sync.WAITERS) ≠ 0#u32 →
     sync.needs_wake (UScalar.cast .U32 w) = ok true ∧ Sync.MutexTrace f p 0#u64 owners) ∧
-  (∀ waits, sync.should_probe_leader waits =
-      ok (decide (20 ≤ waits.val ∧ waits.val % 20 = 0))) ∧
   (∀ signaled writer_alive waits max_waits,
     sync.event_should_wait signaled writer_alive waits max_waits =
       ok (decide (signaled = 0#u32 ∧ writer_alive = true ∧ waits.val < max_waits.val))) ∧
@@ -681,14 +679,9 @@ def BoundaryGuarantees : Prop :=
       b = ((mask &&& UScalar.mk (1#usize.bv <<< (sig.val - 1))) != 0#usize))) ∧
   (∀ line : Slice Std.U8, line.val.getLast? ≠ some 10#u8 →
     (∀ skip, maps.stat_field line skip = ok .None) ∧
-    maps.parse_stat_state line = ok .None ∧ maps.parse_stat_starttime line = ok .None) ∧
+    maps.parse_stat_starttime line = ok .None) ∧
   (∀ line skip token, maps.stat_field line skip = ok (.Some token) →
     Live.StatToken line skip.val token) ∧
-  (∀ line state, maps.parse_stat_state line = ok (.Some state) →
-    ∃ token, Live.StatToken line 0 token ∧ token.len = 1#usize ∧
-      Slice.index_usize token 0#usize = ok state) ∧
-  (∀ state, maps.stat_state_dead state =
-    ok (decide (state = 90#u8 ∨ state = 88#u8 ∨ state = 120#u8))) ∧
   (∀ line time, maps.parse_stat_starttime line = ok (.Some time) →
     ∃ token, Live.StatToken line 19 token ∧ maps.parse_uint token 10#u32 = ok (.Ok time)) ∧
   (∀ data : Slice Std.U8, data.val.length < 20 → maps.parse_dirent64 data = ok .None) ∧
@@ -802,7 +795,6 @@ theorem boundary_guarantees : BoundaryGuarantees := by
     @Sync.gate_trace_never_poisons, @Sync.gate_trace_always_recoverable,
     @Sync.mutex_trace_mutual_exclusion, @Sync.mutex_trace_same_pid_never_poisons,
     @Sync.mutex_trace_reentry_fails_immediately, @Sync.mutex_trace_unlock_wakes_waiters,
-    Sync.should_probe_leader_spec,
     Sync.event_should_wait_spec,
     Sync.poll_should_continue_spec,
     Retention.pop_mode_spec,
@@ -813,8 +805,6 @@ theorem boundary_guarantees : BoundaryGuarantees := by
     Live.signal_is_blocked_spec,
     Live.stat_unterminated,
     Live.stat_field_spec,
-    Live.parse_stat_state_spec,
-    Live.stat_state_dead_spec,
     Live.parse_stat_starttime_spec,
     Live.parse_dirent64_short_rejected,
     Live.parse_uint_rejects_empty_and_bad_radix,

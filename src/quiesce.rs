@@ -41,14 +41,10 @@ impl Slot {
 
 pub(super) static SLOTS: [Slot; 1024] = [const { Slot::new() }; 1024];
 
-pub(super) fn writer_alive_at(waits: usize) -> bool {
+pub(super) fn writer_alive() -> bool {
     let pid = WRITER_PID.load_acquire();
     let tid = WRITER_TID.load_acquire();
-    // A zombie group leader still answers tgkill while siblings survive.
-    pid != 0
-        && tid != 0
-        && tgkill(pid, tid, 0) != abi::ESRCH
-        && (tid != pid || !model::should_probe_leader(waits) || !leader_is_dead())
+    pid != 0 && tid != 0 && tgkill(pid, tid, 0) != abi::ESRCH
 }
 
 fn save_pending(sig: usize, old: SigAction) {
@@ -128,7 +124,7 @@ pub(super) fn on_park(tid: usize, pc: usize) {
         .find(|slot| slot.tid_state.load_acquire() == tid)
     {
         slot.saved_pc.store_release(pc);
-        WAKE.wait_bounded(model::PARK_SLICE_NS, model::PARK_MAX_WAITS, writer_alive_at);
+        WAKE.wait_bounded(model::PARK_SLICE_NS, model::PARK_MAX_WAITS, writer_alive);
         slot.tid_state.store_release(tid | LEAVING);
     }
 }
@@ -186,10 +182,6 @@ fn task_starttime(tid: usize) -> Option<usize> {
     let name = CStr::from_bytes_with_nul(path.get(start..22)?).ok()?;
     // Keep comm intact even when it contains newlines or parentheses.
     read_proc_once(name, maps::parse_stat_starttime)
-}
-
-fn leader_is_dead() -> bool {
-    read_proc_once(c"/proc/self/stat", maps::parse_stat_state).is_some_and(maps::stat_state_dead)
 }
 
 // /proc/<tid>/status reports the individual task's signal mask.

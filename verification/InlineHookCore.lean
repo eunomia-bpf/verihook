@@ -111,6 +111,20 @@ run_cmd do
       ``inline_hook_core.Live.parse_uint_spec,``inline_hook_core.Live.format_proc_status_spec,
       ``Flow.only_events,``Flow.OnlyEvents.excludes,
       ``Flow.Runtime.park_only_events,``Flow.Runtime.park_excludes_proc,
+      ``Flow.Runtime.path_guarantees, ``Flow.Runtime.exact_events, ``Flow.Runtime.restrict_events,
+      ``Flow.Runtime.selects_only, ``Flow.Runtime.Restricted.calls_selecting,
+      ``Flow.Runtime.park_exact_events, ``Flow.Runtime.hot_only_events, ``Flow.Runtime.hot_excludes_os,
+      ``Flow.Runtime.park_helper_events, ``Flow.Runtime.park_wrapper_events,
+      ``Flow.Runtime.raw_only_events, ``Flow.Runtime.park_syscall_closure,
+      ``Flow.Runtime.lock_only_events, ``Flow.Runtime.lock_excludes_os,
+      ``Flow.Runtime.leave_only_events, ``Flow.Runtime.leave_excludes_os,
+      ``Flow.Runtime.toggle_only_events, ``Flow.Runtime.pointer_only_events,
+      ``Flow.Runtime.pointer_excludes_os, ``Flow.Runtime.got_only_events,
+      ``Flow.Runtime.got_excludes_os, ``Flow.Runtime.heavy_only_events,
+      ``Flow.Runtime.linux_only_events, ``Flow.Runtime.quiesce_only_events,
+      ``Flow.Runtime.darwin_only_events, ``Flow.Runtime.darwin_symbols, ``Flow.Runtime.linux_dispatch,
+      ``Flow.Runtime.assembly_operations, ``Flow.Runtime.linux_syscall_sites,
+      ``Flow.Runtime.toggle_gate, ``Flow.Runtime.toggle_no_reclaim,
       ``X86Dispatcher.stack_return_sp_balance,``X86Dispatcher.stack_enter_frame_balance,
       ``X86Dispatcher.stack_fast_return_balance,``X86Dispatcher.stack_int_return_steps,
       ``X86Dispatcher.darwin_frame_round_trip,
@@ -125,6 +139,33 @@ run_cmd do
       ``Flow.Runtime.route_drops_lease_on_return,``Flow.Runtime.route_drops_lease_on_unwind,
       ``Flow.Runtime.signal_guard_restores_on_return,``Flow.Runtime.with_proc_closes_fd_on_return] do
     unless seen.contains n do throwError "Missing trace proof dependency {n}"
+
+  -- Count bodies through the tables in reachable ExactEvents statements.
+  -- An ordering lemma or a reference in a proof term alone does not count.
+  let mut tables := #[]
+  for n in seen do
+    let some info := env.find? n | continue
+    if info.isTheorem && info.type.isAppOf ``Flow.Runtime.ExactEvents then
+      tables := tables ++ info.type.getUsedConstants
+  let mut covered : NameSet := {}
+  while !tables.isEmpty do
+    let n := tables.back!
+    tables := tables.pop
+    if covered.contains n || !(`Flow.Runtime).isPrefixOf n then continue
+    covered := covered.insert n
+    let some info := env.find? n | continue
+    if info.type.isConstOf ``Flow.Body then continue
+    if let some v := info.value? then tables := tables ++ v.getUsedConstants
+  let mut total : Nat := 0
+  for mod in env.header.moduleNames, data in env.header.moduleData do
+    unless mod == `InlineHookCore.Runtime do continue
+    for n in data.constNames do
+      let some info := env.find? n | continue
+      unless info.type.isConstOf ``Flow.Body do continue
+      if covered.contains n then total := total + 1
+      else if n.getString!.startsWith "os_" || n.getString!.startsWith "ih_" then
+        throwError "Missing event allowlist for {n}"
+  logInfo m!"Exact event allowlists cover {total} distinct Runtime bodies."
 
 open Lean in
 run_cmd do

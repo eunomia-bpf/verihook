@@ -1,4 +1,4 @@
-import InlineHookCore.Runtime
+import InlineHookCore.Verification.CallPolicy
 import InlineHookCore.Verification.Parsing
 
 namespace Flow.Runtime
@@ -26,10 +26,11 @@ def procEvents : List String :=
   ["verihook::os::with_proc", "verihook::os::read_proc_once",
    "verihook::os::each_line", "verihook::os::sys"]
 
-theorem park_only_events : ∀ p ∈ parkEvents, OnlyEvents p.1 p.2 := by
-  have cert : parkEvents.all (fun p => p.1.code.all (fun b => p.2.contains b.event)) = true := by
-    decide +kernel
-  exact fun p hp => only_events (List.all_eq_true.mp cert p hp)
+theorem park_exact_events : ExactEvents parkEvents :=
+  exact_events (by decide +kernel)
+
+theorem park_only_events : ∀ p ∈ parkEvents, OnlyEvents p.1 p.2 :=
+  fun p hp => (park_exact_events p hp).1
 
 theorem park_excludes_proc : ∀ p ∈ parkEvents, ∀ e ∈ procEvents, Excludes p.1 e := by
   have cert : parkEvents.all (fun p => procEvents.all (fun e => !p.2.contains e)) = true := by
@@ -883,5 +884,177 @@ theorem ibt_read_error : IbtScan := by
   exact ⟨inline_hook_core.ThreadStatus.ibt_line_closed,
     ⟨rfl, fun _ path => precedes _ _ _ [0] (by decide +kernel) path⟩,
     ⟨rfl, fun _ path => precedes _ _ _ [0,1,3] (by decide +kernel) path⟩, fun _ => rfl, rfl⟩
+
+set_option maxRecDepth 8192
+set_option maxHeartbeats 8000000
+
+-- Shared atomic helpers are also used by the park handler.
+def dispatchEvents := hotEvents ++ atomicEvents
+
+theorem hot_only_events : ExactEvents dispatchEvents :=
+  exact_events (by decide +kernel)
+
+theorem hot_excludes_os : Restricted dispatchEvents [] hostCalls :=
+  restrict_events (fun p hp => (hot_only_events p hp).1) (by decide +kernel)
+
+def parkLeaves := ["verihook::os::tid", "verihook::os::tgkill",
+  "verihook::os::futex_wait", "verihook::os::yield_now"]
+
+def parkCalls := parkLeaves ++ ["verihook::os::quiesce::on_park",
+  "verihook::os::quiesce::on_park::call_mut", "verihook::os::quiesce::writer_alive"]
+
+def parkHelpers := parkAuxEvents ++ atomicEvents
+def parkTags := ["Sys::Tid", "Sys::Signal", "Sys::Futex", "Sys::Yield"]
+
+theorem park_helper_events : ExactEvents parkHelpers :=
+  exact_events (by decide +kernel)
+
+theorem park_wrapper_events : ExactEvents parkWrapperEvents :=
+  exact_events (by decide +kernel)
+
+theorem raw_only_events : ExactEvents rawEvents :=
+  exact_events (by decide +kernel)
+
+-- The named OS edges end at sys, then syscall. The latter matches both
+-- variants, but only the separate protection wrapper constructs Call::Protect.
+def ParkClosure : Prop :=
+  Restricted parkEvents parkCalls [] ∧ Restricted parkHelpers parkCalls [] ∧
+  Restricted parkWrapperEvents ["verihook::os::sys"] [] ∧
+  Restricted rawEvents ["verihook::os::syscall"] [] ∧
+  CallsSelecting parkEvents parkTags ∧ CallsSelecting parkHelpers parkTags ∧
+  CallsSelecting parkWrapperEvents ["Call::Sys"] ∧ CallsSelecting rawEvents [] ∧
+  (os_quiesce_on_park.code[4]?).map Block.operations = some
+    "storage_dead(_15); storage_dead(_14); storage_dead(_13); storage_live(_16); storage_live(_17); storage_live(_18); _18 = &WAKE; _17 = &(*_18); _16 = wait_bounded<'150, writer_alive>[{built_in impl Sized for writer_alive}, {impl FnMut<()> for writer_alive}](move _17, read PARK_SLICE_NS, read PARK_MAX_WAITS, const writer_alive) -> bb5 (unwind: bb9);"
+
+theorem park_syscall_closure : ParkClosure := by
+  have handler : Restricted parkEvents parkCalls [] :=
+    restrict_events park_only_events (by decide +kernel)
+  have helpers : Restricted parkHelpers parkCalls [] :=
+    restrict_events (fun p hp => (park_helper_events p hp).1) (by decide +kernel)
+  have wrappers : Restricted parkWrapperEvents ["verihook::os::sys"] [] :=
+    restrict_events (fun p hp => (park_wrapper_events p hp).1) (by decide +kernel)
+  have raw : Restricted rawEvents ["verihook::os::syscall"] [] :=
+    restrict_events (fun p hp => (raw_only_events p hp).1) (by decide +kernel)
+  have names : constructors.all (fun c => osEvent c.1) = true := by decide +kernel
+  have tags : Selects parkCalls parkTags := selects_only (by decide +kernel)
+  exact ⟨handler, helpers, wrappers, raw, handler.calls_selecting tags names,
+    helpers.calls_selecting tags names,
+    wrappers.calls_selecting (selects_only (by decide +kernel)) names,
+    raw.calls_selecting (selects_only (by decide +kernel)) names, rfl⟩
+
+def lockCalls := ["verihook::os::pid", "verihook::os::tid", "verihook::os::now",
+  "verihook::os::futex_wait", "verihook::os::futex_wake", "verihook::os::yield_now"]
+
+theorem lock_only_events : ExactEvents lockEvents :=
+  exact_events (by decide +kernel)
+
+theorem lock_excludes_os : Restricted lockEvents lockCalls [] ∧
+    Selects lockCalls ["Sys::Pid", "Sys::Tid", "Sys::Clock", "Sys::Futex", "Sys::Yield"] :=
+  ⟨restrict_events (fun p hp => (lock_only_events p hp).1) (by decide +kernel),
+   selects_only (by decide +kernel)⟩
+
+theorem leave_only_events : ExactEvents leaveEvents :=
+  exact_events (by decide +kernel)
+
+theorem leave_excludes_os :
+    Restricted leaveEvents ["verihook::os::check_leave"] ["verihook::change"] ∧
+    Selects ["verihook::os::check_leave"] ["Sys::Shadow"] :=
+  ⟨restrict_events (fun p hp => (leave_only_events p hp).1) (by decide +kernel),
+   selects_only (by decide +kernel)⟩
+
+theorem toggle_only_events : ExactEvents toggleEvents :=
+  exact_events (by decide +kernel)
+
+def pointerCalls := ["verihook::os::perms", "verihook::os::page_size",
+  "verihook::os::vm", "verihook::os::protect"]
+
+theorem pointer_only_events : ExactEvents pointerEvents :=
+  exact_events (by decide +kernel)
+
+theorem pointer_excludes_os : Restricted pointerEvents pointerCalls [] :=
+  restrict_events (fun p hp => (pointer_only_events p hp).1) (by decide +kernel)
+
+theorem got_only_events : ExactEvents gotEvents :=
+  exact_events (by decide +kernel)
+
+theorem got_excludes_os : Restricted gotEvents [] [] :=
+  restrict_events (fun p hp => (got_only_events p hp).1) (by decide +kernel)
+
+theorem heavy_only_events : ExactEvents heavyEvents :=
+  exact_events (by decide +kernel)
+
+theorem linux_only_events : ExactEvents linuxEvents :=
+  exact_events (by decide +kernel)
+
+theorem quiesce_only_events : ExactEvents quiesceEvents :=
+  exact_events (by decide +kernel)
+
+theorem darwin_only_events : ExactEvents darwinEvents :=
+  exact_events (by decide +kernel)
+
+theorem darwin_symbols : DarwinSymbolsChecked := by
+  unfold DarwinSymbolsChecked
+  repeat' first | apply And.intro | decide +kernel
+
+theorem linux_dispatch : LinuxNumbers ∧ RawDispatch os_syscall ∧ RawDispatch os_syscall_2 := by
+  refine ⟨⟨rfl, rfl⟩, ?_, ?_⟩ <;> unfold RawDispatch <;> decide +kernel
+
+theorem assembly_operations : AssemblyChecked := ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+-- Check each constructor against the printed operations as well as the
+-- aggregate assignment in the typed input. Separate reductions bound memory.
+theorem linux_syscall_sites : LinuxSitesChecked := by
+  refine ⟨rfl, ?_⟩
+  simp only [linuxSites, List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true,
+    and_true]
+  repeat' first | apply And.intro | decide +kernel
+
+
+-- A walk into either heavy call passes the dirty mark. Pin its sole incoming
+-- edge to the true successor of the comparison against the promoted state.
+def ReclaimGate (f : Body) : Prop :=
+  Requires f 18 "verihook::change" "verihook::sync::mark_dirty" ∧
+  Requires f 31 "verihook::release" "verihook::sync::mark_dirty" ∧
+  (f.code.zipIdx.filter (fun (b, _) => b.event == "verihook::sync::mark_dirty" ||
+    b.event == "verihook::change" || b.event == "verihook::release")).map Prod.snd = [17,18,31] ∧
+  (f.code.zipIdx.filter (fun (b, _) => b.next.contains 17)).map Prod.snd = [16] ∧
+  (f.code[15]?).map Block.operations = some
+    "storage_live(val_38); val_38 = copy (_28 as variant ControlFlow::Continue)._0; next = copy val_38; storage_dead(val_38); fake_read(next); storage_dead(_28); storage_live(_39); storage_live(_40); _40 = &next; storage_live(_41); _86 = read verihook::toggle::{promoted_const}; _41 = &(*_86); _39 = impl_PartialEq_State_for_State::eq<'200, '201>(move _40, move _41) -> bb16 (unwind: bb56);" ∧
+  (f.code[15]?).map Block.event = some "verihook::engine::lifecycle::eq" ∧
+  (f.code[16]?).map Block.operations = some "if move _39 -> bb17 else -> bb44;"
+
+def ToggleGate : Prop :=
+  (toggle_PromotedConst.code[0]?).map Block.operations = some
+    "storage_live(_0); storage_live(_1); _1 = State::Reclaimed {  }; _0 = &_1; return;" ∧
+  ReclaimGate toggle ∧ ReclaimGate toggle_2
+
+theorem toggle_gate : ToggleGate := by
+  refine ⟨rfl, ⟨toggle_mark_dirty_before_change, ?_, ?_, ?_, rfl, rfl, rfl⟩,
+    ⟨toggle_2_mark_dirty_before_change, ?_, ?_, ?_, rfl, rfl, rfl⟩⟩
+  all_goals first
+    | exact ⟨rfl, fun _ path => precedes _ _ _ (List.range 18 ++ (List.range 69).drop 44)
+        (by decide +kernel) path⟩
+    | decide +kernel
+
+open inline_hook_core Aeneas.Std RustM
+
+def NoReclaim : Prop :=
+  (ih_enable.code[0]?).map Block.operations = some
+    "storage_live(_0); storage_live(_2); storage_live(_3); _3 = copy handle; storage_live(_4); storage_live(_5); _5 = Event::Enable {  }; _4 = Option::Some { _0: move _5 }; storage_dead(_5); _2 = verihook::toggle(move _3, move _4) -> bb1 (unwind: bb3);" ∧
+  (ih_detach.code[0]?).map Block.operations = some
+    "storage_live(_0); storage_live(_2); storage_live(_3); _3 = copy handle; storage_live(_4); storage_live(_5); _5 = Event::Disable {  }; _4 = Option::Some { _0: move _5 }; storage_dead(_5); _2 = verihook::toggle(move _3, move _4) -> bb1 (unwind: bb3);" ∧
+  ∀ v n : Usize, lifecycle.toggle v (.Some .Enable) n ≠ ok (.Ok .Reclaimed) ∧
+    lifecycle.toggle v (.Some .Disable) n ≠ ok (.Ok .Reclaimed)
+
+theorem toggle_no_reclaim : NoReclaim := by
+  refine ⟨rfl, rfl, ?_⟩
+  intro v n
+  have h : ∃ r, lifecycle.decode v = ok r := by
+    unfold lifecycle.decode
+    split <;> exact ⟨_, rfl⟩
+  obtain ⟨r, hr⟩ := h
+  rcases r with (s | e)
+  · cases s <;> simp [lifecycle.toggle, hr, lifecycle.transition]
+  · simp [lifecycle.toggle, hr]
 
 end Flow.Runtime

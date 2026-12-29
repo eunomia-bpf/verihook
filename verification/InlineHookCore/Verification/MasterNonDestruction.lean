@@ -467,7 +467,50 @@ theorem Installation.short_target_guarantees : ShortTargetGuarantees :=
    Installation.endbr64_window, ThreadStatus.ibt_active_spec,
    Flow.Runtime.ibt_before_overwrite, Flow.Runtime.ibt_read_error⟩
 
+namespace Flow.Runtime
+
+def PathGuarantees : Prop :=
+  ExactEvents parkEvents ∧
+  ExactEvents dispatchEvents ∧
+  Restricted dispatchEvents [] hostCalls ∧
+  ExactEvents parkHelpers ∧
+  ExactEvents parkWrapperEvents ∧
+  ExactEvents rawEvents ∧
+  ParkClosure ∧
+  ExactEvents lockEvents ∧
+  (Restricted lockEvents lockCalls [] ∧
+    Selects lockCalls ["Sys::Pid", "Sys::Tid", "Sys::Clock", "Sys::Futex", "Sys::Yield"]) ∧
+  ExactEvents leaveEvents ∧
+  (Restricted leaveEvents ["verihook::os::check_leave"] ["verihook::change"] ∧
+    Selects ["verihook::os::check_leave"] ["Sys::Shadow"]) ∧
+  ExactEvents toggleEvents ∧
+  ExactEvents pointerEvents ∧
+  Restricted pointerEvents pointerCalls [] ∧
+  ExactEvents gotEvents ∧
+  Restricted gotEvents [] [] ∧
+  ExactEvents heavyEvents ∧
+  ExactEvents linuxEvents ∧
+  ExactEvents quiesceEvents ∧
+  ExactEvents darwinEvents ∧
+  DarwinSymbolsChecked ∧
+  (LinuxNumbers ∧ RawDispatch os_syscall ∧ RawDispatch os_syscall_2) ∧
+  AssemblyChecked ∧
+  LinuxSitesChecked ∧
+  ToggleGate ∧
+  NoReclaim
+
+theorem path_guarantees : PathGuarantees :=
+  ⟨park_exact_events, hot_only_events, hot_excludes_os, park_helper_events, park_wrapper_events,
+    raw_only_events, park_syscall_closure, lock_only_events, lock_excludes_os, leave_only_events,
+    leave_excludes_os, toggle_only_events, pointer_only_events, pointer_excludes_os, got_only_events,
+    got_excludes_os, heavy_only_events, linux_only_events, quiesce_only_events, darwin_only_events,
+    darwin_symbols, linux_dispatch, assembly_operations, linux_syscall_sites, toggle_gate,
+    toggle_no_reclaim⟩
+
+end Flow.Runtime
+
 def BoundaryGuarantees : Prop :=
+  Flow.Runtime.PathGuarantees ∧
   ShortTargetGuarantees ∧
   OS.ResourceABI ∧
   (∀ {h : OS.Host} {s : OS.State}, OS.Live h s → ∀ a : Usize,
@@ -769,7 +812,7 @@ def BoundaryGuarantees : Prop :=
   Flow.MustReachBefore Flow.Runtime.os_with_proc 4 "verihook::os::sys" "Return"
 
 theorem boundary_guarantees : BoundaryGuarantees := by
-  refine ⟨short_target_guarantees, OS.resource_abi, @OS.exchange_disjoint, @OS.boundary_trace, @OS.verified_protect, @OS.relro_restored, @OS.read_safe,
+  refine ⟨Flow.Runtime.path_guarantees, short_target_guarantees, OS.resource_abi, @OS.exchange_disjoint, @OS.boundary_trace, @OS.verified_protect, @OS.relro_restored, @OS.read_safe,
     darwin_unwind_contract, darwin_protect_rollback,
     ⟨X86Dispatcher.edge_stubs_decoded.2.2.2.2.2.1, AArch64Dispatcher.bridge_bytes.1⟩,
     ⟨AArch64Dispatcher.darwin_structure.2.2.2.2.1, AArch64Dispatcher.darwin_structure.2.2.2.2.2.1⟩,

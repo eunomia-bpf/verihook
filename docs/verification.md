@@ -13,8 +13,8 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   `Drop(verihook::sync::DirtyGuard::DropGlue)`,
   `Drop(verihook::sync::ReentrantLease::DropGlue)`).
   [RuntimeOrder](../verification/InlineHookCore/Verification/RuntimeOrder.lean)
-  proves 133 kernel-checked CFG theorems across arbitrary paths, including
-  loops: `Flow.Requires` proves call-order dominance, `Flow.Guarded` proves
+  contains 159 named CFG theorems covering 386 distinct bodies. Walks
+  can include loops. `Flow.Requires` proves call-order dominance, `Flow.Guarded` proves
   via two-state abstract interpretation that `MutexGuard`, `DirtyGuard`,
   `ReentrantLease`, signal masks, and `/proc` descriptors remain actively held
   at the checked mutation/dispatch sites without intervening release, and
@@ -26,8 +26,8 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   `panic = "abort"`). These intraprocedural CFG proofs do not establish
   cross-function reentrancy safety, fork safety, lock ordering or deadlock
   freedom. `Sync.lean` proves single-step decisions and the finite-trace
-  gate/mutex invariants below. The CFG proofs record operands as disassembly
-  without interpreting them and do not establish raw-pointer
+  gate/mutex invariants below. Selected checks compare operand text and
+  extracted enum variants. They do not establish general dataflow, raw-pointer
   validity, kernel behavior, atomic memory effects or compiler/linker
   binary refinement.
 * Aeneas gives executable Rust value semantics to the safe functions in
@@ -174,6 +174,86 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
 
   The two extractions do not establish an end-to-end refinement of unsafe
   execution to the safe functions.
+
+## Per-path syscall and OS-call allowlists
+
+[CallPolicy](../verification/InlineHookCore/Verification/CallPolicy.lean)
+assigns each checked body its own event set. Bodies share a row only when
+their sets agree. `ExactEvents` proves `OnlyEvents` on every walk from entry,
+including the endpoint, and checks that every listed event occurs in the
+body. An event may occur only on an infeasible branch. `Restricted` derives
+`Excludes` for every OS name outside the indicated subset and for explicitly
+forbidden names. The sets include control flow, cleanup and unwind events.
+
+The 159 named theorems in `RuntimeOrder` cover 386 of 859 distinct bodies,
+up from 133 theorems and 57 bodies. Count each `Runtime` body once across
+theorem statements, expanding predicates and tables, excluding generated
+equation lemmas and the basic graph validity proofs. The exact event tables
+cover the same 386 bodies, including all 182 OS bodies and all ten C exports.
+The dependency audit counts body references in reachable `ExactEvents`
+statements and their tables. It reports a missing `os_*` or `ih_*` body
+even if a separate ordering theorem mentions it.
+
+1. **Dispatch and return.** Both architectures' full and fast dispatchers,
+   routing, leave reservation, pop, context, saved and resolved return PCs,
+   pointer authentication and their atomic and lease helpers admit no direct
+   OS, syscall, heap or stdio calls. The tables include the
+   `ih_saved_return_pc` and `ih_resolve_return_pc` exports. The inline assembly
+   checks pin signing, authentication and stripping. `ih_tls_address` and
+   `ih_return_offset` are external assembly events with no local MIR body.
+   Their implementations and user callbacks remain separate obligations.
+2. **Linux park handler.** `park_syscall_closure` restricts the handler,
+   writer probe, wait, callback shims and atomic helpers. For each named
+   callee that constructs a request, `CallsSelecting` excludes the call if
+   its variant is outside the tier's set. Only `os_tid_2`, `os_tgkill`,
+   `os_futex_wait_2` and `os_yield_now_2` select requests, respectively
+   `Sys::Tid`, `Signal`, `Futex` and `Yield`. They call `sys`, which constructs
+   only `Call::Sys`. The shared raw dispatcher matches `Call::Protect` too.
+   The checked park chain constructs no protection, file, mapping, action,
+   mask, task enumeration, shadow stack, clock or PID request. The signal
+   restorer is separate. The wait site names `writer_alive` in its operations.
+   The conclusion assumes that the indirect call invokes that function.
+3. **Lightweight control.** Slot locking and unlocking allow only PID, TID,
+   time, futex wait/wake and yield. `ih_set_leave` and its helpers take the
+   slot lock, validate the handle and callback and publish the pointer.
+   Only Linux x86-64 uses `check_leave` to select `Sys::Shadow`. There is no
+   direct procfs, mapping, signal, quiescence or patch call on these paths.
+   `ih_detach` and `ih_enable` pass `Some(Disable)` and `Some(Enable)`.
+   The extracted lifecycle decision cannot return `Reclaimed` for either
+   request, for any input state or active count. Both shared `toggle` graphs
+   still list `change` and `release`. Each requires the dirty mark on the
+   true arm of the comparison with `Reclaimed`. The value result and CFG
+   checks are separate. Binding that result to the branch remains assumed.
+4. **Pointer and GOT paths.** `ih_pointer_replace` and its helpers use the
+   slot lock, permission and page queries, VM setup, conditional protection
+   and atomic exchange. They exclude mapping, unmapping, signal management
+   and quiescence. Linux permission queries can read procfs. The exchange
+   has no flush event. `ih_got_find` covers both Linux linker walks through
+   `got_visit` and the Darwin unsupported path. Their event sets exclude all
+   direct OS calls, including protection and procfs. The linker walk relies
+   on readable, stable loader metadata.
+5. **Installation, reclamation and adapters.** `ih_attach`, `ih_got_attach`
+   and `ih_reclaim_quiescent` have exact lists along with preparation,
+   synthesis, patching, commit, release and cooperative quiescence.
+   [AdapterFacts](../verification/InlineHookCore/AdapterFacts.lean) preserves
+   typed aggregate assignments, syscall discriminants and promoted C strings
+   from the same four extractions. The checks compare all 21 Linux
+   `Sys`/`Call` construction sites with a fixed list, check each constructor
+   in `Block.operations`, check dispatch PCs and pin both syscall number
+   tables for `Sys` and the raw assembly blocks. Construction and dispatch may occupy
+   different blocks. Darwin lists the direct C calls per wrapper, including
+   `dlsym`, and checks the promoted names `mach_vm_protect`,
+   `mach_vm_region_recurse` and `sys_icache_invalidate` on both architectures.
+   Field accesses and lookup sites are checked separately from the actual
+   addresses and behavior of the resolved functions.
+
+`PathGuarantees` is a conjunct of `BoundaryGuarantees`. The dependency audit
+traces its proofs from `universal_non_destruction`. These are intraprocedural
+MIR checks plus composition over named call events and extracted constructors.
+They rely on extraction fidelity and the contracts of library code, callbacks,
+assembly and the OS. They do not resolve `Indirect` targets, prove argument
+dataflow or register values, or establish a dynamic interprocedural trace or
+binary refinement.
 
 ## Production source budget
 

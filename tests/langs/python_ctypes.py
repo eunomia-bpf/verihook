@@ -4,6 +4,7 @@ import os
 import signal
 import sys
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 import verihook
 
@@ -32,19 +33,40 @@ def worker(i):
         assert callback() == 1 and lib.observe() == 1
 
 
+def wait_for_child(pid, timeout):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        waited, status = os.waitpid(pid, os.WNOHANG)
+        if waited == pid:
+            return status
+        time.sleep(0.001)
+    raise TimeoutError(f"ctypes child {pid} timed out")
+
+
+# Fork once while the interpreter is single-threaded. Both processes must
+# independently use and reclaim the inherited slot.
+lib.start_mode(0)
+pid = os.fork()
+if not pid:
+    if lib.observe() != 1:
+        os._exit(1)
+    lib.finish_mode(1)
+    os._exit(0)
+try:
+    status = wait_for_child(pid, 15)
+except TimeoutError:
+    os.kill(pid, signal.SIGKILL)
+    wait_for_child(pid, 5)
+    raise
+assert status == 0
+assert lib.observe() == 1
+lib.finish_mode(1)
+
 for mode in (0, 8, 16, 32):
     lib.start_mode(mode)
     if os.getenv("IH_STOP_ACTIVE"):
         assert lib.observe() == 1
         signal.raise_signal(signal.SIGSTOP)
-    # Fork before starting the pool. Both processes must drain their own slot.
-    pid = os.fork()
-    if not pid:
-        if lib.observe() != 1:
-            os._exit(1)
-        lib.finish_mode(1)
-        os._exit(0)
-    assert os.waitpid(pid, 0) == (pid, 0)
     start = threading.Barrier(8)
     with ThreadPoolExecutor(max_workers=8) as pool:
         list(pool.map(worker, range(400)))

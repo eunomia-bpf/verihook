@@ -896,7 +896,7 @@ def PcVisibility : Prop :=
   ∀ (i : Fin 1024) clear save poll, g.loc poll = .slotPc i →
     g.kind poll = .ldar → g.input poll ≠ 0 → g.val clear = 0 →
     g.po clear poll → store g clear → g.loc clear = g.loc poll →
-    g.kind save = .stlr → (∀ v, g.co clear v → v = save) →
+    g.kind save = .stlr → (∀ v, g.co clear v → ¬hb g poll v → v = save) →
     (∀ v, store g v → g.loc v = g.loc poll → Releases (g.kind v)) →
     RC11 g → sw g save poll ∧ hb g save poll ∧ g.input poll = g.val save ∧
       (g.thread save ≠ g.thread poll → ob g save poll)
@@ -907,7 +907,7 @@ theorem pc_visibility : PcVisibility g := by
   obtain ⟨w,_,loc,_⟩ := rc.value sync.2.1
   rcases rc.total wr w (same.trans loc.symm) with eq|later|earlier
   · exact (nonzero (value.trans ((congrArg g.val eq.symm).trans zero))).elim
-  · have eq := uniqueSave _ later
+  · have eq := uniqueSave _ later (fun after => rc.coherent after (.one (.inl sync.2.1)))
     subst v
     exact ⟨⟨.inl rel,sync.2⟩,.one (.inr sync),value,
       fun diff => .one (.inr (.inl ⟨sync.2.1,diff⟩))⟩
@@ -940,7 +940,7 @@ theorem arm_pc_visibility (ar : ArmOrder g) (i : Fin 1024) (clear save poll : E)
     (pc : g.loc poll = .slotPc i) (read : g.kind poll = .ldar)
     (nonzero : g.input poll ≠ 0) (zero : g.val clear = 0)
     (prior : g.po clear poll) (wr : store g clear) (same : g.loc clear = .slotPc i)
-    (rel : g.kind save = .stlr) (uniqueSave : ∀ v, g.co clear v → v = save)
+    (rel : g.kind save = .stlr) (uniqueSave : ∀ v, g.co clear v → g.rf v poll → v = save)
     (localCoherence : ∀ x y, g.po x y → g.loc x = g.loc y → ¬fr g y x)
     (remote : g.thread save ≠ g.thread poll) :
     sw g save poll ∧ ob g save poll ∧ g.input poll = g.val save := by
@@ -949,7 +949,7 @@ theorem arm_pc_visibility (ar : ArmOrder g) (i : Fin 1024) (clear save poll : E)
   have eq := same.trans pc.symm
   rcases ar.total wr w (eq.trans loc.symm) with e|later|earlier
   · exact (nonzero (value.trans ((congrArg g.val e.symm).trans zero))).elim
-  · have h := uniqueSave _ later
+  · have h := uniqueSave _ later rf
     subst v
     exact ⟨⟨.inl rel,rf,read⟩,.one (.inr (.inl ⟨rf,remote⟩)),value⟩
   · exact (localCoherence _ _ prior eq ⟨v,rf,earlier⟩).elim

@@ -80,7 +80,9 @@ theorem park_iteration (k : Kernel) (r j : Iter) (s u : Shared) (tid pc mask : U
 theorem outside_slots (k : Kernel) (r : Iter) (s u : Shared) (lo hi : Usize)
     (run : quiesce.Round.outside_loop (adapter k) r s lo hi = ok (true,u)) :
     s = u ∧ ∀ i : Lane, r.start.val ≤ i.val → i.val < r.end.val →
-      lifecycle.pc_disjoint (u.slots i).saved_pc lo hi = ok true := by
+      (u.slots i).tid_state ≠ 0#usize ∧
+      (u.slots i).tid_state &&& 2147483648#usize = 0#usize ∧
+      (u.slots i).saved_pc ≠ 0#usize ∧ lifecycle.pc_disjoint (u.slots i).saved_pc lo hi = ok true := by
   let body := fun x : Iter × Shared => quiesce.Round.outside_loop.body (adapter k) lo hi x.1 x.2
   change loop body (r,s) = _ at run
   rw [loop] at run
@@ -101,13 +103,25 @@ theorem outside_slots (k : Kernel) (r : Iter) (s u : Shared) (lo hi : Usize)
           rw [rest.1,Shared.read,dite_eq_left (show r.start.val < 1024 by omega)]
           exact congrArg u.slots (Fin.ext atHead.symm)
         rw [h] at check
-        exact (pc_outside _ _ _).mpr (of_decide_eq_true check).2.2.2
+        obtain ⟨tid,here,nz,away⟩ := of_decide_eq_true check
+        exact ⟨tid,here,nz,(pc_outside _ _ _).mpr away⟩
       exact rest.2 i (by dsimp; omega) upper
     · simp at run
   · simp at run
     exact ⟨run,fun i a b => by omega⟩
 termination_by remaining r
 decreasing_by unfold remaining; dsimp; omega
+
+inductive FutexResult where
+  | wake | spurious | eagain | timeout | eperm | enosys | eintr
+
+inductive WaitEffect where
+  | waited | raced | yielded
+
+def FutexResult.effect : FutexResult → WaitEffect
+  | .wake | .spurious | .timeout => .waited
+  | .eagain => .raced
+  | .eperm | .enosys | .eintr => .yielded
 
 structure Task where
   alive : Bool := true
@@ -116,7 +130,7 @@ structure Task where
   sigmask : Bool := false
   pending_sig : Bool := false
   parked_state : Option Usize := none
-  futex_waiter : Bool := false
+  lastWait : Option WaitEffect := none
   waits : Nat := 0
   attempts : Nat := 0
 
@@ -137,8 +151,8 @@ structure OsState where
   guards : List (U32 × U32) := []
   gates : List U32 := []
   recovering : Option Bool := none
-  commits : Nat := 0
-  ownerStart : Usize := 0#usize
+  signalTop : Nat := 64
+  ownerKey : Nat := 0
 
 structure TLS where
   guard : Bool
@@ -154,10 +168,10 @@ def OsState.tls (s : OsState) (t : U32) : TLS :=
   }
 
 def OsState.holding_control (s : OsState) (t : U32) :=
-  (s.pid,t) ∈ s.guards ∧ (s.threads t).starttime = s.ownerStart
+  (s.pid,t) ∈ s.guards ∧ s.tlsKey t = s.ownerKey
 
 def OsState.holding_quiesce (s : OsState) (t : U32) :=
-  t ∈ s.gates ∧ (s.threads t).starttime = s.ownerStart
+  t ∈ s.gates ∧ s.tlsKey t = s.ownerKey
 
 def OsState.dirty_scope (s : OsState) :=
   UScalar.cast .U32 s.control &&& sync.DIRTY ≠ 0#u32
@@ -176,19 +190,22 @@ def OsState.child (s : OsState) (caller p : U32) :=
           tlsKey := fun t => if t = p then s.tlsKey caller else s.tlsKey t
           threads := fun t =>
             if t = p then
-              {(s.threads caller) with pending_sig := false, parked_state := none, futex_waiter := false}
+              {(s.threads caller) with pending_sig := false, parked_state := none, attempts := 0, lastWait := none}
             else {(s.threads t) with alive := false}}
 
 def Runnable (s : OsState) (t : U32) :=
   (s.threads t).alive = true ∧ (s.threads t).parked_state = none ∧ t ≠ 0#u32
 
--- The live-set and signal-frame contract is stronger than /proc counts.
--- In particular Linux only samples start time around the send, not at commit.
+-- The signal frame binds the lane to the interrupted task. The successful
+-- outside scan supplies the LEAVING and nonzero PC checks independently.
 def Bound (s : OsState) (t : U32) (i : Lane) :=
   (s.shared.slots i).tid_state = UScalar.cast .Usize t ∧
-  (s.shared.slots i).start_time = (s.threads t).starttime ∧
-  (s.shared.slots i).start_time ≠ 0#usize ∧
-  (s.shared.slots i).saved_pc = (s.threads t).pc
+  (s.shared.slots i).saved_pc = (s.threads t).pc ∧
+  ∃ j, (s.threads t).parked_state = some j ∧ j.val = i.val
+
+def ParkedSlot (s : OsState) (t : U32) (i : Lane) :=
+  Bound s t i ∧ (s.shared.slots i).tid_state &&& 2147483648#usize = 0#usize ∧
+    (s.shared.slots i).saved_pc ≠ 0#usize
 
 structure Authorization (k : Kernel) (sys : SystemAssumptions) (s : OsState) (writer : U32) where
   hook : Hook
@@ -197,6 +214,12 @@ structure Authorization (k : Kernel) (sys : SystemAssumptions) (s : OsState) (wr
     hook.window.start.toNat + hook.window.len = s.patch_hi.val
   prior : quiesce.Round
   round : quiesce.Round
+  owner : s.holding_quiesce writer
+  ready : s.recovering = none
+  pid : round.pid = UScalar.cast .Usize s.pid
+  me : round.me = UScalar.cast .Usize writer
+  process : s.shared.writer_pid = round.pid
+  thread : s.shared.writer_tid = round.me
   initial : Shared
   park : quiesce.Round.park_all (adapter k) {prior with masked := false, escaped := false}
     {initial with wake := 0#u32} s.patch_lo s.patch_hi =
@@ -210,40 +233,43 @@ structure Authorization (k : Kernel) (sys : SystemAssumptions) (s : OsState) (wr
     sys.liveThread hook.id.val t.val ∧ t.val ≠ 0
   bindSlot : ∀ t, t.val ∈ hook.savedPCs.map Prod.fst →
     ∃ i : Lane, i.val < round.used.val ∧ Bound s t i ∧
-      (t.val,(s.threads t).pc) ∈ hook.savedPCs ∧
-      ∃ j, (s.threads t).parked_state = some j ∧ j.val = i.val
+      (t.val,(s.threads t).pc) ∈ hook.savedPCs
 
 theorem patch_exclusion {k sys s writer} (a : Authorization k sys s writer)
     (t : U32) (live : (s.threads t).alive = true) (peer : t ≠ writer) :
-    (s.threads t).pc.val < s.patch_lo.val ∨ s.patch_hi.val ≤ (s.threads t).pc.val := by
-  obtain ⟨i,lt,⟨_,_,_,pc⟩,_⟩ := a.bindSlot t ((a.complete.2.2.2.1 t.val).mpr (a.live t live peer))
+    (∃ i : Lane, i.val < a.round.used.val ∧ ParkedSlot s t i) ∧
+    ((s.threads t).pc.val < s.patch_lo.val ∨ s.patch_hi.val ≤ (s.threads t).pc.val) := by
+  obtain ⟨i,lt,bound,_⟩ := a.bindSlot t ((a.complete.2.2.2.1 t.val).mpr (a.live t live peer))
   obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,outside⟩ :=
     QuiesceOps.park_all_snapshot (adapter k) _ _ _ _ _ _ a.park
   have h := (outside_slots k ⟨0#usize,a.round.used⟩ _ _ _ _ outside).2 i (Nat.zero_le _) lt
-  rw [pc] at h
-  exact (pc_outside _ _ _).mp h
+  obtain ⟨_,here,nz,h⟩ := h
+  rw [bound.2.1] at h
+  exact ⟨⟨i,lt,bound,here,nz⟩,(pc_outside _ _ _).mp h⟩
 
-inductive FutexResult where
-  | wake | spurious | eagain | timeout | eperm | enosys
+-- Acquire loads supply both arguments to tgkill(pid,tid,0). The probe
+-- result can change each slice and is independent of logical task exit.
+abbrev Probe := Usize → Usize → Isize
 
-def WriterAlive (s : OsState) : Bool :=
-  let t := UScalar.cast .U32 s.shared.writer_tid
-  s.shared.writer_pid == UScalar.cast .Usize s.pid && t != 0#u32 && (s.threads t).alive
+def WriterAlive (s : OsState) (probe : Probe) : Bool :=
+  let pid := s.shared.writer_pid
+  let tid := s.shared.writer_tid
+  pid != 0#usize && tid != 0#usize && probe pid tid != abi.ESRCH
 
-def OsState.waitMore (s : OsState) (t : U32) (n : Usize) :=
-  s.update t {(s.threads t) with waits := n.val + 1, futex_waiter := true}
+def OsState.waitMore (s : OsState) (t : U32) (n : Usize) (result : FutexResult) :=
+  s.update t {(s.threads t) with waits := n.val + 1, lastWait := some result.effect}
 
 def OsState.resume (s : OsState) (t : U32) (i mask : Usize) :=
-  {s.update t {(s.threads t) with parked_state := none, futex_waiter := false} with
+  {s.update t {(s.threads t) with parked_state := none} with
     shared := s.shared.put i .TidState (UScalar.cast .Usize t ||| mask)}
 
 def OsState.park (s : OsState) (t : U32) (i : Usize) :=
-  {s.update t {(s.threads t) with pending_sig := false, parked_state := some i, waits := 0} with
+  {s.update t {(s.threads t) with pending_sig := false, parked_state := some i, waits := 0, lastWait := none} with
     shared := s.shared.put i .SavedPc (s.threads t).pc}
 
-def WaitTest (s : OsState) (t : U32) (i n : Usize) (more : Bool) :=
+def WaitTest (s : OsState) (t : U32) (i n : Usize) (probe : Probe) (more : Bool) :=
   (s.threads t).parked_state = some i ∧ (s.threads t).waits = n.val ∧
-  sync.event_should_wait s.shared.wake (n == 0#usize || WriterAlive s) n
+  sync.event_should_wait s.shared.wake (n == 0#usize || WriterAlive s probe) n
     sync.PARK_MAX_WAITS = ok more
 
 -- Operations that can run on a sibling without a control-plane guard.
@@ -252,8 +278,7 @@ inductive Peer (k : Kernel) (s : OsState) (t : U32) : OsState → Prop
       Peer k s t (s.update t {(s.threads t) with pc := pc, sigmask := mask})
   | exit : Peer k s t (s.update t {(s.threads t) with alive := false})
   | reuse (start pc key) (dead : (s.threads t).alive = false)
-      (fresh : start ≠ (s.threads t).starttime)
-      (generation : (s.pid,t) ∈ s.guards → start ≠ s.ownerStart)
+      (generation : (s.pid,t) ∈ s.guards → key ≠ s.ownerKey)
       (unused : ∀ j, s.tlsKey j ≠ key)
       (empty : current s.site.log (.guard key) = 0 ∧ current s.site.log (.depth key) = 0)
       (noPins : ∀ p ∈ s.site.pins, p.tid ≠ key) :
@@ -273,17 +298,23 @@ inductive Peer (k : Kernel) (s : OsState) (t : U32) : OsState → Prop
         (UScalar.cast .Usize t) (s.threads t).pc =
         ok ((s.park t i).shared.put i .TidState (UScalar.cast .Usize t ||| mask))) :
       Peer k s t (s.park t i)
-  | sleep (i n) (check : WaitTest s t i n true) (_ : FutexResult) :
-      Peer k s t (s.waitMore t n)
-  | leave (i n mask) (check : WaitTest s t i n false) (bit : quiesce.LEAVING = ok mask) :
+  | sleep (i n probe) (check : WaitTest s t i n probe true) (result : FutexResult) :
+      Peer k s t (s.waitMore t n result)
+  | leave (i n mask probe) (check : WaitTest s t i n probe false) (bit : quiesce.LEAVING = ok mask) :
       Peer k s t (s.resume t i mask)
 
 -- Tickets carry the TLS frame for each reservation. Only control actions
 -- may change the registry. The selected thread must own the ticket.
 def AllowedAction (k : Kernel) (sys : SystemAssumptions) (s : OsState) (t : U32)
     (u : World) : Action → Prop
-  | .install h _ _ => s.holding_control t ∧ (h.quiescentLive = true → h.allParked = true →
-      s.holding_quiesce t ∧ ∃ a : Authorization k sys s t, a.hook = h)
+  | .install h _ _ =>
+      if h.quiescentLive && !h.singleThread then
+        h.allParked = true ∧ ∃ a : Authorization k sys s t, a.hook = h
+      else
+        s.holding_control t ∧
+        (h.singleThread = true → ∀ j, (s.threads j).alive = true → j = t) ∧
+        (h.quiescentLive = true → h.window.start.toNat = s.patch_lo.val ∧
+          h.window.start.toNat + h.window.len = s.patch_hi.val)
   | .enter j _ _ | .callback j _ => j = s.tlsKey t
   | .reserve pc q => ∃ p ∈ s.site.pins, p.tid = s.tlsKey t ∧ p.link = pc ∧ p.slot = none ∧ p ∉ u.pins ∧
       ops.reserve_leave_ops q.before q.n q.site q.sp pc (q.carrier,q.bias) =
@@ -295,15 +326,33 @@ def AllowedAction (k : Kernel) (sys : SystemAssumptions) (s : OsState) (t : U32)
       ops.toggle_ops o a h.id h.ptr h.idx (2#usize,n) none = ok (.Ok 0#i32,b)
   | _ => s.holding_control t
 
+def Attempt (s : OsState) (t : U32) (a : Usize) :=
+  (s.threads t).attempts = a.val ∧ a.val < sync.MAX_CONTROL_ATTEMPTS.val
+
+def OsState.resetAttempt (s : OsState) (t : U32) :=
+  s.update t {(s.threads t) with attempts := 0}
+
 def OsState.claimed (s : OsState) (t : U32) (w : U64) :=
-  {s with control := w, guards := (s.pid,t)::s.guards, ownerStart := (s.threads t).starttime}
+  {s.resetAttempt t with control := w, guards := (s.pid,t)::s.guards, ownerKey := s.tlsKey t}
 
 def OsState.acquired (s : OsState) (t w : U32) (stale drain : Bool) :=
-  {s with quiesce_lock := w, gates := t::s.gates
+  {s with quiesce_lock := w, gates := t::s.gates, signalTop := 64
           recovering := if stale || drain then some stale else none}
 
 def OsState.released (s : OsState) (w : U32) :=
   {s with quiesce_lock := w, gates := []}
+
+-- Only a clean retry retains the active word. A failed drain records
+-- DRAINING even when the caller requested another signal.
+def OsState.finished (s : OsState) (u : Shared) (keep : Bool) (sig : Usize) :=
+  let w := u.finishWord.getD 0#u32
+  {s with shared := u, quiesce_lock := w
+          signalTop := sig.val - 1
+          gates := if keep && w == s.quiesce_lock then s.gates else []}
+
+def RetrySignal (k : Kernel) (s : Shared) (q : quiesce.Round) (rc : QuiesceOps.Status) :=
+  q.masked = true ∧ (∃ e, rc = .Err e) ∧ q.sig > 37#usize ∧
+    ∃ now, k.now s = ok (.Ok now,s) ∧ now < q.deadline
 
 -- Successful RMWs consume the current word. Lost races only spend an
 -- iteration. A guard survives task death as an outstanding obligation.
@@ -314,75 +363,67 @@ inductive MtStep (k : Kernel) (sys : SystemAssumptions) (s : OsState) : OsState 
   | fork (t p) (live : (s.threads t).alive = true) (fresh : p ≠ s.pid) (valid : ValidPid p) :
       MtStep k sys s (s.child t p)
   | claim (t a e d w) (free : Runnable s t) (valid : ValidPid s.pid)
-      (step : sync.mutex_step s.control s.pid t a e d = ok (.TryClaim s.control w)) :
+      (attempt : Attempt s t a) (step : sync.mutex_step s.control s.pid t a e d = ok (.TryClaim s.control w)) :
       MtStep k sys s (s.claimed t w)
   | poison (t a e d) (free : Runnable s t) (valid : ValidPid s.pid)
-      (step : sync.mutex_step s.control s.pid t a e d = ok (.TryPoison s.control)) :
-      MtStep k sys s {s with control := sync.POISONED_U64}
+      (attempt : Attempt s t a) (step : sync.mutex_step s.control s.pid t a e d = ok (.TryPoison s.control)) :
+      MtStep k sys s {s.resetAttempt t with control := sync.POISONED_U64}
   | mark (t : U32) (a : Usize) (e d w) (free : Runnable s t) (valid : ValidPid s.pid)
-      (attempt : (s.threads t).attempts = a.val)
+      (attempt : Attempt s t a)
       (step : sync.mutex_step s.control s.pid t a e d = ok (.MarkWaiters s.control w)) :
       MtStep k sys s {s.update t {(s.threads t) with attempts := a.val + 1} with control := w}
-  | reject (t a e d rc) (free : Runnable s t)
+  | reject (t a e d rc) (free : Runnable s t) (attempt : Attempt s t a)
       (fail : sync.mutex_step s.control s.pid t a e d = ok (.Fail rc)) :
-      MtStep k sys s (s.update t {(s.threads t) with attempts := 0, futex_waiter := false})
+      MtStep k sys s (s.resetAttempt t)
+  | exhausted (t) (free : Runnable s t)
+      (cap : (s.threads t).attempts = sync.MAX_CONTROL_ATTEMPTS.val) :
+      MtStep k sys s (s.resetAttempt t)
   | contend (t : U32) (a : Usize) (e d observed result) (free : Runnable s t)
-      (n : (s.threads t).attempts = a.val) (within : a.val < sync.MAX_CONTROL_ATTEMPTS.val)
-      (step : sync.mutex_step observed s.pid t a e d = ok result)
+      (attempt : Attempt s t a) (step : sync.mutex_step observed s.pid t a e d = ok result)
+      (effect : Option WaitEffect)
       (retry : match result with
-        | .Yield | .Sleep .. => True
-        | .TryClaim .. | .MarkWaiters .. => observed ≠ s.control
+        | .Yield => effect = some .yielded
+        | .Sleep .. => ∃ rc : FutexResult, effect = some rc.effect
+        | .TryClaim .. | .MarkWaiters .. => observed ≠ s.control ∧ effect = none
         | _ => False) :
-      MtStep k sys s (s.update t {(s.threads t) with
-        attempts := a.val + 1
-        futex_waiter := match result with | .Sleep .. => true | _ => false})
-  | retry (t) (waiting : (s.threads t).futex_waiter = true) (_ : FutexResult) :
-      MtStep k sys s (s.update t {(s.threads t) with futex_waiter := false})
+      MtStep k sys s (s.update t {(s.threads t) with attempts := a.val + 1, lastWait := effect})
   | mutate (t wait dirty w) (free : Runnable s t) (owner : s.holding_control t)
       (old : sync.encode_mutex s.pid t wait dirty = ok (some s.control))
       (new : sync.encode_mutex s.pid t wait (!dirty) = ok (some w)) :
       MtStep k sys s {s with control := w}
   | unlock (t wake) (free : Runnable s t) (owner : s.holding_control t)
       (outer : s.gates = []) (signal : sync.needs_wake (UScalar.cast .U32 s.control) = ok wake) :
-      MtStep k sys s {s with
-        control := 0#u64, guards := []
-        threads := fun j => if wake then {(s.threads j) with futex_waiter := false} else s.threads j}
-  | gateBusy (t) (free : Runnable s t) (outer : s.holding_control t)
-      (busy : sync.gate_acquire s.quiesce_lock s.pid = ok .Busy) : MtStep k sys s s
+      MtStep k sys s {s.resetAttempt t with control := 0#u64, guards := []}
   | acquire (t w stale drain) (free : Runnable s t) (outer : s.holding_control t)
       (valid : ValidPid s.pid) (enc : sync.encode_owner s.pid false false = ok (some w))
       (step : sync.gate_acquire s.quiesce_lock s.pid =
         ok (.TryClaim s.quiesce_lock w stale drain)) : MtStep k sys s (s.acquired t w stale drain)
-  | cleanup (t u d stale) (free : Runnable s t) (owner : s.holding_quiesce t)
+  | cleanup (t u d stale) (close : Bool) (free : Runnable s t) (owner : s.holding_quiesce t)
       (pending : s.recovering = some stale)
       (work : quiesce.recover_pending (adapter k) s.shared s.pid (UScalar.cast .Usize t) d stale =
-        ok (.Ok (),u)) : MtStep k sys s {s with shared := u, recovering := none}
+        ok (.Ok (),u)) (gate : close = true → sync.gate_release false false s.pid = ok 0#u32) :
+      MtStep k sys s { (if close then s.released 0#u32 else s) with shared := u, recovering := none}
   | failed (t u d stale w) (free : Runnable s t) (owner : s.holding_quiesce t)
       (pending : s.recovering = some stale)
       (work : quiesce.recover_pending (adapter k) s.shared s.pid (UScalar.cast .Usize t) d stale =
         ok (.Err abi.EBUSY,u)) (gate : sync.gate_release true false s.pid = ok w) :
       MtStep k sys s {s.released w with shared := u, recovering := none}
-  | release (t d w) (free : Runnable s t) (owner : s.holding_quiesce t)
-      (ready : s.recovering = none) (step : sync.gate_release d false s.pid = ok w) : MtStep k sys s (s.released w)
-  | publish (t) (free : Runnable s t) (owner : s.holding_quiesce t)
-      (start : s.shared.writer_pid = UScalar.cast .Usize s.pid)
-      (writer : s.shared.writer_tid = UScalar.cast .Usize t)
-      (ready : s.recovering = none) (auth : Authorization k sys s t) :
-      MtStep k sys s {s with commits := s.commits + 1}
-  | install (t sig old u) (free : Runnable s t) (owner : s.holding_quiesce t)
-      (ready : s.recovering = none)
-      (run : quiesce.install (adapter k) s.shared 64#usize = ok (.Ok (sig,old),u)) :
+  | install (t sig old u) (top : Usize) (limit : top.val = s.signalTop)
+      (free : Runnable s t) (owner : s.holding_quiesce t) (ready : s.recovering = none)
+      (run : quiesce.install (adapter k) s.shared top = ok (.Ok (sig,old),u)) :
       MtStep k sys s {s with shared := u}
   | beginRound (t) (free : Runnable s t) (owner : s.holding_quiesce t) (ready : s.recovering = none) :
       MtStep k sys s {s with shared := {s.shared with
         writer_pid := UScalar.cast .Usize s.pid, writer_tid := UScalar.cast .Usize t, wake := 0#u32}}
   | wake (t) (free : Runnable s t) (owner : s.holding_quiesce t) :
       MtStep k sys s {s with shared := {s.shared with wake := 1#u32}}
-  | finish (t q q') (u : Shared) (rc status w drain) (free : Runnable s t) (owner : s.holding_quiesce t)
-      (ready : s.recovering = none) (stored : u.finishWord = some w)
-      (run : quiesce.Round.finish (adapter k) q s.shared s.shared.saved_disp rc false =
-        ok (status,q',u)) (gate : sync.gate_release drain false s.pid = ok w) :
-      MtStep k sys s {s.released w with shared := u}
+  | finish (t) (q q' : quiesce.Round) (u rc status) (keep : Bool)
+      (free : Runnable s t) (owner : s.holding_quiesce t)
+      (ready : s.recovering = none) (pid : q.pid = UScalar.cast .Usize s.pid)
+      (retry : keep = true ↔ RetrySignal k s.shared q rc)
+      (run : quiesce.Round.finish (adapter k) q s.shared s.shared.saved_disp rc keep =
+        ok (status,q',u)) :
+      MtStep k sys s (s.finished u keep q.sig)
 
 inductive MtTrace (k : Kernel) (sys : SystemAssumptions) : OsState → Prop
   | start (s : OsState) (pid : ValidPid s.pid) (free : s.control = 0#u64) (idle : s.quiesce_lock = 0#u32)
@@ -391,6 +432,56 @@ inductive MtTrace (k : Kernel) (sys : SystemAssumptions) : OsState → Prop
   | next {s u} : MtTrace k sys s → MtStep k sys s u → MtTrace k sys u
 
 variable {k : Kernel} {sys : SystemAssumptions} {s u : OsState}
+
+theorem finish_word {q q' : quiesce.Round} {a rc status keep}
+    (pid : q.pid = UScalar.cast .Usize s.pid)
+    (run : quiesce.Round.finish (adapter k) q s.shared s.shared.saved_disp rc keep =
+      ok (status,q',a)) :
+    ∃ drain w, sync.gate_release drain keep s.pid = ok w ∧ a.finishWord = some w ∧
+      (drain = true → (∃ e, rc = .Err e) → status = .Err abi.EIO) := by
+  unfold quiesce.Round.finish at run
+  obtain ⟨⟨r,b,x⟩,released,run⟩ := unbind run
+  have same : b.pid = q.pid := by
+    unfold quiesce.Round.release at released
+    repeat' first
+      | solve | simp at released; rw [← released.2.1]
+      | split at released
+      | obtain ⟨_,_,released⟩ := unbind released
+  dsimp! only at run
+  obtain ⟨okRelease,_,run⟩ := unbind run
+  obtain ⟨⟨c,y,clean⟩,restore,run⟩ := unbind run
+  have hc : c = b := by
+    split at restore
+    · obtain ⟨⟨_,_⟩,_,restore⟩ := unbind restore
+      simp at restore
+      exact restore.1.symm
+    simp at restore
+    exact restore.1.symm
+  subst c
+  dsimp! only at run
+  obtain ⟨_,_,run⟩ := unbind run
+  obtain ⟨_,_,run⟩ := unbind run
+  obtain ⟨⟨z,v⟩,saved,run⟩ := unbind run
+  have hz : z = b := by
+    split at saved <;> obtain ⟨_,_,saved⟩ := unbind saved <;> simp at saved <;> exact saved.1.symm
+  subst z
+  dsimp! only at run
+  obtain ⟨⟨drain,mid⟩,outcome,run⟩ := unbind run
+  dsimp! only at run
+  obtain ⟨⟨_,_⟩,escape,run⟩ := unbind run
+  have cast : UScalar.cast .U32 b.pid = s.pid := by
+    rw [same,pid]
+    scalar_tac
+  simp! only [lift,bind_ok,cast,adapter,bind_assoc] at run
+  obtain ⟨_,store,run⟩ := unbind run
+  obtain ⟨w,gate,store⟩ := unbind store
+  simp at run store
+  refine ⟨drain,w,gate,by rw [← run.2.2,← store],?_⟩
+  rw [← run.1]
+  rintro rfl ⟨e,rfl⟩
+  cases clean <;> simp [Live.finish_spec] at outcome
+  rw [← outcome] at escape
+  cases b.escaped <;> simp [Live.finish_spec,abi.EIO] at escape ⊢ <;> exact escape.2.symm
 
 theorem active_busy {p w} (valid : ValidPid p)
     (enc : sync.encode_owner p false false = ok (some w)) :
@@ -423,10 +514,10 @@ theorem invariant (trace : MtTrace k sys s) : Invariant sys s := by
     | fork _ _ _ fresh valid =>
       exact ⟨valid,.fork mutex fresh,.fork gate fresh valid,by simp [OsState.child],
         by simp [OsState.child],_,world⟩
-    | claim _ _ _ _ _ free _ step =>
+    | claim _ _ _ _ _ free _ _ step =>
       refine ⟨pid,.claim mutex pid free.2.2 step,gate,num,?_,_,world⟩
       exact fun j h => ⟨List.mem_cons_of_mem _ (nested j h).1,(nested j h).2⟩
-    | poison _ _ _ _ free _ step =>
+    | poison _ _ _ _ free _ _ step =>
       exact ⟨pid,.poison mutex pid free.2.2 step,gate,num,nested,_,world⟩
     | mark _ _ _ _ _ free _ _ step =>
       exact ⟨pid,.mark mutex pid free.2.2 step,gate,num,nested,_,world⟩
@@ -444,7 +535,7 @@ theorem invariant (trace : MtTrace k sys s) : Invariant sys s := by
           simp [e,nil] at m
           simp [nil,m]
       rw [one] at mutex
-      exact ⟨pid,.unlock mutex signal,gate,num,by simp [outer],_,world⟩
+      exact ⟨pid,.unlock mutex signal,gate,num,by simp [OsState.resetAttempt,OsState.update,outer],_,world⟩
     | acquire t w _ _ _ outer _ enc step =>
       have nil : s.gates = [] := by
         apply List.eq_nil_iff_forall_not_mem.mpr
@@ -454,10 +545,24 @@ theorem invariant (trace : MtTrace k sys s) : Invariant sys s := by
       refine ⟨pid,mutex,.claim gate pid step,?_,?_,_,world⟩
       · simp [OsState.acquired,nil]
       · simpa [OsState.acquired,nil] using And.intro outer.1 enc
-    | release t _ _ _ owner _ step | finish t _ _ _ _ _ _ _ _ owner _ _ _ step
+    | cleanup t _ _ _ close _ owner _ _ release =>
+      cases close
+      · exact ⟨pid,mutex,gate,num,nested,_,world⟩
+      exact ⟨pid,mutex,.finish gate pid (nested t owner.1).2 (release rfl),by simp [OsState.released],
+        by simp [OsState.released],_,world⟩
     | failed t _ _ _ _ _ owner _ _ step =>
       exact ⟨pid,mutex,.finish gate pid (nested t owner.1).2 step,by simp [OsState.released],
         by simp [OsState.released],_,world⟩
+    | finish t _ _ _ _ _ keep _ owner _ process _ run =>
+      obtain ⟨drain,w,release,word,_⟩ := finish_word process run
+      simp only [OsState.finished,word,Option.getD_some]
+      refine ⟨pid,mutex,.finish gate pid (nested t owner.1).2 release,?_,?_,_,world⟩
+      · split <;> simp [num]
+      · split
+        · rename_i held
+          rw [beq_iff_eq.mp (Bool.and_eq_true_iff.mp held).2]
+          exact nested
+        simp
     | _ => exact ⟨pid,mutex,gate,num,nested,_,world⟩
 
 theorem exclusion (trace : MtTrace k sys s) :
@@ -474,6 +579,23 @@ theorem exclusion (trace : MtTrace k sys s) :
   intro same
   rw [same] at m
   exact mutex_trace_same_pid_never_poisons m
+
+-- When the outer loop actually retries (no EIO), the active gate
+-- and its owner survive the release and disposition restoration.
+theorem retry_held (trace : MtTrace k sys s) {t : U32} (owner : s.holding_quiesce t)
+    {q q' : quiesce.Round} {a rc status} (pid : q.pid = UScalar.cast .Usize s.pid)
+    (retry : RetrySignal k s.shared q rc)
+    (run : quiesce.Round.finish (adapter k) q s.shared s.shared.saved_disp rc true =
+      ok (status,q',a)) (again : status ≠ .Err abi.EIO) :
+    (s.finished a true q.sig).quiesce_lock = s.quiesce_lock ∧
+    (s.finished a true q.sig).holding_quiesce t ∧ (s.finished a true q.sig).signalTop = q.sig.val - 1 := by
+  obtain ⟨drain,w,release,word,fail⟩ := finish_word pid run
+  have clean : drain = false := Bool.eq_false_iff.mpr fun d => again (fail d retry.2.1)
+  subst drain
+  have enc := ((invariant trace).2.2.2.2.1 t owner.1).2
+  simp [sync.gate_release,enc,core.option.Option.unwrap_or] at release
+  subst w
+  simp [OsState.finished,word,OsState.holding_quiesce,owner.1,owner.2]
 
 theorem fork_snapshot (trace : MtTrace k sys s) (caller p : U32)
     (live : (s.threads caller).alive = true) (fresh : p ≠ s.pid) (valid : ValidPid p) :
@@ -516,28 +638,104 @@ theorem pinned (trace : MtTrace k sys s) :
   exact ⟨h,h.empty,fun n count check =>
     ⟨h.drained count check,count.symm.trans (Retention.reclaim_zero n check)⟩⟩
 
-theorem reuse_excluded (s : OsState) (t : U32) (i : Lane) (start pc key)
-    (old : Bound s t i) (fresh : start ≠ (s.threads t).starttime) :
-    ¬Bound (s.recycled t start pc key) t i := by
-  intro h
-  exact fresh ((show (s.shared.slots i).start_time = start by
-    simpa [OsState.recycled,OsState.update] using h.2.1).symm.trans old.2.1)
+-- Interpret Linux poll_wait through the extracted bounded loop. Wait.check
+-- itself only needs slot loads and kernel observations.
+def polling (k : Kernel) (yieldNow : Shared → RustM Shared) : Kernel :=
+  {adapter k with poll_wait := fun a wait deadline limit =>
+    sync.wait_until_ops ⟨quiesce.Wait.check (adapter k) wait,k.now,yieldNow⟩ a deadline limit}
 
-theorem wait_progress {t i n} (test : WaitTest s t i n true) :
-    ((s.waitMore t n).threads t).waits ≤ sync.PARK_MAX_WAITS.val ∧
-    (s.threads t).waits < ((s.waitMore t n).threads t).waits ∧
-    (n ≠ 0#usize → WriterAlive s = true) := by
+def Retirable (k : Kernel) (a : Shared) (pid tid expected : Usize) :=
+  k.signal a pid tid 0#usize = ok (abi.ESRCH,a) ∨
+  ∃ rc actual, k.signal a pid tid 0#usize = ok (rc,a) ∧ rc ≠ abi.ESRCH ∧
+    expected ≠ 0#usize ∧ k.task_starttime a tid = ok (.Some actual,a) ∧ actual ≠ expected
+
+theorem exit_recycled (a : Shared) (i pid me sig tid expected mask : Usize)
+    (bit : quiesce.LEAVING = ok mask) (gone : Retirable k a pid tid expected) :
+    quiesce.Wait.check (adapter k) (.Exit i pid me sig tid expected) a = ok (.Ok true,a) := by
+  rcases gone with dead|⟨rc,actual,signal,live,bound,sample,diff⟩
+  · exact QuiesceOps.exit_dead (adapter k) a a a i pid me sig tid expected _ mask dead rfl bit
+  simp! only [quiesce.Wait.check,adapter,signal,ite_eq_right live,bne_iff_ne.mpr bound,
+    sample,bne_iff_ne.mpr diff,bind_ok,ite_true,bit,lift,lifecycle.drained]
+
+def retired (a : Shared) (i : Usize) :=
+  (a.put i .StartTime 0#usize).put i .TidState 0#usize
+
+-- Any iteration, including after an earlier slot timed out. A successful
+-- first check bypasses both the clock and the yield callback.
+theorem drain_iteration (yieldNow : Shared → RustM Shared) (a : Shared)
+    (pid me sig d mask tid : Usize) (r j : Iter) (status : core.result.Result Unit I32)
+    (next : advance r = ok (some r.start,j)) (bit : quiesce.LEAVING = ok mask)
+    (id : (a.read r.start).tid_state &&& (~~~mask) = tid) (nz : tid ≠ 0#usize)
+    (gone : Retirable k a pid tid (a.read r.start).start_time) :
+    quiesce.drain_slots_loop.body (polling k yieldNow) pid me sig d r a status =
+      ok (.cont (j,retired a r.start,status)) := by
+  let wait := quiesce.Wait.Exit r.start pid me sig tid (a.read r.start).start_time
+  let o : sync.PollOs Shared := ⟨quiesce.Wait.check (adapter k) wait,k.now,yieldNow⟩
+  have check : o.check a = ok (.Ok true,a) := exit_recycled a _ _ _ _ _ _ _ bit gone
+  obtain ⟨j',head⟩ := first_next sync.POLL_MAX_ITERS (by unfold sync.POLL_MAX_ITERS; decide)
+  have poll : (polling k yieldNow).poll_wait a wait d sync.POLL_MAX_ITERS = ok (.Ok (),a) := by
+    change sync.wait_until_ops o a d sync.POLL_MAX_ITERS = _
+    have firstCheck := poll_data o a a d sync.POLL_MAX_ITERS _ j' _ head check
+    unfold first at firstCheck
+    rw [sync.wait_until_ops,sync.wait_until_ops_loop,loop]
+    simp! only [firstCheck,bind_ok]
+  unfold advance at next
+  unfold wait at poll
+  have read (f) : (polling k yieldNow).load a r.start f = (adapter k).load a r.start f := rfl
+  simp! only [quiesce.drain_slots_loop.body,
+    core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next,next,read,adapter,bit,
+    lift,id,bne_iff_ne.mpr nz,ite_true,bind_ok,poll,quiesce.retire]
+  simp! only [polling,adapter,bind_ok,retired]
+
+-- Run the whole drain for a one-slot round and expose both cleared fields.
+theorem drain_recycled (yieldNow : Shared → RustM Shared) (a : Shared)
+    (pid me sig d mask tid : Usize) (bit : quiesce.LEAVING = ok mask)
+    (id : (a.read 0#usize).tid_state &&& (~~~mask) = tid) (nz : tid ≠ 0#usize)
+    (gone : Retirable k a pid tid (a.read 0#usize).start_time) :
+    ∃ u, quiesce.drain_slots (polling k yieldNow) a pid me sig 1#usize d = ok (.Ok (),u) ∧
+      (u.read 0#usize).tid_state = 0#usize ∧ (u.read 0#usize).start_time = 0#usize := by
+  refine ⟨retired a 0#usize,?_,rfl,rfl⟩
+  let r := first 1#usize
+  rcases advance_cases r with ⟨j,_,eq,next⟩ | ⟨stop,_⟩
+  · have head := drain_iteration yieldNow a pid me sig d mask tid r ⟨j,r.end⟩ (.Ok ())
+      next bit id nz gone
+    have stop : advance ⟨j,r.end⟩ = ok (none,⟨j,r.end⟩) := by
+      rcases advance_cases ⟨j,r.end⟩ with ⟨_,lt,_⟩ | ⟨_,done⟩
+      · simp [r] at eq lt; omega
+      exact done
+    unfold advance at stop
+    unfold r first at head stop
+    rw [quiesce.drain_slots,ite_eq_left (by unfold quiesce.SLOTS_MAX; decide),
+      quiesce.drain_slots_loop,loop]
+    simp! only [head,bind_ok]
+    rw [loop]
+    simp! only [quiesce.drain_slots_loop.body,
+      core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next,stop,bind_ok]
+  · simp [r] at stop
+
+theorem wait_progress {t i n probe} (test : WaitTest s t i n probe true) (result : FutexResult) :
+    ((s.waitMore t n result).threads t).waits ≤ sync.PARK_MAX_WAITS.val ∧
+    (s.threads t).waits < ((s.waitMore t n result).threads t).waits ∧
+    (n ≠ 0#usize → WriterAlive s probe = true) := by
   obtain ⟨_,eq,h⟩ := test
   rw [(event_should_wait_spec _ _ _ _)] at h
   simp at h
   simp only [OsState.waitMore,OsState.update,ite_true,eq]
   exact ⟨h.2.2,Nat.lt_succ_self _,fun nz => h.2.1.resolve_left nz⟩
 
-theorem writer_dead (s : OsState) (n : Usize) (probed : n ≠ 0#usize) (dead : WriterAlive s = false) :
-    sync.event_should_wait s.shared.wake (n == 0#usize || WriterAlive s) n sync.PARK_MAX_WAITS =
-      ok false := by
+theorem writer_dead (s : OsState) (probe : Probe) (n : Usize) (probed : n ≠ 0#usize)
+    (dead : s.shared.writer_pid = 0#usize ∨ s.shared.writer_tid = 0#usize ∨
+      probe s.shared.writer_pid s.shared.writer_tid = abi.ESRCH) :
+    sync.event_should_wait s.shared.wake (n == 0#usize || WriterAlive s probe) n
+      sync.PARK_MAX_WAITS = ok false := by
   rw [event_should_wait_spec]
-  simp [dead,probed]
+  rcases dead with h|h|h <;> simp [WriterAlive,h,probed]
+
+theorem writer_responds (s : OsState) (probe : Probe)
+    (pid : s.shared.writer_pid ≠ 0#usize) (tid : s.shared.writer_tid ≠ 0#usize)
+    (present : probe s.shared.writer_pid s.shared.writer_tid ≠ abi.ESRCH) :
+    WriterAlive s probe = true := by
+  simp [WriterAlive,pid,tid,present]
 
 def gateOs : sync.GateOs U32 where
   load w := ok (w,w)
@@ -646,26 +844,30 @@ theorem retryable (trace : MtTrace k sys s) (busy : s.quiesce_lock ≠ 0#u32)
     exact ⟨false,drain rfl⟩
   exact ⟨true,child _ pid same⟩
 
--- Three distinct scheduling points, with the successful CAS witnessed
+-- Recovery-only calls close the gate after cleanup. The CAS is witnessed
 -- by gate_acquire_ops. Drain and restoration may fail on a real kernel.
 theorem recovery_trace (trace : MtTrace k sys s) (t : U32) (free : Runnable s t)
     (outer : s.holding_control t) (stale : Bool)
     (claim : GateClaim s.quiesce_lock s.pid stale (!stale)) (d : Usize) (a b : Shared)
     (drain : Drain k s t d stale a) (restore : Restored k s.shared.pending_sig a b) :
-    ∃ w v x y, sync.gate_acquire_ops gateOs s.quiesce_lock s.pid = ok (.Ok (stale,!stale),w) ∧
-      MtStep k sys s v ∧ MtStep k sys v x ∧ MtStep k sys x y ∧ MtTrace k sys y ∧
+    ∃ w v y, sync.gate_acquire_ops gateOs s.quiesce_lock s.pid = ok (.Ok (stale,!stale),w) ∧
+      MtStep k sys s v ∧ MtStep k sys v y ∧ MtTrace k sys y ∧
       y.quiesce_lock = 0#u32 ∧ y.shared.used = 0#usize ∧ y.shared.pending_sig = 0#usize ∧
       y.control = s.control ∧ y.holding_control t := by
   obtain ⟨w,enc,step,release⟩ := claim
   let v := s.acquired t w stale (!stale)
-  let x := {v with shared := {b with used := 0#usize, pending_sig := 0#usize}, recovering := none}
+  let y := {v.released 0#u32 with shared := {b with used := 0#usize, pending_sig := 0#usize}, recovering := none}
   have own : v.holding_quiesce t := ⟨List.mem_cons_self,outer.2⟩
   have cas : MtStep k sys s v := .acquire t _ _ _ free outer (invariant trace).1 enc step
-  have clean : MtStep k sys v x :=
-    .cleanup t _ d stale free own (by simp [v,OsState.acquired]) (recover t d stale a b drain restore)
-  have done : MtStep k sys x (x.released 0#u32) := .release t false _ free own rfl release
-  exact ⟨w,v,x,_,gate_cas step,cas,clean,done,.next (.next (.next trace cas) clean) done,
-    rfl,rfl,rfl,rfl,outer⟩
+  have clean : MtStep k sys v y :=
+    .cleanup t _ d stale true free own (by simp [v,OsState.acquired])
+      (recover t d stale a b drain restore) (fun _ => release)
+  exact ⟨w,v,y,gate_cas step,cas,clean,.next (.next trace cas) clean,rfl,rfl,rfl,rfl,outer⟩
+
+def gateAdapter (k : Kernel) (word : U32) : Kernel :=
+  {k with acquire := fun s p => do
+    let (flags,_) ← sync.gate_acquire_ops gateOs word p
+    ok (flags,s)}
 
 -- Project the successful CAS into the Linux trait result. The primitive
 -- observations of clock, identity and disposition must return.
@@ -677,16 +879,17 @@ theorem round_recovery (s : OsState) (t : U32) (now d top : Usize) (stale : Bool
     (thread : k.tid s.shared = ok (.Ok t,s.shared))
     (positive : UScalar.cast .Usize t > 0#usize) (bit : quiesce.LEAVING = ok top)
     (valid : UScalar.cast .Usize t < top)
-    (project : ∀ flags w, sync.gate_acquire_ops gateOs s.quiesce_lock s.pid = ok (flags,w) →
-      k.acquire s.shared s.pid = ok (flags,s.shared))
-    (a b : Shared) (drain : Drain k s t d stale a)
-    (restore : Restored k s.shared.pending_sig a b) :
-    quiesce.acquire_round (adapter k) s.shared = ok (.Ok (s.pid,UScalar.cast .Usize t,d),
-      {b with used := 0#usize, pending_sig := 0#usize}) := by
+    (a b : Shared) (drain : Drain (gateAdapter k s.quiesce_lock) s t d stale a)
+    (restore : Restored (gateAdapter k s.quiesce_lock) s.shared.pending_sig a b) :
+    quiesce.acquire_round (adapter (gateAdapter k s.quiesce_lock)) s.shared =
+      ok (.Ok (s.pid,UScalar.cast .Usize t,d),{b with used := 0#usize, pending_sig := 0#usize}) := by
   obtain ⟨_,_,step,_⟩ := claim
-  exact QuiesceOps.reclaim_pending (adapter k) _ _ _ _ _ _ _ _ _ _ _ _ _ (.Ok ())
-    time budget process thread rfl positive top bit valid (project _ _ (gate_cas step))
-    (by simp) (recover t d stale a b drain restore)
+  let o := adapter (gateAdapter k s.quiesce_lock)
+  have take : o.acquire s.shared s.pid = ok (.Ok (stale,!stale),s.shared) := by
+    simp! only [o,adapter,gateAdapter,gate_cas step,bind_ok]
+  exact QuiesceOps.reclaim_pending o _ _ _ _ _ _ _ _ _ _ _ _ _ (.Ok ())
+    time budget process thread rfl positive top bit valid take (by simp)
+    (recover t d stale a b drain restore)
 
 -- Successful preflight is interpreted at the actual commit boundary.
 theorem commit_result {t} (auth : Authorization k sys s t) {C : Type}
@@ -704,16 +907,51 @@ theorem peer_preserves (op : Peer k s t u) :
     u.gates = s.gates ∧ u.site = s.site := by
   cases op <;> exact ⟨rfl,rfl,rfl,rfl,rfl⟩
 
-theorem commit_exclusion (trace : MtTrace k sys s) (step : MtStep k sys s u)
-    (commit : s.commits < u.commits) :
-    ∃ writer, s.holding_control writer ∧ s.holding_quiesce writer ∧
+-- The none-to-some edge selects Step.attach even for an idempotent byte write.
+def InstalledSafely (s u : OsState) (h : Hook) : Prop :=
+  u.site.mem = Isa.write s.site.mem h.window.start h.window.len h.window.bytes ∧
+  ∃ writer, Runnable s writer ∧ s.holding_control writer ∧
+    (h.singleThread = true → ∀ t, (s.threads t).alive = true → t = writer) ∧
+    (h.quiescentLive = true →
+      (h.window.start.toNat = s.patch_lo.val ∧
+       h.window.start.toNat + h.window.len = s.patch_hi.val) ∧
+      (h.singleThread = false → h.allParked = true ∧ s.holding_quiesce writer ∧
+        s.shared.writer_pid = UScalar.cast .Usize s.pid ∧
+        s.shared.writer_tid = UScalar.cast .Usize writer) ∧
       ∀ t, (s.threads t).alive = true → t ≠ writer →
-        (s.threads t).pc.val < s.patch_lo.val ∨ s.patch_hi.val ≤ (s.threads t).pc.val := by
+        (s.threads t).pc.val < s.patch_lo.val ∨ s.patch_hi.val ≤ (s.threads t).pc.val)
+
+theorem commit_exclusion (trace : MtTrace k sys s) (step : MtStep k sys s u)
+    (h : Hook) (before : s.site.live = none) (after : u.site.live = some h) :
+    InstalledSafely s u h := by
+  have changed : u.site.live ≠ s.site.live := by simp [before,after]
   cases step with
-  | publish t _ hold _ _ _ auth =>
-    exact ⟨t,(exclusion trace).2.2.1 t hold,hold,patch_exclusion auth⟩
-  | peer _ _ op => cases op <;> exact (Nat.lt_irrefl _ commit).elim
-  | _ => exact (Nat.lt_irrefl _ commit).elim
+  | peer _ _ op => exact (changed (congrArg World.live (peer_preserves op).2.2.2.2)).elim
+  | cleanup _ _ _ _ close => cases close <;> exact (changed rfl).elim
+  | dispatch writer a v free allow op =>
+    cases op with
+    | attach hook cb restored =>
+      change some hook = some h at after
+      have eq := Option.some.inj after
+      subst h
+      simp only [AllowedAction] at allow
+      split at allow
+      · rename_i coop
+        obtain ⟨_,multi⟩ := Bool.and_eq_true_iff.mp coop
+        obtain ⟨all,auth,matchHook⟩ := allow
+        simp at multi
+        exact ⟨rfl,writer,free,(exclusion trace).2.2.1 writer auth.owner,by simp [multi],fun _ =>
+          ⟨matchHook ▸ auth.window,fun _ => ⟨all,auth.owner,auth.process.trans auth.pid,
+            auth.thread.trans auth.me⟩,
+           fun t alive peer => (patch_exclusion auth t alive peer).2⟩⟩
+      · rename_i ordinary
+        obtain ⟨control,single,window⟩ := allow
+        refine ⟨rfl,writer,free,control,single,fun live => ?_⟩
+        have one : hook.singleThread = true := by simpa [live] using ordinary
+        exact ⟨window live,by simp [one],fun t alive peer => (peer (single one t alive)).elim⟩
+    | reclaim_quiescent => contradiction
+    | _ => exact (changed rfl).elim
+  | _ => exact (changed rfl).elim
 
 theorem settle_result {t} (auth : Authorization k sys s t) {C : Type}
     (job : quiesce.Commit C) (c c' : C) (rc : QuiesceOps.Status)
@@ -735,10 +973,12 @@ theorem child_lock {S : Type} (trace : MtTrace k sys s) (caller p t : U32)
     (cas : ∀ w claim, ∃ z, o.cas_u64 y s.control w claim = ok (true,z)) :
     let c := s.child caller p
     (s.dirty_scope → ∃ z, sync.lock_ops o x p p d = ok (.Err abi.EBUSY,z) ∧
-      MtTrace k sys {c with control := sync.POISONED_U64}) ∧
+      MtTrace k sys {c.resetAttempt p with control := sync.POISONED_U64}) ∧
     (¬s.dirty_scope → ∃ w z, sync.lock_ops o x p p d = ok (.Ok (),z) ∧
       MtTrace k sys (c.claimed p w) ∧ (c.claimed p w).holding_control p) := by
   obtain ⟨child,_,_,_,_,_,_,_,decision⟩ := fork_snapshot trace caller p live fresh valid
+  have firstAttempt : Attempt (s.child caller p) p 0#usize :=
+    ⟨by simp [OsState.child],by unfold sync.MAX_CONTROL_ATTEMPTS; decide⟩
   obtain ⟨wait,dirty,hp,ht,enc⟩ := held_encoding (invariant trace).2.1 held.1
   obtain ⟨v,eq,_,_,_,low,_⟩ := (encode_mutex_spec _ _ wait dirty).2 hp.1 hp.2 ht
   rw [enc] at eq
@@ -755,7 +995,7 @@ theorem child_lock {S : Type} (trace : MtTrace k sys s) (caller p t : U32)
   constructor
   · intro torn
     obtain ⟨z,success⟩ := cas sync.POISONED_U64 false
-    refine ⟨z,?_,.next child (.poison p _ _ _ run valid (bad torn))⟩
+    refine ⟨z,?_,.next child (.poison p _ _ _ run valid firstAttempt (bad torn))⟩
     have h := head (bad torn)
     unfold first at h
     rw [sync.lock_ops,sync.lock_ops_loop,loop]
@@ -763,7 +1003,7 @@ theorem child_lock {S : Type} (trace : MtTrace k sys s) (caller p t : U32)
   · intro clean
     obtain ⟨w,_,step⟩ := good clean
     obtain ⟨z,success⟩ := cas w true
-    refine ⟨w,z,?_,.next child (.claim p _ _ _ _ run valid step),List.mem_cons_self,rfl⟩
+    refine ⟨w,z,?_,.next child (.claim p _ _ _ _ run valid firstAttempt step),List.mem_cons_self,rfl⟩
     have h := head step
     unfold first at h
     rw [sync.lock_ops,sync.lock_ops_loop,loop]
@@ -772,7 +1012,7 @@ theorem child_lock {S : Type} (trace : MtTrace k sys s) (caller p t : U32)
 -- Reach the abandoned state from a free pair of words, without assuming
 -- an existing owner. Every rejected acquisition leaves the input unchanged.
 theorem crash_prefix (trace : MtTrace k sys s) (t : U32) (free : Runnable s t)
-    (control : s.control = 0#u64) (gate : s.quiesce_lock = 0#u32) :
+    (start : (s.threads t).attempts = 0) (control : s.control = 0#u64) (gate : s.quiesce_lock = 0#u32) :
     ∃ a b c, MtStep k sys s a ∧ MtStep k sys a b ∧ MtStep k sys b c ∧ MtTrace k sys c ∧
       (c.threads t).alive = false ∧
       sync.gate_acquire_ops gateOs c.quiesce_lock c.pid = ok (.Err abi.EBUSY,c.quiesce_lock) := by
@@ -781,11 +1021,13 @@ theorem crash_prefix (trace : MtTrace k sys s) (t : U32) (free : Runnable s t)
     sync.CONTROL_TIMEOUT_NS).2.2.1 pid.1 pid.2 free.2.2 control
   let a := s.claimed t w
   have take : MtStep k sys s a := .claim t 0#usize none sync.CONTROL_TIMEOUT_NS w free pid
-    (by simpa [control] using lock)
+    ⟨start,by unfold sync.MAX_CONTROL_ATTEMPTS; decide⟩ (by simpa [control] using lock)
   obtain ⟨v,enc,acquire⟩ := (gate_acquire_spec s.quiesce_lock s.pid).2.1 pid.1 pid.2 gate
+  have ready : Runnable a t := by
+    simpa [a,OsState.claimed,OsState.resetAttempt,OsState.update,Runnable] using free
   let b := a.acquired t v false false
   have enter : MtStep k sys a b :=
-    .acquire t v false false free ⟨List.mem_cons_self,rfl⟩ pid enc (by
+    .acquire t v false false ready ⟨List.mem_cons_self,rfl⟩ pid enc (by
       change sync.gate_acquire s.quiesce_lock s.pid =
         ok (.TryClaim s.quiesce_lock v false false)
       rwa [← gate] at acquire)
@@ -800,18 +1042,22 @@ theorem fork_recovery (trace : MtTrace k sys s) (t caller p : U32)
     (draining : Bool) (parent : sync.encode_owner s.pid false draining = ok (some s.quiesce_lock))
     (b : Shared) (restore : Restored k s.shared.pending_sig
       (cleared {waking s.shared with used := 0#usize} 0) b) :
-    ∃ a v x y, MtStep k sys (s.child caller p) a ∧ MtStep k sys a v ∧
-      MtStep k sys v x ∧ MtStep k sys x y ∧ MtTrace k sys y ∧
+    ∃ a v y, MtStep k sys (s.child caller p) a ∧ MtStep k sys a v ∧
+      MtStep k sys v y ∧ MtTrace k sys y ∧
       y.quiesce_lock = 0#u32 ∧ y.shared.used = 0#usize ∧ y.shared.pending_sig = 0#usize ∧
       y.holding_control p := by
   obtain ⟨child,_,_,_,_,_,_,_,decision⟩ := fork_snapshot trace caller p live fresh valid
+  have firstAttempt : Attempt (s.child caller p) p 0#usize :=
+    ⟨by simp [OsState.child],by unfold sync.MAX_CONTROL_ATTEMPTS; decide⟩
   obtain ⟨w,_,lock⟩ := (decision t held 0#usize none sync.CONTROL_TIMEOUT_NS).2 clean
   have free : Runnable (s.child caller p) p := by
     have nz : p ≠ 0#u32 := by have := valid.1; scalar_tac
     simp [Runnable,OsState.child,live,nz]
   let a := (s.child caller p).claimed p w
   have take : MtStep k sys (s.child caller p) a :=
-    .claim p _ _ _ _ free valid lock
+    .claim p _ _ _ _ free valid firstAttempt lock
+  have ready : Runnable a p := by
+    simpa [a,OsState.claimed,OsState.resetAttempt,OsState.update,Runnable] using free
   have pid := (invariant trace).1
   obtain ⟨v,enc,nz,_,owner,_⟩ := (encode_owner_spec _ false draining).2 pid.1 pid.2
   rw [parent] at enc
@@ -819,10 +1065,10 @@ theorem fork_recovery (trace : MtTrace k sys s) (t caller p : U32)
   subst v
   obtain ⟨g,code,claim⟩ :=
     (gate_acquire_spec _ p).2.2.2.2 valid.1 valid.2 nz _ owner fresh.symm
-  obtain ⟨_,v,x,y,_,cas,reset,release,run,zero,used,signal,_,own⟩ :=
-    recovery_trace (.next child take) p free ⟨List.mem_cons_self,rfl⟩ true
+  obtain ⟨_,v,y,_,cas,reset,run,zero,used,signal,_,own⟩ :=
+    recovery_trace (.next child take) p ready ⟨List.mem_cons_self,rfl⟩ true
       ⟨g,code,claim,rfl⟩ 0#usize _ b (by simp [Drain]; rfl) restore
-  exact ⟨a,v,x,y,take,cas,reset,release,run,zero,used,signal,own⟩
+  exact ⟨a,v,y,take,cas,reset,run,zero,used,signal,own⟩
 
 -- Count the scheduled slices of one handler. Interference can change
 -- any other state, including WAKE and the writer's task record.
@@ -832,19 +1078,19 @@ inductive ParkInterval (k : Kernel) (sys : SystemAssumptions) (t : U32) (i : Usi
       (s.threads t).waits = 0 → ParkInterval k sys t i s 0
   | other {s u : OsState} {n} : ParkInterval k sys t i s n → MtStep k sys s u →
       u.threads t = s.threads t → ParkInterval k sys t i u n
-  | slice {s : OsState} {n j} : ParkInterval k sys t i s n → WaitTest s t i j true →
-      FutexResult → ParkInterval k sys t i (s.waitMore t j) (n+1)
+  | slice {s : OsState} {n j probe} : ParkInterval k sys t i s n → WaitTest s t i j probe true →
+      (result : FutexResult) → ParkInterval k sys t i (s.waitMore t j result) (n+1)
 
 theorem park_bound {t i n} (run : ParkInterval k sys t i s n) :
     MtTrace k sys s ∧ (s.threads t).waits = n ∧ n ≤ sync.PARK_MAX_WAITS.val := by
   induction run with
   | begin trace _ count => exact ⟨trace,count,Nat.zero_le _⟩
   | other _ step same ih => exact ⟨.next ih.1 step,by rw [same,ih.2.1],ih.2.2⟩
-  | @slice s n j _ test result ih =>
+  | @slice s n j probe _ test result ih =>
     have eq := ih.2.1.symm.trans test.2.1
-    have count : ((s.waitMore t j).threads t).waits = n+1 := by
+    have count : ((s.waitMore t j result).threads t).waits = n+1 := by
       simp [OsState.waitMore,OsState.update,eq]
-    exact ⟨.next ih.1 (.peer t _ (.sleep i j test result)),count,
-      count ▸ (wait_progress test).1⟩
+    exact ⟨.next ih.1 (.peer t _ (.sleep i j probe test result)),count,
+      count ▸ (wait_progress test result).1⟩
 
 end inline_hook_core.Multi

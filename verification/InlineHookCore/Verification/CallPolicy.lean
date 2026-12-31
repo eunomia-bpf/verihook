@@ -2194,6 +2194,18 @@ def SlotOrders : Prop :=
     [(59, "&PENDING_SIG"), (114, "{AtomicWord}::load_acquire")] ∧
   atomicSite os_save_signal 0 "verihook::sys::atomic::store_release" [1, 2]
     [(59, "&PENDING_SIG"), (147, "{AtomicWord}::store_release")] ∧
+  atomicSite os_used 0 "verihook::sys::atomic::load_acquire" [1, 2]
+    [(54, "_3 = &PENDING_USED; _2 = &(*_3)"), (145, "(move _2)")] ∧
+  atomicSite os_save_used 0 "verihook::sys::atomic::store_release" [1, 2]
+    [(54, "_4 = &PENDING_USED; _3 = &(*_4)"), (177, "(move _3, move _5)")] ∧
+  atomicSite os_previous 0 "core::array::each_ref" [1, 3]
+    [(72, "_4 = &PENDING_OLD; _3 = &(*_4); _2 = each_ref"), (180, "(move _3)")] ∧
+  atomicSite os_previous 1 "core::array::map" [2, 3]
+    [(612, "(move _2, const verihook::sys::atomic::{AtomicWord}::load_acquire")] ∧
+  atomicSite os_save_old 0 "Assert" [1, 3]
+    [(72, "_5 = &PENDING_OLD"), (109, "_6 = copy i")] ∧
+  atomicSite os_save_old 1 "verihook::sys::atomic::store_release" [2, 3]
+    [(0, "_4 = &(*_5)[copy _6]"), (116, "(move _4, move _8)")] ∧
   atomicSite os_load 0 "core::slice::get" [1, 3]
     [(95, "&SLOTS"), (219, "_8 = copy i"), (478, "(move _5, move _8)")] ∧
   atomicSite os_load 1 "core::option::map_or" [2, 3]
@@ -2209,6 +2221,7 @@ def SlotOrders : Prop :=
   atomicSite os_store 2 "verihook::sys::atomic::store_release" [3, 4]
     [(0, "_5 = &(*_6)[copy _7][copy _9]"), (50, "_13 = copy value"), (128, "(move _5, move _13)")] ∧
   atomicSite quiesce_check 2 "verihook::quiesce::QuiesceOs::load" [3, 40]
-    [(50, "Wait::Pc"), (265, "_10 = Field::SavedPc"), (320, "(move _8, move _9, move _10)")]
+    [(19, "i_4 = copy ((*self) as variant Wait::Pc)._0"), (231, "_9 = copy i_4"),
+     (265, "_10 = Field::SavedPc"), (320, "(move _8, move _9, move _10)")]
 
 end Flow.Runtime

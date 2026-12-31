@@ -1368,6 +1368,7 @@ def BoundaryGuarantees : Prop :=
   (type_of% Flow.Runtime.cleanup_before_unlock) ∧
   (type_of% Flow.Runtime.attach_2_change_guarded) ∧
   (type_of% Flow.Runtime.toggle_change_guarded) ∧
+  (type_of% Flow.Runtime.linux_quiesced_change) ∧
   Flow.Guarded Flow.Runtime.atomic_mutate 2 "core::ops::function::FnOnce::call_once" 0 "core::sync::atomic::fetch_or" "Drop(verihook::sys::atomic::DirtyGuard::DropGlue)" ∧
   Flow.Guarded Flow.Runtime.route 11 "verihook::sys::pop" 2 "verihook::sys::atomic::enter" "Drop(verihook::sys::atomic::ReentrantLease::DropGlue)" ∧
   Flow.Guarded Flow.Runtime.route 24 "verihook::sys::reserve_leave" 2 "verihook::sys::atomic::enter" "Drop(verihook::sys::atomic::ReentrantLease::DropGlue)" ∧
@@ -1475,6 +1476,7 @@ theorem boundary_guarantees : BoundaryGuarantees := by
     Flow.Runtime.cleanup_before_unlock,
     Flow.Runtime.attach_2_change_guarded,
     Flow.Runtime.toggle_change_guarded,
+    Flow.Runtime.linux_quiesced_change,
     Flow.Runtime.sync_mutate_body_guarded,
     Flow.Runtime.route_pop_guarded, Flow.Runtime.route_reserve_leave_guarded,
     Flow.Runtime.route_callback_guarded,
@@ -1548,7 +1550,7 @@ theorem mir_park_poll {E : Type} (g : Graph E) (k : Kernel) (interrupted s : OsS
     (before : g.po clear poll) (wr : store g clear) (zero : g.val clear = 0)
     (write : g.val save = ((interrupted.park t idx).shared.slots i).saved_pc.val)
     (read : g.input poll = (s.shared.slots i).saved_pc.val)
-    (nonzero : g.input poll ≠ 0) (single : ∀ v, g.co clear v → v = save)
+    (nonzero : g.input poll ≠ 0) (single : ∀ v, g.co clear v → ¬hb g poll v → v = save)
     (writers : ∀ v, store g v → g.loc v = g.loc poll → Releases (g.kind v))
     (rc : RC11 g) :
     sw g save poll ∧ (s.shared.slots i).saved_pc = (interrupted.threads t).pc ∧
@@ -1580,13 +1582,13 @@ theorem mir_resume {E : Type} (g : Graph E) {k sys s} (trace : MtTrace k sys s)
     (old patch completed wake read ret fetch : E)
     (text : g.loc patch = .text) (cell : g.loc wake = .wake) (signal : g.val wake = 1)
     (projection : halves .wake = some (g.kind wake,g.kind read))
-    (observed : g.input read = s.shared.wake.val)
+    (receiver : g.thread read = t.val) (observed : g.input read = s.shared.wake.val)
     (maintenance : g.icache patch completed) (before : g.po completed wake)
     (rf : g.rf wake read) (remote : g.thread wake ≠ g.thread read)
     (after : g.po read ret) (resume : g.po ret fetch) (win : Window g old patch fetch)
     (context : ∀ x, g.icache x wake → sw g wake read → g.icache x ret)
     (order : FetchOrder g) (coh : Coherence g) :
-    MtTrace k sys (s.resume t i mask) ∧ hb g completed ret ∧ ob g completed ret ∧
+    g.thread fetch = t.val ∧ MtTrace k sys (s.resume t i mask) ∧ hb g completed ret ∧ ob g completed ret ∧
       g.input fetch = g.val patch := by
   rw [orders_checked .wake rfl] at projection
   obtain ⟨rel,acq⟩ := Prod.mk.inj (Option.some.inj projection)
@@ -1595,9 +1597,10 @@ theorem mir_resume {E : Type} (g : Graph E) {k sys s} (trace : MtTrace k sys s)
     intro h
     rw [observed,h,signal] at value
     exact Nat.zero_ne_one value
-  have check : WaitTest s t i n false :=
+  have check : WaitTest s t i n (fun _ _ => 0#isize) false :=
     ⟨parked,count,by rw [Sync.event_should_wait_spec]; simp [nz]⟩
-  exact ⟨.next trace (.peer t _ (.leave i n mask check bit)),
+  exact ⟨(coh.localOrder (coh.poTrans after resume)).symm.trans receiver,
+    .next trace (.peer t _ (.leave i n mask _ check bit)),
     wake_visibility g old patch completed wake read ret fetch text cell signal maintenance before
       rel.symm rf acq.symm remote after resume win context order⟩
 
@@ -1633,7 +1636,9 @@ def ConcurrencyGuarantees : Prop :=
   (type_of% @inline_hook_core.Multi.commit_exclusion) ∧
   (type_of% @inline_hook_core.Multi.commit_result) ∧
   (type_of% @inline_hook_core.Multi.settle_result) ∧
-  (type_of% @inline_hook_core.Multi.reuse_excluded) ∧
+  (type_of% @inline_hook_core.Multi.drain_recycled) ∧
+  (type_of% @inline_hook_core.Multi.retry_held) ∧
+  (type_of% @inline_hook_core.Multi.writer_responds) ∧
   (type_of% @inline_hook_core.Multi.pinned)
 
 theorem inline_hook_core.concurrency_guarantees : ConcurrencyGuarantees :=
@@ -1666,7 +1671,9 @@ theorem inline_hook_core.concurrency_guarantees : ConcurrencyGuarantees :=
    @inline_hook_core.Multi.commit_exclusion,
    @inline_hook_core.Multi.commit_result,
    @inline_hook_core.Multi.settle_result,
-   @inline_hook_core.Multi.reuse_excluded,
+   @inline_hook_core.Multi.drain_recycled,
+   @inline_hook_core.Multi.retry_held,
+   @inline_hook_core.Multi.writer_responds,
    @inline_hook_core.Multi.pinned⟩
 
 namespace inline_hook_core.Multi
@@ -1678,10 +1685,8 @@ def SafeExecution (sys : SystemAssumptions) : Prop :=
     Pinned s.site ∧ Visible s.site.log ∧ RC11 (graph s.site.log) ∧ ArmOrder (graph s.site.log) ∧
     s.guards.length ≤ 1 ∧ s.gates.length ≤ 1 ∧
     (∀ t, s.holding_quiesce t → s.holding_control t) ∧
-    (∀ u, MtStep k sys s u → s.commits < u.commits →
-      ∃ writer, s.holding_control writer ∧ s.holding_quiesce writer ∧
-        ∀ t, (s.threads t).alive = true → t ≠ writer →
-          (s.threads t).pc.val < s.patch_lo.val ∨ s.patch_hi.val ≤ (s.threads t).pc.val) ∧
+    (∀ u, MtStep k sys s u → ∀ h, s.site.live = none → u.site.live = some h →
+      InstalledSafely s u h) ∧
     (∀ a v, Step sys s.site a v → SafeStep sys s.site v a) ∧
     (∀ h n v, Step sys s.site (.reclaim h n) v →
       current s.site.log .active = 0 ∧ s.site.pins = [] ∧ v.live = none ∧ v.pins = []) ∧

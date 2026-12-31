@@ -5,4 +5,5 @@ cd "$(dirname "$0")/.."
 # Strip the extraction manifest prefix, retaining the production module paths.
 sed -i -e 's/[[:blank:]]*$//' -e 's|\.cargo/lean/\.\./\.\./src/|src/|g' \
     verification/InlineHookCore/Extraction/Funs.lean verification/InlineHookCore/Extraction/Types.lean
-python3 verification/flow.py
+# Incremental compilation changes the unwind edge of AtomicRef::new.
+CARGO_INCREMENTAL=0 python3 verification/flow.py

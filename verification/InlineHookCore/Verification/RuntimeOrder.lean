@@ -91,6 +91,18 @@ theorem recover_before_single_thread_commit :
   exact ⟨by decide +kernel, fun _ path => precedes _ _ _
     [0, 1, 2, 3, 4, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22] (by decide +kernel) path⟩
 
+-- The Linux text path crosses two trait calls. Each certificate covers
+-- one body, alongside the guard and mask checks on the callers.
+theorem linux_quiesced_change :
+    Requires change 3 "verihook::sys::change" "verihook::sys::pinned" ∧
+    Requires change_3 2 "verihook::ops::patch_text_ops" "verihook::sys::bounds" ∧
+    Requires atomic_commit_text_2 15 "verihook::quiesce::with_quiesced_threads"
+      "verihook::lifecycle::live_quiescent" := by
+  exact ⟨⟨by decide +kernel, fun _ path => precedes _ _ _ [0] (by decide +kernel) path⟩,
+    ⟨by decide +kernel, fun _ path => precedes _ _ _ [0,1,4,5,6,7,8] (by decide +kernel) path⟩,
+    ⟨by decide +kernel, fun _ path => precedes _ _ _
+      [0,1,2,18,19,20,21,22] (by decide +kernel) path⟩⟩
+
 theorem save_pc_before_sleep :
     Requires quiesce_on_park 8 "verihook::quiesce::QuiesceOs::wait" "verihook::quiesce::QuiesceOs::store" := by
   exact ⟨by decide +kernel, fun _ path => precedes _ _ _

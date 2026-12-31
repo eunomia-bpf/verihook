@@ -253,7 +253,7 @@ Linux CI runs C, C++, Rust, Go, Python, Node and OpenJDK across all three ABI mo
 | **Instruction Decoding & Relocation** | Lean 4 proofs + `3,731,063` native ELF instruction lengths matched against `iced-x86` in the local library corpus + `16,075` concrete ISA steps (`x86-64` & `AArch64`) + `6,400` upstream `x86lean`/`LNSym` branch vectors | Unsupported/unsafe forms (`FF /2`, `FF /3`, out-of-range branches) rejected fail-closed before patching |
 | **Dispatcher Machine Code** | `tests/checks/check_asm_proof_sync.py` verifies `889` x86-64 bytes and `258` AArch64 words (20 + 15 ELF `.eh_frame` ranges), including TLS-carrier and `IH_STACK_FRAME` return-stub CFI | Darwin Mach-O text, `__eh_frame`, `__compact_unwind` & TLS checked on both ISAs; macOS C++/`longjmp` unwind & Linux syscall-boundary tests in CI |
 | **Memory & Rust UB Freedom** | `#![forbid(unsafe_code)]` core, Miri tests on core, `32,775` deterministic fuzz inputs, reproducible offline builds | Assembly/C ABI & OS syscalls sit outside Miri |
-| **Concurrency, Signals & Reclaim** | Lean 4 linearized trace and pinning proofs, 158 intraprocedural CFG theorems with exact event allowlists for 861/861 distinct bodies + 16-thread `160,000`-cycle live CMODX & `fork`/signal stress tests | Caller must serialize cold ops and ensure quiescence before `ih_reclaim_quiescent` |
+| **Concurrency, Signals & Reclaim** | [Interleaved ownership, fork, pinning and conditional recovery proofs](docs/verification.md#interleaved-linux-operations), 162 intraprocedural CFG theorems with exact event allowlists for 861/861 distinct bodies + 16-thread `160,000`-cycle live CMODX & `fork`/signal stress tests | Caller must serialize cold ops and ensure quiescence before `ih_reclaim_quiescent` |
 | **Production Code Discipline** | `7,551` production SLOC, `5,219` (`69.12%`) in extraction scope, `unsafe fn <= 39`, `unsafe {} <= 120` (at most 131 inner SLOC), `max FFI CC <= 13`, at most 1 `transmute`, `#![deny(unsafe_op_in_unsafe_fn)]` | Default 100-column formatting without overrides or skips, `-D warnings`. See the [production source budget](docs/verification.md#production-source-budget). |
 
 | Tracked production files | Physical lines | SLOC |
@@ -265,6 +265,13 @@ Linux CI runs C, C++, Rust, Go, Python, Node and OpenJDK across all three ABI mo
 | Public header (`bindings/c/inline_hook.h`) | 86 | 33 |
 | Total | 8,784 | 7,551 |
 | Extraction share | 67.01% | 69.12% |
+
+The [synchronization proofs](docs/verification.md#interleaved-linux-operations)
+check RC11 and ARMv8 visibility for observed handoffs and verify selected
+atomic operands in `src/sys/`. Recovery requires a claimable gate and
+successful cleanup. An abandoned active gate stays busy in its own process.
+The kernel, compiler and linker remain trusted. Instruction-level refinement
+of `stack_args` remains open.
 
 ---
 

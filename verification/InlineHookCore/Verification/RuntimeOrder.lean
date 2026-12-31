@@ -995,4 +995,20 @@ theorem toggle_no_reclaim : NoReclaim := by
   · cases s <;> simp [lifecycle.toggle, hr, lifecycle.transition]
   · simp [lifecycle.toggle, hr]
 
+theorem control_orders : ControlOrders := by
+  unfold ControlOrders
+  repeat' first | apply And.intro | decide +kernel
+
+theorem gate_orders : GateOrders := by
+  unfold GateOrders
+  repeat' first | apply And.intro | decide +kernel
+
+theorem wake_orders : WakeOrders := by
+  unfold WakeOrders
+  repeat' first | apply And.intro | decide +kernel
+
+theorem slot_orders : SlotOrders := by
+  unfold SlotOrders
+  repeat' first | apply And.intro | decide +kernel
+
 end Flow.Runtime

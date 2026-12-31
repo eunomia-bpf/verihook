@@ -53,7 +53,7 @@ macro "opt_step" o:ident ho:ident h:ident : tactic => `(tactic| (
   rw [h_some] at $ho:ident $h:ident
   simp only [opt_try_some, bind_ok] at $h:ident))
 
-private theorem i32_checked_add_some {a b c : I32}
+theorem i32_checked_add_some {a b c : I32}
     (h : core.num.I32.checked_add a b = ok (some c)) :
     c.val = a.val + b.val := by
   simp [core.num.I32.checked_add, core.num.I32.overflowing_add,

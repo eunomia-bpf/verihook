@@ -13,6 +13,7 @@ import InlineHookCore.Verification.ArmMemoryModel
 import InlineHookCore.Verification.Interleaving
 import InlineHookCore.Verification.Probes
 import InlineHookCore.Verification.StackArgs
+import InlineHookCore.Isa.StackArgsRefinement
 import InlineHookCore.Verification.Sync
 import InlineHookCore.Isa.X86Relocation
 import InlineHookCore.Isa.Thunks
@@ -128,6 +129,12 @@ run_cmd do
       ``AtomicQword.atomic_qword_result,``inline_hook_core.intel_summary,``Installation.shadow_gate,``inline_hook_core.loaded_find,
       ``PublicIsa.Intel.stream,``PublicIsa.Arm.stream,``inline_hook_core.plan_sound,
       ``inline_hook_core.HookOps.site_index,
+      ``inline_hook_core.StackArgs.register_only_execution,
+      ``inline_hook_core.StackArgs.push_rbp_step,``inline_hook_core.StackArgs.arm_frame_run,
+      ``inline_hook_core.StackArgs.intel_protection,``inline_hook_core.StackArgs.arm_protection,
+      ``inline_hook_core.intel_rust_dispatch,``inline_hook_core.arm_rust_dispatch,
+      ``inline_hook_core.rust_return,``inline_hook_core.HookOps.return_transfer,
+      ``X86Dispatcher.vector_steps,``X86Dispatcher.fx_roundtrip,
       ``X86Dispatcher.frame_round_trip,``AArch64Dispatcher.frame_round_trip,
       ``X86Dispatcher.edge_stubs_decoded,``X86Dispatcher.darwin_structure,
       ``AArch64Dispatcher.bridge_bytes,``AArch64Dispatcher.darwin_structure,

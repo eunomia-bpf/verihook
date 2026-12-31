@@ -106,9 +106,13 @@ theorem indirect_step (s : Cpu) (b : Bytes) (ready : s.halted = false ∧ s.faul
 
 -- Translation either constructs a public instruction with its proof or fails.
 -- The caller supplies neither the local decode nor a semantic equivalence.
-def translate (s : Cpu) (p : Addr) (n : Nat) :
+def translate (s : Cpu) (p : Addr) (_n : Nat) :
     (op : Op) → Option {i : Instr // Agrees op i s p}
-  | .nop => if n == 4 then some ⟨.endbr64,rfl⟩ else some ⟨.nop none,rfl⟩
+  | .nop => some ⟨.nop none,rfl⟩
+  | .endbr => some ⟨.endbr64,rfl⟩
+  | .frame 0x89 r b d => some ⟨.mov .q (.mem ⟨d,some b⟩) (.reg r),rfl⟩
+  | .frame 0x8b r b d => some ⟨.mov .q (.reg r) (.mem ⟨d,some b⟩),rfl⟩
+  | .frame 0x8d r b d => some ⟨.lea .q r ⟨d,some b⟩,rfl⟩
   | .push r => some ⟨.push .q (.reg r),rfl⟩
   | .pop r => some ⟨.pop .q (.reg r),rfl⟩
   | .mov r t => some ⟨.mov .q (.reg r) (.reg t),rfl⟩

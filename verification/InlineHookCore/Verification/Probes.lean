@@ -290,7 +290,7 @@ theorem probe_lengths (landing : Bool) :
     (intelProbe landing).length = 16 ∧ (armProbe landing).length * 4 = 16 ∧
     x+5 < 16 ∧ x+4 < 16 ∧
     X86Dispatcher.scan (intelProbe landing) 16 =
-      (if landing then [(4,X86_64.Op.nop)] else []) ++ List.replicate (16-x) (1,.nop) ∧
+      (if landing then [(4,X86_64.Op.endbr)] else []) ++ List.replicate (16-x) (1,.nop) ∧
     (armProbe landing).map AArch64.decode = List.replicate 4 .hint := by
   cases landing <;> decide +kernel
 

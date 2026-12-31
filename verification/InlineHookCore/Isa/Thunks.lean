@@ -102,7 +102,7 @@ def bytesAt {n : Usize} (a : Array U8 n) (off i : Nat) : Isa.Byte :=
   (a.val[off+i]?.getD 0#u8).bv
 
 theorem intel_head :
-    X86_64.decode (bytesAt thunk.X86 0) = (4,.nop) ∧
+    X86_64.decode (bytesAt thunk.X86 0) = (4,.endbr) ∧
     X86_64.decode (bytesAt thunk.X86 4) = (8,.adjust (-128)) ∧
     X86_64.decode (bytesAt thunk.X86 12) = (2,.push 11) := by decide +kernel
 
@@ -351,7 +351,7 @@ theorem built_fetch {p : Isa.Addr} {m : Isa.Memory} {b : Slice U8} {off n : Usiz
 
 theorem intel_decode_head {p : Isa.Addr} {m : Isa.Memory} {b : Slice U8}
     (load : Loaded m p b) (hm : Matches b 0#usize thunk.X86) :
-    X86_64.decode (fetch m p) = (4,.nop) ∧
+    X86_64.decode (fetch m p) = (4,.endbr) ∧
     X86_64.decode (fetch m (p+4)) = (8,.adjust (-128)) ∧
     X86_64.decode (fetch m (p+12)) = (2,.push 11) := by
   have f := built_fetch load (by decide) hm
@@ -750,7 +750,7 @@ theorem fast_intel_steps (s : X86_64.State) (pc site dispatch target : U64)
   obtain ⟨x,y,hx,hy,m0,m1,m2,m3⟩ := fast_intel_layout _ _ _ _ _ hv
   have f0 := built_fetch load (by decide) m0 0
   simp at f0
-  have d0 : X86_64.decode (fetch s.mem s.rip) = (4,.nop) := by
+  have d0 : X86_64.decode (fetch s.mem s.rip) = (4,.endbr) := by
     have b0 : fetch s.mem s.rip 0 = 243 := (f0 0 (by decide)).trans (by decide +kernel)
     have b1 : fetch s.mem s.rip 1 = 15 := (f0 1 (by decide)).trans (by decide +kernel)
     have b2 : fetch s.mem s.rip 2 = 30 := (f0 2 (by decide)).trans (by decide +kernel)

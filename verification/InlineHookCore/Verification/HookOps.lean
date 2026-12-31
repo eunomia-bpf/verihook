@@ -305,4 +305,42 @@ theorem frame_round_trip (os : ops.ReturnOs S) (s t : S) (f g : Frames)
     exact pop_data g n sp sp (some false) (some false) true false true true true _
       ((Retention.pop_mode_spec _ _ _).1 _ rfl) rfl rfl top
 
+
+-- The adapter maps None to the override stub. On a stack-frame entry
+-- the original PC goes in scratch space and the dispatcher enters a stub.
+def destination (flag : U64) (original override enter : Usize) (stack : Bool) :
+    RustM Usize := do
+  let pc ← abi.original flag original
+  match pc with
+  | none => ok override
+  | some target => ok (if stack then enter else target)
+
+theorem destination_spec (flag : U64) (original override enter : Usize) (stack : Bool) :
+    destination flag original override enter stack =
+      ok (if flag = 0#u64 then if stack then enter else original else override) := by
+  unfold destination
+  rw [original_spec]
+  split <;> rw [bind_ok]
+
+-- Matching SP gives ownership in stack mode. TLS mode instead needs
+-- the carrier comparison to succeed. Either returns the previous carrier.
+theorem return_transfer (f g : Frames) (d n sp pc carrier bias : Usize) (site : U16)
+    (push : reserve_step d = ok (some n)) (save : f.save d site sp pc carrier bias = ok (true,g)) :
+    ops.reserve_leave_ops f d site sp pc (carrier,bias) = ok (some n,g) ∧
+    ∃ stored, (∀ stack tls, (stack = true ∨ tls = true) →
+      ops.pop_ops g n sp sp tls (some stack) (some stack) =
+        ok (some (⟨site,sp,stored,carrier⟩,true,stack))) ∧
+      pop_destination stored (some bias) 0#usize = ok pc := by
+  obtain ⟨stored,top,addr⟩ := Retention.saved_return f g d n site sp pc carrier bias sp push save
+  refine ⟨reserve_data _ _ _ _ _ _ _ _ _ push save,stored,?_,
+    ((Retention.pop_destination_spec _ _ _).1 bias rfl).trans addr⟩
+  intro stack tls owns
+  apply pop_data g n sp sp (some stack) (some stack) tls stack true true true _
+    ((Retention.pop_mode_spec _ _ _).1 _ rfl) rfl _ top
+  cases stack
+  · cases tls
+    · simp at owns
+    · rfl
+  · exact (Retention.owns_frame_spec sp sp tls).2.2.1
+
 end inline_hook_core.HookOps

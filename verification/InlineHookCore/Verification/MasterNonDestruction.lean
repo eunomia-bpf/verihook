@@ -21,7 +21,7 @@ open Aeneas.Std hiding namespace core alloc
 open RustM
 
 theorem duplicate_refused (r : registry.Registry) (t g k : Usize) (e : registry.Entry)
-    (bound : k.val < 1024) (occupied : Array.index_usize r.slots k = ok e)
+    (bound : k.val < registry.CAPACITY.val) (occupied : Array.index_usize r.slots k = ok e)
     (conflict : registry.conflicts e t g = ok true) (idx id : Usize) :
     registry.Registry.plan r t g ≠ ok (.Ok (idx,id)) := by
   intro success
@@ -233,8 +233,9 @@ def Installed (sys : SystemAssumptions) (s u : World) (h : Hook) (cb : Nat) (res
   (sys.shadow h.id.val → cb = 0) ∧ Permissions h false ∧
   Maintenance u.log h .code h.code.val h.page h.code.val ∧
   (h.got = 0#usize → Maintenance u.log h .text h.window.start.toNat h.window.len h.window.bytes.toNat) ∧
-  h.idx.val < 1024 ∧ h.id.val = s.reg.epoch.val+1 ∧
-  (∀ (k : Usize) e, k.val < 1024 → Array.index_usize s.reg.slots k = ok e →
+  h.idx.val < registry.CAPACITY.val ∧ (UScalar.cast .U16 h.idx).val = h.idx.val ∧
+  h.id.val = s.reg.epoch.val+1 ∧
+  (∀ (k : Usize) e, k.val < registry.CAPACITY.val → Array.index_usize s.reg.slots k = ok e →
     registry.conflicts e h.target h.got = ok false) ∧
   (∃ i : Usize, u.reg.slots.val = s.reg.slots.val.set i.val ⟨h.ptr,h.target,h.got,h.id⟩) ∧
   current u.log .site = h.ptr.val ∧ current u.log .metadata = h.target.val ∧ LiveSafe sys h ∧ AtomicSafe h ∧ WindowSafe sys h
@@ -349,7 +350,8 @@ theorem safe_step {sys xs s a u} (run : Trace sys xs s) (op : Step sys s a u) :
     obtain ⟨idx,id,unique⟩ := plan_sound _ _ _ _ _ slot
     obtain ⟨site,metadata,_⟩ := next.2.1 h rfl
     refine ⟨footprint _ _ _,backup,window_bound build,plan_allowed _ _ _ _ _ plan,?_,
-      shadow_gate check,permissions _ _,?_,?_,idx,id,unique,reserve_update _ _ _ _ _ _ reserve,site,metadata,live_safe build quietCaller,atomic_safe build,window_safe gate⟩
+      shadow_gate check,permissions _ _,?_,?_,idx,HookOps.site_index _ idx,id,unique,
+      reserve_update _ _ _ _ _ _ reserve,site,metadata,live_safe build quietCaller,atomic_safe build,window_safe gate⟩
     · cases restored <;> simp [lifecycle.published]
     · apply maintenance cache _ _ _ _ _
         (s.log ++ [⟨0,.write,.metadata,h.target.val⟩,⟨0,.stlr,.leave,cb⟩,⟨0,.stlr,.active,0⟩])

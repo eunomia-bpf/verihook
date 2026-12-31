@@ -15,6 +15,13 @@ Newest first. Read before starting a change. A pull request that reverses an
 entry is a design problem until a maintainer decides again. Every entry
 quotes the maintainer verbatim; changing a decision means adding a new entry.
 
+- **2026-12-31: raise the per-process hook registry to 16,384 sites (#74)**
+  > `verihook`'s per-process hook registry is currently capped at `pub const CAPACITY: usize = 1024` (`src/engine/registry.rs:3`), which causes the 1,025th distinct hook target in a single process to fail with `Error::Capacity` (`-ENOSPC` / `-28`).
+
+  Keep the fixed registry and return-site table in zero-initialized storage.
+  The larger tables add 600 KiB of virtual space per process. The existing
+  `u16` indices keep the 592-byte per-thread layout unchanged.
+
 - **2026-12-31: check interleaved control and Linux quiescence under #40**
   > 另外操作系统多线程也得建模吧
   > QUIESCE_LOCK 永久毒化（POISONED）确认 能不能形式化证明不存在类似的情况? 以后也不会出现任何可能死锁或者毒化的?

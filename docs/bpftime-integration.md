@@ -49,6 +49,10 @@ and have no external runtime dependencies.
 | `detach_by_id` | Disable the corresponding listener in the embedding bundle; `ih_detach` when none remain |
 | Final destruction | Establish external quiescence, then `ih_reclaim_quiescent`; free the bundle afterwards |
 
+Inline and GOT hooks share 16,384 registry slots per process. A detached
+site still occupies its slot until `ih_reclaim_quiescent` succeeds. When
+the registry is full, a new distinct target returns `-ENOSPC` (`-28`).
+
 Leave `ih_options.leave` null until the first return listener arrives. Publish
 that callback with `ih_set_leave` and clear it with `ih_set_leave(site, NULL)`
 when the last listener goes away. Serialize these calls with other control
@@ -341,8 +345,8 @@ and restoration. Only ELF64 little-endian RELA JUMP_SLOT and GLOB_DAT
 entries are searched. The first matching name wins without symbol version
 selection. `ih_got_attach` accepts `IH_LIVE` and installs the same callback
 bundle through a caller-owned slot. Other call paths are unaffected.
-The 1024-site registry is shared with inline hooks. Before reclaiming a thunk, exclude
-all readers that could still use a previously loaded slot pointer. A non-null error handle must be retained.
+Before reclaiming a thunk, exclude all readers that could still use a
+previously loaded slot pointer. A non-null error handle must be retained.
 
 The [verification notes](verification.md) describe the precise scope of
 the arithmetic proofs and the remaining execution assumptions.

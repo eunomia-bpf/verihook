@@ -38,6 +38,12 @@ theorem prepare_data (target code page original : Usize) (slot : Usize × Bool)
       ok ⟨enabled,active,target,code,page,original,slot,ret,(false,false),plan,opts,leave,index,none⟩ := by
   simp! only [ops.prepare_ops,entry,bind_ok]
 
+-- The index passed to prepare fits unchanged in a pending return frame.
+theorem site_index (index : Usize) (bound : index.val < registry.CAPACITY.val) :
+    (UScalar.cast .U16 index).val = index.val := by
+  unfold registry.CAPACITY at bound
+  scalar_tac
+
 theorem attach_inline (s a b c d e t : S) (opts : O)
     (target index site id : Usize) (plan : lifecycle.Plan) (state : lifecycle.State)
     (prep : o.prepare s (target,0#usize) (UScalar.cast .U16 index) plan opts = ok (.Ok site,a))

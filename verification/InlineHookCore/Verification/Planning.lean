@@ -27,8 +27,8 @@ theorem duplicate_key (e : registry.Entry) (t g : Usize) :
 
 theorem fresh_ticket (i epoch id : Usize)
     (h : registry.ticket i epoch = ok (.Ok id)) :
-    i.val < 1024 ∧ id.val = epoch.val + 1 ∧ epoch.val < id.val := by
-  unfold registry.ticket registry.CAPACITY at h
+    i.val < registry.CAPACITY.val ∧ id.val = epoch.val + 1 ∧ epoch.val < id.val := by
+  unfold registry.ticket at h
   split at h
   · simp at h
   split at h
@@ -39,10 +39,10 @@ theorem fresh_ticket (i epoch id : Usize)
   subst x
   scalar_tac
 
-theorem full_registry (i e : Usize) (hi : 1024 ≤ i.val) :
+theorem full_registry (i e : Usize) (hi : registry.CAPACITY.val ≤ i.val) :
     registry.ticket i e = ok (.Err .Capacity) := by
-  unfold registry.ticket registry.CAPACITY
-  rw [ite_eq_left (by scalar_tac : i ≥ 1024#usize)]
+  unfold registry.ticket
+  rw [ite_eq_left (by scalar_tac : i ≥ registry.CAPACITY)]
 
 theorem exhausted_epoch (i : Usize) :
     registry.ticket i core.num.Usize.MAX = ok (.Err .Capacity) := by
@@ -247,12 +247,12 @@ theorem mapping_accepts (s : Slice U8) (addr stop i lo hi perm j : Usize)
 
 theorem scan_clean (r r' : registry.Registry) (t g free i idx : Usize)
     (h : registry.Registry.plan_loop r t g free i = ok (r',idx,false)) :
-    r' = r ∧ ∀ (k : Usize) e, i.val ≤ k.val → k.val < 1024 →
+    r' = r ∧ ∀ (k : Usize) e, i.val ≤ k.val → k.val < registry.CAPACITY.val →
       Array.index_usize r.slots k = ok e → registry.conflicts e t g = ok false := by
   unfold registry.Registry.plan_loop at h
   unfold loop at h
   obtain ⟨step,hs,h⟩ := unbind h
-  simp only [registry.Registry.plan_loop.body,registry.CAPACITY] at hs
+  simp only [registry.Registry.plan_loop.body] at hs
   split at hs
   case isFalse =>
     simp at hs
@@ -281,13 +281,13 @@ theorem scan_clean (r r' : registry.Registry) (t g free i idx : Usize)
     subst v
     exact hb
   exact ih.2 k v (by scalar_tac) lt hk
-termination_by 1024 - i.val
+termination_by registry.CAPACITY.val - i.val
 decreasing_by scalar_tac
 
 theorem plan_sound (r : registry.Registry) (t g idx id : Usize)
     (h : registry.Registry.plan r t g = ok (.Ok (idx,id))) :
-    idx.val < 1024 ∧ id.val = r.epoch.val + 1 ∧
-    ∀ (k : Usize) e, k.val < 1024 → Array.index_usize r.slots k = ok e →
+    idx.val < registry.CAPACITY.val ∧ id.val = r.epoch.val + 1 ∧
+    ∀ (k : Usize) e, k.val < registry.CAPACITY.val → Array.index_usize r.slots k = ok e →
       registry.conflicts e t g = ok false := by
   unfold registry.Registry.plan at h
   split at h
@@ -312,7 +312,7 @@ theorem plan_sound (r : registry.Registry) (t g idx id : Usize)
 theorem reserve_epoch (r r' : registry.Registry) (site t g id : Usize)
     (h : registry.Registry.reserve r site t g = ok (.Ok id,r')) :
     r'.epoch = id ∧ id.val = r.epoch.val + 1 ∧
-    ∀ (k : Usize) e, k.val < 1024 → Array.index_usize r.slots k = ok e →
+    ∀ (k : Usize) e, k.val < registry.CAPACITY.val → Array.index_usize r.slots k = ok e →
       registry.conflicts e t g = ok false := by
   unfold registry.Registry.reserve at h
   split at h
@@ -977,7 +977,8 @@ theorem protection_span (pc n page start len : Usize)
 
 theorem release_clears (r r' : registry.Registry) (id site : Usize)
     (h : registry.Registry.take r id = ok (.Ok site,r')) :
-    ∃ (i : Usize) (e : registry.Entry), registry.Registry.find r id = ok (.Ok (i,e)) ∧ i.val < 1024 ∧ r'.slots.val = r.slots.val.set i.val registry.EMPTY := by
+    ∃ (i : Usize) (e : registry.Entry), registry.Registry.find r id = ok (.Ok (i,e)) ∧
+      i.val < registry.CAPACITY.val ∧ r'.slots.val = r.slots.val.set i.val registry.EMPTY := by
   obtain ⟨_,i,e,hf,_⟩ := release_epoch _ _ _ _ h
   simp [registry.Registry.take,hf,
     core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
@@ -995,7 +996,7 @@ theorem release_clears (r r' : registry.Registry) (id site : Usize)
   subst pair
   simp at h
   obtain ⟨_,rfl⟩ := h
-  exact ⟨i,e,hf,by scalar_tac,by simp [Array.from_slice]⟩
+  exact ⟨i,e,hf,by unfold registry.CAPACITY; scalar_tac,by simp [Array.from_slice]⟩
 
 end inline_hook_core
 

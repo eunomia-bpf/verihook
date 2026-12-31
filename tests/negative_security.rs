@@ -5,8 +5,8 @@ use std::sync::atomic::{
 use verihook::{
     aarch64,
     elf::{self, Image, Segment},
-    registry::{Registry, INITIAL},
-    return_stack, x86,
+    registry::{ticket, CAPACITY, INITIAL},
+    return_stack, x86, Error,
 };
 
 #[test]
@@ -131,21 +131,28 @@ fn invalid_loaded_tables() {
 
 #[test]
 fn reuse_and_rollback() {
-    let mut slots: Registry = INITIAL;
-    let mut ids = [0; verihook::registry::CAPACITY];
-    for (i, id) in ids.iter_mut().enumerate() {
-        *id = slots.reserve(1 + i, 1 + i, 0).unwrap();
-        assert!(slots.reserve(100, 1 + i, 0).is_err());
+    const { assert!(CAPACITY >= 16_384) }
+    let mut slots = INITIAL;
+    // Interpret a few full-width scans under Miri. Native runs fill every slot.
+    let count = if cfg!(miri) { 2 } else { CAPACITY };
+    for id in 1..=count {
+        assert_eq!(slots.reserve(id, id, 0), Ok(id));
+        assert_eq!(slots.reserve(100, id, 0), Err(Error::Duplicate));
     }
-    let next = verihook::registry::CAPACITY + 1;
-    assert_eq!(slots.reserve(next, next, 0), Err(verihook::Error::Capacity));
-    for (i, id) in ids.into_iter().enumerate() {
+    assert_eq!(ticket(CAPACITY, count), Err(Error::Capacity));
+    if count == CAPACITY {
+        let next = CAPACITY + 1;
+        assert_eq!(slots.reserve(next, next, 0), Err(Error::Capacity));
+        assert_eq!(Error::Capacity as i32, -28);
+    }
+    for id in 1..=count {
         let address = slots.take(id).unwrap();
-        let new = slots.reserve(address, 1 + i, 0).unwrap();
+        let new = slots.reserve(address, id, 0).unwrap();
         assert_ne!(new, id);
         assert!(slots.find(id).is_err());
         assert!(slots.take(id).is_err());
-        assert_eq!(slots.find(new).unwrap().1.site, address);
+        let (index, entry) = slots.find(new).unwrap();
+        assert_eq!((index, entry.site), (id - 1, id));
     }
     let depth = AtomicUsize::new(0);
     assert_eq!(return_stack::release_step(0), None);
@@ -173,7 +180,7 @@ fn reuse_and_rollback() {
             .unwrap();
         assert_eq!(depth.load(Relaxed), i);
     }
-    eprintln!("registry negatives: 193/193, overflow rollbacks: 65/65");
+    eprintln!("registry slots reused: {count}, overflow rollbacks: 65/65");
 }
 
 #[test]

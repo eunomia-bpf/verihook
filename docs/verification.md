@@ -951,7 +951,7 @@ declaration whose transitive dependencies include axioms other than
 `propext`, `Classical.choice` and `Quot.sound`. The instruction interpreters
 use Std. The extraction retains its pinned translation libraries.
 
-The audit covers 14,073 declarations and 2,578 named theorems. It finds
+The audit covers 14,077 declarations and 2,579 named theorems. It finds
 303/303 value functions in theorem statements and reaches 303/303 from
 `universal_non_destruction` through statement and proof dependencies.
 It counts extracted functions after filtering generated trait,
@@ -1283,8 +1283,9 @@ atomic retries and supplies raw loader slices. Debug formatting is excluded. The
 - [Registry](../verification/InlineHookCore/Verification/Registry.lean)
   covers arbitrary serialized histories of successful mutations and
   lookups from an empty generation array. A removed generation cannot
-  be found or removed again. Occupancy is bounded by 1,024 and conflicting
-  reservations cannot succeed. The conflict key is a target for inline
+  be found or removed again. The extracted `registry.CAPACITY` (16,384)
+  bounds occupancy and the plan and lookup scans. Conflicting reservations
+  cannot succeed. The conflict key is a target for inline
   requests and a slot address for GOT requests.
 - [StackArgs](../verification/InlineHookCore/Verification/StackArgs.lean) checks
   selected properties of the conservative `stack_args::register_only` static
@@ -1378,7 +1379,9 @@ GLIBC versions 2.2.5 or 2.14 on x86-64 and 2.17 on AArch64. TLS contains
 a guard and depth at offsets 0 and 8. A common 592-byte layout on both
 architectures places 22 return PCs at 16, `u16` site indices at 192, the save
 guard at 236, predecessor registers at 240 (`+224` from the return base) and
-saved SPs at 416, supporting up to 1,024 retained sites.
+saved SPs at 416. [HookOps.site_index](../verification/InlineHookCore/Verification/HookOps.lean)
+proves that converting any in-bounds registry index to `u16` preserves its
+value. The installation theorem applies this result to the planned index.
 The compile-time assertions in `src/sys/mod.rs` check the 592-byte TLS size,
 the absolute save guard offset (236) and the distance from `returns` to
 `previous` (224). The other field offsets follow from the declared layout.

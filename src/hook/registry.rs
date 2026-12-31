@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 //! Serialized control plane. Public handles are generations, never mapping addresses.
 use super::{Error, Result};
-pub const CAPACITY: usize = 1024;
+pub const CAPACITY: usize = 16_384;
 
 #[derive(Clone, Copy)]
 pub struct Entry {

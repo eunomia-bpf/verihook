@@ -70,8 +70,9 @@ the platform boundary at 2,250 SLOC, including assembly and the build script. Th
 safe core must contribute at least 51% of total production SLOC. Report
 physical lines as well.
 
-After a Rust change, regenerate with `./verification/extract.sh` and commit
-the output. Repeat extraction and check for a clean diff. Run `lake build`
+After a Rust change, regenerate the gitignored Lean extraction files with
+`./verification/extract.sh` and check `git diff --exit-code -- verification`
+and `python3 tests/checks/check_proofs.py`. Run `lake build`
 and `lake build isa-check` in `verification/` with the pinned dependencies.
 Check direct theorem coverage and the package axiom audit. Run
 `python3 tests/checks/isa_diff.py` from the root and verify both Linux dispatchers

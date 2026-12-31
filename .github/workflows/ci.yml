@@ -158,7 +158,6 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
-      - run: python3 tests/checks/check_proofs.py
       - name: Install Lean
         working-directory: verification
         run: |
@@ -177,11 +176,12 @@ jobs:
           echo "5ac30d212d682b9e4f83ae7de3611b03a9e1eb716a7c308909c166418e3941a9  hax.tar.zst" | sha256sum -c -
           tar -xf hax.tar.zst -C "$HOME/.cargo/bin"
           rustup toolchain install nightly-2026-11-25 --profile minimal --component rustc-dev,rust-src,llvm-tools-preview --target aarch64-unknown-linux-gnu,aarch64-apple-darwin,x86_64-apple-darwin
-      - name: Regenerate and compare the extraction
+      - name: Extract Lean models from Rust sources
         run: |
           ./verification/extract.sh
           git diff --exit-code -- verification
           test -z "$(git ls-files --others --exclude-standard verification)"
+      - run: python3 tests/checks/check_proofs.py
       - name: Fetch pinned dependencies and their compiled libraries
         working-directory: verification
         run: |

@@ -25,9 +25,10 @@ quotes the maintainer verbatim; changing a decision means adding a new entry.
   `cargo clippy --workspace --all-targets --locked -- -D warnings` and
   `cargo clippy --workspace --release --locked -- -D warnings`, and C
   integration coverage under `-fsanitize=address,undefined` and
-  `-fsanitize=undefined` in `.github/workflows/ci.yml`. `CLAUDE.md` preserves
-  all inherited `bpftime` host-process invariants and `LD_PRELOAD` redlines
-  without stale `bpftime`-only subsystem references.
+  `-fsanitize=undefined` in `.github/workflows/ci.yml`. `CLAUDE.md` retains the verbatim inherited `bpftime` host-process invariants
+  and `LD_PRELOAD` redlines unchanged (per the 2026-12-27 decision) and updates
+  Common Development Commands with the newly enforced AST style and locked
+  Clippy checks.
 
 - **2026-12-29: keep reducing `unsafe` and extending proofs across every production layer (#40)**
   > verihook 我们是不是原话说过好多次所有东西都必须证明? 为啥原话没有加进去?

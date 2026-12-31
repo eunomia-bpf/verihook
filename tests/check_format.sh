@@ -18,3 +18,11 @@ if git grep -nE 'rustfmt[[:space:]]*::[[:space:]]*skip' -- '*.rs'; then
 else
     test "$?" -eq 1
 fi
+
+# Use the same C dialect and diagnostics as the Linux integration builds.
+cc -std=c11 -O2 -Wall -Wextra -Werror -pthread -Iinclude -fsyntax-only tests/c/*.c benchmarks/compare.c
+if command -v clang-format-18 >/dev/null 2>&1; then
+    clang-format-18 --dry-run --Werror \
+        --style='{BasedOnStyle: LLVM, IndentWidth: 4, ColumnLimit: 100, AllowShortFunctionsOnASingleLine: Empty, SortIncludes: Never}' \
+        tests/c/*.c tests/c/harness.h benchmarks/compare.c
+fi

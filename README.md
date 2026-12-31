@@ -329,11 +329,19 @@ On a 20-core Armv9 Cortex-X925 (`paca pacg bti atomics`, pinned CPU 0, 64 sites,
 - **Inline Entry**: **`25.32 ns`** (`IH_INT_ONLY`) / **`25.37 ns`** (`IH_FAST_ABI`) / `56.26 ns` (`Full`); **Direct Slot (`ih_pointer_replace`)**: **`1.80 ns`**; RSS delta **+576–580 KiB**.
 - **Native Hardware Verification**: `147/147` AArch64 programs and **`10,113/10,113`** concrete steps matched Lean 4 byte-for-byte without emulation, plus `160,000` live CMODX cycles across 16 physical threads.
 
-Reproduce locally on Linux `x86-64`:
+### Run the Linux tests and benchmarks
 
 ```sh
-taskset -c 0 ./benchmarks/run.sh
+./tests/run.sh native
+./tests/run.sh aarch64          # cross-build and run under QEMU
+./benchmarks/run.sh --smoke     # short Markdown report, no Gum dependency
+./benchmarks/run.sh --all --json
 ```
+
+Both test commands exercise shared and static linking, optimized short
+functions and eight concurrent callers. See [reproducibility](docs/reproducibility.md#benchmarks)
+for suite selection, sampling and the optional Frida Gum comparison.
+The tables above use earlier benchmark settings.
 
 ---
 

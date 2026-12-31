@@ -62,9 +62,19 @@ tools at the same paths. For proof commands see [verification](verification.md).
 
 ## Tests
 
-Run ./tests/run.sh followed by ./tests/check_abi.sh, then repeat both
-commands with aarch64. QEMU user mode needs the cross sysroot.
-Run ./fuzz/run.sh for deterministic parser and relocation coverage.
+Run `./tests/run.sh native` and `./tests/run.sh aarch64` to exercise both
+`.so` and `.a`, then run `./tests/check_abi.sh` for each target. The cross run
+needs `qemu-aarch64` and the sysroot at `/usr/aarch64-linux-gnu`. QEMU exposes
+host helper threads, so the short-function matrix uses a compiler NOP for
+atomic live publication there. Native Arm CI also runs the unpadded cases.
+
+The C harness reports each case and its elapsed time. The short-function
+matrix checks callbacks, overrides, dynamic leave changes and byte restoration.
+The stress test runs eight callers and two concurrent controllers with separate
+handles. A barrier drains callers before serialized reclamation. This contention
+test does not change the public requirement to serialize cold operations.
+
+Run `./fuzz/run.sh` for deterministic parser and relocation coverage.
 For coverage-guided testing with a local Clang installation including
 compiler-rt, run the following commands. The driver consumes raw byte
 slices and exports LLVMFuzzerTestOneInput.
@@ -73,3 +83,35 @@ slices and exports LLVMFuzzerTestOneInput.
 CLANG=clang-19 ./fuzz/run.sh libfuzzer
 target/fuzz/fuzz -runs=5000
 ```
+
+## Benchmarks
+
+```sh
+./benchmarks/run.sh --smoke
+./benchmarks/run.sh --all --json > results.json
+taskset -c 0 ./benchmarks/run.sh --hot --markdown
+./benchmarks/run.sh --mt --control --scale
+./benchmarks/run.sh --gum --hot     # optional Linux x86-64 comparison
+```
+
+The default runs all four suites as Markdown. Only `--gum` needs the Frida
+Gum 17.27.6 devkit. Put it in `benchmarks/vendor/` or let that command fetch
+the pinned archive. Record the CPU, affinity and compiler version with results.
+Choose an available CPU for single-thread comparisons and leave multiple CPUs
+available for scaling. Run cooperative control measurements on native Linux.
+
+After one warmup, each row summarizes 21 rounds using nearest-rank percentiles
+of round-average ns/op. Mops/s is 1,000 divided by mean ns/op. Smoke mode
+uses three rounds, 1,000 calls per caller and at most 64 sites.
+
+- `--hot` measures 100,000 calls per round through the same indirect call
+  path, including the raw baseline and a writable slot for GOT dispatch.
+- `--mt` divides elapsed wall time from first start to last finish by total
+  calls from 1, 2, 4 or 8 synchronized callers. Thread startup is excluded.
+- `--control` times each API call at idle and with one caller during cooperative
+  live publication. The largest gap between caller timestamps includes scheduling
+  delays. Reclaim starts only after the caller exits.
+- `--scale` holds N−1 sites active and times the last attach at N = 1, 64,
+  1,024 and 4,096. Lookup uses idempotent enable on that handle. A toggle
+  includes detach and enable. RSS growth comes from `/proc/self/smaps_rollup`
+  at N active sites relative to the start of that batch.

@@ -119,6 +119,7 @@ impl Drop for StopOnDrop<'_> {
     }
 }
 
+#[cfg_attr(miri, ignore = "requires native code and loader access")]
 #[test]
 fn live_probes_under_load() {
     #[cfg(target_arch = "x86_64")]

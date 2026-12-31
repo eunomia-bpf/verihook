@@ -17,6 +17,7 @@ unsafe extern "C" fn observe(ctx: *mut Context, user: *mut c_void) {
     unsafe { *user.cast::<u64>() = (*ctx).retval };
 }
 
+#[cfg_attr(miri, ignore = "requires native code and loader access")]
 #[test]
 fn update_return_probe() -> Result<(), Error> {
     assert_eq!(verihook::x86::decode(&[0x90])?.len, 1);

@@ -38,7 +38,6 @@ fn wait_until_accepts_closures() {
     );
 }
 
-#[cfg_attr(miri, ignore = "requires Linux system calls and signals")]
 #[test]
 fn late_delivery_and_masked_exit() {
     let _guard = SIGNAL_TEST.lock().unwrap();
@@ -74,7 +73,6 @@ fn late_delivery_and_masked_exit() {
     sigaction(sig, Some(&old)).unwrap();
 }
 
-#[cfg_attr(miri, ignore = "requires Linux system calls and signals")]
 #[test]
 fn finish_keeps_host_handler_installed_during_window() {
     let _guard = SIGNAL_TEST.lock().unwrap();
@@ -95,7 +93,6 @@ fn finish_keeps_host_handler_installed_during_window() {
     sigaction(sig, Some(&old)).unwrap();
 }
 
-#[cfg_attr(miri, ignore = "requires Linux system calls and signals")]
 #[test]
 fn publish_during_thread_churn() {
     use std::time::{Duration, Instant};
@@ -225,7 +222,6 @@ fn mask_restore_error_preserves_publication_and_prior_errors() {
     }
 }
 
-#[cfg_attr(miri, ignore = "requires Linux system calls and signals")]
 #[test]
 fn failed_restoration_preserves_publication() {
     let _guard = SIGNAL_TEST.lock().unwrap();
@@ -262,7 +258,6 @@ fn failed_restoration_preserves_publication() {
     assert_eq!(sigaction(sig, None).unwrap(), old);
 }
 
-#[cfg_attr(miri, ignore = "requires Linux system calls and signals")]
 #[test]
 fn masked_signal_falls_back_to_lower_rt_signal() {
     let _guard = SIGNAL_TEST.lock().unwrap();
@@ -289,7 +284,6 @@ fn masked_signal_falls_back_to_lower_rt_signal() {
     assert_eq!(sync::GateOs::load(&mut &QUIESCE_LOCK), 0);
 }
 
-#[cfg_attr(miri, ignore = "requires Linux system calls and signals")]
 #[test]
 fn release_is_idempotent_on_retired_slots_and_transient_mask_retries() {
     let _guard = SIGNAL_TEST.lock().unwrap();
@@ -358,7 +352,6 @@ fn release_is_idempotent_on_retired_slots_and_transient_mask_retries() {
     assert_eq!(sync::GateOs::load(&mut &QUIESCE_LOCK), 0);
 }
 
-#[cfg_attr(miri, ignore = "requires Linux system calls and signals")]
 #[test]
 fn quiesce_lock_recovers_stale_parent_pid_after_fork() {
     let _guard = SIGNAL_TEST.lock().unwrap();
@@ -383,7 +376,6 @@ fn quiesce_lock_recovers_stale_parent_pid_after_fork() {
     assert_eq!(SLOTS[0][Field::TidState as usize].load_acquire(), 0);
 }
 
-#[cfg_attr(miri, ignore = "requires Linux system calls and signals")]
 #[test]
 fn first_slice_wake_skips_writer_probe() {
     let _guard = SIGNAL_TEST.lock().unwrap();
@@ -408,7 +400,6 @@ fn first_slice_wake_skips_writer_probe() {
     });
 }
 
-#[cfg_attr(miri, ignore = "requires Linux system calls and signals")]
 #[test]
 fn park_escapes_bounded_without_wake() {
     let _g = SIGNAL_TEST.lock().unwrap_or_else(|e| e.into_inner());
@@ -454,7 +445,6 @@ fn park_escapes_bounded_without_wake() {
     SLOTS[0][Field::SavedPc as usize].store_release(0);
 }
 
-#[cfg_attr(miri, ignore = "requires Linux system calls and signals")]
 #[test]
 fn writer_liveness_tracks_thread_exit() {
     let _guard = SIGNAL_TEST.lock().unwrap();
@@ -519,7 +509,6 @@ fn run_isolated(test: &str) -> bool {
     panic!("{test} timed out");
 }
 
-#[cfg_attr(miri, ignore = "requires Linux system calls and signals")]
 #[test]
 fn leaving_before_and_during_commit() {
     if run_isolated("sys::os::quiesce_tests::leaving_before_and_during_commit") {
@@ -621,7 +610,6 @@ fn leaving_before_and_during_commit() {
     });
 }
 
-#[cfg_attr(miri, ignore = "requires Linux system calls and signals")]
 #[test]
 fn sigstop_during_commit_keeps_sibling_parked() {
     use std::time::{Duration, Instant};
@@ -736,19 +724,16 @@ fn quiesce(value: i32) -> super::Result<i32> {
     with_signal_guard(|| with_quiesced_threads(0, 1, || Ok(value)))
 }
 
-#[cfg(not(miri))]
 #[test]
 fn transient_vfork_stall_recovers_after_clearing() {
     vfork_stall(false);
 }
 
-#[cfg(not(miri))]
 #[test]
 fn previously_parked_sibling_recovers_under_signal_guard() {
     vfork_stall(true);
 }
 
-#[cfg(not(miri))]
 fn vfork_stall(recover_on_sibling: bool) {
     use std::io::{Read, Write};
     use std::os::{fd::AsRawFd, unix::net::UnixStream};
@@ -867,7 +852,6 @@ fn pending_live_slot() -> (usize, super::SigAction) {
     (sig, old)
 }
 
-#[cfg_attr(miri, ignore = "requires Linux system calls and signals")]
 #[test]
 fn futex_refusal_recovers_draining_disposition() {
     let _guard = SIGNAL_TEST.lock().unwrap();
@@ -907,7 +891,6 @@ fn futex_refusal_recovers_draining_disposition() {
     .unwrap();
 }
 
-#[cfg_attr(miri, ignore = "requires Linux system calls and signals")]
 #[test]
 fn reused_tid_retires_pending_slot() {
     let _guard = SIGNAL_TEST.lock().unwrap();
@@ -922,21 +905,18 @@ fn reused_tid_retires_pending_slot() {
     assert_eq!(sigaction(sig, None).unwrap(), old);
 }
 
-#[cfg(not(miri))]
 #[test]
 fn fork_recovers_draining_quiesce_lock() {
     fork_pending(false);
     fork_pending(true);
 }
 
-#[cfg(not(miri))]
 unsafe extern "C" {
     fn fork() -> i32;
     fn waitpid(pid: i32, status: *mut i32, options: i32) -> i32;
     fn _exit(status: i32) -> !;
 }
 
-#[cfg(not(miri))]
 #[test]
 fn fork_dirty_control_refuses_attach() {
     use crate::sys::CONTROL;
@@ -971,7 +951,6 @@ fn fork_dirty_control_refuses_attach() {
 }
 
 // Force the guarded live path with a non-atomic prologue.
-#[cfg(not(miri))]
 #[unsafe(naked)]
 unsafe extern "C" fn target() {
     #[cfg(target_arch = "x86_64")]
@@ -980,7 +959,6 @@ unsafe extern "C" fn target() {
     core::arch::naked_asm!("add x0, x0, #1", "ret");
 }
 
-#[cfg(not(miri))]
 fn fork_pending(recovering: bool) {
     let _guard = SIGNAL_TEST.lock().unwrap();
     let (sig, old) = pending_live_slot();

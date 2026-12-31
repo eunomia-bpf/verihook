@@ -228,7 +228,6 @@ fn call(f: extern "C" fn(u64, u64) -> u64, a: u64, b: u64) -> u64 {
     black_box(f)(black_box(a), black_box(b))
 }
 
-#[cfg_attr(miri, ignore = "requires native code and loader access")]
 #[test]
 fn safe_hook_lifecycle_and_override() {
     static STATE: ProbeState = ProbeState::new(42);
@@ -294,7 +293,6 @@ fn safe_hook_lifecycle_and_override() {
     assert_eq!(call(target_lifecycle, 42, 5), 42 * 3 + 5 + 1 + 6);
 }
 
-#[cfg_attr(miri, ignore = "requires native code and loader access")]
 #[test]
 fn safe_hook_default_unit_state() {
     let cfg = HookConfig {
@@ -336,7 +334,6 @@ fn safe_context_override_and_strip_pac() {
     assert_eq!(safe_ops::strip(sample) & 0x0000_ffff_ffff_ffff, sample);
 }
 
-#[cfg_attr(miri, ignore = "requires native code and loader access")]
 #[test]
 fn safe_error_handling_and_got_find() {
     let cfg = HookConfig {
@@ -375,7 +372,6 @@ fn safe_error_handling_and_got_find() {
     }
 }
 
-#[cfg_attr(miri, ignore = "requires native code and loader access")]
 #[test]
 fn safe_concurrent_control_plane() {
     static SHARED_STATE: ProbeState = ProbeState::new(u64::MAX);
@@ -704,7 +700,6 @@ fn stack_args_adversarial_soundness() {
     }
 }
 
-#[cfg_attr(miri, ignore = "requires native code and loader access")]
 #[test]
 fn stack_args_live_fallback() {
     // Live 10-argument target reads 4 stack arguments; auto mode must fall back cleanly.

@@ -78,7 +78,7 @@ def decode14 (w : Word) : Op :=
 private def indexed (ld : Bool) (r : Nat) (second : Option Nat) (rn mode : Nat)
     (off : Addr) : Op :=
   if ((mode == 1 || mode == 3) && rn != 31 && (rn == r || second == some rn)) ||
-      (ld && r != 31 && second == some r) then .invalid
+      (ld && second == some r) then .invalid
   else .indexed ld r second rn mode off
 
 def decode (w : Word) : Op :=
@@ -93,7 +93,7 @@ def decode (w : Word) : Op :=
   else if w &&& 0x1f000000 == 0x10000000 then .address r
   else if w &&& 0xfbc003e0 == 0xa90003e0 || w &&& 0xfbc003e0 == 0xa94003e0 then
     let rt2 := (w.extractLsb' 10 5).toNat
-    if ld && r == rt2 && (vec || r != 31) then .invalid else
+    if ld && r == rt2 then .invalid else
     .pair ld vec r rt2
       ((w.extractLsb' 15 7).signExtend 64 <<< (if vec then 4 else 3 : Nat))
   else if w &&& 0xbf8003e0 == 0xb90003e0 then
@@ -123,8 +123,9 @@ def decode (w : Word) : Op :=
   else .invalid
 
 theorem overlapping_accesses_rejected :
-    [0xf8408421, 0xf8008c21, 0xa9bf0420, 0xa8c10040, 0xa94003e0].map decode =
-      List.replicate 5 .invalid := by decide +kernel
+    [0xf8408421, 0xf8008c21, 0xa9bf0420, 0xa8c10040, 0xa94003e0,
+     0xa8c17fff, 0xa9407fff, 0xa8407fff].map decode =
+      List.replicate 8 .invalid := by decide +kernel
 
 def target (w : Word) (pc : Addr) : Addr :=
   if w &&& 0x1f000000 == 0x10000000 then

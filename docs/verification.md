@@ -808,9 +808,9 @@ branch proof covers both input and emitted words of extracted B/BL relocations.
 The public SP-based memory rules require 16-byte alignment at the access.
 The local interpreter uses flat memory and omits hardware SP alignment
 checks. Its indexed decoder rejects writeback when a non-SP base aliases
-either transferred GPR. It also rejects pair loads with duplicate non-ZR
-destinations, including offset pairs. These checks exclude those
-constrained-unpredictable cases from the modeled transitions.
+either transferred GPR. It also rejects pair loads with duplicate destinations, including XZR,
+across offset, non-temporal, pre-index and post-index forms. These checks
+exclude those constrained-unpredictable cases from the modeled transitions.
 
 The [pinned LNSym rule](https://github.com/leanprover/LNSym/blob/9dbef107d4ffc5d1e9b0816c5b3f70d97c4de57e/Arm/Insts/BR/Uncond_branch_reg.lean#L21-L30)
 accepts RET only. `upstream_br_unimplemented` proves its error on BR.
@@ -1221,10 +1221,14 @@ The tests sample instruction behavior and do not exercise every opcode,
 the extended save area or every dispatcher route.
 
 The return SP lemmas recover the caller's entry SP from the full and fast
-spill areas. On x86 the return stub starts eight bytes above entry SP.
-The saved integer frame therefore needs offsets 248 or 8. Arm uses 800,
-128 or 64 bytes for full, fast or integer returns respectively. This also
-recovers the modifier for authenticating the caller link.
+spill areas. On x86 the TLS return stub starts eight bytes above entry SP,
+so the saved integer frame uses offsets 248 (full) or 8 (fast/integer);
+the `IH_STACK_FRAME` return stub starts eight bytes below entry SP and uses
+offsets 256 (full) or 24 (fast/integer). On Arm, TLS returns use 800, 128
+or 64 bytes for full, fast or integer returns respectively, whereas
+`IH_STACK_FRAME` returns first pop the 16-byte frame and then use 800, 144
+or 80 bytes (`stack_return_modifier`). This also recovers the modifier for
+authenticating the caller link.
 
 ## Live return probes
 

@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! Decode supported instruction lengths and relocate complete instruction windows.
 //! A successful decode describes the layout needed for relocation. It does not
 //! certify that every operand or prefix combination is legal on the host.

@@ -4,9 +4,11 @@ fn main() {
     let var = |name| std::env::var(name).unwrap();
     let apple = var("CARGO_CFG_TARGET_OS") == "macos";
     println!("cargo:rustc-check-cfg=cfg(ih_standalone)");
+    println!("cargo:rustc-check-cfg=cfg(ih_runtime)");
+    println!("cargo:rustc-cfg=ih_runtime");
     let standalone = var("CARGO_PKG_NAME") == "inline-hook";
     let dir = if standalone { "../../src" } else { "src" };
-    let src = format!("{dir}/{}.S", var("CARGO_CFG_TARGET_ARCH"));
+    let src = format!("{dir}/arch/{}.S", var("CARGO_CFG_TARGET_ARCH"));
     let out = format!("{}/dispatch.s", var("OUT_DIR"));
     println!("cargo:rerun-if-changed={dir}");
     let flag = if apple { "-D__APPLE__" } else { "-U__APPLE__" };

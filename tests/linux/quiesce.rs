@@ -2,7 +2,7 @@ extern crate std;
 
 use super::quiesce::*;
 use super::{abi, now, pid as current_pid, sigaction, sys, tid as current_tid, Sys::*};
-use crate::engine::{lifecycle, sync as model};
+use crate::{lifecycle, sync};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::*};
 use std::{sync::Mutex, thread};
 
@@ -96,7 +96,7 @@ fn publish_during_thread_churn() {
         let mut failure = None;
         for _ in 0..128 {
             let mut moved = false;
-            let result = crate::with_signal_guard(true, || {
+            let result = crate::sys::with_signal_guard(true, || {
                 with_quiesced_threads(0, 1, || {
                     let snapshot = || (ticks.load(SeqCst), births.load(SeqCst));
                     let before = snapshot();
@@ -136,9 +136,9 @@ fn failed_restoration_preserves_publication() {
         masked: false,
         escaped: false,
     };
-    let pid_word = model::encode_owner(current_pid().unwrap(), false, false).unwrap();
+    let pid_word = sync::encode_owner(current_pid().unwrap(), false, false).unwrap();
     QUIESCE_LOCK.raw_store(pid_word);
-    let draining = model::encode_owner(round.pid as u32, false, true).unwrap();
+    let draining = sync::encode_owner(round.pid as u32, false, true).unwrap();
     for escaped in [false, true] {
         round.escaped = escaped;
         assert_eq!(round.finish(old, Err(abi::EBUSY), false), Err(abi::EIO));
@@ -171,7 +171,7 @@ fn masked_signal_falls_back_to_lower_rt_signal() {
         super::restore_signals(old);
     });
     ready_rx.recv().unwrap();
-    let res = crate::with_signal_guard(true, || with_quiesced_threads(0, 1, || Ok(7)));
+    let res = crate::sys::with_signal_guard(true, || with_quiesced_threads(0, 1, || Ok(7)));
     let _ = stop_tx.send(());
     handle.join().unwrap();
     assert_eq!(res, Ok(7));
@@ -220,10 +220,10 @@ fn release_is_idempotent_on_retired_slots_and_transient_mask_retries() {
         let _ = stop_rx.recv();
     });
     ready_rx.recv().unwrap();
-    let res = crate::with_signal_guard(true, || {
+    let res = crate::sys::with_signal_guard(true, || {
         let (sig, old) = install(37)?;
         assert_eq!(sig, 37);
-        QUIESCE_LOCK.raw_store(model::encode_owner(pid as u32, false, false).unwrap());
+        QUIESCE_LOCK.raw_store(sync::encode_owner(pid as u32, false, false).unwrap());
         let mut r = Round {
             pid,
             me,
@@ -248,7 +248,7 @@ fn quiesce_lock_recovers_stale_parent_pid_after_fork() {
     let _guard = SIGNAL_TEST.lock().unwrap();
     let my_pid = current_pid().unwrap();
     let stale_pid = if my_pid == 1 { 2 } else { my_pid - 1 };
-    QUIESCE_LOCK.raw_store(model::encode_owner(stale_pid, false, false).unwrap());
+    QUIESCE_LOCK.raw_store(sync::encode_owner(stale_pid, false, false).unwrap());
     WRITER_PID.store_release(stale_pid as usize);
     WRITER_TID.store_release(999_999);
     WAKE.reset();
@@ -267,7 +267,7 @@ fn quiesce_lock_recovers_stale_parent_pid_after_fork() {
 #[test]
 fn first_slice_wake_skips_writer_probe() {
     let _guard = SIGNAL_TEST.lock().unwrap();
-    let event = crate::sync::BoundedEvent::new();
+    let event = crate::sys::atomic::BoundedEvent::new();
     let path = std::format!("/proc/{}/stat", current_tid().unwrap());
     thread::scope(|scope| {
         scope.spawn(|| {
@@ -291,16 +291,16 @@ fn first_slice_wake_skips_writer_probe() {
 #[test]
 fn park_escapes_bounded_without_wake() {
     let _g = SIGNAL_TEST.lock().unwrap_or_else(|e| e.into_inner());
-    let event = crate::sync::BoundedEvent::new();
+    let event = crate::sys::atomic::BoundedEvent::new();
     // Hard cap bounds wait even if writer stays alive without WAKE.
     let start = now().expect("monotonic clock");
-    event.wait_bounded(model::PARK_SLICE_NS, 4, || true);
+    event.wait_bounded(sync::PARK_SLICE_NS, 4, || true);
     let elapsed = now().expect("monotonic clock").wrapping_sub(start);
     assert!(elapsed >= 15_000_000, "elapsed={elapsed}");
     assert!(elapsed < 250_000_000, "elapsed={elapsed}");
     event.signal_all();
     let mut checks = 0;
-    event.wait_bounded(model::PARK_SLICE_NS, 4, || {
+    event.wait_bounded(sync::PARK_SLICE_NS, 4, || {
         checks += 1;
         true
     });
@@ -354,7 +354,7 @@ fn writer_liveness_tracks_thread_exit() {
     }
     assert!(!writer_alive());
     let mut checks = 0;
-    crate::sync::BoundedEvent::new().wait_bounded(model::PARK_SLICE_NS, 4, || {
+    crate::sys::atomic::BoundedEvent::new().wait_bounded(sync::PARK_SLICE_NS, 4, || {
         checks += 1;
         writer_alive()
     });
@@ -396,7 +396,7 @@ fn run_isolated(test: &str) -> bool {
 
 #[test]
 fn leaving_before_and_during_commit() {
-    if run_isolated("os::quiesce_tests::leaving_before_and_during_commit") {
+    if run_isolated("sys::os::quiesce_tests::leaving_before_and_during_commit") {
         return;
     }
     let pid = current_pid().unwrap();
@@ -411,7 +411,7 @@ fn leaving_before_and_during_commit() {
         let sibling = tid.recv().unwrap();
         let wake_sibling = || {
             WAKE.signal_all();
-            crate::sync::wait_until(now()? + 100_000_000, model::POLL_MAX_ITERS, || {
+            crate::sys::atomic::wait_until(now()? + 100_000_000, sync::POLL_MAX_ITERS, || {
                 Ok(SLOTS
                     .iter()
                     .any(|slot| slot.tid_state.load_acquire() == sibling | LEAVING))
@@ -433,7 +433,7 @@ fn leaving_before_and_during_commit() {
         };
         let (mut round, old) = begin();
         let mut commit = Some(|| Ok(0));
-        let result = crate::with_signal_guard(true, || {
+        let result = crate::sys::with_signal_guard(true, || {
             WRITER_PID.store_release(round.pid);
             WRITER_TID.store_release(me);
             WAKE.reset();
@@ -455,7 +455,7 @@ fn leaving_before_and_during_commit() {
                 wake_sibling()?;
                 outcome
             });
-            let (result, used, status) = crate::with_signal_guard(true, || {
+            let (result, used, status) = crate::sys::with_signal_guard(true, || {
                 let result = round.settle(0, 1, &mut commit);
                 Ok((result, round.used, round.finish(old, result, false)))
             })
@@ -486,7 +486,7 @@ fn sigstop_during_commit_keeps_sibling_parked() {
     const CHILD: &str = "VERIHOOK_SIGSTOP_CHILD";
     if std::env::var(CHILD).as_deref() != Ok("1") {
         let mut child = spawn_isolated(
-            "os::quiesce_tests::sigstop_during_commit_keeps_sibling_parked",
+            "sys::os::quiesce_tests::sigstop_during_commit_keeps_sibling_parked",
             CHILD,
             "1",
         );
@@ -548,8 +548,8 @@ fn sigstop_during_commit_keeps_sibling_parked() {
             assert_eq!(super::tgkill(pid, pid, SIGUSR1), 0);
             Some(old)
         };
-        let result = crate::with_signal_guard(true, || {
-            crate::sync::wait_until(now()? + 1_000_000_000, model::POLL_MAX_ITERS, || {
+        let result = crate::sys::with_signal_guard(true, || {
+            crate::sys::atomic::wait_until(now()? + 1_000_000_000, sync::POLL_MAX_ITERS, || {
                 Ok(TICKS.load(SeqCst) != 0)
             })?;
             for _ in 0..32 {
@@ -586,7 +586,7 @@ fn sigstop_during_commit_keeps_sibling_parked() {
 }
 
 fn quiesce(value: i32) -> super::Result<i32> {
-    crate::with_signal_guard(true, || with_quiesced_threads(0, 1, || Ok(value)))
+    crate::sys::with_signal_guard(true, || with_quiesced_threads(0, 1, || Ok(value)))
 }
 
 #[test]
@@ -624,7 +624,7 @@ fn vfork_stall(recover_on_sibling: bool) {
 
     let _guard = SIGNAL_TEST.lock().unwrap();
     let pid = current_pid().unwrap();
-    let draining = model::encode_owner(pid, false, true).unwrap();
+    let draining = sync::encode_owner(pid, false, true).unwrap();
     let (mut control, mut child) = UnixStream::pair().unwrap();
     // A transiently exiting test thread can mask 64 and make quiesce(1) fall back
     // to a lower free RT signal, so record every candidate baseline and verify the
@@ -709,7 +709,7 @@ fn pending_live_slot() -> (usize, super::SigAction) {
     assert_eq!(sigaction(sig, None).unwrap()[0], super::park_handler_addr());
     assert_eq!(
         QUIESCE_LOCK.raw_load(),
-        crate::engine::sync::encode_owner(pid, false, true).unwrap()
+        crate::sync::encode_owner(pid, false, true).unwrap()
     );
     (sig, old)
 }

@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! Caller-owned, unreachable five-byte pre-entry padding, followed by one NOP.
 use super::{x86, Error, Result};
 pub const JUMP: u16 = u16::from_le_bytes([0xeb, 0xf9]);

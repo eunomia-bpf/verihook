@@ -3,7 +3,7 @@ use std::sync::atomic::{
     AtomicUsize,
     Ordering::{AcqRel, Acquire, Relaxed},
 };
-use verihook::engine::{aarch64, return_stack, x86};
+use verihook::{aarch64, return_stack, x86};
 #[test]
 fn validator_mutations() {
     let mut cases = 0;
@@ -198,14 +198,12 @@ fn pending_depth_and_peek_invariants() {
 
 #[test]
 fn stack_frame_mode_and_ownership() {
-    use verihook::engine::abi::{
-        fast_frame, fast_sp_offset, is_return, is_stack_return, STACK_RETURN,
-    };
-    use verihook::engine::lifecycle::{
+    use verihook::abi::{fast_frame, fast_sp_offset, is_return, is_stack_return, STACK_RETURN};
+    use verihook::lifecycle::{
         plan, IH_FAST_ABI, IH_INT_ONLY, IH_LIVE, IH_QUIESCENT, IH_STACK_FRAME,
     };
-    use verihook::engine::return_stack::{action, owns_frame, Action, Frames, CAPACITY};
-    use verihook::engine::thunk::mode;
+    use verihook::return_stack::{action, owns_frame, Action, Frames, CAPACITY};
+    use verihook::thunk::mode;
 
     assert!(is_return(0));
     assert!(is_return(STACK_RETURN));
@@ -312,7 +310,7 @@ fn stack_frame_mode_and_ownership() {
 
 #[test]
 fn maps_parse_line_and_push_line_boundaries() {
-    use verihook::engine::maps::{cover, parse_line, push_line};
+    use verihook::maps::{cover, parse_line, push_line};
 
     assert_eq!(
         parse_line(b"1000-2000 r-xp 00000000 00:00 0 /bin/app"),
@@ -360,8 +358,8 @@ fn maps_parse_line_and_push_line_boundaries() {
         assert_eq!(c, 0x2000);
     }
 
-    // Lifted procfs/quiesce parsers and slot predicates (`src/engine/{maps,lifecycle}.rs`).
-    use verihook::engine::{
+    // Lifted procfs/quiesce parsers and slot predicates (`maps and lifecycle`).
+    use verihook::{
         lifecycle::{slot_invite_action, slot_parked_outside, LEAVING_BIT},
         maps::{
             format_proc_status, parse_dirent64, parse_stat_starttime, parse_uint, signal_is_blocked,

@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 // Keep explicit range comparisons and matches directly visible to Aeneas extraction.
 #![allow(
     clippy::too_many_arguments,
@@ -67,22 +68,16 @@ pub fn mem_access(
     min_off: i32,
     seg: bool,
 ) -> Option<(i32, i32)> {
-    if width <= 0 {
-        return None;
-    }
+    reject_if!(width <= 0);
     let has_idx = match index {
         Some(idx) => {
-            if (idx == sp_reg) | ((idx == fp_reg) & (st.fp != 2)) {
-                return None;
-            }
+            reject_if!((idx == sp_reg) | ((idx == fp_reg) & (st.fp != 2)));
             true
         }
         None => false,
     };
     if base == Some(sp_reg) {
-        if seg | has_idx {
-            return None;
-        }
+        reject_if!(seg | has_idx);
         range_ok(st.sp, disp, width, min_off)
     } else if base == Some(fp_reg) {
         if st.fp == 2 {
@@ -153,56 +148,35 @@ fn read_u32(bytes: &[u8], off: usize) -> Option<u32> {
     Some(b0 | (b1 << 8) | (b2 << 16) | (b3 << 24))
 }
 
+// Use the same non-short-circuit comparisons as the decoder.
+macro_rules! opcodes {
+    ($op:ident, $($byte:literal),+) => { $(($op == $byte))|+ };
+}
+
 fn is_x86_grp(op: u8) -> bool {
-    (op == 0x80)
-        | (op == 0x81)
-        | (op == 0x83)
-        | (op == 0xc0)
-        | (op == 0xc1)
-        | (op == 0xc6)
-        | (op == 0xc7)
+    opcodes!(op, 0x80, 0x81, 0x83, 0xc0, 0xc1, 0xc6, 0xc7)
         | ((op >= 0xd0) & (op <= 0xd3))
-        | (op == 0xf6)
-        | (op == 0xf7)
-        | (op == 0xfe)
+        | opcodes!(op, 0xf6, 0xf7, 0xfe)
 }
 
 fn is_x86_vec(op: u8) -> bool {
     ((op >= 0x10) & (op <= 0x18))
-        | (op == 0x28)
-        | (op == 0x29)
-        | (op == 0x2b)
-        | (op == 0x2e)
-        | (op == 0x2f)
+        | opcodes!(op, 0x28, 0x29, 0x2b, 0x2e, 0x2f)
         | ((op >= 0x51) & (op <= 0x6d))
         | ((op >= 0x6f) & (op <= 0x76))
-        | (op == 0x7f)
-        | (op == 0xc2)
-        | (op == 0xc6)
+        | opcodes!(op, 0x7f, 0xc2, 0xc6)
         | ((op >= 0xd0) & (op <= 0xd6))
         | (op >= 0xd8)
 }
 
 fn is_x86_noop(op: u8) -> bool {
-    (op == 0x90)
-        | (op == 0x98)
-        | (op == 0x99)
-        | (op == 0xa8)
-        | (op == 0xa9)
-        | (op == 0xf5)
+    opcodes!(op, 0x90, 0x98, 0x99, 0xa8, 0xa9, 0xf5)
         | ((op >= 0xf8) & (op <= 0xfd))
         | ((op < 0x40) & ((op & 7 == 4) | (op & 7 == 5)))
 }
 
 fn is_x86_byte_op(op: u8) -> bool {
-    ((op <= 0x3f) & (op & 1 == 0))
-        | (op == 0x80)
-        | (op == 0x84)
-        | (op == 0x88)
-        | (op == 0x8a)
-        | (op == 0xc6)
-        | (op == 0xf6)
-        | (op == 0xfe)
+    ((op <= 0x3f) & (op & 1 == 0)) | opcodes!(op, 0x80, 0x84, 0x88, 0x8a, 0xc6, 0xf6, 0xfe)
 }
 
 pub fn x86_access_width(map: u8, op: u8, rex: u8, op16: bool, vex: u8) -> i32 {
@@ -230,27 +204,12 @@ pub fn x86_access_width(map: u8, op: u8, rex: u8, op16: bool, vex: u8) -> i32 {
             gpr
         }
     } else if map == 1 {
-        let b1 = ((op >= 0x90) & (op <= 0x9f))
-            | (op == 0xb0)
-            | (op == 0xb6)
-            | (op == 0xbe)
-            | (op == 0xc0);
+        let b1 = ((op >= 0x90) & (op <= 0x9f)) | opcodes!(op, 0xb0, 0xb6, 0xbe, 0xc0);
         let b2 = (op == 0xb7) | (op == 0xbf);
         let bg = ((op >= 0x40) & (op <= 0x4f))
             | ((op >= 0xa4) & (op <= 0xaf))
-            | (op == 0xb1)
-            | (op == 0xba)
-            | (op == 0xbc)
-            | (op == 0xbd)
-            | (op == 0xc1);
-        let bad_w = (op == 0xae)
-            | (op == 0xa3)
-            | (op == 0xab)
-            | (op == 0xb2)
-            | (op == 0xb3)
-            | (op == 0xb4)
-            | (op == 0xb5)
-            | (op == 0xbb);
+            | opcodes!(op, 0xb1, 0xba, 0xbc, 0xbd, 0xc1);
+        let bad_w = opcodes!(op, 0xae, 0xa3, 0xab, 0xb2, 0xb3, 0xb4, 0xb5, 0xbb);
         if bad_w {
             0
         } else if b1 {
@@ -298,9 +257,7 @@ fn x86_lea(
         | (index == Some(4))
         | ((st.fp != 2) & ((base == Some(5)) | (index == Some(5))));
     if !uses_s {
-        if reg == 4 {
-            return None;
-        }
+        reject_if!(reg == 4);
         if reg == 5 {
             return if op16 & (st.fp != 2) {
                 None
@@ -314,9 +271,7 @@ fn x86_lea(
         Some(_) => true,
         None => false,
     };
-    if (!rw) | has_idx {
-        return None;
-    }
+    reject_if!((!rw) | has_idx);
     let next_off = if base == Some(4) {
         st.sp.checked_add(disp)?
     } else if (base == Some(5)) & (st.fp <= 0) {
@@ -374,9 +329,7 @@ fn x86_nomodrm(st: St, meta: x86::Meta, min_off: i32) -> Option<(St, bool, Optio
     let m0 = (meta.map == 0) & (meta.vex == 0);
     let op16 = meta.flags & 4 != 0;
     let lock = meta.flags & 64 != 0;
-    if lock {
-        return None;
-    }
+    reject_if!(lock);
     if m0 & (op == 0xc3) {
         return if (!op16) & (st.sp == 0) & (st.fp == 1) {
             Some((st, false, None))
@@ -386,9 +339,7 @@ fn x86_nomodrm(st: St, meta: x86::Meta, min_off: i32) -> Option<(St, bool, Optio
     }
     let reg = (op & 7) | ((meta.rex & 1) << 3);
     if !m0 {
-        if (meta.map != 1) | (meta.vex != 0) {
-            return None;
-        }
+        reject_if!((meta.map != 1) | (meta.vex != 0));
         let sys_ok = ((op >= 0x31) & (op <= 0x33)) | (op == 0x77) | (op == 0xa2);
         let bswap_ok = (op >= 0xc8) & (op <= 0xcf) & (reg != 4) & ((reg != 5) | (st.fp == 2));
         return if sys_ok | bswap_ok {
@@ -398,36 +349,26 @@ fn x86_nomodrm(st: St, meta: x86::Meta, min_off: i32) -> Option<(St, bool, Optio
         };
     }
     if ((op >= 0x50) & (op <= 0x57)) | (op == 0x68) | (op == 0x6a) {
-        if op16 | ((op < 0x68) & (reg == 4)) {
-            return None;
-        }
+        reject_if!(op16 | ((op < 0x68) & (reg == 4)));
         let nsp = st.sp.checked_add(-8)?;
         let st = mem_store(st, nsp, st.sp, (op < 0x68) & (reg == 5), true)?;
         return Some((st.with_sp(Some(nsp))?, true, None));
     }
     if (op >= 0x58) & (op <= 0x5f) {
-        if op16 | (reg == 4) {
-            return None;
-        }
+        reject_if!(op16 | (reg == 4));
         let nsp = st.sp.checked_add(8)?;
-        if nsp > 0 {
-            return None;
-        }
+        reject_if!(nsp > 0);
         let st = mem_load(st, st.sp, nsp, reg == 5, true)?;
         return Some((st.with_sp(Some(nsp))?, true, None));
     }
     if op == 0xc9 {
-        if op16 | (st.fp > -8) | (st.fp < min_off) {
-            return None;
-        }
+        reject_if!(op16 | (st.fp > -8) | (st.fp < min_off));
         let nsp = st.fp + 8;
         let st = mem_load(st, st.fp, nsp, true, true)?;
         return Some((st.with_sp(Some(nsp))?, true, None));
     }
     if (op >= 0xb0) & (op <= 0xbf) {
-        if reg == 4 {
-            return None;
-        }
+        reject_if!(reg == 4);
         if reg == 5 {
             return if ((op >= 0xb8) & (!op16)) | (st.fp == 2) {
                 Some((st.with_fp(2), true, None))
@@ -461,9 +402,7 @@ fn x86_plain_modrm(
     let rmf = mm.mb & 7;
     let reg = rf | ((meta.rex & 4) << 1);
     let rm = rmf | ((meta.rex & 1) << 3);
-    if op == 0x8f {
-        return None;
-    }
+    reject_if!(op == 0x8f);
     if op == 0xff {
         if rf <= 1 {
             if md == 3 {
@@ -472,19 +411,13 @@ fn x86_plain_modrm(
                 }
                 return None;
             }
-            if hits_saved(st, lo, hi) {
-                return None;
-            }
+            reject_if!(hits_saved(st, lo, hi));
             return Some(st);
         }
-        if (rf != 6) | lock | op16 {
-            return None;
-        }
+        reject_if!((rf != 6) | lock | op16);
         let nsp = st.sp.checked_add(-8)?;
         let st = if md == 3 {
-            if rm == 4 {
-                return None;
-            }
+            reject_if!(rm == 4);
             mem_store(st, nsp, st.sp, rm == 5, true)?
         } else {
             let st = mem_load(st, lo, hi, false, true)?;
@@ -493,9 +426,7 @@ fn x86_plain_modrm(
         return st.with_sp(Some(nsp));
     }
     if ((op == 0x81) | (op == 0x83)) & (md == 3) & (rm == 4) {
-        if (!rw) | ((rf != 0) & (rf != 5)) {
-            return None;
-        }
+        reject_if!((!rw) | ((rf != 0) & (rf != 5)));
         let imm = if op == 0x83 {
             *tail.get(mm.ioff)? as i8 as i32
         } else {
@@ -505,26 +436,19 @@ fn x86_plain_modrm(
         return st.with_sp(st.sp.checked_add(delta));
     }
     if (op == 0x89) | (op == 0x8b) {
-        if lock {
-            return None;
-        }
+        reject_if!(lock);
         if md == 3 {
             let (dst, src) = if op == 0x89 { (rm, reg) } else { (reg, rm) };
             return x86_mov_rr(st, dst, src, rw, op16);
         }
-        if reg == 4 {
-            return None;
-        }
+        reject_if!(reg == 4);
         return if op == 0x89 {
             mem_store(st, lo, hi, reg == 5, rw)
         } else {
             mem_load(st, lo, hi, reg == 5, (!op16) | (st.fp == 2))
         };
     }
-    let zero_fp = ((op == 0x29) | (op == 0x2b) | (op == 0x31) | (op == 0x33))
-        & (md == 3)
-        & (reg == 5)
-        & (rm == 5);
+    let zero_fp = (opcodes!(op, 0x29, 0x2b, 0x31, 0x33)) & (md == 3) & (reg == 5) & (rm == 5);
     if zero_fp {
         return if op16 & (st.fp != 2) {
             None
@@ -532,16 +456,12 @@ fn x86_plain_modrm(
             Some(st.with_fp(2))
         };
     }
-    if hits_saved(st, lo, hi) {
-        return None;
-    }
+    reject_if!(hits_saved(st, lo, hi));
     if is_x86_grp(op) {
         if md != 3 {
             return Some(st);
         }
-        if rm == 4 {
-            return None;
-        }
+        reject_if!(rm == 4);
         if rm == 5 {
             return if (op == 0xc7) & (rf == 0) & (!op16) {
                 Some(st.with_fp(2))
@@ -553,11 +473,9 @@ fn x86_plain_modrm(
         }
         return Some(st);
     }
-    if (reg == 4) | ((md == 3) & (rm == 4)) {
-        return None;
-    }
+    reject_if!((reg == 4) | ((md == 3) & (rm == 4)));
     if (reg == 5) | ((md == 3) & (rm == 5)) {
-        let wr_fp = ((op == 0x63) | (op == 0x69) | (op == 0x6b))
+        let wr_fp = (opcodes!(op, 0x63, 0x69, 0x6b))
             & (reg == 5)
             & (lo >= hi)
             & ((md != 3) | (rm != 5) | (st.fp == 2))
@@ -575,16 +493,12 @@ fn x86_plain_modrm(
 
 fn x86_ext_modrm(st: St, meta: x86::Meta, md: u8, reg: u8, rm: u8, lo: i32, hi: i32) -> Option<St> {
     let op16 = meta.flags & 4 != 0;
-    if hits_saved(st, lo, hi) {
-        return None;
-    }
+    reject_if!(hits_saved(st, lo, hi));
     if (meta.map == 1) & is_x86_vec(meta.op) {
         return Some(st);
     }
     let bad_v = (meta.vex != 0) & ((meta.vvvv == 4) | ((meta.vvvv == 5) & (st.fp != 2)));
-    if bad_v | (reg == 4) | ((md == 3) & (rm == 4)) {
-        return None;
-    }
+    reject_if!(bad_v | (reg == 4) | ((md == 3) & (rm == 4)));
     if (reg == 5) | ((md == 3) & (rm == 5)) {
         let zsx = (meta.map == 1)
             & (meta.vex == 0)
@@ -635,9 +549,7 @@ pub fn step_x86(tail: &[u8], st: St) -> Option<(St, bool, Option<usize>)> {
     let addr32 = meta.flags & 8 != 0;
     let seg = meta.flags & 2 != 0;
     let lock = meta.flags & 64 != 0;
-    if addr32 {
-        return None;
-    }
+    reject_if!(addr32);
     let pos = st.pos;
     let min_off = x86_min_off(st);
     let st = St {
@@ -649,12 +561,8 @@ pub fn step_x86(tail: &[u8], st: St) -> Option<(St, bool, Option<usize>)> {
         _ => true,
     };
     if is_branch {
-        if lock {
-            return None;
-        }
-        if meta.ins.relative == x86::Relative::Call {
-            return None;
-        }
+        reject_if!(lock);
+        reject_if!(meta.ins.relative == x86::Relative::Call);
         let tgt = x86::target(tail, pos as u64, meta.ins).ok()? as usize;
         return Some((st, !meta.ins.terminal, Some(tgt)));
     }
@@ -666,17 +574,13 @@ pub fn step_x86(tail: &[u8], st: St) -> Option<(St, bool, Option<usize>)> {
     let rmf = mm.mb & 7;
     let reg = rf | ((meta.rex & 4) << 1);
     let rm = rmf | ((meta.rex & 1) << 3);
-    if lock & (md == 3) {
-        return None;
-    }
+    reject_if!(lock & (md == 3));
     if (meta.map == 1) & (meta.vex == 0) & (meta.op == 0x1f) {
         return if lock { None } else { Some((st, true, None)) };
     }
     let (base, index) = x86_sib(md, rmf, rm, mm.sib, meta.rex);
     if (meta.map == 0) & (meta.vex == 0) & (meta.op == 0x8d) {
-        if lock {
-            return None;
-        }
+        reject_if!(lock);
         return Some((
             x86_lea(st, reg, base, index, mm.disp, meta.rex & 8 != 0, op16)?,
             true,
@@ -686,9 +590,7 @@ pub fn step_x86(tail: &[u8], st: St) -> Option<(St, bool, Option<usize>)> {
     let (lo, hi) = if md != 3 {
         let evex_d8 = (meta.vex == 2) & (md == 1);
         let bad_c7 = (meta.map == 1) & (meta.vex == 0) & (meta.op == 0xc7) & (rf != 1);
-        if evex_d8 | bad_c7 {
-            return None;
-        }
+        reject_if!(evex_d8 | bad_c7);
         let width = x86_access_width(meta.map, meta.op, meta.rex, op16, meta.vex);
         mem_access(st, base, index, mm.disp, width, 4, 5, min_off, seg)?
     } else {
@@ -748,9 +650,7 @@ fn arm_wb(st: St, rn: u8, md: u32, off: i32, width: i32) -> Option<(i32, i32, i3
     let wb = (md == 1) | (md == 3);
     let nsp = if (rn == 31) & wb {
         let next_sp = st.sp.checked_add(off)?;
-        if next_sp > 0 {
-            return None;
-        }
+        reject_if!(next_sp > 0);
         next_sp
     } else {
         st.sp
@@ -849,9 +749,7 @@ fn arm_pair_mem(
         if lo >= hi {
             return Some(st.with_fp(2));
         }
-        if (rd == 29) & (rt2 == 29) {
-            return None;
-        }
+        reject_if!((rd == 29) & (rt2 == 29));
         let (fp_off, other_off) = if rd == 29 {
             (lo, lo + elem)
         } else {
@@ -860,9 +758,7 @@ fn arm_pair_mem(
         let st = mem_load(st, other_off, other_off + elem, false, true)?;
         mem_load(st, fp_off, fp_off + elem, true, true)
     } else if has29 & (st.fp != 2) {
-        if (elem != 8) | (lo >= hi) | ((rd == 29) & (rt2 == 29)) {
-            return None;
-        }
+        reject_if!((elem != 8) | (lo >= hi) | ((rd == 29) & (rt2 == 29)));
         let (fp_off, other_off) = if rd == 29 { (lo, lo + 8) } else { (lo + 8, lo) };
         let st = mem_store(st, other_off, other_off + 8, false, true)?;
         mem_store(st, fp_off, fp_off + 8, true, true)
@@ -879,9 +775,7 @@ fn arm_pair_op(st: St, word: u32, rd: u8, rn: u8, rt2: u8) -> Option<St> {
     let wb = (md == 1) | (md == 3);
     let old_fp = st.fp;
     let has29 = (vec_bit == 0) & ((rd == 29) | (rt2 == 29));
-    if (!valid) | (wb & (rn == 29) & has29) {
-        return None;
-    }
+    reject_if!((!valid) | (wb & (rn == 29) & has29));
     let (lo, hi, nsp) = arm_wb(st, rn, md, off, width)?;
     let st = arm_pair_mem(st, lo, hi, width / 2, ld, has29, rd, rt2)?;
     arm_apply_wb(st, rn, wb, old_fp, off, nsp)
@@ -893,9 +787,7 @@ fn arm_single_op(st: St, word: u32, rd: u8, rn: u8, uimm: bool) -> Option<St> {
     let md = if uimm { 0 } else { (word >> 10) & 3 };
     let old_fp = st.fp;
     let wb = (md == 1) | (md == 3);
-    if (!valid) | (wb & (rn == 29) & (vec_bit == 0) & (rd == 29)) {
-        return None;
-    }
+    reject_if!((!valid) | (wb & (rn == 29) & (vec_bit == 0) & (rd == 29)));
     let off = if uimm {
         (((word >> 10) & 0xfff) << scale) as i32
     } else {
@@ -1047,14 +939,10 @@ pub fn step_arm(tail: &[u8], st: St) -> Option<(St, bool, Option<usize>)> {
     if word & 0xfc000000 == 0x14000000 {
         return Some((st, false, Some(aarch64::target(word, pos as u64)? as usize)));
     }
-    if word & 0xfc000000 == 0x94000000 {
-        return None;
-    }
+    reject_if!(word & 0xfc000000 == 0x94000000);
     let is_cbz = word & 0x7c000000 == 0x34000000;
     if (word & 0xff000010 == 0x54000000) | is_cbz {
-        if is_cbz & (rd == 29) & (st.fp != 2) {
-            return None;
-        }
+        reject_if!(is_cbz & (rd == 29) & (st.fp != 2));
         return Some((st, true, Some(aarch64::target(word, pos as u64)? as usize)));
     }
     let next = if (word & 0xfffff01f == 0xd503201f) | (word & 0xfffff01f == 0xd503301f) {
@@ -1123,9 +1011,7 @@ fn push_target(
 
 fn entry_start(code: &[u8], entry: usize, arm: bool) -> Option<usize> {
     let head = code.get(entry..)?;
-    if head.is_empty() {
-        return None;
-    }
+    reject_if!(head.is_empty());
     let skip = if !arm {
         if read_u32(head, 0) == Some(0xfa1e0ff3) {
             4

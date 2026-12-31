@@ -11,8 +11,8 @@ unsafe extern "C" fn observe(ctx: *mut Context, user: *mut c_void) {
 }
 
 #[test]
-fn update_return_probe() {
-    assert_eq!(verihook::x86::decode(&[0x90]).unwrap().len, 1);
+fn update_return_probe() -> Result<(), Error> {
+    assert_eq!(verihook::x86::decode(&[0x90])?.len, 1);
     let mut result = 0u64;
     let mut slot = target as *mut c_void;
     let mut site: *mut Site = null_mut();
@@ -40,4 +40,5 @@ fn update_return_probe() {
         assert_eq!(slot, target as *mut c_void);
         assert_eq!(ih_enable(site), -22);
     }
+    Ok(())
 }

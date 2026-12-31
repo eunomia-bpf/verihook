@@ -475,7 +475,7 @@ extern "C" fn stack_args_target(
 
 #[test]
 fn stack_args_adversarial_soundness() {
-    use verihook::engine::stack_args::register_only;
+    use verihook::stack_args::register_only;
 
     // --- x86-64 positive cases ---
     // push rbp; mov rbp, rsp; mov rax, rdi; add rax, rsi; pop rbp; ret

@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! Fixed callback GOT stubs; no target instruction is copied or modified.
 use super::{aarch64, window, write, x86, Error, Result};
 

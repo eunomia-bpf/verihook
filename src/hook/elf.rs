@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! ELF64 little-endian loaded-image parsing; all reads stay in supplied segments.
 use super::{window, Error, Result};
 

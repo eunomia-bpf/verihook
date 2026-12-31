@@ -179,8 +179,13 @@ theorem mach_copy (flags : Usize) (copy : Bool) :
   cases copy <;> simp [abi.mach_protection, lift, abi.VM_PROT_COPY]
   split <;> simp_all
 
-theorem mach_restore (p observed : Usize) :
-    abi.revert p observed = ok .None ↔ p = observed := by
+theorem revert_spec (flags observed restore : Usize) :
+    abi.revert flags observed restore = ok (if flags = observed then none else some restore) := by
+  unfold abi.revert
+  split <;> rfl
+
+theorem mach_restore (p observed restore : Usize) :
+    abi.revert p observed restore = ok .None ↔ p = observed := by
   unfold abi.revert
   split_ifs <;> simp_all
 
@@ -540,22 +545,12 @@ theorem darwin_unwind_contract :
     AArch64Dispatcher.darwinCompactUnwindMode = 0x03000000 := by
   decide +kernel
 
--- Darwin mach_vm_protect rollback: any observed protection mismatch reverts strictly to RX or READ.
-theorem darwin_protect_rollback (flags observed rollback : Usize)
-    (h : abi.revert flags observed = ok (.Some rollback)) :
-    flags ≠ observed ∧ (rollback = abi.RX ∨ rollback = abi.READ) ∧ rollback &&& 2#usize = 0#usize := by
-  unfold abi.revert at h
-  split_ifs at h with h1 h2 h3
-  · simp at h
-  · simp only [ok.injEq, Option.some.injEq] at h
-    subst rollback
-    exact ⟨h1, Or.inl rfl, by unfold abi.RX; decide +kernel⟩
-  · simp only [ok.injEq, Option.some.injEq] at h
-    subst rollback
-    exact ⟨h1, Or.inl rfl, by unfold abi.RX; decide +kernel⟩
-  · simp only [ok.injEq, Option.some.injEq] at h
-    subst rollback
-    exact ⟨h1, Or.inr rfl, by unfold abi.READ; decide +kernel⟩
+-- RW alone cannot distinguish a quiescent text write from a GOT exchange.
+theorem darwin_protect_rollback (flags observed : Usize) (bad : flags ≠ observed) :
+    abi.revert flags observed abi.RX = ok (some abi.RX) ∧
+    abi.revert flags observed abi.READ = ok (some abi.READ) ∧
+    abi.revert flags observed abi.RW = ok (some abi.RW) := by
+  simp only [revert_spec,bad,ite_false,and_self]
 
 -- Linux /proc descriptor hygiene: openat always passes AT_FDCWD + O_CLOEXEC,
 -- and any descriptor below STDIO_FD_END (0, 1, 2) is rejected before reading.

@@ -5,6 +5,31 @@ use super::{
     Error, Result,
 };
 
+/// Check the linear fall-through after the stolen instructions. Only a
+/// recursive call may re-enter at the published entry. Stop at the first
+/// terminal or undecodable instruction, without guessing new boundaries.
+pub(super) fn trailing(src: &[u8], pc: u64, consumed: usize) -> Result<()> {
+    let mut pos = consumed;
+    while let Some(tail) = src.get(pos..) {
+        let Ok(insn) = x86::decode(tail) else {
+            break;
+        };
+        if insn.relative != Relative::None {
+            let dest = x86::target(tail, pc.wrapping_add(pos as u64), insn)?;
+            if dest.wrapping_sub(pc) < consumed as u64
+                && !(dest == pc && insn.relative == Relative::Call)
+            {
+                return Err(Error::Unsupported);
+            }
+        }
+        if insn.terminal {
+            break;
+        }
+        pos += insn.len;
+    }
+    Ok(())
+}
+
 /// Re-decode both streams and independently resolve every PC-relative target.
 pub fn x86(src: &[u8], pc: u64, dst: u64, block: &Block) -> Result<()> {
     if block.consumed == 0

@@ -177,7 +177,7 @@ For AArch64 cross-builds, pass `-DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc -DINLIN
 
 ## Core Features & Primitives
 
-- **Formally Verified Safe Core (Lean 4)**: All instruction decoding, PC-relative relocation, trampoline layout, ELF64/GOT parsing, near-page planning, return-stack reservation, and lifecycle rules live in `#![forbid(unsafe_code)]` Rust under `src/arch/`, `src/hook/` and `src/runtime/`. The same flat modules supply the Lean extraction. The [verification guide](docs/verification.md) details the iteration bounds, argument checks and return assumptions for synchronization and OS operations. The extraction covers Linux quiescence, slot admission, page allocation and rollback, synthesis retries, return-frame draining and the decision to reserve a leave frame. The audit finds `318/318` extracted functions in theorem statements and reaches all of them through dependencies. The [behavioral review](docs/verification.md#behavioral-specification-review) added or revised 52 specifications for results, rejection conditions and bounds. The proofs use only the three standard axioms, with `0 sorry`, `0 admit`, `0 axiom` and `0 bv_decide`. The x86 decoder rejects LOCK and indirect calls (`FF /2`, `FF /3`) before patching. [Public instruction proofs](docs/verification.md#public-instruction-rules) cover a subset of the relocation language.
+- **Formally Verified Safe Core (Lean 4)**: All instruction decoding, PC-relative relocation, trampoline layout, ELF64/GOT parsing, near-page planning, return-stack reservation, and lifecycle rules live in `#![forbid(unsafe_code)]` Rust under `src/arch/`, `src/hook/` and `src/runtime/`. The same flat modules supply the Lean extraction. The [verification guide](docs/verification.md) details the iteration bounds, argument checks and return assumptions for synchronization and OS operations. The extraction covers Linux quiescence, slot admission, page allocation and rollback, synthesis retries, return-frame draining and the decision to reserve a leave frame. The audit finds `319/319` extracted functions in theorem statements and reaches all of them through dependencies. The [behavioral review](docs/verification.md#behavioral-specification-review) added or revised 52 specifications for results, rejection conditions and bounds. The proofs use only the three standard axioms, with `0 sorry`, `0 admit`, `0 axiom` and `0 bv_decide`. The x86 decoder rejects LOCK and indirect calls (`FF /2`, `FF /3`) before patching. [Public instruction proofs](docs/verification.md#public-instruction-rules) cover a subset of the relocation language.
 - **Production Hot-Path Safety**: Zero heap allocations, zero locks, zero syscalls, zero worker threads, and zero logging on the Linux hit path. Preserves host `errno`, bounds recursive return probes at 22 frames/thread, routes callback-induced reentry cleanly to the original target, and supports async signals and `fork()`.
 - **Three ABI Speed Tiers**:
   - `Full` *(default)*: Saves the documented register state (including 2,688-byte `XSAVE` on x86-64 and full NEON/FP state on AArch64) for nonstandard conventions or arbitrary instruction sites.
@@ -191,6 +191,7 @@ For AArch64 cross-builds, pass `-DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc -DINLIN
 | Primitive | When to Use | Key Constraint |
 | :--- | :--- | :--- |
 | `ih_attach` + `IH_QUIESCENT` | Target pages are idle during attach/reclaim | Target pages briefly transition `RX → RW → RX` (strict W^X) |
+| `ih_attach` + `IH_LIVE \| IH_HOTPATCH` | Short x86-64 entry with caller-owned padding | Five unreachable `90` or `CC` bytes immediately precede one aligned, non-relative, non-terminal two-byte instruction |
 | `ih_attach` + `IH_LIVE` | Other threads may actively call the target | Atomic window or single-threaded process (default `bpftime` contract: no RT signal handlers or sibling parking; multi-threaded non-atomic prologues return `-EOPNOTSUPP` in `bpftime`). Standalone Linux also supports [cooperative publication](docs/bpftime-integration.md) with temporary `RWX` on the target page |
 | `ih_got_find` + `ih_got_attach` | Observe one module's calls with zero code patching | Requires eager binding (`-z now`) and `IH_LIVE`; entry/override work with x86 CET shadow stacks |
 | `ih_pointer_replace` | Direct ABI-compatible replacement with near-zero overhead | Swaps a resolved GOT/data slot atomically; no generic callback dispatch or trampoline |
@@ -199,6 +200,15 @@ On x86-64, a five-byte jump after ENDBR64 keeps the landing pad intact.
 For shorter entries such as ENDBR64 followed by RET, `IH_QUIESCENT` and
 cooperative Linux `IH_LIVE` can patch from byte zero when IBT is inactive.
 See the [publication requirements](docs/bpftime-integration.md).
+
+Hotpatching accepts `66 90`, `89 FF`, `8B FF` and other two-byte instructions
+that meet the decoder checks. The trampoline copies the instruction and
+resumes at entry + 2. Without a pad, a terminal before five bytes rules out
+an inline patch. Planning also rejects decoded jumps, conditional branches
+and RIP-relative references back into the stolen bytes. Only a call to the
+exact entry can re-enter that window. The scan follows the remaining bytes
+of the 32-byte snapshot through the first terminal or until decoding stops.
+Callers must still exclude other incoming edges.
 
 During cooperative Linux publication, parked siblings check writer liveness
 with `tgkill(pid, tid, 0)` after each futex wait while the event remains
@@ -240,7 +250,7 @@ Linux CI runs C, C++, Rust, Go, Python, Node and OpenJDK across all three ABI mo
 |  - Return-stack reservation, generation & lifecycle state rules   |
 |             │  hax / Aeneas extraction (CI diff-checked)          |
 |             ▼                                                     |
-|  Lean 4 Proofs (318/318 fns referenced, 0 sorry, 3 std axioms)    |
+|  Lean 4 Proofs (319/319 fns referenced, 0 sorry, 3 std axioms)    |
 +-------------------------------------------------------------------+
                                │
                                ▼
@@ -260,21 +270,21 @@ Linux CI runs C, C++, Rust, Go, Python, Node and OpenJDK across all three ABI mo
 | **Instruction Decoding & Relocation** | Lean 4 proofs + `3,731,063` native ELF instruction lengths matched against `iced-x86` in the local library corpus + `16,075` concrete ISA steps (`x86-64` & `AArch64`) + `6,400` upstream `x86lean`/`LNSym` branch vectors | Unsupported/unsafe forms (`FF /2`, `FF /3`, out-of-range branches) rejected fail-closed before patching |
 | **Dispatcher Machine Code** | `tests/checks/check_asm_proof_sync.py` verifies `889` x86-64 bytes and `258` AArch64 words (20 + 15 ELF `.eh_frame` ranges), including TLS-carrier and `IH_STACK_FRAME` return-stub CFI | Darwin Mach-O text, `__eh_frame`, `__compact_unwind` & TLS checked on both ISAs; macOS C++/`longjmp` unwind & Linux syscall-boundary tests in CI |
 | **Memory & Rust UB Freedom** | `#![forbid(unsafe_code)]` core, Miri tests on core, `32,775` deterministic fuzz inputs, reproducible offline builds | Assembly/C ABI & OS syscalls sit outside Miri |
-| **Concurrency, Signals & Reclaim** | [Interleaved ownership, fork, pinning and conditional recovery proofs](docs/verification.md#interleaved-linux-operations), 166 intraprocedural CFG theorems with exact event allowlists for 885/885 distinct bodies + 16-thread `160,000`-cycle live CMODX & `fork`/signal stress tests | Caller must serialize cold ops and ensure quiescence before `ih_reclaim_quiescent` |
-| **Production Code Discipline** | `7,611` production SLOC, `5,338` (`70.14%`) in extraction scope, `unsafe fn <= 36`, `unsafe {} <= 115` (at most 124 inner SLOC), `max FFI CC <= 10`, at most 1 `transmute`, `#![deny(unsafe_op_in_unsafe_fn)]` | Default 100-column formatting without overrides or skips, `-D warnings`. See the [production source budget](docs/verification.md#production-source-budget). |
+| **Concurrency, Signals & Reclaim** | [Interleaved ownership, fork, pinning and conditional recovery proofs](docs/verification.md#interleaved-linux-operations), 168 intraprocedural CFG theorems with exact event allowlists for 888/888 distinct bodies + 16-thread `160,000`-cycle live CMODX & `fork`/signal stress tests | Caller must serialize cold ops and ensure quiescence before `ih_reclaim_quiescent` |
+| **Production Code Discipline** | `7,632` production SLOC, `5,359` (`70.22%`) in extraction scope, `unsafe fn <= 36`, `unsafe {} <= 115` (at most 124 inner SLOC), `max FFI CC <= 10`, at most 1 `transmute`, `#![deny(unsafe_op_in_unsafe_fn)]` | Default 100-column formatting without overrides or skips, `-D warnings`. See the [production source budget](docs/verification.md#production-source-budget). |
 
 | Tracked production files | Physical lines | SLOC |
 | --- | ---: | ---: |
-| Extraction scope (crate root, architecture, hook and runtime Rust) | 6,034 | 5,338 |
+| Extraction scope (crate root, architecture, hook and runtime Rust) | 6,059 | 5,359 |
 | Unsafe boundary (`src/sys/*.rs`) | 2,062 | 1,606 |
 | Assembly and macros (`src/arch/*.S`, `src/arch/dispatch.h`) | 660 | 598 |
 | Build script (`build.rs`) | 38 | 36 |
-| Public header (`bindings/c/inline_hook.h`) | 86 | 33 |
-| Total | 8,880 | 7,611 |
-| Extraction share | 67.95% | 70.14% |
+| Public header (`bindings/c/inline_hook.h`) | 95 | 33 |
+| Total | 8,914 | 7,632 |
+| Extraction share | 67.97% | 70.22% |
 
-The audit covers 15,021 declarations and 2,829 named theorems, including
-166 CFG theorems over 885 distinct runtime bodies. All 318
+The audit covers 15,159 declarations and 2,867 named theorems, including
+168 CFG theorems over 888 distinct runtime bodies. All 319
 extracted functions appear in theorem statements and are reachable from
 `universal_non_destruction`.
 

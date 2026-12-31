@@ -332,8 +332,11 @@ forces the 16-byte frame mode unconditionally.
 
 ## Pre-entry padding and GOT callbacks
 
-On x86, `IH_LIVE | IH_HOTPATCH` requires an aligned two-byte 66 90 entry
-and five preceding NOP or INT3 bytes. The caller must own the padding and
+On x86, `IH_LIVE | IH_HOTPATCH` requires one aligned two-byte instruction
+that decodes as non-relative and non-terminal (including `66 90`, `89 FF`
+and `8B FF`) and five preceding NOP or INT3 bytes in any combination.
+The trampoline executes the original instruction and resumes at entry + 2.
+The caller must own the padding and
 exclude all execution of it before attachment. The long branch goes in
 the padding first. The aligned EB F9 store redirects the entry to it.
 Reclamation restores all seven bytes.

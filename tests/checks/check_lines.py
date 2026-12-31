@@ -190,8 +190,8 @@ print(f"{ffi_lines:8} {ffi_sloc:5}  Platform boundary (including assembly and bu
 audit_unsafe_and_complexity()
 violations = []
 # Use the measured fraction directly so rounding cannot change the floor.
-sloc_ceiling = 7611
-extracted_baseline = 5338
+sloc_ceiling = 7632
+extracted_baseline = 5359
 if sloc > sloc_ceiling:
     violations.append(f"Production SLOC exceeds {sloc_ceiling} by {sloc - sloc_ceiling}")
 if sloc_ceiling * core_sloc < extracted_baseline * sloc:

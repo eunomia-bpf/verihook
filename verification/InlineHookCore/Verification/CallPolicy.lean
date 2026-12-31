@@ -232,6 +232,7 @@ def pureEvents : EventTable :=
       «thunk_fast_PromotedConst», «thunk_fast_PromotedConst1», «thunk_fast_PromotedConst2»,
       «thunk_validate_PromotedConst», «thunk_validate_PromotedConst1»,
       «thunk_validate_PromotedConst2», «thunk_validate_PromotedConst3»,
+      «validator_trailing_PromotedConst», «validator_trailing_PromotedConst1»,
       «validator_stream_PromotedConst», «validator_stream_PromotedConst1»,
       «x86_assert_fields_are_eq», «x86_clone», «x86_clone_2», «x86_clone_3», «x86_clone_4»,
       «x86_clone_6», «x86_emit_PromotedConst», «x86_emit_PromotedConst1»,
@@ -345,7 +346,7 @@ def pureEvents : EventTable :=
   same [«hotpatch_validate»]
     ["Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
       "core::cmp::PartialEq::ne", "core::result::branch", "core::result::from_residual",
-      "core::slice::get", "core::slice::iter", "core::slice::iter::all",
+      "core::slice::iter", "core::slice::iter::all",
       "core::slice::len", "verihook::x86::decode"] ++
   same [«hotpatch_validate_call_once»]
     ["Return", "UndefinedBehavior", "verihook::hotpatch::validate::call_mut"] ++
@@ -756,6 +757,12 @@ def pureEvents : EventTable :=
       "verihook::validator::check_target", "verihook::validator::compare",
       "verihook::validator::remap", "verihook::x86::decode", "verihook::x86::eq",
       "verihook::x86::target"] ++
+  same [«validator_trailing»]
+    ["Assert", "Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
+      "core::cmp::PartialEq::ne", "core::intrinsics::add_with_overflow",
+      "core::num::wrapping_add", "core::num::wrapping_sub", "core::result::branch",
+      "core::result::from_residual", "core::slice::get", "verihook::x86::decode",
+      "verihook::x86::eq", "verihook::x86::target"] ++
   same [«validator_x86»]
     ["Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume", "core::cmp::impls::ne",
       "core::num::checked_add", "core::option::is_none", "core::result::branch",
@@ -818,7 +825,7 @@ def pureEvents : EventTable :=
     ["Assert", "Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
       "core::intrinsics::add_with_overflow", "core::option::ok_or",
       "core::result::branch", "core::result::from_residual", "core::slice::get",
-      "verihook::x86::emit", "verihook::x86::layout"] ++
+      "verihook::validator::trailing", "verihook::x86::emit", "verihook::x86::layout"] ++
   same [«x86_target»]
     ["Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
       "core::convert::try_into", "core::num::checked_add", "core::num::from_le_bytes",

@@ -135,6 +135,17 @@ theorem hotpatch (pc : Addr) :
   rw [BitVec.add_assoc, BitVec.sub_eq_add_neg]
   rfl
 
+-- The store replaces exactly one instruction. For either observed word,
+-- control reaches the continuation or the caller-owned pre-entry jump.
+theorem hotpatch_routes (pc : Addr) (original observed : BitVec 16)
+    (atomic : observed = original ∨ observed = 0xf9eb) :
+    observed = original ∨
+      (observed.extractLsb' 0 8 = 0xeb ∧
+       pc + 2 + (observed.extractLsb' 8 8).signExtend 64 = pc - 5) := by
+  rcases atomic with h | rfl
+  · exact Or.inl h
+  · exact Or.inr (hotpatch pc)
+
 theorem signed26 (x : Word) :
     ((((x &&& 67108863).zeroExtend 64) <<< 38).sshiftRight 38 <<< 2) =
       branchOffset x 26 0 := by unfold branchOffset; by_bits

@@ -316,6 +316,7 @@ pub fn relocate(src: &[u8], pc: u64, dst: u64, minimum: usize) -> Result<Block> 
     let (count, consumed, len) = layout(src, minimum, &mut plan)?;
     // Reserve five bytes for the jump back to the unmodified code.
     check!(len <= 251, Error::Capacity);
+    super::validator::trailing(src, pc, consumed)?;
     let mut block = Block {
         bytes: [0; 256],
         len,

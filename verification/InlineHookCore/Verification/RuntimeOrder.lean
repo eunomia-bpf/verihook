@@ -326,6 +326,34 @@ theorem flush_before_rx_2 :
   exact ⟨by decide +kernel, fun _ path => precedes _ _ _
     [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56] (by decide +kernel) path⟩
 
+theorem scan_before_emit :
+    Requires x86_relocate 18 "verihook::x86::emit" "verihook::validator::trailing" ∧
+    Requires validator_x86 37 "verihook::validator::stream" "verihook::x86::relocate" := by
+  exact ⟨⟨by decide +kernel, fun _ path => precedes _ _ _
+    [0, 1, 2, 3, 4, 5, 6, 42, 43, 44, 45, 46, 47, 48, 49] (by decide +kernel) path⟩,
+    ⟨by decide +kernel, fun _ path => precedes _ _ _
+    (List.range 21 ++ [50, 52]) (by decide +kernel) path⟩⟩
+
+-- The loop may have no iterations in the CFG. Its byte count comes from
+-- patch.publication. Pin the fence and the actual store operands separately.
+def HotStore (f : Body) (barrier jump : Nat) : Prop :=
+  Requires f jump "core::sync::atomic::store" "core::sync::atomic::fence" ∧
+  operationAt f barrier 64 "Ordering::SeqCst" = true ∧
+  operationAt f jump 207 "(*site).target" = true ∧
+  operationAt f jump 254 "Atomic<u16>" = true ∧
+  operationAt f jump 418 "Ordering::SeqCst" = true ∧
+  operationAt f jump 565 "read JUMP" = true
+
+theorem hotpatch_store :
+    HotStore atomic_commit_text_3 24 25 ∧ HotStore atomic_commit_text_4 27 28 := by
+  constructor
+  · refine ⟨⟨by decide +kernel, fun _ path => precedes _ _ _
+      ((List.range 50).erase 25 |>.erase 26) (by decide +kernel) path⟩, ?_⟩
+    decide +kernel
+  · refine ⟨⟨by decide +kernel, fun _ path => precedes _ _ _
+      ((List.range 57).erase 28 |>.erase 29) (by decide +kernel) path⟩, ?_⟩
+    decide +kernel
+
 -- Enumerate every publication site, including the Arm word and hotpatch jump.
 -- The disassembly distinguishes the three widths sharing the same store name.
 def PublicationSites (f : Body) (qword word jump copy : Nat) : Prop :=

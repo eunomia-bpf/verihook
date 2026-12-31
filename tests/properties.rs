@@ -407,3 +407,38 @@ fn maps_parse_line_and_push_line_boundaries() {
     assert_eq!(slot_invite_action(7, 7), 1);
     assert_eq!(slot_invite_action(7 | LEAVING_BIT, 7), -16);
 }
+
+#[test]
+fn hotpatch_instruction_space() {
+    use verihook::{hotpatch, patch};
+    let pad = [0x90, 0xcc, 0x90, 0xcc, 0x90];
+    let mut entry = [0xc3; 32];
+    // Interpret representative heads under Miri. Native tests enumerate every pair.
+    for word in 0..=u16::MAX {
+        if cfg!(miri) && !matches!(word, 0x9066 | 0xff89 | 0xff8b | 0x5355 | 0x00eb) {
+            continue;
+        }
+        entry[..2].copy_from_slice(&word.to_le_bytes());
+        let safe = x86::decode(&entry)
+            .is_ok_and(|i| i.len == 2 && i.relative == x86::Relative::None && !i.terminal);
+        assert_eq!(
+            hotpatch::validate(&pad, &entry, 0x2000).is_ok(),
+            safe,
+            "{word:04x}"
+        );
+        if safe {
+            let mut body = [0; 128];
+            let p = patch::intel(&entry, &pad, 0x2000, true, 0x4000, &mut body).unwrap();
+            assert_eq!((p.at, p.len), (0x1ffb, 7));
+            assert_eq!(&p.saved[..5], &pad);
+            assert_eq!(&p.saved[5..7], &entry[..2]);
+            assert_eq!(&body[4..6], &entry[..2]);
+            let jump = &body[6..11];
+            assert_eq!(jump[0], 0xe9);
+            assert_eq!(
+                x86::target(jump, 0x4000 + 134, x86::decode(jump).unwrap()),
+                Ok(0x2002)
+            );
+        }
+    }
+}

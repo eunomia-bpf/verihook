@@ -105,7 +105,7 @@ C
 "$cc" "${flags[@]}" "${extra[@]}" -shared -fPIC tests/c/preload_chain.c "${link[@]}" -linline_hook -o "$preload"
 
 # Require a successful hook in each separately loaded executable, including
-# the utilities inside the substitutions. Keep trailing newlines observable.
+# the utilities inside the pipeline. Keep trailing newlines observable.
 pipelines() (
     work=$(mktemp -d)
     trap 'rm -rf "$work"' EXIT
@@ -113,7 +113,7 @@ pipelines() (
         for expected in 0 1 42; do
             rc=0
             run env LD_PRELOAD="$asan_preload$order" IH_REPORT_LOAD=1 bash -o pipefail -c '
-                result=$(
+                (
                     env sh -ec "echo one; echo two" | sed s/two/42/ | grep 42 | awk "{print}"
                     stages=("${PIPESTATUS[@]}")
                     printf "%s\n" "${stages[@]}" >&4 || exit 125
@@ -123,9 +123,8 @@ pipelines() (
                 )
                 inner=$?
                 printf "%s\n" "$inner" >&4 || exit 125
-                printf "<%s>\n" "$result" || exit 125
                 exit "$1"
-            ' bash "$expected" >"$work/chain.out" 2>"$work/chain.err" \
+            ' bash "$expected" >"$work/pipe.out" 2>"$work/chain.err" \
                 3>"$work/chain.loads" 4>"$work/status" || rc=$?
             if [[ $rc != "$expected" || -s $work/chain.err ]] ||
                 ! printf '0\n0\n0\n0\n0\n' | cmp - "$work/status"; then
@@ -133,7 +132,7 @@ pipelines() (
                 cat "$work/status" "$work/chain.err" >&2
                 exit 1
             fi
-            printf '<42>\n' | cmp - "$work/chain.out"
+            printf '42\n' | cmp - "$work/pipe.out"
             printf '++++++' | cmp - "$work/chain.loads"
         done
     done

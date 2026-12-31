@@ -285,13 +285,14 @@ theorem return_sp (p : Addr) :
 
 -- Frame slots contain register provenance, independent of the saved values.
 inductive Cell where
-  | g (r : Reg) | flags | extended | other | replacement | destination | fallback | caller
+  | g (r : Reg) | flags | legacy | upper | other | replacement | destination | fallback | caller
   deriving DecidableEq
 
 structure Frame where
   live : Cell → Cell := id
   stack : CallFrame.Bytes Cell := fun _ => (.other,0)
-  savedState : Cell := .other
+  savedLegacy : Cell := .other
+  savedUpper : Cell := .other
   depth : Nat := 0
   writes : List Nat := []
   pc : Cell := .other
@@ -311,8 +312,10 @@ def trace (f : Frame) : Op → Frame
   | .pop r => load f (.g r)
   | .pushf => store f .flags
   | .popf => load f .flags
-  | .save false | .fx false => {f with savedState := f.live .extended}
-  | .save true | .fx true => changeReg f .extended f.savedState
+  | .save false => {f with savedLegacy := f.live .legacy, savedUpper := f.live .upper}
+  | .save true => changeReg (changeReg f .legacy f.savedLegacy) .upper f.savedUpper
+  | .fx false => {f with savedLegacy := f.live .legacy}
+  | .fx true => changeReg f .legacy f.savedLegacy
   | .jump true _ _ => {f with live := fun _ => .other, writes := (f.depth+8) :: f.writes}
   | .adjust d => {f with depth := (f.depth - d.toInt).toNat}
   | .destination => {f with writes := (f.depth+8) :: f.writes}
@@ -335,13 +338,16 @@ def route (busy fx resume : Bool) : List Op :=
   let exitOps := epilogue.take 17 ++ if resume then epilogue.drop 20 else (epilogue.drop 17).take 3
   ([Op.adjust (-128),.push 11,.imm 11 0] ++ (prologue ++ path ++ exitOps).map Prod.snd)
 
-def restored (f : Frame) : Bool :=
+-- A callback destroys all live provenance. Only XRSTOR recovers the
+-- upper component. The busy path skips the callback altogether.
+def restored (busy fx : Bool) (f : Frame) : Bool :=
   (List.range 16).all (fun i => i == 4 || decide (f.live (.g (Fin.ofNat 16 i)) = .g (Fin.ofNat 16 i))) &&
-  decide (f.live .flags = .flags) && decide (f.live .extended = .extended) &&
+  decide (f.live .flags = .flags) && decide (f.live .legacy = .legacy) &&
+  decide (f.live .upper = if busy || !fx then .upper else .other) &&
   f.writes.all (fun depth => 136 ≤ depth)
 
 theorem frame_round_trip (busy fx resume : Bool) :
-    restored ((route busy fx resume).foldl trace {}) = true := by
+    restored busy fx ((route busy fx resume).foldl trace {}) = true := by
   cases busy <;> cases fx <;> cases resume <;> decide +kernel
 
 theorem continuation_sp (p : Addr) : p - 136 + 136 = p := by
@@ -443,7 +449,7 @@ theorem full_transfer (busy fx resume replace : Bool)
     f.pc = (if busy then .fallback else if resume then .caller else .destination) ∧
     f.depth = (if resume then 0 else 136) ∧
     f.live (.g 0) = (if replace then .replacement else .g 0) ∧
-    restored (changeReg f (.g 0) (.g 0)) = true := by
+    restored busy fx (changeReg f (.g 0) (.g 0)) = true := by
   cases busy <;> cases fx <;> cases resume <;> cases replace <;>
     first | contradiction | decide +kernel
 end X86Dispatcher
@@ -814,7 +820,7 @@ theorem stack_int_return_steps (s t : State)
 theorem darwin_frame_round_trip (busy fx resume : Bool) :
     darwinEntryCode.take 32 = entryCode.take 32 ∧
     darwinEntryCode.drop 47 = entryCode.drop 48 ∧
-    restored ((route busy fx resume).foldl trace {}) = true := by
+    restored busy fx ((route busy fx resume).foldl trace {}) = true := by
   exact ⟨darwin_structure.2.2.1, darwin_structure.2.2.2.2.1, frame_round_trip busy fx resume⟩
 
 end X86Dispatcher

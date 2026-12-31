@@ -349,6 +349,39 @@ theorem pair (s : State) (r t : R) (d off : Addr) (load : Bool)
     rw [(parts _ _).1,(parts _ _).2]
     rfl
 
+-- SP writeback is disjoint from the two GPR destinations. The public
+-- rule accesses one concatenated pair before writing back SP.
+theorem indexed_pair (s : State) (r t : R) (i : BitVec 7) (d : Addr)
+    (load post : Bool) (aligned : CheckSPAlignment s) :
+    let off := i.signExtend 64 <<< 3
+    let inst : Reg_pair_cls := ⟨2,false,load,true,post,i,t,31,r⟩
+    execute s (.indexed load r.toNat (some t.toNat) 31 (if post then 1 else 3) off) d (s.pc+4) =
+      write_pc (s.pc+4) (reg_pair_operation inst "" false 64 off s (by decide)) := by
+  dsimp only
+  conv => rhs; rw [reg_pair_operation,ite_eq_right (fun h => h.2 aligned)]
+  let off := i.signExtend 64 <<< 3
+  let p := if post then s.sp else s.sp + off
+  cases load
+  · change _ = {s with pc := s.pc+4, sp := (if post then p + off else p), mem := write s.mem p 16 (reg s t.toNat ++ reg s r.toNat)}
+    rw [write_pair]
+    cases post <;> rfl
+  · let v := read s.mem p 16
+    change _ = {put (put s r.toNat (v.extractLsb' 0 64)) t.toNat (v.extractLsb' 64 64)
+      with pc := s.pc+4, sp := if post then p + off else p}
+    unfold v
+    rw [read_pair,BitVec.extractLsb'_append_eq_right,BitVec.extractLsb'_append_eq_left]
+    cases post <;> rfl
+
+theorem from_sp (s : State) (r : R) (i : BitVec 12) (d : Addr) (gpr : r ≠ 31) :
+    execute s (.fromSP r.toNat (i.zeroExtend 64)) d (s.pc+4) =
+      exec_add_sub_imm ⟨1,0,0,0,i,31,r⟩ s := by
+  have add : s.sp + i.zeroExtend 64 = (AddWithCarry s.sp (0#52 ++ i) 0).1 := by
+    simp [AddWithCarry,BitVec.setWidth_add,BitVec.setWidth_eq]
+    apply BitVec.eq_of_toNat_eq
+    simp; omega
+  have ne : r ≠ 31#5 := gpr
+  simp [execute,exec_add_sub_imm,ne,read_gpr,write_gpr_zr,write_pc,read_pc,add]
+
 theorem mov (s : State) (r t : R) (d : Addr) :
     execute s (.mov r.toNat t.toNat) d (s.pc+4) =
       exec_logical_shifted_reg ⟨1,1,0,0,t,0,31,r⟩ s := by
@@ -423,12 +456,17 @@ def publicStep (s : State) (w : Word) : Option {t : State // step s w = t} :=
       check s w ready _ _ (mov s r (w.extractLsb' 16 5) p)
     else if w &&& 0xbfc003ff == 0x910003ff then
       check s w ready _ _ (stack s imm sub p)
+    else if w &&& 0xffc003e0 == 0x910003e0 then
+      if gpr : r ≠ 31 then check s w ready _ _ (from_sp s r imm p gpr) else none
     else if h : CheckSPAlignment s then
       if w &&& 0xff8003e0 == 0xf90003e0 then
         check s w ready _ _ (single s r p (imm.zeroExtend 64 <<< 3) load h)
       else if w &&& 0xff8003e0 == 0xa90003e0 && (!load || r != w.extractLsb' 10 5) then
         check s w ready _ _ (pair s r (w.extractLsb' 10 5) p
           ((w.extractLsb' 15 7).signExtend 64 <<< 3) load h)
+      else if w &&& 0xfe8003e0 == 0xa88003e0 && (!load || r != w.extractLsb' 10 5) then
+        check s w ready _ _ (indexed_pair s r (w.extractLsb' 10 5) (w.extractLsb' 15 7)
+          p load (!w.getLsbD 24) h)
       else none
     else none
   else none
@@ -436,6 +474,20 @@ def publicStep (s : State) (w : Word) : Option {t : State // step s w = t} :=
 def run (s : State) : Nat → Option State
   | 0 => some s
   | n+1 => (publicStep s (read s.mem s.pc 4)).bind fun t => run t.val n
+
+theorem frame_steps (s : State) (ready : s.fault = false) (aligned : CheckSPAlignment s) :
+    (publicStep s 0xa9bf7bfd).isSome ∧ (publicStep s 0x910003fd).isSome ∧
+    (publicStep s 0xa8c17bfd).isSome ∧ (publicStep s 0xd65f03c0).isSome := by
+  refine ⟨?_,?_,?_,?_⟩
+  all_goals simp +decide [publicStep,ready,check]
+  all_goals rw [dite_eq_left aligned]; rfl
+
+theorem run_cons (s : State) (w : Word) (n : Nat) (fetch : read s.mem s.pc 4 = w)
+    (ok : (publicStep s w).isSome) :
+    run s (n+1) = run (step s w) n := by
+  obtain ⟨t,h⟩ := Option.isSome_iff_exists.mp ok
+  rw [run,fetch,h]
+  exact congrArg (fun u => run u n) t.property.symm
 
 theorem stream (n : Nat) (s t : State) (ok : run s n = some t) : steps s n = t := by
   induction n generalizing s with

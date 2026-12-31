@@ -73,6 +73,14 @@ def decode14 (w : Word) : Op :=
   .tb ((if w.getLsbD 31 then 32 else 0) + (w.extractLsb' 19 5).toNat)
     (w.getLsbD 24) (w &&& 31).toNat
 
+-- Reject constrained-unpredictable writeback aliases and duplicate load
+-- destinations before assigning any sequential register update order.
+private def indexed (ld : Bool) (r : Nat) (second : Option Nat) (rn mode : Nat)
+    (off : Addr) : Op :=
+  if ((mode == 1 || mode == 3) && rn != 31 && (rn == r || second == some rn)) ||
+      (ld && r != 31 && second == some r) then .invalid
+  else .indexed ld r second rn mode off
+
 def decode (w : Word) : Op :=
   let r := (w &&& 31).toNat
   let rn := (w.extractLsb' 5 5).toNat
@@ -84,7 +92,9 @@ def decode (w : Word) : Op :=
   else if is14 w then decode14 (w &&& 0xfff8001f)
   else if w &&& 0x1f000000 == 0x10000000 then .address r
   else if w &&& 0xfbc003e0 == 0xa90003e0 || w &&& 0xfbc003e0 == 0xa94003e0 then
-    .pair ld vec r (w.extractLsb' 10 5).toNat
+    let rt2 := (w.extractLsb' 10 5).toNat
+    if ld && r == rt2 && (vec || r != 31) then .invalid else
+    .pair ld vec r rt2
       ((w.extractLsb' 15 7).signExtend 64 <<< (if vec then 4 else 3 : Nat))
   else if w &&& 0xbf8003e0 == 0xb90003e0 then
     .single ld (w.getLsbD 30) r (imm <<< (if w.getLsbD 30 then 3 else 2 : Nat))
@@ -102,15 +112,19 @@ def decode (w : Word) : Op :=
   else if w &&& 0xdf800000 == 0xd2800000 then
     .moveWide (w.getLsbD 29) r (w.extractLsb' 21 2) (w.extractLsb' 5 16)
   else if w &&& 0xfe000000 == 0xa8000000 then
-    .indexed ld r (some (w.extractLsb' 10 5).toNat) rn (w.extractLsb' 23 2).toNat
+    indexed ld r (some (w.extractLsb' 10 5).toNat) rn (w.extractLsb' 23 2).toNat
       ((w.extractLsb' 15 7).signExtend 64 <<< 3)
   else if w &&& 0xff800000 == 0xf9000000 then .indexed ld r none rn 2 (imm <<< 3)
   else if w &&& 0xffa00000 == 0xf8000000 && w.extractLsb' 10 2 != 2 then
-    .indexed ld r none rn (w.extractLsb' 10 2).toNat ((w.extractLsb' 12 9).signExtend 64)
+    indexed ld r none rn (w.extractLsb' 10 2).toNat ((w.extractLsb' 12 9).signExtend 64)
   else if w &&& 0xbf800000 == 0x91000000 then
     let n := if w.getLsbD 22 then imm <<< 12 else imm
     .frameAdd r rn (if w.getLsbD 30 then -n else n)
   else .invalid
+
+theorem overlapping_accesses_rejected :
+    [0xf8408421, 0xf8008c21, 0xa9bf0420, 0xa8c10040, 0xa94003e0].map decode =
+      List.replicate 5 .invalid := by decide +kernel
 
 def target (w : Word) (pc : Addr) : Addr :=
   if w &&& 0x1f000000 == 0x10000000 then

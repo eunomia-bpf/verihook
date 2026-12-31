@@ -246,11 +246,11 @@ def SavedLink (pc : Usize) (q : Saved pc) :=
   q.after.saving = q.before.saving ∧
   192 + 2*q.n.val < return_stack.SAVE_GUARD.val ∧ 416 + 8*q.n.val + 8 ≤ return_stack.TLS_SIZE.val ∧
   ops.reserve_leave_ops q.before q.n q.site q.sp pc (q.carrier,q.bias) = ok (some q.d,q.after) ∧
-  (∃ stored, (∀ stack tls, (stack = true ∨ tls = true) →
+  (∃ stored, return_stack.pop_destination stored (some q.bias) 0#usize = ok pc ∧
+    ∀ stack tls, (stack = true ∨ tls = true) →
       ops.pop_ops q.after q.d q.sp q.sp tls (some stack) (some stack) =
-        ok (some (⟨q.site,q.sp,stored,q.carrier⟩,true,stack))) ∧
-      return_stack.pop_destination stored (some q.bias) 0#usize = ok pc ∧
-      Resume stored q.bias pc) ∧
+        ok (some (⟨q.site,q.sp,stored,q.carrier⟩,true,stack)) ∧
+      Resume stack q.sp stored q.bias pc) ∧
   ∀ now, ∃ stored,
     q.after.top q.d now true true = ok (.Some (⟨q.site,q.sp,stored,q.carrier⟩,true)) ∧
     core.num.Usize.wrapping_add stored q.bias = ok pc
@@ -267,7 +267,7 @@ open X86Dispatcher in
 def IntelFrame (sp : Addr) :=
   (2767 ≤ sp.toNat → saveBase sp &&& 15 = 0) ∧
   tlsLayout.1 = return_stack.TLS_SIZE.val ∧
-  (∀ busy fx resume, restored ((route busy fx resume).foldl trace {}) = true) ∧
+  (∀ busy fx resume, restored busy fx ((route busy fx resume).foldl trace {}) = true) ∧
   ∀ leave intOnly replace pending, (leave && (replace || pending)) = false →
     (pending && replace) = false →
     let ops := scan (quick leave intOnly) 64
@@ -437,6 +437,20 @@ theorem safe_step {sys xs s a u} (run : Trace sys xs s) (op : Step sys s a u) :
     exact ⟨mem.trans (sys.cpu _ _ _ sync),steps,arm_frame _,steps ▸ StackArgs.arm_protection x n⟩
   | lookup m dynamic sought =>
     exact ⟨rfl,fun _ => ⟨loaded_find _ _ _ _,fun no yes => no (loaded_find _ _ _ _ yes)⟩⟩
+
+-- Supply the actual public run to the same Step.arm consumed by safe_step.
+theorem arm_frame_trace {sys xs w} (past : Trace sys xs w) (h : Hook) (t : ThreadId)
+    (x : AArch64.State) (live : w.live = some h) (arch : h.arm = true)
+    (sync : sys.synchronized t h.id.val) (mem : x.mem = sys.cpuFetch t h.id.val w.mem)
+    (e : StackArgs.Entry) (a b c d : Slice U8)
+    (old : StackArgs.RefinesArm e (StackArgs.init 0#usize) x) (ready : x.fault = false)
+    (aligned : PublicArm.CheckSPAlignment x) (code : StackArgs.ArmFrameCode x a b c d) :
+    let y := AArch64.steps x 4
+    let u := w.emit [⟨t,.fetch,.text,0⟩]
+    Trace sys ((w,.arm x y 4,u)::xs) u ∧ SafeStep sys w u (.arm x y 4) := by
+  have run := StackArgs.arm_frame_run e x a b c d old ready aligned code
+  have op := Step.arm h t 4 x (AArch64.steps x 4) live arch sync mem run.1
+  exact ⟨.next past op,safe_step past op⟩
 
 theorem Installation.endbr64_window (src pad : Slice U8) (target : Usize) (live overwrite : Bool)
     (p : patch.Patch) (empty : pad.length = 0) (present : patch.has_endbr64 src = ok true)
@@ -668,6 +682,8 @@ def StackGuarantees : Prop :=
   (type_of% @StackArgs.register_only_execution) ∧
   (type_of% @StackArgs.access_region) ∧
   (type_of% @StackArgs.push_rbp_step) ∧
+  (type_of% @StackArgs.frame_pops) ∧
+  (type_of% @arm_frame_trace) ∧
   (type_of% @StackArgs.intel_arith) ∧
   (type_of% @StackArgs.lea_sp) ∧
   (type_of% @StackArgs.pop_data) ∧
@@ -739,6 +755,8 @@ theorem inline_hook_core.stack_guarantees : StackGuarantees :=
   ⟨@StackArgs.register_only_execution,
       @StackArgs.access_region,
       @StackArgs.push_rbp_step,
+      @StackArgs.frame_pops,
+      @arm_frame_trace,
       @StackArgs.intel_arith,
       @StackArgs.lea_sp,
       @StackArgs.pop_data,
@@ -1418,7 +1436,7 @@ def BoundaryGuarantees : Prop :=
   (∀ busy fx resume,
     X86Dispatcher.darwinEntryCode.take 32 = X86Dispatcher.entryCode.take 32 ∧
     X86Dispatcher.darwinEntryCode.drop 47 = X86Dispatcher.entryCode.drop 48 ∧
-    X86Dispatcher.restored ((X86Dispatcher.route busy fx resume).foldl X86Dispatcher.trace {}) = true) ∧
+    X86Dispatcher.restored busy fx ((X86Dispatcher.route busy fx resume).foldl X86Dispatcher.trace {}) = true) ∧
   (∀ s t, s.fault = false → s.halted = false → t.fault = false → t.halted = false →
     X86Dispatcher.fetched s (((X86Dispatcher.scan X86Dispatcher.stack_int_returnCode 16).drop 3).take 6) →
     X86Dispatcher.fetched t (((X86Dispatcher.scan X86Dispatcher.stack_int_returnCode 16).drop 10).take 3) →

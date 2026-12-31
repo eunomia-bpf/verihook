@@ -1,6 +1,6 @@
 import InlineHookCore.Verification.StackArgs
 import InlineHookCore.Isa.X86Relocation
-import InlineHookCore.Isa.AArch64
+import InlineHookCore.Isa.PublicIsaRefinement
 
 namespace inline_hook_core.StackArgs
 open CoreModels Aeneas Isa
@@ -20,14 +20,23 @@ structure Entry where
   window : Nat
   room : 2^31 ≤ sp.toNat
   fits : sp.toNat + window ≤ 2^64
+  fpOutside : ¬ (sp.toNat ≤ fp.toNat ∧ fp.toNat < sp.toNat + window)
 
 def Entry.atOff (e : Entry) (i : Int) := e.sp + BitVec.ofInt 64 i
 def Entry.caller (e : Entry) (p : Addr) :=
   e.sp.toNat ≤ p.toNat ∧ p.toNat < e.sp.toNat + e.window
 def Entry.data (e : Entry) (v : Addr) := v ≠ e.fp ∧ ¬ e.caller v
 def Entry.intact (e : Entry) (m : Memory) := ∀ a, e.caller a → m a = e.mem a
+-- Tag 1 admits an unknown full-width stack load, including ordinary data.
+def Entry.maybeFP (e : Entry) (v : Addr) := v = e.fp ∨ e.data v
+
+theorem Entry.maybeFP.outside {e : Entry} {v} (h : e.maybeFP v) : ¬ e.caller v := by
+  rcases h with rfl|data
+  · exact e.fpOutside
+  · exact data.2
+
 def Entry.slot (e : Entry) (m : Memory) (i : Int) :=
-  i < 0 → read m (e.atOff i) 8 = e.fp
+  i < 0 → e.maybeFP (read m (e.atOff i) 8)
 
 theorem offset_nat (e : Entry) (i : Int) (lo : -(2^31) ≤ i) (hi : i ≤ 0) :
     (e.atOff i).toNat = (↑e.sp.toNat + i : Int).toNat := by
@@ -65,8 +74,8 @@ theorem Region.away {e p n} (r : Region e p n) (a : Addr) (ha : e.caller a) :
     rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; omega)]
     omega
 
--- A list of the actual writes, in program order. A pair can establish a
--- spill on either lane. No equality of the final window is a premise.
+-- Extensional memory-transition certificate. Even a same-value write can
+-- satisfy nil. IntelWrites and ArmWrites separately bound instruction footprints.
 inductive Stores (e : Entry) : Memory → Int → Memory → Int → Prop where
   | nil (m i) : Stores e m i m i
   | put {m i p} {n : Nat} (v : BitVec (n*8)) (bounds : Region e p n)
@@ -74,8 +83,8 @@ inductive Stores (e : Entry) : Memory → Int → Memory → Int → Prop where
       Stores e m i (Isa.write m p n v) i
   | clear {m i p} {n : Nat} (v : BitVec (n*8)) (bounds : Region e p n) :
       Stores e m i (Isa.write m p n v) 0
-  | spill {m i j} (lo : -(2^31) ≤ j) (hi : j + 8 ≤ 0) :
-      Stores e m i (Isa.write m (e.atOff j) 8 e.fp) j
+  | spill {m i j v} (value : e.maybeFP v) (lo : -(2^31) ≤ j) (hi : j + 8 ≤ 0) :
+      Stores e m i (Isa.write m (e.atOff j) 8 v) j
   | seq {m i t j u k} : Stores e m i t j → Stores e t j u k → Stores e m i u k
 
 theorem Stores.preserves {e m i t j} (writes : Stores e m i t j)
@@ -84,15 +93,16 @@ theorem Stores.preserves {e m i t j} (writes : Stores e m i t j)
   | nil => exact ⟨orig,slot⟩
   | put v bounds apart =>
     exact ⟨fun a h => (unchanged _ _ _ _ _ (bounds.away a h)).trans (orig a h),
-      fun neg => (read_preserved _ _ _ _ fun l hl =>
-        unchanged _ _ _ _ _ (apart neg l hl)).trans (slot neg)⟩
+      fun neg => by
+        rw [read_preserved _ _ _ _ fun l hl => unchanged _ _ _ _ _ (apart neg l hl)]
+        exact slot neg⟩
   | clear v bounds =>
     exact ⟨fun a h => (unchanged _ _ _ _ _ (bounds.away a h)).trans (orig a h),
       fun neg => absurd neg (by decide)⟩
-  | @spill m i j lo hi =>
+  | @spill m i j v value lo hi =>
     have r : Region e (e.atOff j) 8 := .stack j rfl lo hi
     exact ⟨fun a h => (unchanged _ _ _ _ _ (r.away a h)).trans (orig a h),
-      fun _ => roundtrip _ _ _⟩
+      fun _ => by rw [roundtrip]; exact value⟩
   | seq _ _ first second =>
     obtain ⟨mid,h⟩ := first orig slot
     exact second mid h
@@ -114,7 +124,7 @@ structure Refines (e : Entry) (st : stack_args.St) (s : View) : Prop where
   wf : StWf st
   sp : s.sp = e.atOff st.sp.val
   localFP : st.fp.val ≤ 0 → s.fp = e.atOff st.fp.val
-  callerFP : st.fp = 1#i32 → s.fp = e.fp
+  opaqueFP : st.fp = 1#i32 → e.maybeFP s.fp
   dataFP : st.fp = 2#i32 → e.data s.fp
   saved : e.slot s.mem st.saved.val
   args : e.intact s.mem
@@ -126,14 +136,14 @@ def RefinesArm (e : Entry) (st : stack_args.St) (s : AArch64.State) := Refines e
 theorem entry_refines (e : Entry) (pos : Usize) (s : View)
     (sp : s.sp = e.sp) (fp : s.fp = e.fp) (mem : s.mem = e.mem)
     (args : ∀ v, s.other v → e.data v) : Refines e (init pos) s := by
-  refine ⟨by simp [StWf,init],by simpa [init,Entry.atOff],?_,fun _ => fp,?_,?_,?_,args⟩
+  refine ⟨by simp [StWf,init],by simpa [init,Entry.atOff],?_,fun _ => .inl fp,?_,?_,?_,args⟩
   · simp [init]
   · simp [init]
   · simp [Entry.slot,init]
   · exact fun a _ => congrFun mem a
 
--- Operand equations are relative to the *old* registers. They do not
--- mention the entry pointer. This covers SP/FP moves, LEA and writeback.
+-- Relative address equations only. With Refines, unrestricted SP displacement
+-- makes Derived equivalent to v = e.atOff i. It does not check decoded operands.
 inductive Derived (st : stack_args.St) (s : View) : Int → Addr → Prop where
   | sp (d : Int) : Derived st s (st.sp.val + d) (s.sp + BitVec.ofInt 64 d)
   | fp (d : Int) (localBase : st.fp.val ≤ 0) :
@@ -151,8 +161,11 @@ inductive FrameValue (e : Entry) (st : stack_args.St) (s : View) : I32 → Addr 
       FrameValue e st s i v
   | reload (neg : st.saved.val < 0) :
       FrameValue e st s 1#i32 (read s.mem (e.atOff st.saved.val) 8)
+  | stackData {v} (fresh : e.data v) : FrameValue e st s 1#i32 v
   | data {v} (fresh : e.data v) : FrameValue e st s 2#i32 v
 
+-- Conditional post-state obligations. Under Refines the values field is
+-- equivalent to requiring e.data for every other output GPR.
 structure Transfer (e : Entry) (st u : stack_args.St) (s t : View) : Prop where
   stack : Derived st s u.sp.val t.sp
   frame : FrameValue e st s u.fp t.fp
@@ -163,13 +176,14 @@ theorem Transfer.sound {e st u s t} (h : Transfer e st u s t) (old : Refines e s
     (wf : StWf u) : Refines e u t := by
   obtain ⟨args,slot⟩ := h.writes.preserves old.args old.saved
   have fp {i v} (f : FrameValue e st s i v) :
-      (i.val ≤ 0 → v = e.atOff i.val) ∧ (i = 1#i32 → v = e.fp) ∧
+      (i.val ≤ 0 → v = e.atOff i.val) ∧ (i = 1#i32 → e.maybeFP v) ∧
       (i = 2#i32 → e.data v) := by
     cases f with
-    | keep => exact ⟨old.localFP,old.callerFP,old.dataFP⟩
+    | keep => exact ⟨old.localFP,old.opaqueFP,old.dataFP⟩
     | set localFP base =>
       refine ⟨fun _ => base.address old,?_,?_⟩ <;> intro eq <;> simp [eq] at localFP
     | reload neg => simp [old.saved neg]
+    | stackData fresh => simp [Entry.maybeFP,fresh]
     | data fresh => simp [fresh]
   obtain ⟨a,b,c⟩ := fp h.frame
   exact ⟨wf,h.stack.address old,a,b,c,slot,args,fun v hv => (h.values v hv).elim (old.regs v) id⟩
@@ -196,8 +210,8 @@ theorem checked_store {e st s} (old : Refines e st s) (u : stack_args.St) (lo hi
     obtain rfl := of_decide_eq_true wide
     have val := value frame.1 frame.2 rfl
     change v = s.fp at val
-    rw [saved,val,old.callerFP tag]
-    exact .spill low (by omega)
+    rw [saved,val]
+    exact .spill (old.opaqueFP tag) low (by omega)
   have r : Region e (e.atOff lo.val) n := .stack _ rfl low (by omega)
   obtain ⟨hit,miss⟩ := other (by cases fp; exact .inl rfl; exact .inr (Classical.byContradiction fun h => frame ⟨rfl,h⟩))
   by_cases overlap : lo.val < hi.val ∧ st.saved.val < 0 ∧ lo.val < st.saved.val + 8 ∧ st.saved.val < hi.val
@@ -276,6 +290,76 @@ theorem pop_frame (e : Entry) (st : stack_args.St) (s : State) (next : Addr)
     exact .reload neg
   · rintro _ ⟨r,a,b,rfl⟩
     exact .inl ⟨r,a,b,by simp [execute,put,a,b]⟩
+
+-- A tag alone cannot recover identity. A matching load from an intact
+-- caller spill does recover the original bits.
+theorem pop_frame_exact (e : Entry) (st : stack_args.St) (s : State) (next : Addr)
+    (old : RefinesX86 e st s) (src : st.sp = st.saved) (neg : st.saved.val < 0)
+    (spill : read s.mem (e.atOff st.saved.val) 8 = e.fp)
+    (pos : Usize) (i : I32) (delta : i.val = st.sp.val + 8) :
+    RefinesX86 e {st with pos, sp := i, fp := 1#i32} (execute s (.pop 5) next) ∧
+    (execute s (.pop 5) next).gpr 5 = e.fp := by
+  have hi : st.saved.val ≤ -8 := old.wf.2.2.resolve_left (by intro h; simp [h] at neg)
+  refine ⟨(pop_frame e st s next pos i delta old src neg).sound old
+    ⟨by rw [delta,src]; omega,.inr (.inl rfl),old.wf.2.2⟩,?_⟩
+  change read s.mem (intel s).sp 8 = e.fp
+  rw [old.sp,src,spill]
+
+-- PUSH RBP; PUSH RAX; POP RBP; POP RBP. Check both extracted loads and
+-- derive the two different values from the actual little-endian stores.
+theorem frame_pops (e : Entry) (s : State) (old : RefinesX86 e (init 0#usize) s)
+    (caller : s.gpr 5 = e.fp) :
+    let a : stack_args.St := ⟨1#usize,(-8)#i32,1#i32,(-8)#i32,false⟩
+    let b := {a with pos := 2#usize, sp := (-16)#i32}
+    let c := {a with pos := 3#usize}
+    let p := execute s (.push 5) (s.rip+1)
+    let q := execute p (.push 0) (s.rip+2)
+    let r := execute q (.pop 5) (s.rip+3)
+    let t := execute r (.pop 5) (s.rip+4)
+    stack_args.mem_load b b.sp a.sp true true = ok (some b) ∧
+    RefinesX86 e c r ∧ r.gpr 5 = s.gpr 0 ∧ r.gpr 5 ≠ e.fp ∧
+    stack_args.mem_load c c.saved 0#i32 true true = ok (some c) ∧
+    RefinesX86 e {a with pos := 4#usize, sp := 0#i32} t ∧ t.gpr 5 = e.fp := by
+  intro a b c p q r t
+  have ops :
+      stack_args.mem_store (init 0#usize) (-8)#i32 0#i32 true true =
+        ok (some {init 0#usize with saved := (-8)#i32}) ∧
+      stack_args.mem_store a (-16)#i32 a.sp false true = ok (some a) ∧
+      stack_args.mem_load b b.sp a.sp true true = ok (some b) ∧
+      stack_args.mem_load c c.saved 0#i32 true true = ok (some c) := by
+    have add (x y : I32) : (x + y) = IScalar.add x y := rfl
+    simp! +decide [a,b,c,init,stack_args.mem_store,stack_args.mem_load,stack_args.hits_saved,
+      stack_args.overlap,stack_args.St.with_fp,core.num.I32.checked_add,core.num.I32.overflowing_add,
+      rust_primitives.arithmetic.overflowing_add_i32,IScalar.overflowing_add,
+      core.cmp.PartialEq.ne.default,core.I32.Insts.CoreCmpPartialEqI32,
+      add,IScalar.add,IScalar.tryMk,IScalar.tryMkOpt,RustM.ofOption]
+  have pa : RefinesX86 e a p :=
+    (push_reg e _ s _ 5 1#usize (-8)#i32 {init 0#usize with saved := (-8)#i32}
+      old (by decide) ops.1).sound old (by simp [StWf,init])
+  have qb : RefinesX86 e b q :=
+    (push_reg e a p _ 0 2#usize (-16)#i32 a pa (by decide) ops.2.1).sound pa
+      (by simp [StWf,a])
+  have data : e.data (s.gpr 0) := old.regs _ ⟨0,by decide,by decide,rfl⟩
+  have top : r.gpr 5 = s.gpr 0 := roundtrip p.mem (p.gpr 4 - 8) (p.gpr 0)
+  have ra : RefinesX86 e {a with pos := 3#usize} r := by
+    apply Transfer.sound _ qb (by simp [StWf,a])
+    refine ⟨.sp 8,.stackData (show e.data (r.gpr 5) by rw [top]; exact data),.nil _ _,?_⟩
+    rintro _ ⟨i,h,k,rfl⟩
+    exact .inl ⟨i,h,k,by simp [r,execute,put,h,k]⟩
+  have spill : read r.mem (e.atOff a.saved.val) 8 = e.fp := by
+    have addr : e.atOff a.saved.val = p.gpr 4 := pa.sp.symm
+    rw [addr]
+    change read (Isa.write p.mem (p.gpr 4 - 8) 8 (p.gpr 0)) (p.gpr 4) 8 = _
+    rw [read_preserved p.mem _ _ _ ?_]
+    · exact (roundtrip s.mem (s.gpr 4 - 8) (s.gpr 5)).trans caller
+    intro j small
+    apply unchanged
+    rw [BitVec.toNat_sub,BitVec.toNat_sub,BitVec.toNat_add,BitVec.toNat_ofNat]
+    have h := (p.gpr 4).isLt
+    have eight : (8 : Addr).toNat = 8 := rfl
+    omega
+  exact ⟨ops.2.2.1,ra,top,top ▸ data.1,ops.2.2.2,
+    pop_frame_exact e c r _ ra rfl (by decide) spill 4#usize 0#i32 (by decide)⟩
 
 theorem pop_data (e : Entry) (st : stack_args.St) (s : State) (next : Addr)
     (pos : Usize) (i : I32) (delta : i.val = st.sp.val + 8) (r : Reg)
@@ -374,13 +458,12 @@ theorem arm_spill (e : Entry) (st : stack_args.St) (s : State) (pos : Usize)
     exact .sp (-16)
   · change Stores e s.mem st.saved.val
       (Isa.write (Isa.write s.mem (s.sp + (-16)) 8 (s.x 29)) (s.sp + (-16) + 8) 8 (s.x 30)) i.val
-    have fp : s.x 29 = e.fp := old.callerFP tag
-    rw [addr,fp,empty]
+    rw [addr,empty]
     have r : Region e (e.atOff i.val + 8) 8 := by
       apply Region.stack (i.val + 8) _ (by omega) (by omega)
       rw [Entry.atOff,Entry.atOff,BitVec.ofInt_add,BitVec.add_assoc]
       rfl
-    refine .seq (.spill low (by omega)) (.put _ r ?_)
+    refine .seq (.spill (old.opaqueFP tag) low (by omega)) (.put _ r ?_)
     intro _ j hj
     have base := offset_nat e i.val low (by omega)
     have room := e.room
@@ -552,9 +635,8 @@ structure Edge (cpu : Machine S) (code : Slice U8) (base : Addr)
   nextPC : cpu.pc (cpu.tick s) = base + BitVec.ofNat 64 p.val
   inside : p.val < code.length
 
--- The correspondence obligation is local. In particular an unknown
--- arithmetic result needs a value justification, and an external write
--- needs a footprint. Decoding alone establishes neither fact.
+-- Only continuing edges (including taken jumps). A terminal RET has no
+-- in-slice successor and uses intel_return or the Arm frame result separately.
 inductive Path (cpu : Machine S) (code : Slice U8) (base : Addr) (e : Entry) :
     stack_args.St → S → List (stack_args.St × S) → Prop where
   | stop (st s) : Path cpu code base e st s []
@@ -570,7 +652,7 @@ inductive Path (cpu : Machine S) (code : Slice U8) (base : Addr) (e : Entry) :
 
 theorem Refines.reposition {e st s} (h : Refines e st s) (p : Usize) :
     Refines e {st with pos := p} s :=
-  ⟨h.wf,h.sp,h.localFP,h.callerFP,h.dataFP,h.saved,h.args,h.regs⟩
+  ⟨h.wf,h.sp,h.localFP,h.opaqueFP,h.dataFP,h.saved,h.args,h.regs⟩
 
 theorem path_safe {cpu : Machine S} {code base e st s rest}
     (run : Path cpu code base e st s rest) (old : Refines e st (cpu.view s)) :
@@ -1033,19 +1115,26 @@ theorem arm_frame_words (a b c d : Slice U8)
       core.option.Option.Insts.CoreOpsTry_traitTryTOptionInfallible.branch]
 
 open AArch64 in
+structure ArmFrameCode (s : State) (a b c d : Slice U8) : Prop where
+  wa : stack_args.read_u32 a 0#usize = ok (some 2847898621#u32)
+  wb : stack_args.read_u32 b 0#usize = ok (some 2432697341#u32)
+  wc : stack_args.read_u32 c 0#usize = ok (some 2831252477#u32)
+  wd : stack_args.read_u32 d 0#usize = ok (some 3596551104#u32)
+  fa : read s.mem s.pc 4 = 0xa9bf7bfd
+  fb : read (steps s 1).mem (steps s 1).pc 4 = 0x910003fd
+  fc : read (steps s 2).mem (steps s 2).pc 4 = 0xa8c17bfd
+  fd : read (steps s 3).mem (steps s 3).pc 4 = 0xd65f03c0
+
+open AArch64 in
 theorem arm_frame_run (e : Entry) (s : State) (a b c d : Slice U8)
     (old : RefinesArm e (init 0#usize) s) (ready : s.fault = false)
-    (wa : stack_args.read_u32 a 0#usize = ok (some 2847898621#u32))
-    (wb : stack_args.read_u32 b 0#usize = ok (some 2432697341#u32))
-    (wc : stack_args.read_u32 c 0#usize = ok (some 2831252477#u32))
-    (wd : stack_args.read_u32 d 0#usize = ok (some 3596551104#u32))
-    (fa : read s.mem s.pc 4 = 0xa9bf7bfd)
-    (fb : read (steps s 1).mem (steps s 1).pc 4 = 0x910003fd)
-    (fc : read (steps s 2).mem (steps s 2).pc 4 = 0xa8c17bfd)
-    (fd : read (steps s 3).mem (steps s 3).pc 4 = 0xd65f03c0) :
+    (aligned : PublicArm.CheckSPAlignment s)
+    (code : ArmFrameCode s a b c d) :
+    PublicIsa.Arm.run s 4 = some (steps s 4) ∧
     RefinesArm e pushed (steps s 1) ∧ RefinesArm e framed (steps s 2) ∧
     RefinesArm e popped (steps s 3) ∧ RefinesArm e popped (steps s 4) ∧
     stack_args.step_arm d popped = ok (some (popped,false,none)) ∧ (steps s 4).pc = s.x 30 := by
+  obtain ⟨wa,wb,wc,wd,fa,fb,fc,fd⟩ := code
   obtain ⟨ha,hb,hc,hd⟩ := arm_frame_words a b c d wa wb wc wd
   have sa : steps s 1 = step s 0xa9bf7bfd := congrArg (step s) fa
   have sb : steps s 2 = step (steps s 1) 0x910003fd := congrArg (step _) fb
@@ -1054,6 +1143,34 @@ theorem arm_frame_run (e : Entry) (s : State) (a b c d : Slice U8)
   have ra : (steps s 1).fault = false := by rw [sa,step,ite_eq_right (by simp [ready])]; exact ready
   have rb : (steps s 2).fault = false := by rw [sb,step,ite_eq_right (by simp [ra])]; exact ra
   have rc : (steps s 3).fault = false := by rw [sc,step,ite_eq_right (by simp [rb])]; exact rb
+  have aa : PublicArm.CheckSPAlignment (steps s 1) := by
+    rw [sa,step,ite_eq_right (by simp [ready])]
+    change (s.sp + (-16)) &&& 15 = 0
+    have mask (x : Addr) : (x &&& 15).toNat = x.toNat % 16 := by
+      rw [BitVec.toNat_and]
+      exact Nat.and_two_pow_sub_one_eq_mod _ 4
+    apply BitVec.eq_of_toNat_eq
+    have h := congrArg BitVec.toNat aligned
+    rw [mask] at h ⊢
+    change s.sp.toNat % 16 = 0 at h
+    rw [BitVec.toNat_add]
+    change (s.sp.toNat + 18446744073709551600) % 18446744073709551616 % 16 = 0
+    omega
+  have ab : PublicArm.CheckSPAlignment (steps s 2) := by
+    rw [sb,step,ite_eq_right (by simp [ra])]
+    exact aa
+  have ac : PublicArm.CheckSPAlignment (steps s 3) := by
+    rw [sc,step,ite_eq_right (by simp [rb]),sb,step,ite_eq_right (by simp [ra]),
+      sa,step,ite_eq_right (by simp [ready])]
+    change (s.sp + (-16) + 16) &&& 15 = 0
+    rw [BitVec.add_assoc,show (-16 : Addr) + 16 = 0#64 by decide,BitVec.add_zero]
+    exact aligned
+  constructor
+  · rw [PublicIsa.Arm.run_cons _ _ 3 fa (PublicIsa.Arm.frame_steps s ready aligned).1,← sa,
+        PublicIsa.Arm.run_cons _ _ 2 fb (PublicIsa.Arm.frame_steps _ ra aa).2.1,← sb,
+        PublicIsa.Arm.run_cons _ _ 1 fc (PublicIsa.Arm.frame_steps _ rb ab).2.2.1,← sc,
+        PublicIsa.Arm.run_cons _ _ 0 fd (PublicIsa.Arm.frame_steps _ rc ac).2.2.2,← sd]
+    rfl
   have pa : RefinesArm e pushed (steps s 1) := by
     rw [sa]
     exact (arm_spill _ _ _ 4#usize old rfl rfl (-16)#i32 (by decide) ready).sound old

@@ -700,7 +700,8 @@ The only logical dependencies reported for this theorem are `propext`,
   subsets give identical final states on every successful stream. The dispatch results cover the checked full, fast, integer-only, and
   `IH_STACK_FRAME` entry/return/bridge stubs on both Linux and Darwin (static
   `scan` SP-balance/SysV-ABI alignment for x86-64 `IH_STACK_FRAME` stubs,
-  operational `steps` execution for x86-64 `stack_int_return` and AArch64
+  operational `steps` execution for x86-64 full return segments and
+  `stack_int_return` and AArch64
   `stack_fast_return`/`stack_int_return`/`stack_enter`/`bridge`, plus shared-segment
   Darwin round-trip proofs), live register sets, and TLS size.
   Object checks connect the shared instructions and TLS to the two binary
@@ -802,7 +803,14 @@ branch proof covers both input and emitted words of extracted B/BL relocations.
 | Intel control | Jcc, direct, register and RIP-indirect JMP/CALL, RET, NOP | Canonical targets, normalized offsets, near RET without extra pop |
 | Intel data | 64-bit register and immediate MOV, RIP MOV and LEA, register PUSH/POP, ADD/SUB immediate and arithmetic flags | Ordinary mapped memory, register-width operands |
 | Arm control | B/BL, B.cond, RET, NOP | RET uses a general register below 31 |
-| Arm data | MOV via ORR, MOVZ/MOVK, ADD/SUB SP, ADR/ADRP, LDR/STR and LDP/STP | 64-bit data, aligned SP, normalized offsets, no writeback, legal register combinations |
+| Arm data | MOV via ORR, MOVZ/MOVK, ADD/SUB SP, ADD Xd, SP, #imm, ADR/ADRP, LDR/STR and LDP/STP | 64-bit data, unshifted ADD immediate, SP-based memory with aligned SP, offset transfers and pre/post-index pairs with legal registers |
+
+The public SP-based memory rules require 16-byte alignment at the access.
+The local interpreter uses flat memory and omits hardware SP alignment
+checks. Its indexed decoder rejects writeback when a non-SP base aliases
+either transferred GPR. It also rejects pair loads with duplicate non-ZR
+destinations, including offset pairs. These checks exclude those
+constrained-unpredictable cases from the modeled transitions.
 
 The [pinned LNSym rule](https://github.com/leanprover/LNSym/blob/9dbef107d4ffc5d1e9b0816c5b3f70d97c4de57e/Arm/Insts/BR/Uncond_branch_reg.lean#L21-L30)
 accepts RET only. `upstream_br_unimplemented` proves its error on BR.
@@ -820,6 +828,9 @@ Arm distinguishes the four BTI encodings and incoming direct, call, jump
 and veneer edges. The guarded checks reject incompatible entries. The
 landing proofs check the loaded thunk and dispatcher prefixes on the
 full and fast paths. Ordinary `steps` does not track branch history.
+The explicit landing whitelist omits the [implicit BTI of PACIASP](https://documentation-service.arm.com/static/67e40f3398aa3c3b6eea6a85#page=691).
+With the relevant features enabled it accepts BTYPE 01 and 10, while
+compatibility with 11 depends on SCTLR_ELx controls.
 Hardware CET, guarded pages, shadow stacks, additional landing forms,
 FS-based TLS and DC CVAU/IC IVAU/ISB effects remain outside these results.
 The public comparisons cover only translated instructions.
@@ -847,7 +858,8 @@ instruction would push a different return word, as shown by
 for any successfully read ModRM with the two high register bits equal to
 01. `rank_capacity` bounds the shared near-page candidate count.
 The dispatcher byte comparison covers Linux ELF and Darwin Mach-O.
-The extracted Intel decoder and the local ISA decoder both exclude 0x91.
+`reject_exchange` proves rejection of 0x91 (XCHG EAX, ECX) by the
+extracted Rust decoder. The local ISA decoder rejects it too.
 The UDF rejection theorem covers all 65,536 immediate values on aligned
 AArch64 relocation requests. These exclusions do not extend the instruction
 semantics to the full ISA.
@@ -857,9 +869,8 @@ decoder proofs also cover repeated 66 and both unprefixed FF call groups
 for all ModR/M values. `reject_first` lifts decoder failure to nonempty
 relocations. `reject_call_window` follows three NOPs through layout before
 the rejected CALL. `accepted_nop` connects the extracted length, local
-decode and public transition. Full decoder inclusion remains open. For
-example, Rust accepts 91 (XCHG EAX, ECX) while the local decoder returns
-invalid. On Arm the relocation fallback copies many unclassified words
+decode and public transition. Full decoder inclusion remains open.
+On Arm the relocation fallback copies many unclassified words
 unchanged. Public execution checks do not gate runtime acceptance.
 
 ## Execution checks
@@ -954,7 +965,7 @@ declaration whose transitive dependencies include axioms other than
 `propext`, `Classical.choice` and `Quot.sound`. The instruction interpreters
 use Std. The extraction retains its pinned translation libraries.
 
-The audit covers 14,637 declarations and 2,743 named theorems, including
+The audit covers 14,718 declarations and 2,776 named theorems, including
 163 named CFG theorems over 861 distinct runtime bodies. It finds
 303/303 value functions in theorem statements and reaches 303/303 from
 `universal_non_destruction` through statement and proof dependencies.
@@ -1005,7 +1016,11 @@ exceptions and the concurrency of code publication are outside this semantics.
   groups include conditional, compare and test branches, literal loads
   and prefetch. ADR and ADRP preserve the destination register and
   reconstructed address, including page rounding. PACIASP (`0xd503233f`)
-  signs X30 with SP. AUTIASP (`0xd50323bf`) checks it and faults on failure.
+  signs X30 with SP. For AUTIASP (`0xd50323bf`), the local `.aut` sets
+  the fault bit immediately if authentication returns no result.
+  [Hardware failure behavior](https://documentation-service.arm.com/static/644c18cbaa78c007af74fa2c#page=88)
+  depends on features. FEAT_FPAC supports a fault at authentication.
+  Without it a corrupted pointer can fault on later use.
   With the same SP and the supplied inverse law, the two PC-neutral
   operations restore the whole state. The defaults leave X30 unchanged.
   Secret keys, actual authentication and hardware failure behavior remain
@@ -1070,9 +1085,26 @@ For a successful frame save, `SavedLink` includes the extracted
 `reserve_leave_ops` result and a matching `pop_ops` result with the prior
 carrier at the saved SP. The TLS case requires the carrier match.
 `rust_return` uses `pop_destination` to recover the unbiased return PC.
-With that PC in the Intel destination slot or Arm X30, the fetched Intel
-full exit or Arm override stub reaches it. Supplying the saved link to the
-return wrapper and loading the slot or register are native obligations.
+The same `stack` flag indexes the pop result and `Resume`. On Intel,
+`return_entry` executes the fetched stub and the shared prologue through
+MOV R13,R11 and MOV RBP,RSP. `return_branch` checks ZF from TEST R13,R13
+through the pops and proves the actual JZ target.
+
+* TLS enters at saved SP + 8 with a stub that sets R11 to zero. JZ selects
+  `exitOps true`. RET 256 takes the caller PC from [RBP − 8].
+* `IH_STACK_FRAME` enters at saved SP − 8, at the ENDBR following the
+  four-byte padding. The stub pops RBP and sets R11 to one. JZ falls
+  through in `exitOps false`. The indirect jump reads the address of
+  `ih_override` from the destination slot at [RBP − 8] relative to
+  the dispatcher frame. After the register pops, RSP is 120 bytes above
+  that frame base. The stub adds 136 and RET reads
+  the caller PC at saved SP, which is that frame base + 256.
+
+Both Intel continuations finish at the recovered PC with RSP at saved SP + 8.
+The proof assumes the fetched instructions, preservation of RBP and R13
+between prologue and exit, and the indicated slot contents and stub image.
+The native adapter and callback between those segments remain trusted.
+The Arm override proof assumes the recovered PC in X30.
 
 The body paths restore SP and reach the inline prologue. Override paths
 reach the saved return address with the primary result present on arrival
@@ -1160,8 +1192,12 @@ The kernel checks byte round trips and preservation outside the write range.
 The Arm schedule places x0 through x30 at offsets 0 through 240, NZCV at
 248, Q registers at 256 through 752, FPCR at 792 and FPSR at 796.
 The original x16 and x17 reside at 768 and 776. The x86 check tracks
-push and pop order, red-zone clearance and the opaque extended state
-slot. It treats dispatch as a clobber and assumes saved slots survive.
+push and pop order, red-zone clearance and separate `legacy` (4,096 bits)
+and `upper` (17,408 bits) provenance cells. `frame_round_trip` treats the
+callback as clobbering both cells and assumes the saved slots survive.
+XSAVE/XRSTOR restores both. FXSAVE/FXRSTOR restores only `legacy` and
+leaves `upper` with unknown callback provenance. The busy path skips the
+callback and keeps both original cells.
 These are symbolic transfer and alignment proofs. They do not yet prove
 refinement to every memory write of the byte interpreter. A requested
 override changes RAX or X0. Return probes can replace the return address
@@ -1366,36 +1402,60 @@ atomic retries and supplies raw loader slices. Debug formatting is excluded. The
 relates an analyzer state to the actual register bank and byte memory.
 `RefinesX86` uses RSP and RBP. `RefinesArm` uses SP and X29. The entry
 address must have room below it for signed 32-bit offsets and above it for
-a nonwrapping caller window. A negative saved offset identifies eight bytes
-whose little-endian value is the caller FP. The other GPRs exclude SP and FP.
+a nonwrapping caller window. The entry FP must lie outside that window.
+An FP tag of 1 means the current value may be the entry FP or ordinary
+data distinct from it and outside the caller window. Only nonpositive FP
+offsets serve as local frame bases. A negative `saved` identifies the
+analyzer’s single tracked eight-byte slot with the same possible values.
+This says nothing about coincidental equal bytes elsewhere. The other
+GPRs exclude SP and FP and must contain data distinct from the entry FP
+and outside the caller window.
 
 * `intel_bytes` and `arm_word` fetch from current memory. A case split on
   every interpreter operation accounts for explicit and implicit writes.
   `window_prefix` proves equality with entry memory at **every byte** of
   `[entrySp, entrySp + window)` after every prefix with those write bounds.
-  This result needs no freshness hypothesis. `access_region` derives the
+  This result needs no GPR data freshness hypothesis. `access_region` derives the
   bounds from extracted stack access checks for corresponding SP and local
   FP operands. External effective addresses need separate disjointness
   evidence, including any index and displacement.
 * `register_only_execution` obtains the first accepted step from successful
   analysis. `Path` checks each continuing step against the extracted suffix,
   successor choice, fetched bytes, decoded length and actual next PC.
-  Its local `Transfer` premises specify SP and FP operands, the writes and
-  origins of register values. Induction gives the refinement at each state.
+  Induction assumes a `Transfer` certificate for each transition. Under
+  the incoming refinement, `Derived st s i v` is equivalent to
+  `v = e.atOff i` because SP displacements are arbitrary integers.
+  Likewise `Transfer.values` amounts to requiring `e.data` for every
+  other output GPR. Neither checks which operands the instruction used.
+  `Stores` is an extensional memory-transition certificate. It proves
+  preservation of the final caller window and the tracked slot invariant.
+  Even a same-value write can satisfy `Stores.nil` by function equality.
+  `IntelWrites` and `ArmWrites` separately check the instruction footprint,
+  including writes that leave the stored bytes unchanged.
   The Intel and Arm cases of `universal_non_destruction` carry both
   conditional results for the same execution as the public instruction
-  stream. Terminal RET has a separate effect because x86 consumes the
-  return address.
+  stream. An edge requires an in-slice successor. For a terminal RET
+  (`cont = false`, no target), the prefix stops before RET. In a one-RET
+  function the prefix is empty and the first-step result still supplies
+  `SafeStep`. The implication requiring an `Edge` cannot be applied to
+  that RET. `intel_return` separately covers even a first-instruction RET
+  at balanced SP. It preserves memory and advances RSP by eight, outside
+  the callee invariant. The Arm frame proof includes the terminal RET.
 * `push_rbp_step` follows byte `0x55` through both decoders and the extracted
   step. `arm_frame_run` checks the four words for STP X29/X30 with pre-index
   writeback, MOV X29, SP, LDP with post-index writeback and RET. Given the
-  matching slice reads and instruction fetches, it proves the extracted
-  transitions, refinement after each instruction and return to the original
-  X30. It derives the reloaded link value from the actual pair store.
+  matching slice reads, instruction fetches and aligned entry SP, it proves
+  the extracted transitions, refinement after each instruction and return
+  to the original X30. The pair store supplies the reloaded link value.
+  The same four instructions run under `PublicIsa.Arm.run`. With a live
+  Arm hook and synchronized fetch, `arm_frame_trace` uses that run to
+  extend the master trace by `.arm` and derive its `SafeStep`.
   Separate execution lemmas cover register pushes and pops, frame moves,
   LEA, LEAVE, SP arithmetic and branch effects. The slot lemmas use the
-  extracted load and store checks. Restoring the caller FP requires a
-  matching spill.
+  extracted load and store checks. `frame_pops` executes PUSH RBP,
+  PUSH RAX and two POP RBP operations. The first pop loads RAX, distinct
+  from entry RBP, and preserves refinement with tag 1. The second loads
+  the intact spill. `pop_frame_exact` proves exact restoration in this case.
   `arm_hints` checks the analyzer transition for NOP, BTI and both PAC words.
 
 **Remaining boundary.** Worklist exhaustion does not construct every

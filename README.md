@@ -273,7 +273,7 @@ Linux CI runs C, C++, Rust, Go, Python, Node and OpenJDK across all three ABI mo
 | Total | 8,784 | 7,551 |
 | Extraction share | 67.01% | 69.12% |
 
-The audit covers 14,637 declarations and 2,743 named theorems, including
+The audit covers 14,718 declarations and 2,776 named theorems, including
 163 CFG theorems over 861 distinct runtime bodies. All 303
 extracted functions appear in theorem statements and are reachable from
 `universal_non_destruction`.
@@ -292,9 +292,12 @@ The [stack proofs](docs/verification.md#caller-stack-preservation) show that
 every byte of the caller window survives each x86-64 or AArch64 step whose
 writes satisfy the checked bounds. Register refinement additionally requires
 a matching accepted path and value assumptions. Deriving all these conditions
-from `register_only` remains open. Dispatcher proofs relate the return
-register to extracted destination and frame operations under an explicit
-ABI contract. Native adapters, kernel calls, compilation and linking remain
+from `register_only` remains open. The aligned Arm STP, MOV, LDP, RET
+frame sequence runs under the public LNSym rules and instantiates the
+master `.arm` action with synchronized fetch. The Intel return proof
+covers both TLS RET 256 and the `IH_STACK_FRAME` jump to `ih_override`
+under explicit ABI and memory assumptions. The FX path restores only
+the legacy 512-byte state. Native adapters, kernel calls, compilation and linking remain
 trusted.
 
 ---

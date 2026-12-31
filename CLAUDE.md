@@ -9,16 +9,19 @@ This file provides repository architecture, safety, and contribution rules inher
 ## Common Development Commands
 
 ```sh
-# Format and policy checks
+# Format, AST style, and policy checks
 ./tests/check_format.sh
 cargo fmt --all -- --check
 rustfmt --edition 2021 --check fuzz/input.rs
+python3 .github/scripts/check_rust_style.py --self-test
+python3 .github/scripts/check_rust_style.py
 python3 tests/checks/check_lines.py
 python3 tests/checks/check_proofs.py
 python3 .github/scripts/check_pr_template.py --decisions DECISIONS.md
 
 # Build, lint, and test (Linux x86-64)
-cargo clippy --workspace --all-targets -- -D warnings
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo clippy --workspace --release --locked -- -D warnings
 cargo test --workspace -- --nocapture
 ./tests/run.sh
 ./tests/artifacts.sh

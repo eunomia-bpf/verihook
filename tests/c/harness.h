@@ -42,9 +42,11 @@ static inline uint64_t ih_now_ns(void)
 }
 
 #ifdef __linux__
+#include <dirent.h>
 #include <pthread.h>
 #include <sched.h>
 #include <signal.h>
+#include <string.h>
 #include <sys/prctl.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -121,6 +123,37 @@ static inline void ih_barrier(pthread_barrier_t *barrier)
 }
 #endif
 #endif
+
+/* pthread_join can return before the kernel unlinks the exiting TID. */
+static inline void ih_wait_single_threaded(uint64_t timeout_ms)
+{
+#ifdef __linux__
+	uint64_t start = ih_now_ns();
+	for (;;) {
+		DIR *tasks = opendir("/proc/self/task");
+		IH_CHECK(tasks);
+		unsigned count = 0;
+		struct dirent *entry;
+		errno = 0;
+		while ((entry = readdir(tasks)))
+			if (strcmp(entry->d_name, ".") &&
+			    strcmp(entry->d_name, ".."))
+				++count;
+		int error = errno;
+		IH_CHECK_EQ(closedir(tasks), 0);
+		IH_CHECK_EQ(error, 0);
+		if (count == 1)
+			return;
+		if ((ih_now_ns() - start) / 1000000 >= timeout_ms)
+			ih_fail(__FILE__, __LINE__,
+				"single-threaded task count", count, 1,
+				ETIMEDOUT);
+		nanosleep(&(struct timespec){ .tv_nsec = 1000000 }, NULL);
+	}
+#else
+	(void)timeout_ms;
+#endif
+}
 
 struct ih_test_case {
 	const char *name;

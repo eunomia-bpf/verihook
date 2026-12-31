@@ -552,6 +552,10 @@ IH_TEST(live_publication)
 
 IH_TEST(inline_lifecycle)
 {
+#ifdef __x86_64__
+	/* The non-atomic IH_LIVE case below requires a single thread. */
+	ih_wait_single_threaded(5000);
+#endif
 	unsigned char original[32];
 	memcpy(original, (void *)fixture, 32);
 	IH_CHECK(call(1) == 28);

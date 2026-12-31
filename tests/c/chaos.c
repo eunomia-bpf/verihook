@@ -270,6 +270,7 @@ IH_TEST(fork_storm)
 	IH_CHECK_EQ(pthread_join(control, NULL), 0);
 	for (int i = 0; i < WORKERS; ++i)
 		IH_CHECK_EQ(pthread_join(threads[i], NULL), 0);
+	ih_wait_single_threaded(5000);
 	dispatch();
 }
 

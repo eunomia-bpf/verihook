@@ -230,10 +230,18 @@ theorem validator_bounds (src : Slice U8) (pc dst : U64) (b : x86.Block)
   scalar_tac
 
 
+theorem relative_ne_none (r : x86.Relative) :
+    core.cmp.PartialEq.ne.default x86.Relative.Insts.CoreCmpPartialEqRelative r .None =
+      ok (match r with | .None => false | _ => true) := by
+  cases r <;> simp [core.cmp.PartialEq.ne.default, x86.Relative.Insts.CoreCmpPartialEqRelative.eq,
+    x86.Relative.read_discriminant]
+
 theorem hotpatch_shape (before entry : Slice U8) (pc : U64)
     (h : hotpatch.validate before entry pc = ok (.Ok ())) :
     before.length = 5 ∧ pc &&& 1#u64 = 0#u64 ∧
-    ∃ i, x86.decode entry = ok (.Ok i) ∧ i.len.val = 2 := by
+    ∃ m, x86.decode_meta entry false = ok (.Ok m) ∧ m.ins.len.val = 2 ∧
+      m.ins.relative = .None ∧ m.ins.terminal = false ∧
+      (m.map = 0#u8 → m.op ≠ 157#u8 ∧ m.op ≠ 251#u8) := by
   simp only [hotpatch.validate, core.slice.Slice.len, rust_primitives.slice.slice_length,
     lift, bind_ok] at h
   split at h
@@ -248,20 +256,98 @@ theorem hotpatch_shape (before entry : Slice U8) (pc : U64)
   · simp at h
   rename_i align
   refine ⟨by simpa using size, UScalar.eq_of_val_eq (by simpa using align), ?_⟩
-  obtain ⟨_,_,h⟩ := unbind h
-  obtain ⟨_,_,h⟩ := unbind h
-  obtain ⟨_,_,h⟩ := unbind h
-  split at h
-  · simp at h
   obtain ⟨r,hr,h⟩ := unbind h
   cases r with
   | Err => simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
       core.convert.From.Blanket.from] at h
-  | Ok i =>
-    refine ⟨i,hr,?_⟩
-    simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch] at h
-    exact h
+  | Ok m =>
+    refine ⟨m,hr,?_⟩
+    simp only [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+      bind_ok, relative_ne_none] at h
+    by_cases map : m.map = 0#u8
+    · simp [map] at h ⊢
+      split at h
+      · simp at h
+      split at h
+      · simp at h
+      rename_i popf sti
+      simp at popf sti
+      cases rel : m.ins.relative <;> cases term : m.ins.terminal <;> simp [rel,term] at h ⊢
+      exact ⟨h,popf,sti⟩
+    · cases rel : m.ins.relative <;> cases term : m.ins.terminal <;> simp [map,rel,term] at h ⊢
+      exact h
+
+theorem hotpatch_rejects_popf (before entry : Slice U8) (pc : U64) (m : x86.Meta)
+    (decoded : x86.decode_meta entry false = ok (.Ok m))
+    (plain : m.map = 0#u8) (popf : m.op = 157#u8) :
+    hotpatch.validate before entry pc ≠ ok (.Ok ()) := by
+  intro accepted
+  obtain ⟨_,_,other,read,_,_,_,safe⟩ := hotpatch_shape _ _ _ accepted
+  simp only [decoded, ok.injEq, core.result.Result.Ok.injEq] at read
+  subst other
+  exact (safe plain).1 popf
+
+private abbrev padTest := hotpatch.validate.closure.Insts.CoreOpsFunctionFnMutTupleShared2U8Bool
+private abbrev padIter := core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT U8
+
+private theorem padding_bytes (s rest : core.slice.iter.Iter U8)
+    (all : core.iter.traits.iterator.iter_all_loop padIter padTest s () = ok (true, rest)) :
+    ∀ b ∈ s.val, b = 144#u8 ∨ b = 204#u8 := by
+  cases items : s.val with
+  | nil => simp
+  | cons b bs =>
+    have nonempty : s.len ≠ 0#usize := by
+      intro eq
+      have := congrArg UScalar.val eq
+      simp [items] at this
+    let tail : core.slice.iter.Iter U8 := Slice.from bs (by have := s.property; simp [items] at this; omega)
+    have step : padIter.next s = ok (core.option.Option.Some b,tail) := by
+      simp only [core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.next,
+        rust_primitives.sequence.seq_len, nonempty, ite_false, bind_ok,
+        rust_primitives.sequence.seq_remove]
+      simp [items,tail]
+      rfl
+    unfold core.iter.traits.iterator.iter_all_loop loop at all
+    unfold core.iter.traits.iterator.iter_all_loop.body at all
+    dsimp only at step all
+    simp only [step, bind_ok] at all
+    obtain ⟨r,hr,more⟩ := unbind all
+    change (do
+        let (v, f) ← padTest.call_mut () b
+        if v then ok (.cont (tail, f)) else ok (.done (false,tail))) = ok r at hr
+    have pass : padTest.call_mut () b = ok (true,()) ∧ (b = 144#u8 ∨ b = 204#u8) ∨
+        padTest.call_mut () b = ok (false,()) := by
+      simp only [hotpatch.validate.closure.Insts.CoreOpsFunctionFnMutTupleShared2U8Bool.call_mut]
+      split <;> simp <;> decide
+    rcases pass with ⟨test,valid⟩ | test
+    · rw [test,bind_ok] at hr
+      simp at hr
+      subst r
+      exact List.forall_mem_cons.mpr ⟨valid, by simpa [tail] using padding_bytes tail rest more⟩
+    · rw [test,bind_ok] at hr
+      simp at hr
+      subst r
+      simp at more
+termination_by s.val.length
+decreasing_by simp [items]
+
+theorem hotpatch_padding (before entry : Slice U8) (pc : U64)
+    (h : hotpatch.validate before entry pc = ok (.Ok ())) :
+    ∀ b ∈ before.val, b = 144#u8 ∨ b = 204#u8 := by
+  simp only [hotpatch.validate, core.slice.Slice.len, rust_primitives.slice.slice_length,
+    bind_ok] at h
+  split at h
+  · simp at h
+  obtain ⟨iter,hi,h⟩ := unbind h
+  have it : iter = before := by
+    simp [core.slice.Slice.iter, rust_primitives.sequence.seq_from_slice] at hi
+    exact (ok.injEq ..).mp hi.symm
+  subst iter
+  obtain ⟨⟨all,rest⟩,test,h⟩ := unbind h
+  cases all
+  · simp at h
+  exact padding_bytes before rest test
 
 theorem elf_read (b result : Slice U8) (base addr : U64) (n : Usize)
     (h : elf.segment b base addr n = ok (.Ok result)) :
@@ -557,6 +643,58 @@ theorem decode_length (b : Slice U8) (i : x86.Instruction)
       bind_ok, ok.injEq, core.result.Result.Ok.injEq] at h
     subst h
     exact decode_meta_length b false m hr
+
+-- A position reached by the actual loop, before testing the current
+-- instruction. This includes the terminal instruction itself.
+inductive TailPos (s : Slice U8) (pc : U64) (n : Usize) : Usize → Prop
+  | first : TailPos s pc n n
+  | next {p q} : TailPos s pc n p →
+      validator.trailing_loop.body s pc n p = ok (.cont q) → TailPos s pc n q
+
+def Inbound (s : Slice U8) (pc : U64) (n : Usize) : Prop :=
+  ∃ pos tail i dest, TailPos s pc n pos ∧
+    core.slice.Slice.get
+      (core.ops.range.RangeFromUsize.Insts.CoreSliceIndexSliceIndexSliceSlice U8)
+      s ⟨pos⟩ = ok (some tail) ∧
+    x86.decode tail = ok (.Ok i) ∧ i.relative ≠ .None ∧
+    x86.target tail (pc.wrapping_add (UScalar.cast .U64 pos)) i = ok (.Ok dest) ∧
+    pc.val ≤ dest.val ∧ dest.val < pc.val + n.val ∧
+    (dest = pc → i.relative ≠ .Call)
+
+theorem trailing_rejected (s : Slice U8) (pc : U64) (n : Usize) (bad : Inbound s pc n) :
+    validator.trailing s pc n = ok (.Err .Unsupported) := by
+  obtain ⟨pos,tail,i,dest,path,get,dec,rel,target,lo,hi,call⟩ := bad
+  have inside : dest.wrapping_sub pc < UScalar.cast .U64 n := by
+    rw [UScalar.lt_equiv, U64.wrapping_sub_val_eq, UScalar.cast_val_eq]
+    have d : dest.val < 2^64 := dest.hmax
+    have m : n.val < 2^64 := by
+      have bound : n.val < 2^System.Platform.numBits := n.hmax
+      rcases System.Platform.numBits_eq with hz | hz <;> rw [hz] at bound <;> omega
+    simp only [UScalar.size_def, UScalarTy.numBits]
+    omega
+  have stop : validator.trailing_loop.body s pc n pos = ok (.done (.Err .Unsupported)) := by
+    simp only [validator.trailing_loop.body, get, dec, relative_ne_none, lift,
+      core.num.U64.wrapping_add, rust_primitives.arithmetic.wrapping_add_u64, target,
+      core.num.U64.wrapping_sub, rust_primitives.arithmetic.wrapping_sub_u64,
+      core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch, bind_ok, inside, ite_true]
+    by_cases atEntry : dest = pc
+    · have noCall := call atEntry
+      cases kind : i.relative <;> simp [kind, atEntry, x86.Relative.Insts.CoreCmpPartialEqRelative.eq,
+        x86.Relative.read_discriminant] at rel noCall ⊢
+    · cases kind : i.relative <;> simp [kind,atEntry] at rel ⊢
+  have same : validator.trailing s pc n = validator.trailing_loop s pc n pos := by
+    clear stop get target
+    induction path with
+    | first => rfl
+    | next _ step ih =>
+      rw [ih]
+      unfold validator.trailing_loop
+      rw [loop]
+      simp only [step,bind_ok]
+  rw [same]
+  unfold validator.trailing_loop
+  rw [loop]
+  simp only [stop,bind_ok]
 
 theorem relocation_capacity (src : Slice U8) (pc dst : U64) (minimum : Usize) (b : x86.Block)
     (nonzero : minimum ≠ 0#usize)

@@ -186,3 +186,89 @@ fn linux_live_windows() {
         assert_eq!(lifecycle::pc_disjoint(pc, 10, 15), outside);
     }
 }
+
+#[test]
+fn hotpatch_heads_and_padding() {
+    use verihook::hotpatch::validate;
+    for head in [
+        [0x66, 0x90],
+        [0xf3, 0x90],
+        [0x40, 0x90],
+        [0x89, 0xff],
+        [0x8b, 0xff],
+        [0x87, 0xff],
+        [0x89, 0xf8],
+        [0x31, 0xc0],
+        [0x01, 0xf8],
+        [0x85, 0xff],
+        [0x41, 0x54],
+        [0xb0, 0x9d], // MOV AL, imm8, not POPF
+        [0x89, 0xfb], // MOV EBX, EDI, not STI
+    ] {
+        for mask in 0..32 {
+            let pad: [u8; 5] =
+                std::array::from_fn(|i| if mask & (1 << i) == 0 { 0x90 } else { 0xcc });
+            assert_eq!(validate(&pad, &head, 0x1002), Ok(()));
+        }
+    }
+}
+
+#[test]
+fn hotpatch_rejects_delayed_effects() {
+    // Both instructions decode normally. Inserting a jump immediately after
+    // either one can change which instruction runs before an event.
+    for prefix in std::iter::once(0x66).chain(0x40..=0x4f) {
+        for op in [0x9d, 0xfb] {
+            let head = [prefix, op];
+            assert_eq!(x::decode(&head).unwrap().len, 2);
+            assert_eq!(
+                verihook::hotpatch::validate(&[0x90; 5], &head, 0x1000),
+                Err(Error::Unsupported)
+            );
+        }
+    }
+}
+
+#[test]
+fn trailing_references_use_actual_consumption() {
+    // Include the final byte of a window rounded up to a whole instruction.
+    for head in [
+        &[0x89, 0xff][..],
+        &[0xb8, 1, 0, 0, 0],
+        &[0x90, 0xb8, 1, 0, 0, 0],
+    ] {
+        let n = head.len();
+        let minimum = n.min(5);
+        let block = x::relocate(head, 0x1000, 0x2000, minimum).unwrap();
+        for op in [
+            &[0xeb][..],
+            &[0x75],
+            &[0xe9],
+            &[0x0f, 0x84],
+            &[0x8b, 5],
+            &[0xe8],
+        ] {
+            let width = if matches!(op[0], 0xeb | 0x75) { 1 } else { 4 };
+            for offset in -1..=n as i32 {
+                let mut src = head.to_vec();
+                src.extend([0x90, 0x85, 0xff]);
+                src.extend(op);
+                let disp = offset - (src.len() + width) as i32;
+                src.extend(&disp.to_le_bytes()[..width]);
+                let bad = (0..n as i32).contains(&offset) && !(offset == 0 && op[0] == 0xe8);
+                let expected = bad.then_some(Error::Unsupported);
+                assert_eq!(
+                    x::relocate(&src, 0x1000, 0x2000, minimum).err(),
+                    expected,
+                    "{src:x?}"
+                );
+                assert_eq!(x::validate(&src, 0x1000, 0x2000, &block).err(), expected);
+            }
+        }
+        for stop in [0xc3, 0xcc] {
+            let mut src = head.to_vec();
+            src.extend([stop, 0xeb, (-(n as i8 + 3)) as u8]);
+            x::validate(&src, 0x1000, 0x2000, &block).unwrap();
+        }
+    }
+}

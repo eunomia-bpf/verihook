@@ -799,4 +799,17 @@ theorem publication_spec (p : patch.Patch) (plan : lifecycle.Plan) (restore arm 
   cases restore <;> cases arm <;> cases hot : plan.hotpatch <;>
     simp [patch.publication, lift, sub, hot] <;> split <;> simp_all
 
+theorem hotpatch_publication (p : patch.Patch) (plan : lifecycle.Plan)
+    (hot : plan.hotpatch = true) (size : p.len.val = 7) :
+    hotpatch.JUMP = ok 0xf9eb#u16 ∧
+    patch.publication p plan false false = ok (5#usize, false, plan.quiescent_live) ∧
+    patch.publication p plan true false =
+      ok (7#usize, decide ((p.at &&& 7#usize).val + 7 ≤ 8), false) ∧
+    patch.replacement p true false = ok p.saved := by
+  have len : p.len = 7#usize := UScalar.eq_of_val_eq size
+  refine ⟨?_, ?_, ?_, rfl⟩
+  · simp [hotpatch.JUMP, core.num.U16.from_le_bytes, rust_primitives.arithmetic.from_le_bytes_u16]
+    rfl
+  all_goals simp [publication_spec, hot, len]
+
 end inline_hook_core.Live

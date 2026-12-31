@@ -8,6 +8,12 @@ fn installed_library_text_against_iced() {
     use iced_x86::{Decoder, DecoderOptions};
     use std::{collections::BTreeSet, process::Command};
     use verihook::x86;
+    for (bytes, minimum) in [
+        (&[0x89, 0xff, 0x75, 0xfc][..], 2),
+        (&[0xb8, 0, 0, 0, 0, 0xeb, 0xfa], 5),
+    ] {
+        assert_eq!(check_trailing(bytes, 0x1000, minimum), Some(true));
+    }
     let output = Command::new("ldconfig").arg("-p").output().unwrap();
     let listing = String::from_utf8(output.stdout).unwrap();
     let mut paths = BTreeSet::new();
@@ -158,6 +164,7 @@ fn exported_prologues(path: &str) {
         .unwrap();
     assert!(symbols.status.success());
     let mut hotpatch = 0;
+    let (mut clean, mut conflicts) = (0, 0);
     let (mut exported, mut matched, mut rejected, mut relocated) = (0, 0, 0, 0);
     for line in String::from_utf8_lossy(&symbols.stdout).lines() {
         let f: Vec<_> = line.split_whitespace().collect();
@@ -187,6 +194,20 @@ fn exported_prologues(path: &str) {
             && verihook::hotpatch::validate(&elf[offset - 5..offset], bytes, address as u64).is_ok()
         {
             hotpatch += 1;
+        }
+        for minimum in [2, 5] {
+            if minimum == 2
+                && verihook::hotpatch::validate(&[0x90; 5], bytes, address as u64).is_err()
+            {
+                continue;
+            }
+            if let Some(conflict) = check_trailing(bytes, address as u64, minimum) {
+                if conflict {
+                    conflicts += 1;
+                } else {
+                    clean += 1;
+                }
+            }
         }
         let mut pos = 0;
         let mut supported = true;
@@ -225,8 +246,55 @@ fn exported_prologues(path: &str) {
     eprintln!(
         "EXPORTS {path}: {exported} symbols, {matched} supported prologues, \
          {rejected} rejected, {relocated} relocatable 8-byte windows (aliases included); \
-         {hotpatch} hotpatch candidates (ownership still required)"
+         {hotpatch} hotpatch candidates (ownership still required), {clean} clean windows, {conflicts} trailing conflicts"
     );
+}
+
+// Compare a relocatable prefix with the same prefix plus its real suffix.
+// iced supplies instruction boundaries and absolute targets independently.
+#[cfg(all(target_arch = "x86_64", target_os = "linux"))]
+fn check_trailing(bytes: &[u8], pc: u64, minimum: usize) -> Option<bool> {
+    use iced_x86::{Decoder, DecoderOptions, Mnemonic, OpKind};
+    use verihook::{x86, Error};
+    let mut decoder = Decoder::with_ip(64, bytes, pc, DecoderOptions::NONE);
+    while decoder.position() < minimum {
+        if !decoder.can_decode() || decoder.decode().is_invalid() {
+            return None;
+        }
+    }
+    let n = decoder.position();
+    let dst = pc + 0x10000;
+    let block = x86::relocate(&bytes[..n], pc, dst, minimum).ok()?;
+    assert_eq!(block.consumed, n);
+    let mut conflict = false;
+    while decoder.can_decode() {
+        let Ok(decoded) = x86::decode(&bytes[decoder.position()..]) else {
+            break;
+        };
+        let i = decoder.decode();
+        assert_eq!(decoded.len, i.len());
+        let target = if i.is_ip_rel_memory_operand() {
+            Some(i.ip_rel_memory_address())
+        } else if i.op0_kind() == OpKind::NearBranch64 {
+            Some(i.near_branch_target())
+        } else {
+            None
+        };
+        conflict = target.is_some_and(|t| {
+            (pc..pc + n as u64).contains(&t) && !(t == pc && i.mnemonic() == Mnemonic::Call)
+        });
+        if conflict || decoded.terminal {
+            break;
+        }
+    }
+    let expected = conflict.then_some(Error::Unsupported);
+    assert_eq!(
+        x86::relocate(bytes, pc, dst, minimum).err(),
+        expected,
+        "{pc:x}: {bytes:x?}"
+    );
+    assert_eq!(x86::validate(bytes, pc, dst, &block).err(), expected);
+    Some(conflict)
 }
 
 #[cfg(all(target_arch = "x86_64", target_os = "linux"))]

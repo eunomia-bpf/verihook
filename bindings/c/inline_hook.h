@@ -31,7 +31,9 @@ typedef struct ih_options {
 #define IH_QUIESCENT UINT64_C(1)
 #define IH_LIVE UINT64_C(2)
 /* x86 only, combine with IH_LIVE: caller owns unreachable five-byte NOP/INT3
- * padding before an aligned 66 90 entry. No incoming branches into padding. */
+ * padding before one aligned two-byte non-relative, non-terminal instruction.
+ * POPF, POPFQ and STI are unsupported. Exclude incoming branches into the
+ * padding or the middle of the entry. */
 #define IH_HOTPATCH UINT64_C(4)
 /* Fast modes require standard function entry. Expose live frame pointer
  * gpr[6] (x86) / gpr[29] (arm64), and sp plus gpr[7] / gpr[31]. Other gpr

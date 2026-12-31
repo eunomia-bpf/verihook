@@ -407,3 +407,63 @@ fn maps_parse_line_and_push_line_boundaries() {
     assert_eq!(slot_invite_action(7, 7), 1);
     assert_eq!(slot_invite_action(7 | LEAVING_BIT, 7), -16);
 }
+
+#[test]
+fn hotpatch_instruction_space() {
+    use verihook::{hotpatch, patch};
+    let pad = [0x90, 0xcc, 0x90, 0xcc, 0x90];
+    let mut entry = [0xc3; 32];
+    // Use the reference decoder for instruction boundaries and effects.
+    // The production decoder only determines the supported subset.
+    #[cfg(not(miri))]
+    let cases = (0..=u16::MAX).map(|word| {
+        use iced_x86::{Decoder, DecoderOptions, Mnemonic, OpKind};
+        let head = word.to_le_bytes();
+        let insn = Decoder::new(64, &head, DecoderOptions::NONE).decode();
+        let safe = !insn.is_invalid()
+            && insn.len() == 2
+            && !insn.is_ip_rel_memory_operand()
+            && insn.op0_kind() != OpKind::NearBranch64
+            && !matches!(
+                insn.mnemonic(),
+                Mnemonic::Jmp | Mnemonic::Ret | Mnemonic::Popf | Mnemonic::Popfq | Mnemonic::Sti
+            )
+            && x86::decode(&head).is_ok();
+        (head, safe)
+    });
+    // Keep all REX flag pops in the interpreted subset.
+    #[cfg(miri)]
+    let cases = [
+        ([0x66, 0x90], true),
+        ([0x89, 0xff], true),
+        ([0x8b, 0xff], true),
+        ([0x55, 0x53], false),
+        ([0xeb, 0], false),
+        ([0x66, 0x9d], false),
+        ([0x48, 0xfb], false),
+    ]
+    .into_iter()
+    .chain((0x40..=0x4f).map(|rex| ([rex, 0x9d], false)));
+    for (head, safe) in cases {
+        entry[..2].copy_from_slice(&head);
+        assert_eq!(
+            hotpatch::validate(&pad, &entry, 0x2000).is_ok(),
+            safe,
+            "{head:02x?}"
+        );
+        if safe {
+            let mut body = [0; 128];
+            let p = patch::intel(&entry, &pad, 0x2000, true, 0x4000, &mut body).unwrap();
+            assert_eq!((p.at, p.len), (0x1ffb, 7));
+            assert_eq!(&p.saved[..5], &pad);
+            assert_eq!(&p.saved[5..7], &entry[..2]);
+            assert_eq!(&body[4..6], &entry[..2]);
+            let jump = &body[6..11];
+            assert_eq!(jump[0], 0xe9);
+            assert_eq!(
+                x86::target(jump, 0x4000 + 134, x86::decode(jump).unwrap()),
+                Ok(0x2002)
+            );
+        }
+    }
+}

@@ -447,7 +447,7 @@ theorem intel_skip_spec (src pad : Slice U8) (live overwrite : Bool) :
     simp [emp, patch.intel_skip,core.slice.Slice.is_empty,core.slice.Slice.len,
       rust_primitives.slice.slice_length]
 
-private theorem write_prefix (bytes data out : Slice U8) (start : Usize)
+theorem write_prefix (bytes data out : Slice U8) (start : Usize)
     (h : write bytes start data = ok (.Ok (),out)) :
     out.val.length = bytes.val.length ∧
     out.val.take (start.val + data.length) = bytes.val.take start.val ++ data.val := by
@@ -604,7 +604,7 @@ def IntelPlan (src pad : Slice U8) (target : Usize) (live : Bool) (p : patch.Pat
       n.val ≤ b.consumed.val ∧ p.len.val = b.consumed.val + pad.length) ∧
     (live = true → pad.length = 0 →
       ∃ skip input i, patch.landing src = ok (.Ok skip) ∧
-        window src skip 28#usize = ok (.Ok input) ∧
+        window src skip (if skip = 0#usize then 32#usize else 28#usize) = ok (.Ok input) ∧
         x86.decode input = ok (.Ok i) ∧ p.at.val = target.val+skip.val ∧ p.len = i.len ∧
         5 ≤ p.len.val ∧ p.len.val ≤ 8 ∧ (p.at &&& 7#usize).val+p.len.val ≤ 8)
 
@@ -612,16 +612,31 @@ def IntelBackup (src pad : Slice U8) (target : Usize) (live overwrite : Bool) (p
   ∃ skip input pc dst b,
     patch.intel_skip src pad live overwrite = ok (.Ok skip) ∧
     (pad.length = 0 → p.at.val = target.val + skip.val) ∧
-    window src skip 28#usize = ok (.Ok input) ∧
+    window src skip (if skip = 0#usize then 32#usize else 28#usize) = ok (.Ok input) ∧
     validator.x86 input pc dst b = ok (.Ok ()) ∧ TerminalLast input pc dst b ∧
     p.len.val = pad.length + b.consumed.val ∧
     p.saved.val.take p.len.val = pad.val ++ input.val.take b.consumed.val ∧
     patch.replacement p true false = ok p.saved
 
+-- Retain the common operands across minimum selection, relocation, backup
+-- and emission, so the hotpatch proof can follow the same input and block.
+def IntelEmission (src pad body out : Slice U8) (target base : Usize) (live : Bool)
+    (p : patch.Patch) : Prop :=
+  ∃ skip input pc dst n b after,
+    window src skip (if skip = 0#usize then 32#usize else 28#usize) = ok (.Ok input) ∧
+    pc.val = target.val + skip.val ∧ core.num.Usize.checked_add base 132#usize = ok (some dst) ∧
+    core.num.Usize.checked_sub pc pad.len = ok (some p.at) ∧
+    patch.minimum input pad pc skip live = ok (.Ok n) ∧
+    x86.relocate input (UScalar.cast .U64 pc) (UScalar.cast .U64 dst) n = ok (.Ok b) ∧
+    patch.length b.consumed n pad.len = ok (.Ok p.len) ∧
+    p.saved.val.take p.len.val = pad.val ++ input.val.take b.consumed.val ∧
+    patch.emit input pc (UScalar.cast .U64 dst) b body = ok (.Ok (),after,out)
+
 set_option maxHeartbeats 8000000 in
 theorem intel_with_summary (src pad body out : Slice U8) (target base : Usize) (live overwrite : Bool)
     (p : patch.Patch) (h : patch.intel_with src pad target live overwrite base body = ok (.Ok p,out)) :
-    IntelPlan src pad target live p ∧ IntelBackup src pad target live overwrite p := by
+    IntelPlan src pad target live p ∧ IntelBackup src pad target live overwrite p ∧
+      IntelEmission src pad body out target base live p := by
   simp only [patch.intel_with,core.slice.Slice.len,rust_primitives.slice.slice_length,lift,bind_ok] at h
   obtain ⟨res,hskip,h⟩ := unbind h
   cases res
@@ -630,6 +645,8 @@ theorem intel_with_summary (src pad body out : Slice U8) (target base : Usize) (
     core.convert.From.Blanket.from] at h
   rename_i skip
   simp only [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,bind_ok] at h
+  rw [show (if skip = 0#usize then ok 32#usize else ok 28#usize) =
+      ok (if skip = 0#usize then 32#usize else 28#usize) by split <;> rfl, bind_ok] at h
   obtain ⟨res,hinput,h⟩ := unbind h
   cases res
   case Err => simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
@@ -652,7 +669,7 @@ theorem intel_with_summary (src pad body out : Slice U8) (target base : Usize) (
     core.convert.From.Blanket.from] at h
   rename_i n
   simp only [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,bind_ok] at h
-  obtain ⟨_,_,h⟩ := unbind h
+  obtain ⟨dest,hbase,h⟩ := unbind h
   obtain ⟨res,hdst,h⟩ := unbind h
   cases res
   case Err => simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
@@ -713,7 +730,7 @@ theorem intel_with_summary (src pad body out : Slice U8) (target base : Usize) (
     core.convert.From.Blanket.from] at h
   rename_i w2
   simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch] at h
-  obtain ⟨⟨res,_,_⟩,hemitted,h⟩ := unbind h
+  obtain ⟨⟨res,after,_⟩,hemitted,h⟩ := unbind h
   cases res
   case Err => simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
@@ -746,22 +763,22 @@ theorem intel_with_summary (src pad body out : Slice U8) (target base : Usize) (
       simp [core.option.Option.ok_or] at hpc
       subst a
       exact checked_size _ _ _ haddition
+  have destEq : core.num.Usize.checked_add base 132#usize = ok (some dst) := by
+    cases dest <;> simp [core.option.Option.ok_or] at hdst
+    rwa [hdst] at hbase
+  have startEq : core.num.Usize.checked_sub pc pad.len = ok (some addr) := by
+    cases subtraction <;> simp [core.option.Option.ok_or] at haddr
+    rwa [haddr] at hsubtraction
   have addrEq (empty : pad.length = 0) : addr = pc := by
     have pad0 : pad.len = 0#usize := UScalar.eq_of_val_eq empty
-    have raw : core.num.Usize.checked_sub pc 0#usize = ok (.Some addr) := by
-      cases subtraction with
-      | none => simp [core.option.Option.ok_or] at haddr
-      | some a =>
-        simp [core.option.Option.ok_or] at haddr
-        subst a
-        simpa [pad0] using hsubtraction
-    rw [checked_sub_zero] at raw
-    simpa using raw.symm
+    rw [pad0,checked_sub_zero] at startEq
+    simpa using startEq.symm
   have terminal := terminal_last _ _ _ _ hvalid
   split_ifs at h <;> simp at h
   all_goals
     obtain ⟨rfl,rfl⟩ := h
-    refine ⟨?_,skip,input,_,_,b,hskip,?_,hinput,hvalid,terminal,size,saved,rfl⟩
+    refine ⟨?_,⟨skip,input,_,_,b,hskip,?_,hinput,hvalid,terminal,size,saved,rfl⟩,
+      skip,input,pc,dst,n,b,after,hinput,pcValue,destEq,startEq,hn,hb,hlen,saved,hemitted⟩
     case refine_2 => exact fun empty => (congrArg UScalar.val (addrEq empty)).trans pcValue
     refine ⟨⟨bounds.2.2.2.1,_,_,_,_,_,hb,hvalid,bounds.2.1,bounds.2.2.1⟩,?_⟩
     intro hlive empty

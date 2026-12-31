@@ -118,7 +118,7 @@ pub fn intel_with(
     body: &mut [u8],
 ) -> Result<Patch> {
     let skip = intel_skip(src, before, live, overwrite_landing)?;
-    let input = window(src, skip, 28)?;
+    let input = window(src, skip, if skip == 0 { 32 } else { 28 })?;
     let pc = target.checked_add(skip).ok_or(Error::Range)?;
     let pad = before.len();
     let needed = minimum(input, before, pc, skip, live)?;

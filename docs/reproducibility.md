@@ -31,12 +31,12 @@ Each invocation runs two clean cargo build --frozen --release -p inline-hook
 commands in separate empty target directories. The cross run adds
 --target aarch64-unknown-linux-gnu. The script compares SHA-256 manifests
 and the actual bytes of both outputs with cmp. These reference hashes are for
-the release sources at `main@7e1dc88`.
+the PR #85 release sources based on `main@3559edd`.
 
 | Target | File | SHA-256 |
 | --- | --- | --- |
-| x86-64 | libinline_hook.so | 0a49cbf543b38ff53a37d9bd3f8e55a9f20cd3a9d0946e5de15b93d46b186b4f |
-| x86-64 | libinline_hook.a | 1a48e69e60e9048a76b5b9961d94232860635e02c3d3436fbe2b3cbf5e2cecd0 |
+| x86-64 | libinline_hook.so | 355ba4d1c5a4527e6ed1940259cd4bf98cae30f4aa6a63f331b7c3542d07fb2d |
+| x86-64 | libinline_hook.a | 151ad818a104dacea66c7fb0a28cd119174d859ec04b9f0957701809f50ac327 |
 | AArch64 | libinline_hook.so | 4226cb9aca7e5ba64a395b3844a6a627fc8d15110760d9ccd9fcc9b1e8bdcdd3 |
 | AArch64 | libinline_hook.a | bb8296b234fca8f59e98f0b8c1e9342d8bcc25bbc0c29f64457b0cc3317c0408 |
 
@@ -61,7 +61,33 @@ tactic registrations. The checked-in excerpts compile offline. Keep the
 generated Lake manifest, package directories, mathlib objects and extraction
 tools at the same paths. For proof commands see [verification](verification.md).
 
+For PR #85 the audit covers 15,173 declarations and 2,869 named theorems,
+including 168 CFG theorems over 888 runtime bodies. All 319 extracted
+functions occur in theorem statements and are reachable from
+`universal_non_destruction`. Extraction covers 5,338 of 7,611 production
+SLOC (70.14%).
+
+```sh
+./verification/extract.sh
+(cd verification && lake build && lake build isa-check)
+python3 tests/checks/check_proofs.py
+python3 tests/checks/check_asm_proof_sync.py x86_64
+python3 tests/checks/check_asm_proof_sync.py aarch64
+python3 tests/checks/check_lines.py
+```
+
 ## Tests
+
+`./tests/suite.sh all` includes system ELF differential tests and the native
+eight-caller hotpatch tests. The native property test compares every byte pair
+against iced-x86. The CI interpreter subset samples this space and checks
+rejection of `66 9D` (POPF) and every REX-prefixed `POPFQ`. Executable text,
+raw system calls, signals, process creation and loader access require native
+tests.
+
+```sh
+cargo +nightly-2026-11-25 miri test -p verihook --test relocation --test properties --test round3 --test negative_security -- --nocapture
+```
 
 Run `./tests/suite.sh c native` and `./tests/suite.sh abi native`, then repeat
 both commands with `aarch64`. QEMU user mode needs the cross sysroot.

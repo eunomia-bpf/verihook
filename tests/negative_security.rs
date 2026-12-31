@@ -333,3 +333,58 @@ fn endbr64_requires_quiescence_without_padding() {
         ));
     }
 }
+
+#[test]
+fn hotpatch_rejections() {
+    use verihook::{hotpatch::validate, patch};
+    let pad = [0xcc; 5];
+    let head = [0x89, 0xff];
+    for bytes in [
+        [0x55, 0x53],
+        [0xeb, 0],
+        [0x0f, 0x0b],
+        [0x0f, 5],
+        [0xcd, 0x80],
+        [0xff, 0xe0],
+        [0xf3, 0xc3],
+    ]
+    .into_iter()
+    .chain((0x70..=0x7f).map(|op| [op, 0]))
+    {
+        assert_eq!(validate(&pad, &bytes, 8), Err(Error::Unsupported));
+    }
+    assert!(validate(&pad, &head, 9).is_err());
+    assert!(validate(&pad[..4], &head, 8).is_err());
+    assert!(validate(&[0x90; 6], &head, 8).is_err());
+    for i in 0..5 {
+        let mut bad = pad;
+        bad[i] = 0;
+        assert!(validate(&bad, &head, 8).is_err());
+    }
+    for prefix in [0x26, 0x2e, 0x36, 0x3e, 0x64, 0x65, 0x66, 0x67, 0xf2, 0xf3]
+        .into_iter()
+        .chain(0x40..=0x4f)
+    {
+        let mut src = [0xc3; 32];
+        src[..2].copy_from_slice(&[prefix, 0x9d]);
+        for live in [false, true] {
+            let mut body = [0xaa; 128];
+            assert!(matches!(
+                patch::intel(&src, &pad, 0x2000, live, 0x4000, &mut body),
+                Err(Error::Unsupported)
+            ));
+            assert_eq!(body, [0xaa; 128]);
+        }
+    }
+    for before in [&pad[..], &[]] {
+        let mut src = [0x90; 32];
+        src[..2].copy_from_slice(&head);
+        src[30..].copy_from_slice(&[0xeb, 0xe0]);
+        let mut body = [0xaa; 128];
+        assert!(matches!(
+            patch::intel(&src, before, 0x2000, !before.is_empty(), 0x4000, &mut body),
+            Err(Error::Unsupported)
+        ));
+        assert_eq!(body, [0xaa; 128]);
+    }
+}

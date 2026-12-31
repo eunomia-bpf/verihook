@@ -15,6 +15,20 @@ Newest first. Read before starting a change. A pull request that reverses an
 entry is a design problem until a maintainer decides again. Every entry
 quotes the maintainer verbatim; changing a decision means adding a new entry.
 
+- **2026-12-31: extend x86-64 hotpatch heads and guard short entries (#85)**
+  > 值得补齐：src/arch/hotpatch.rs 目前写死只认 66 90（2 字节 NOP），可安全扩展到常见 2 字节热补丁头（如 mov edi, edi 89 ff/8b ff 及可安全重定位的 2 字节首指令 + 5 字节 90/cc 前导填充），同步 Lean 证明；同时对 < 5 B 无前导短函数、或函数体内有内部跳转落进被覆写窗口的情况，保持严格 fail-closed 拒绝并补齐完整回归测试。是啊去做
+  > 也要尽可能增加覆盖面。的都要覆盖
+
+  Require one aligned two-byte non-relative, non-terminal instruction and
+  five caller-owned NOP or INT3 bytes. Exclude prefixed POPF/POPFQ and STI
+  because inserting a jump changes the instruction following a trap-flag
+  update or interrupt delay. Check decoded trailing references
+  through the first terminal in the entry snapshot. Allow recursive calls
+  to the exact entry. Other inbound edges remain a caller responsibility.
+  The audit covers 15,173 declarations and 2,869 named theorems, including
+  168 CFG theorems over 888 bodies. Extraction covers 5,338 of 7,611
+  production SLOC (70.14%).
+
 - **2026-12-31: exempt tests and benchmarks from line limits and align C/C++ format and security gates with bpftime**
   > test 和 benchmark 没有行数要求。另外接入 bpftime 同样的格式和安全限制
 

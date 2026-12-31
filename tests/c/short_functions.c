@@ -77,8 +77,9 @@ static void check_target(function fn, uint64_t flags, int expected)
 {
 	const unsigned char *start =
 		(const unsigned char *)fn - ((flags & IH_HOTPATCH) ? 5 : 0);
-	unsigned char saved[32];
-	memcpy(saved, start, sizeof saved);
+	unsigned char saved[37];
+	size_t extent = flags & IH_HOTPATCH ? 37 : 32;
+	memcpy(saved, start, extent);
 	unsigned at_zero = 0, at_seven = 0;
 	if (!expected) {
 		at_zero = fn(0);
@@ -94,7 +95,7 @@ static void check_target(function fn, uint64_t flags, int expected)
 	IH_CHECK_EQ(rc, expected);
 	if (expected) {
 		IH_CHECK(!site);
-		IH_CHECK_EQ(memcmp(start, saved, sizeof saved), 0);
+		IH_CHECK_EQ(memcmp(start, saved, extent), 0);
 		return;
 	}
 	IH_CHECK_EQ(fn(0), at_zero);
@@ -111,12 +112,18 @@ static void check_target(function fn, uint64_t flags, int expected)
 	IH_CHECK_EQ(leaves, 2);
 	IH_CHECK_EQ(ih_detach(site), 0);
 	IH_CHECK_EQ(ih_reclaim_quiescent(site), 0);
-	IH_CHECK_EQ(memcmp(saved, start, sizeof saved), 0);
+	IH_CHECK_EQ(memcmp(saved, start, extent), 0);
 }
 
 #ifdef __x86_64__
 extern unsigned landing_zero(unsigned), split_instruction(unsigned),
-	bad_padding(unsigned), hot(unsigned);
+	bad_padding(unsigned), hot(unsigned), nop_90(unsigned),
+	nop_cc(unsigned), mov89_90(unsigned), mov89_cc(unsigned),
+	mov8b_90(unsigned), mov8b_cc(unsigned), two_pushes(unsigned),
+	hot_jmp(unsigned), hot_jcc(unsigned), hot_ud2(unsigned),
+	hot_syscall(unsigned), hot_int(unsigned), short_xor(unsigned),
+	short_mov(unsigned), hot_loop(unsigned), hot_mid(unsigned),
+	inline_loop(unsigned), inline_mid(unsigned);
 #else
 /* Exact two-instruction entries even with QEMU's global entry padding.
  * The literal aliases the patch word. An exclusive load cannot be moved
@@ -155,15 +162,34 @@ IH_TEST(short_entries)
 				check_target(targets[j], flags | IH_LIVE, 0);
 			}
 #ifdef __x86_64__
-			check_target(hot, flags | IH_LIVE | IH_HOTPATCH, 0);
-			check_target(zero, flags | IH_QUIESCENT, -EOPNOTSUPP);
-			check_target(zero, flags | IH_LIVE, -EOPNOTSUPP);
-			check_target(split_instruction, flags | IH_QUIESCENT,
-				     -EOPNOTSUPP);
-			check_target(split_instruction, flags | IH_LIVE,
-				     -EOPNOTSUPP);
-			check_target(bad_padding, flags | IH_LIVE | IH_HOTPATCH,
-				     -EOPNOTSUPP);
+			const function heads[] = { hot,	     nop_90,   nop_cc,
+						   mov89_90, mov89_cc, mov8b_90,
+						   mov8b_cc };
+			const function bad_heads[] = {
+				bad_padding, two_pushes,  hot_jmp, hot_jcc,
+				hot_ud2,     hot_syscall, hot_int, short_xor,
+				short_mov,   hot_loop,	  hot_mid
+			};
+			const function refused[] = {
+				zero,	     short_xor,
+				short_mov,   split_instruction,
+				inline_loop, inline_mid
+			};
+			uint64_t hot_flags = flags | IH_LIVE | IH_HOTPATCH;
+			for (size_t j = 0; j < sizeof heads / sizeof *heads;
+			     ++j)
+				check_target(heads[j], hot_flags, 0);
+			for (size_t j = 0;
+			     j < sizeof bad_heads / sizeof *bad_heads; ++j)
+				check_target(bad_heads[j], hot_flags,
+					     -EOPNOTSUPP);
+			for (size_t j = 0; j < sizeof refused / sizeof *refused;
+			     ++j) {
+				check_target(refused[j], flags | IH_QUIESCENT,
+					     -EOPNOTSUPP);
+				check_target(refused[j], flags | IH_LIVE,
+					     -EOPNOTSUPP);
+			}
 #else
 			check_target(unpadded, flags | IH_QUIESCENT, 0);
 			check_target(self_literal, flags | IH_QUIESCENT,

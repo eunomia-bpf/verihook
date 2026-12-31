@@ -152,7 +152,7 @@ def AtomicSafe (h : Hook) :=
   5 ≤ h.window.len ∧ h.window.len ≤ 8 ∧
   (atPC &&& 7#usize).val + h.window.len ≤ 8 ∧
   (∃ src skip input i, patch.landing src = ok (.Ok skip) ∧
-    window src skip 28#usize = ok (.Ok input) ∧ x86.decode input = ok (.Ok i) ∧
+    window src skip (if skip = 0#usize then 32#usize else 28#usize) = ok (.Ok input) ∧ x86.decode input = ok (.Ok i) ∧
     i.len.val = h.window.len) ∧
   ∀ (orig out : U64) (rel : U32) (shift len : Usize),
     shift = atPC &&& 7#usize → len.val = h.window.len →
@@ -465,13 +465,25 @@ theorem Installation.endbr64_window (src pad : Slice U8) (target : Usize) (live 
   dsimp only
   rw [← off,addr empty,saved]
   have bytes := window_contents _ _ _ _ hw
-  have fits : b.consumed.val ≤ 28 := by
+  have fits : b.consumed.val ≤ (if skip = 0#usize then 32#usize else 28#usize).val := by
     have := (validator_bounds _ _ _ _ valid).2.1
     scalar_tac
   have nil : pad.val = [] := List.length_eq_zero_iff.mp empty
   simp [nil,bytes.2.2,len,List.take_take,Nat.min_eq_left fits]
 
 def ShortTargetGuarantees : Prop :=
+  (type_of% hotpatch_shape) ∧
+  (type_of% hotpatch_rejects_popf) ∧
+  (type_of% hotpatch_rejects_prefixed_popf) ∧
+  (type_of% hotpatch_plan) ∧
+  (type_of% Live.hotpatch_publication) ∧
+  (type_of% Relocation.hotpatch_routes) ∧
+  (type_of% installed_hotpatch) ∧
+  (type_of% intel_guard_failure) ∧
+  (type_of% inbound_rejected) ∧
+  (type_of% validation_rejected) ∧
+  (type_of% Flow.Runtime.scan_before_emit) ∧
+  (type_of% Flow.Runtime.hotpatch_store) ∧
   (∀ machine live quiet hot got tried,
     lifecycle.can_overwrite_landing machine live quiet hot got tried = ok true ↔
       machine = 62#u16 ∧ got = false ∧ hot = false ∧ tried = false ∧
@@ -492,8 +504,12 @@ def ShortTargetGuarantees : Prop :=
   Flow.Runtime.IbtScan
 
 theorem Installation.short_target_guarantees : ShortTargetGuarantees :=
-  ⟨can_overwrite_landing_spec, ThreadStatus.has_endbr64_bytes, ThreadStatus.endbr64_skip,
-   fun _ _ _ _ _ _ _ _ _ h => (intel_with_summary _ _ _ _ _ _ _ _ _ h).2,
+  ⟨hotpatch_shape, hotpatch_rejects_popf, hotpatch_rejects_prefixed_popf, hotpatch_plan,
+   Live.hotpatch_publication, Relocation.hotpatch_routes, installed_hotpatch,
+   intel_guard_failure, inbound_rejected, validation_rejected,
+   Flow.Runtime.scan_before_emit, Flow.Runtime.hotpatch_store,
+   can_overwrite_landing_spec, ThreadStatus.has_endbr64_bytes, ThreadStatus.endbr64_skip,
+   fun _ _ _ _ _ _ _ _ _ h => (intel_with_summary _ _ _ _ _ _ _ _ _ h).2.1,
    Installation.endbr64_window, ThreadStatus.ibt_active_spec,
    Flow.Runtime.ibt_before_overwrite, Flow.Runtime.ibt_read_error⟩
 

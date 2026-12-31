@@ -37,6 +37,56 @@ theorem readByte (xs : Slice U8) (p q : Usize) (x : U8)
     rust_primitives.slice.slice_length,rust_primitives.slice.slice_index, Slice.index_usize, get, add,
     core.option.Option.ok_or,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch]
 
+-- Cover all supported legacy and REX prefixes. An immediate 9D is harmless.
+theorem hotpatch_rejects_prefixed_popf (pad s : Slice U8) (pc : U64) (p : U8)
+    (first : s.val[0]? = some p)
+    (kind : p ∈ [38#u8,46#u8,54#u8,62#u8,100#u8,101#u8,102#u8,103#u8,242#u8,243#u8] ∨
+      64 ≤ p.val ∧ p.val ≤ 79)
+    (second : s.val[1]? = some 157#u8) :
+    hotpatch.validate pad s pc ≠ ok (.Ok ()) := by
+  have a := readByte s 0#usize 1#usize p (by simp) (by simp) (by simpa)
+  have step : ∃ flags rex, x86.prefixes_loop.body s false 0#usize 0#u8 0#u8 =
+      ok (.cont (1#usize,flags,rex)) := by
+    simp [x86.prefixes_loop.body,a,lift,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch]
+    rcases kind with legacy | rex
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at legacy
+      rcases legacy with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl
+      all_goals split <;> first | contradiction | simp
+    · split <;> simp_all
+      all_goals first | (revert rex; decide) | (split <;> simp_all)
+  obtain ⟨flags,rex,one⟩ := step
+  have b := readByte s 1#usize 2#usize 157#u8 (by simp) (by simp) (by simpa)
+  have two : x86.prefixes_loop.body s false 1#usize flags rex =
+      ok (.done (.Ok (157#u8,flags,rex),2#usize)) := by
+    simp [x86.prefixes_loop.body,b,lift,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch]
+    split <;> first | contradiction | simp
+  have px : x86.prefixes s 0#usize false = ok (.Ok (157#u8,flags,rex),2#usize) := by
+    unfold x86.prefixes x86.prefixes_loop loop
+    simp only [one,bind_ok]
+    rw [loop]
+    simp only [two,bind_ok]
+  have ops (os : Usize) (addr wide : Bool) :
+      x86.operands 157#u8 0#u8 os addr wide false false =
+        ok (.Ok (⟨0#usize,0#usize,0#usize,.None,false⟩,false,0#usize)) := by
+    delta x86.operands
+    simp
+    repeat' first | contradiction | split | simp [x86.plain]
+  intro accepted
+  obtain ⟨_,_,m,hmeta,_⟩ := hotpatch_shape _ _ _ accepted
+  refine hotpatch_rejects_popf pad s pc m hmeta ?_ ?_ accepted
+  all_goals
+    simp [x86.decode_meta,px,lift,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch] at hmeta
+    split at hmeta <;> try contradiction
+    obtain ⟨⟨pos,os⟩,_,hmeta⟩ := unbind hmeta
+    simp [ops,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch] at hmeta
+    obtain ⟨_,_,hmeta⟩ := unbind hmeta
+    obtain ⟨r,_,hmeta⟩ := unbind hmeta
+    cases r <;> simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+      core.convert.From.Blanket.from] at hmeta
+    subst m
+    rfl
+
 -- Any suffix is allowed, including 90 and 0F 1F /0.
 theorem reject_lock (s : Slice U8) (first : s.val[0]? = some 240#u8) :
     x86.decode s = ok (.Err .Unsupported) := by
@@ -309,41 +359,452 @@ theorem emitted_block (src : Slice U8) (pc dst : U64) (n k : Usize)
 termination_by Usize.max - k.val
 decreasing_by scalar_tac
 
-theorem relocation_output (src : Slice U8) (pc dst : U64) (n : Usize) (out : x86.Block)
+private theorem relocation_steps (src : Slice U8) (pc dst : U64) (n : Usize) (out : x86.Block)
     (nz : n ≠ 0#usize) (h : x86.relocate src pc dst n = ok (.Ok out)) :
-    ∃ b plan i, x86.emit src pc dst b plan i = ok (.Ok (),out) ∧ EmitWindow src i := by
+    ∃ plan after count pos len bytes steps,
+      core.array.repeat 32#usize x86.Step.Insts.CoreCloneClone (0#usize,0#usize) = ok plan ∧
+      x86.layout src n plan = ok (.Ok (count,pos,len),after) ∧
+      validator.trailing src pc pos = ok (.Ok ()) ∧
+      core.slice.Slice.get (core.ops.range.RangeToUsize.Insts.CoreSliceIndexSliceIndexSliceSlice x86.Step)
+        after.to_slice ⟨count⟩ = ok (some steps) ∧
+      x86.relocate_loop src pc dst count ⟨bytes,len,pos⟩ steps 0#usize = ok (.Ok out) := by
   unfold x86.relocate at h
   rw [ite_eq_right nz] at h
-  obtain ⟨_,_,h⟩ := unbind h
-  obtain ⟨⟨r,plan⟩,hr,h⟩ := unbind h
+  obtain ⟨plan,init,h⟩ := unbind h
+  obtain ⟨⟨r,after⟩,layout,h⟩ := unbind h
   cases r with
   | Err => simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
       core.convert.From.Blanket.from] at h
   | Ok data =>
-    obtain ⟨n,pos,outlen⟩ := data
+    obtain ⟨count,pos,len⟩ := data
     simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch] at h
     split at h
-    · obtain ⟨_,_,h⟩ := unbind h
-      obtain ⟨_,_,h⟩ := unbind h
-      obtain ⟨o,_,h⟩ := unbind h
-      cases o <;> simp [core.option.Option.ok_or,
-        core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
-        core.convert.From.Blanket.from] at h
-      obtain ⟨b,i,he⟩ := emitted_block _ _ _ _ _ _ _ _ h
-      exact ⟨b,_,i,he⟩
-    · simp at h
-
-theorem displacement_width (src : Slice U8) (pc t : U64) (i : x86.Instruction)
-    (h : x86.target src pc i = ok (.Ok t)) : i.width.val = 1 ∨ i.width.val = 4 := by
-  unfold x86.target at h
-  iterate 2
-    obtain ⟨o,_,h⟩ := unbind h
+    case isFalse => simp at h
+    obtain ⟨scan,checked,h⟩ := unbind h
+    cases scan <;> simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+      core.convert.From.Blanket.from] at h
+    obtain ⟨_,_,h⟩ := unbind h
+    simp only [core.array.Array.as_slice, rust_primitives.slice.array_as_slice, bind_ok] at h
+    obtain ⟨o,steps,h⟩ := unbind h
     cases o <;> simp [core.option.Option.ok_or,
       core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
       core.convert.From.Blanket.from] at h
+    exact ⟨_,_,_,_,_,_,_,init,layout,checked,steps,h⟩
+
+theorem inbound_rejected (src : Slice U8) (pc dst : U64) (n count consumed len : Usize)
+    (plan after : Array x86.Step 32#usize) (nz : n ≠ 0#usize)
+    (init : core.array.repeat 32#usize x86.Step.Insts.CoreCloneClone (0#usize,0#usize) = ok plan)
+    (layout : x86.layout src n plan = ok (.Ok (count,consumed,len),after))
+    (fits : len.val ≤ 251) (bad : Inbound src pc consumed) :
+    x86.relocate src pc dst n = ok (.Err .Unsupported) := by
+  simp [x86.relocate,nz,init,layout,fits,
+    trailing_rejected _ _ _ bad,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+    core.convert.From.Blanket.from]
+
+theorem relocation_output (src : Slice U8) (pc dst : U64) (n : Usize) (out : x86.Block)
+    (nz : n ≠ 0#usize) (h : x86.relocate src pc dst n = ok (.Ok out)) :
+    ∃ b plan i, x86.emit src pc dst b plan i = ok (.Ok (),out) ∧ EmitWindow src i := by
+  obtain ⟨_,_,count,_,_,_,steps,_,_,_,_,run⟩ := relocation_steps _ _ _ _ _ nz h
+  obtain ⟨b,i,he⟩ := emitted_block _ _ _ count _ steps _ _ run
+  exact ⟨b,steps,i,he⟩
+
+section
+set_option maxHeartbeats 4000000
+
+-- Decoded path ending at a terminal before byte five, irrespective of the
+-- contents following that terminal in the mapped snapshot.
+inductive ShortEntry (s : Slice U8) : Usize → Prop
+  | instr {p tail i} :
+      core.slice.Slice.get
+        (core.ops.range.RangeFromUsize.Insts.CoreSliceIndexSliceIndexSliceSlice U8)
+        s ⟨p⟩ = ok (some tail) →
+      x86.decode tail = ok (.Ok i) → p.val + i.len.val < 5 →
+      (i.terminal = false → ∀ q : Usize, q.val = p.val + i.len.val → ShortEntry s q) →
+      ShortEntry s p
+
+private theorem short_layout {s : Slice U8} {p : Usize} (path : ShortEntry s p)
+    (minimum : Usize) (five : 5 ≤ minimum.val)
+    (plan after : Array x86.Step 32#usize) (count out n consumed size : Usize) :
+    x86.layout_loop s minimum plan count p out ≠ ok (.Ok (n,consumed,size),after) := by
+  induction path generalizing plan count out with
+  | @instr pos tail i get dec small next ih =>
+    intro h
+    unfold x86.layout_loop loop at h
+    obtain ⟨step,hs,h⟩ := unbind h
+    simp only [x86.layout_loop.body,get,dec,core.option.Option.ok_or,
+      core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,bind_ok] at hs
+    split at hs
+    case isFalse => simp at hs; subst step; simp at h
+    obtain ⟨⟨_,back⟩,_,hs⟩ := unbind hs
+    obtain ⟨j,_,hs⟩ := unbind hs
+    obtain ⟨q,hq,hs⟩ := unbind hs
+    have eq := value Usize.add_spec hq
+    obtain ⟨_,_,hs⟩ := unbind hs
+    obtain ⟨z,_,hs⟩ := unbind hs
+    rw [ite_eq_right (show ¬ q ≥ minimum by scalar_tac)] at hs
+    cases term : i.terminal <;> simp [term] at hs <;> subst step
+    · exact ih term q eq (back (pos,out)) j z h
+    · simp at h
+
+theorem short_rejected (s : Slice U8) (pc dst : U64) (minimum : Usize) (b : x86.Block)
+    (short : ShortEntry s 0#usize) (five : 5 ≤ minimum.val) :
+    x86.relocate s pc dst minimum ≠ ok (.Ok b) := by
+  intro h
+  obtain ⟨_,_,_,_,_,layout,_⟩ := relocation_capacity _ _ _ _ _ (by scalar_tac) h
+  exact short_layout short minimum five _ _ _ _ _ _ _ layout
+
+private theorem get_start (s : Slice U8) :
+    core.slice.Slice.get (core.ops.range.RangeFromUsize.Insts.CoreSliceIndexSliceIndexSliceSlice U8)
+      s ⟨0#usize⟩ = ok (.Some s) := by
+  simp [core.slice.Slice.get,core.ops.range.RangeFromUsize.Insts.CoreSliceIndexSliceIndexSliceSlice.get,
+    rust_primitives.slice.slice_length,rust_primitives.slice.slice_slice,Slice.subslice,List.slice]
+
+private theorem layout_pair (s : Slice U8) (i : x86.Instruction)
+    (dec : x86.decode s = ok (.Ok i)) (two : i.len = 2#usize) (rel : i.relative = .None)
+    (plan after : Array x86.Step 32#usize) (count pos len : Usize)
+    (steps : Slice x86.Step)
+    (layout : x86.layout s 2#usize plan = ok (.Ok (count,pos,len),after))
+    (get : core.slice.Slice.get (core.ops.range.RangeToUsize.Insts.CoreSliceIndexSliceIndexSliceSlice x86.Step)
+      after.to_slice ⟨count⟩ = ok (some steps)) :
+    count = 1#usize ∧ pos = 2#usize ∧ len = 2#usize ∧
+    core.slice.Slice.get (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT x86.Step)
+      steps 0#usize = ok (.Some ((0#usize,0#usize) : x86.Step)) := by
+  unfold x86.layout x86.layout_loop loop at layout
+  obtain ⟨step,layout,rest⟩ := unbind layout
+  simp [x86.layout_loop.body, get_start, dec, core.option.Option.ok_or,
+    core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+    x86.expanded, rel, two, Array.index_mut_usize] at layout
+  obtain ⟨w,hw,layout⟩ := unbind layout
+  obtain ⟨_,_,hw⟩ := unbind hw
+  simp at hw
+  subst w
+  obtain ⟨k,hk,layout⟩ := unbind layout
+  obtain ⟨p,hp,layout⟩ := unbind layout
+  have one : k = 1#usize := by have := value Usize.add_spec hk; scalar_tac
+  have pair : p = 2#usize := by have := value Usize.add_spec hp; scalar_tac
+  simp [one,pair,hp] at layout
+  subst step
+  simp at rest
+  obtain ⟨rfl,rfl,rfl,rfl⟩ := rest
+  simp [core.slice.Slice.get, core.ops.range.RangeToUsize.Insts.CoreSliceIndexSliceIndexSliceSlice.get,
+    rust_primitives.slice.slice_length, rust_primitives.slice.slice_slice, Slice.subslice, List.slice] at get
+  subst steps
+  simp [core.slice.Slice.get,core.Usize.Insts.CoreSliceIndexSliceIndexSliceT.get,
+    rust_primitives.slice.slice_length,rust_primitives.slice.slice_index, Slice.index_usize]
+  exact congrArg (fun x => core.option.Option.Some x) (Array.getElem_set_eq plan 0#usize (0#usize,0#usize) (by simp))
+
+theorem hotpatch_relocation (s : Slice U8) (pc dst : U64) (b : x86.Block) (i : x86.Instruction)
+    (dec : x86.decode s = ok (.Ok i)) (two : i.len.val = 2) (rel : i.relative = .None)
+    (moved : x86.relocate s pc dst 2#usize = ok (.Ok b)) :
+    b.consumed = 2#usize ∧ b.len = 2#usize ∧ b.bytes.val.take 2 = s.val.take 2 ∧
+    ¬ Inbound s pc 2#usize := by
+  have len : i.len = 2#usize := UScalar.eq_of_val_eq two
+  obtain ⟨plan,after,count,pos,size,bytes,steps,_,layout,scan,get,run⟩ :=
+    relocation_steps _ _ _ _ _ (by scalar_tac) moved
+  obtain ⟨rfl,rfl,rfl,first⟩ := layout_pair _ _ dec len rel _ _ _ _ _ _ layout get
+  have clear : ¬ Inbound s pc 2#usize := by
+    intro bad
+    rw [trailing_rejected _ _ _ bad] at scan
+    simp at scan
+  unfold x86.relocate_loop loop at run
+  obtain ⟨step,h,run⟩ := unbind run
+  simp [x86.relocate_loop.body,first,core.option.Option.ok_or] at h
+  obtain ⟨cf,hcf,h⟩ := unbind h
+  have eq : cf = .Continue ((0#usize,0#usize) : x86.Step) := (ok.injEq ..).mp hcf.symm
+  subst cf
+  obtain ⟨⟨r,block⟩,emit,h⟩ := unbind h
+  cases r <;> simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+    core.convert.From.Blanket.from] at h
+  case Err => subst step; simp at run
+  obtain ⟨idx,add,h⟩ := unbind h
+  have one : idx = 1#usize := by have := value Usize.add_spec add; scalar_tac
+  simp [one] at h
+  subst step
+  simp at run
+  subst block
+  unfold x86.emit at emit
+  dsimp only at emit
+  simp [get_start,dec,core.option.Option.ok_or,
+    core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+    x86.expanded,rel,len,core.array.Array.as_mut_slice,rust_primitives.slice.array_as_mut_slice,
+    Array.to_slice_mut,relative_ne_none] at emit
+  obtain ⟨r,win,emit⟩ := unbind emit
+  cases r <;> simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+    core.convert.From.Blanket.from] at emit
+  obtain ⟨⟨r,w⟩,written,emit⟩ := unbind emit
+  cases r <;> simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+    core.convert.From.Blanket.from] at emit
+  subst b
+  obtain ⟨hw,hp⟩ := write_prefix _ _ _ _ written
+  obtain ⟨_,size,contents⟩ := window_contents _ _ _ _ win
+  refine ⟨rfl,rfl,?_,clear⟩
+  rw [size] at hp
+  simp at hp contents
+  rw [Array.from_slice_val bytes w (by rw [hw]; simp [Array.to_slice]),hp,contents]
+
+local macro "check_result " r:ident " in " h:ident : tactic =>
+  `(tactic| cases $r:ident <;> simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+    core.convert.From.Blanket.from] at $h:ident)
+
+private theorem finish_pair (s body out : Slice U8) (pc : Usize) (dst tail resume : U64)
+    (rel : I32) (b after : x86.Block) (len : b.len = 2#usize)
+    (room : 6 ≤ body.val.length)
+    (run : patch.finish s pc dst b body (tail,resume,rel) = ok (.Ok (),after,out)) :
+    out.val.take 7 = body.val.take 6 ++ [233#u8] ∧
+    ∃ jump i, window out 6#usize 5#usize = ok (.Ok jump) ∧
+      x86.decode jump = ok (.Ok i) ∧ i.len.val = 5 ∧ x86.target jump tail i = ok (.Ok resume) := by
+  unfold patch.finish at run
+  obtain ⟨k,hk,run⟩ := unbind run
+  have start : k = 6#usize := by have := value Usize.add_spec hk; scalar_tac
+  subst k
+  obtain ⟨op,hop,run⟩ := unbind run
+  obtain ⟨⟨r,tmp⟩,w1,run⟩ := unbind run
+  check_result r in run
+  obtain ⟨j,hj,run⟩ := unbind run
+  have next : j = 7#usize := by have := value Usize.add_spec hj; scalar_tac
+  subst j
+  obtain ⟨_,_,run⟩ := unbind run
+  obtain ⟨data,_,run⟩ := unbind run
+  obtain ⟨⟨r,last⟩,w2,run⟩ := unbind run
+  check_result r in run
+  obtain ⟨_,_,run⟩ := unbind run
+  obtain ⟨r,_,run⟩ := unbind run
+  check_result r in run
+  obtain ⟨⟨r,_⟩,_,run⟩ := unbind run
+  check_result r in run
+  simp only [lift,bind_ok] at run
+  obtain ⟨r,_,run⟩ := unbind run
+  check_result r in run
+  obtain ⟨r,windowed,run⟩ := unbind run
+  check_result r in run
+  obtain ⟨r,dec,run⟩ := unbind run
+  check_result r in run
+  split at run
+  case isFalse => simp at run
+  obtain ⟨r,target,run⟩ := unbind run
+  check_result r in run
+  split at run <;> simp at run
+  obtain ⟨_,rfl⟩ := run
+  refine ⟨?_,_,_,windowed,dec,by assumption,?_⟩
+  · obtain ⟨_,h1⟩ := write_prefix _ _ _ _ w1
+    obtain ⟨_,h2⟩ := write_prefix _ _ _ _ w2
+    simp [core.array.Array.as_slice,rust_primitives.slice.array_as_slice] at hop
+    subst op
+    change tmp.val.take 7 = body.val.take 6 ++ [233#u8] at h1
+    have long : 7 ≤ tmp.val.length := by
+      have bound := congrArg List.length h1
+      simp [Nat.min_eq_left room] at bound
+      omega
+    have part := congrArg (List.take 7) h2
+    simp [List.take_take, Nat.min_eq_left long] at part
+    exact part.trans h1
+  · have eq : _ = resume := UScalar.eq_of_val_eq (by assumption)
+    rwa [← eq]
+
+private theorem emit_pair (s body out : Slice U8) (pc : Usize) (dst : U64)
+    (b after : x86.Block) (len : b.len = 2#usize) (used : b.consumed = 2#usize)
+    (run : patch.emit s pc dst b body = ok (.Ok (),after,out)) :
+    (out.val.drop 4).take 3 = b.bytes.val.take 2 ++ [233#u8] ∧
+    ∃ jump i tail resume, window out 6#usize 5#usize = ok (.Ok jump) ∧
+      x86.decode jump = ok (.Ok i) ∧ i.len.val = 5 ∧
+      tail.val = dst.val + 2 ∧ resume.val = pc.val + 2 ∧
+      x86.target jump tail i = ok (.Ok resume) := by
+  simp only [patch.emit,lift,bind_ok,core.array.Array.as_slice,
+    rust_primitives.slice.array_as_slice] at run
+  obtain ⟨res,hr,run⟩ := unbind run
+  cases res <;> simp [core.option.Option.ok_or,
+    core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+    core.convert.From.Blanket.from] at run
+  obtain ⟨⟨r,front⟩,w1,run⟩ := unbind run
+  check_result r in run
+  obtain ⟨r,hw,run⟩ := unbind run
+  check_result r in run
+  obtain ⟨⟨r,tmp⟩,w2,run⟩ := unbind run
+  check_result r in run
+  obtain ⟨r,ht,run⟩ := unbind run
+  cases r <;> simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+    core.convert.From.Blanket.from] at run
+  obtain ⟨r,_,run⟩ := unbind run
+  cases r <;> simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+    core.convert.From.Blanket.from] at run
+  obtain ⟨r,_,run⟩ := unbind run
+  check_result r in run
+  obtain ⟨_,frontBytes⟩ := write_prefix _ _ _ _ w1
+  obtain ⟨_,bodyBytes⟩ := write_prefix _ _ _ _ w2
+  obtain ⟨_,sz,contents⟩ := window_contents _ _ _ _ hw
+  change front.val.take 4 = [] ++ [243#u8,15#u8,30#u8,250#u8] at frontBytes
+  rw [sz,len] at bodyBytes
+  rw [len] at contents
+  simp [Array.to_slice] at contents
+  simp [frontBytes,contents] at bodyBytes
+  have room : 6 ≤ tmp.val.length := by
+    have h := congrArg List.length bodyBytes
+    simp at h
+    omega
+  obtain ⟨prefixEq,jump,i,win,dec,size,target⟩ := finish_pair _ _ _ _ _ _ _ _ _ _ len room run
+  refine ⟨?_,jump,i,_,_,win,dec,size,?_,?_,target⟩
+  · rw [bodyBytes] at prefixEq
+    have eq := congrArg (List.drop 4) prefixEq
+    rw [List.drop_take] at eq
+    exact eq
+  · have eq := checked_sum _ _ _ ht
+    simpa [len] using eq
+  · have eq := checked_size _ _ _ hr
+    simpa [used] using eq
+
+private theorem padded_minimum (s pad : Slice U8) (pc skip n : Usize) (live : Bool)
+    (nonempty : pad.length ≠ 0) (h : patch.minimum s pad pc skip live = ok (.Ok n)) :
+    skip = 0#usize ∧ n = 2#usize ∧ hotpatch.validate pad s (UScalar.cast .U64 pc) = ok (.Ok ()) := by
+  simp [patch.minimum,core.slice.Slice.len,rust_primitives.slice.slice_length,lift,nonempty] at h
+  obtain ⟨r,valid,h⟩ := unbind h
+  check_result r in h
+  split at h <;> simp at h
+  exact ⟨by scalar_tac,h.symm,valid⟩
+
+private theorem pad_start (entry start : Usize)
+    (sub : core.num.Usize.checked_sub entry 5#usize = ok (some start)) :
+    start.val + 5 = entry.val := by
+  have hs := UScalar.overflowing_sub_eq entry 5#usize
+  simp only [core.num.Usize.checked_sub, core.num.Usize.overflowing_sub,
+    rust_primitives.arithmetic.overflowing_sub_usize, bind_ok] at sub
+  change (let z := uoverflowing_sub entry 5#usize; if entry.val < (5#usize).val then
+    z.fst.val + (5#usize).val = entry.val + UScalar.size .Usize ∧ z.snd = true
+    else z.fst.val = entry.val - (5#usize).val ∧ z.snd = false) at hs
+  generalize uoverflowing_sub entry 5#usize = pair at hs sub
+  obtain ⟨x,flag⟩ := pair
+  dsimp only at hs sub
+  split at hs
+  · simp [hs.2] at sub
+  simp [hs.2] at sub
+  subst x
+  scalar_tac
+
+theorem hotpatch_plan (src pad body out : Slice U8) (entry base : Usize) (live overwrite : Bool)
+    (p : patch.Patch) (nonempty : pad.length ≠ 0)
+    (h : patch.intel_with src pad entry live overwrite base body = ok (.Ok p,out)) :
+    pad.length = 5 ∧ (∀ b ∈ pad.val, b = 144#u8 ∨ b = 204#u8) ∧
+    (UScalar.cast .U64 entry &&& 1#u64) = 0#u64 ∧ p.at.val + 5 = entry.val ∧ p.len.val = 7 ∧
+    p.saved.val.take 7 = pad.val ++ src.val.take 2 ∧ patch.replacement p true false = ok p.saved ∧
+    (out.val.drop 4).take 3 = src.val.take 2 ++ [233#u8] ∧
+    (∃ input i, window src 0#usize 32#usize = ok (.Ok input) ∧
+      x86.decode input = ok (.Ok i) ∧ i.len.val = 2 ∧ i.relative = .None ∧ i.terminal = false ∧
+      ¬ Inbound input (UScalar.cast .U64 entry) 2#usize) ∧
+    ∃ jump i tail resume, window out 6#usize 5#usize = ok (.Ok jump) ∧
+      x86.decode jump = ok (.Ok i) ∧ i.len.val = 5 ∧
+      tail.val = base.val + 134 ∧ resume.val = entry.val + 2 ∧
+      x86.target jump tail i = ok (.Ok resume) := by
+  obtain ⟨skip,input,pc,dst,n,b,after,win,pcEq,dstEq,sub,min,moved,length,saved,emit⟩ :=
+    (intel_with_summary _ _ _ _ _ _ _ _ _ h).2.2
+  obtain ⟨rfl,rfl,valid⟩ := padded_minimum _ _ _ _ _ _ nonempty min
+  have same : pc = entry := by scalar_tac
+  subst pc
+  rw [ite_eq_left rfl] at win
+  obtain ⟨sz,align,m,hmeta,two,rel,term,_⟩ := hotpatch_shape _ _ _ valid
+  have dec : x86.decode input = ok (.Ok m.ins) := by
+    simp [x86.decode,hmeta,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch]
+  have padLen : pad.len = 5#usize := UScalar.eq_of_val_eq sz
+  rw [padLen] at sub
+  obtain ⟨used,len,copy,clear⟩ := hotpatch_relocation _ _ _ _ _ dec two rel moved
+  have size : p.len.val = 7 := by
+    rw [(backup_bounds _ _ _ _ length).2.2.1, used, padLen]
+    rfl
+  have first : input.val.take 2 = src.val.take 2 := by
+    simp [(window_contents _ _ _ _ win).2.2,List.take_take]
+  obtain ⟨code,jump,j,tail,resume,read,decode,width,atTail,back,target⟩ :=
+    emit_pair _ _ _ _ _ _ _ len used emit
+  refine ⟨sz,hotpatch_padding _ _ _ valid,align,pad_start _ _ sub,size,?_,rfl,?_,
+    ⟨input,m.ins,win,dec,two,rel,term,clear⟩,jump,j,tail,resume,read,decode,width,?_,back,target⟩
+  · simpa [size,used,first] using saved
+  · rw [code,copy,first]
+  · simp [atTail, checked_size _ _ _ dstEq, Nat.add_assoc]
+
+-- Rejection returns the caller's original trampoline buffer. Source and
+-- padding are shared slices. Neither is an output of this operation.
+theorem intel_guard_failure (src pad body out : Slice U8) (entry base skip pc : Usize)
+    (input : Slice U8) (live overwrite : Bool) (result : core.result.Result patch.Patch Error)
+    (start : patch.intel_skip src pad live overwrite = ok (.Ok skip))
+    (read : window src skip (if skip = 0#usize then 32#usize else 28#usize) = ok (.Ok input))
+    (address : core.num.Usize.checked_add entry skip = ok (.Some pc))
+    (bad : (pad.length = 0 ∧ ShortEntry input 0#usize) ∨
+      ∀ n, patch.minimum input pad pc skip live = ok (.Ok n) →
+        ∃ plan after count consumed len,
+          core.array.repeat 32#usize x86.Step.Insts.CoreCloneClone (0#usize,0#usize) = ok plan ∧
+          x86.layout input n plan = ok (.Ok (count,consumed,len),after) ∧
+          Inbound input (UScalar.cast .U64 pc) consumed)
+    (run : patch.intel_with src pad entry live overwrite base body = ok (result,out)) :
+    ∃ e, result = .Err e ∧ out = body := by
+  have reject : ∀ n, patch.minimum input pad pc skip live = ok (.Ok n) →
+      ∀ dst b, x86.relocate input (UScalar.cast .U64 pc) dst n ≠ ok (.Ok b) := by
+    intro n hn dst b moved
+    have five (empty : pad.length = 0) : 5 ≤ n.val := by
+      cases live
+      · simp [patch.minimum, core.slice.Slice.len, rust_primitives.slice.slice_length,empty] at hn
+        subst n
+        simp
+      · exact (x86_live _ _ _ _ _ empty hn).1
+    rcases bad with ⟨empty,short⟩ | inbound
+    · exact short_rejected _ _ _ _ _ short (five empty) moved
+    · obtain ⟨plan,after,count,consumed,len,init,layout,conflict⟩ := inbound n hn
+      have nz : n ≠ 0#usize := by
+        by_cases emp : pad.length = 0
+        · have := five emp
+          scalar_tac
+        · rw [(padded_minimum _ _ _ _ _ _ emp hn).2.1]
+          simp
+      obtain ⟨p,a,c,u,l,_,_,hp,ha,scan,_,_⟩ := relocation_steps _ _ _ _ _ nz moved
+      rw [init] at hp
+      simp at hp
+      subst p
+      rw [layout] at ha
+      simp at ha
+      obtain ⟨_,rfl,_,_⟩ := ha
+      rw [trailing_rejected _ _ _ conflict] at scan
+      simp at scan
+  simp only [patch.intel_with,start,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+    bind_ok] at run
+  rw [show (if skip = 0#usize then ok 32#usize else ok 28#usize) =
+      ok (if skip = 0#usize then 32#usize else 28#usize) by split <;> rfl, bind_ok] at run
+  simp only [read,address,core.option.Option.ok_or,
+    core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+    core.slice.Slice.len, rust_primitives.slice.slice_length,lift,bind_ok] at run
+  obtain ⟨r,hn,run⟩ := unbind run
+  check_result r in run
+  case Err => obtain ⟨rfl,rfl⟩ := run; exact ⟨_,rfl,rfl⟩
+  obtain ⟨r,_,run⟩ := unbind run
+  cases r <;> simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+    core.convert.From.Blanket.from] at run
+  case none => obtain ⟨rfl,rfl⟩ := run; exact ⟨_,rfl,rfl⟩
+  obtain ⟨r,hb,run⟩ := unbind run
+  cases r with
+  | Ok => exact False.elim (reject _ hn _ _ hb)
+  | Err =>
+    simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+      core.convert.From.Blanket.from] at run
+    obtain ⟨rfl,rfl⟩ := run
+    exact ⟨_,rfl,rfl⟩
+
+end
+
+theorem displacement_width (src : Slice U8) (pc t : U64) (i : x86.Instruction)
+    (h : x86.target src pc i = ok (.Ok t)) : i.width.val = 1 ∨ i.width.val = 4 := by
+  unfold x86.target at h
+  obtain ⟨r,_,h⟩ := unbind h
+  cases r <;> simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+    core.convert.From.Blanket.from] at h
   split at h <;> simp_all
 
 theorem hotpatch_step (s : X86_64.State) (ready : !s.halted && !s.fault) :
@@ -574,6 +1035,14 @@ theorem certified_stream (src : Slice U8) (pc dst : U64) (b : x86.Block)
   have eq := (slice_compare _ _ _ _ _ hx).2 j (Nat.zero_le _) (by simpa [la] using hj)
   rw [hw.2.2,hz.2.2,List.getElem?_take_of_lt hj,List.getElem?_take_of_lt hj] at eq
   simpa using eq
+
+theorem validation_rejected (src : Slice U8) (pc dst : U64) (b : x86.Block)
+    (rejected : x86.relocate src pc dst b.consumed = ok (.Err .Unsupported)) :
+    validator.x86 src pc dst b ≠ ok (.Ok ()) := by
+  intro valid
+  obtain ⟨_,_,moved,_⟩ := certified_stream _ _ _ _ valid
+  rw [rejected] at moved
+  simp at moved
 
 theorem corruption_rejected (src : Slice U8) (pc dst : U64) (b expected : x86.Block)
     (built : x86.relocate src pc dst b.consumed = ok (.Ok expected))
@@ -856,7 +1325,7 @@ theorem live_instruction_nonoverlap (src pad body out : Slice U8) (target base :
     (p : patch.Patch) (empty : pad.length = 0)
     (plan : patch.intel src pad target true base body = ok (.Ok p,out)) :
     ∃ skip input i, patch.landing src = ok (.Ok skip) ∧
-      window src skip 28#usize = ok (.Ok input) ∧ x86.decode input = ok (.Ok i) ∧
+      window src skip (if skip = 0#usize then 32#usize else 28#usize) = ok (.Ok input) ∧ x86.decode input = ok (.Ok i) ∧
       p.len = i.len ∧ 5 ≤ p.len.val ∧ p.len.val ≤ 8 ∧
       (p.at &&& 7#usize).val + p.len.val ≤ 8 ∧
       ∀ next : Nat, next = 0 ∨ i.len.val ≤ next → next < p.len.val → next = 0 := by

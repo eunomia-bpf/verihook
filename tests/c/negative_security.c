@@ -122,7 +122,7 @@ IH_TEST(negative_security)
 	IH_CHECK_EQ(pthread_create(&sender, NULL, storm, &receiver), 0);
 	for (int i = 1; i <= 4; ++i) {
 		IH_WAIT_UNTIL(atomic_load(&delivered) >= 256 * i);
-		pid_t child = fork();
+		pid_t child = ih_fork();
 		IH_CHECK(child >= 0);
 		if (!child)
 			_exit(recursive_fixture(2) == 2 ? 0 : 1);

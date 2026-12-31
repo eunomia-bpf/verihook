@@ -45,7 +45,9 @@ static inline uint64_t ih_now_ns(void)
 #include <pthread.h>
 #include <sched.h>
 #include <signal.h>
+#include <sys/prctl.h>
 #include <sys/wait.h>
+#include <unistd.h>
 
 /* Hot workers keep calling their targets. Only passive waits yield. */
 #define IH_WHILE(condition)                                                    \
@@ -75,13 +77,39 @@ static inline void ih_unblock(int sig)
 	IH_CHECK_EQ(pthread_sigmask(SIG_UNBLOCK, &set, NULL), 0);
 }
 
+static inline pid_t ih_fork(void)
+{
+	pid_t parent = getpid();
+	pid_t pid = fork();
+	if (!pid && (prctl(PR_SET_PDEATHSIG, SIGKILL) || getppid() != parent))
+		_exit(127);
+	return pid;
+}
+
+static inline int ih_wait_child(pid_t pid, int *status, uint64_t timeout_ns)
+{
+	uint64_t start = ih_now_ns();
+	do {
+		pid_t rc = waitpid(pid, status, WNOHANG);
+		if (rc == pid)
+			return 1;
+		IH_CHECK(rc == 0 || (rc < 0 && errno == EINTR));
+		sched_yield();
+	} while (ih_now_ns() - start < timeout_ns);
+	return 0;
+}
+
 static inline int ih_reap(pid_t pid)
 {
 	int status;
-	pid_t rc;
-	IH_WAIT_UNTIL((rc = waitpid(pid, &status, WNOHANG)) != 0 &&
-		      (rc > 0 || errno != EINTR));
-	IH_CHECK_EQ(rc, pid);
+	if (!ih_wait_child(pid, &status, 30000000000ULL)) {
+		kill(-pid, SIGKILL);
+		kill(pid, SIGKILL);
+		IH_CHECK(ih_wait_child(pid, &status, 5000000000ULL));
+		ih_fail(__FILE__, __LINE__,
+			"child timeout after 30000 ms (pid)", pid, 0,
+			ETIMEDOUT);
+	}
 	return status;
 }
 

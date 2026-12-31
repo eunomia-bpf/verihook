@@ -168,7 +168,7 @@ static void exercise(unsigned mode)
 	{
 		assert(target(0) == 42);
 	}
-	pid_t pid = fork();
+	pid_t pid = ih_fork();
 	assert(pid >= 0);
 	if (!pid) {
 		int before = leaves;

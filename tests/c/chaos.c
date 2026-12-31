@@ -3,6 +3,7 @@
 #include "harness.h"
 #include <dlfcn.h>
 #include <fcntl.h>
+#include <poll.h>
 #include <setjmp.h>
 #include <signal.h>
 #include <stdatomic.h>
@@ -81,7 +82,7 @@ IH_TEST(nonlocal_returns)
 
 		/* A departed thread cannot pop its pending frame on re-entry.
 		 * Contain that retained reference in a separate process. */
-		pid_t pid = fork();
+		pid_t pid = ih_fork();
 		IH_CHECK(pid >= 0);
 		if (!pid) {
 			pthread_t worker;
@@ -222,7 +223,7 @@ static void transaction(int snapshot)
 
 static void fork_exec(int concurrent)
 {
-	pid_t pid = fork();
+	pid_t pid = ih_fork();
 	IH_CHECK(pid >= 0);
 	if (!pid) {
 		alarm(5);
@@ -230,7 +231,7 @@ static void fork_exec(int concurrent)
 		transaction(concurrent);
 		char *args[] = { "/bin/true", NULL };
 		execve(args[0], args, environ);
-		_exit(127);
+		_exit(126);
 	}
 	IH_CHECK_EQ(ih_reap(pid), 0);
 }
@@ -272,36 +273,52 @@ IH_TEST(fork_storm)
 	dispatch();
 }
 
-/* Reap the victim first. A fork_exec already in flight is adopted by
- * this subreaper and must also finish cleanly before the next wave. */
+/* A fork_exec in flight may finish, receive the parent-death signal, or
+ * notice reparenting before arming it (127). Exec failure uses 126. */
 static void kill_victim(pid_t pid)
 {
-	IH_CHECK_EQ(kill(pid, SIGKILL), 0);
+	/* The active victim leads a group including any child that has
+	 * not yet run its first instruction after fork. */
+	if (kill(-pid, SIGKILL) < 0) {
+		IH_CHECK_EQ(errno, ESRCH);
+		IH_CHECK_EQ(kill(pid, SIGKILL), 0);
+	}
 	int status = ih_reap(pid);
 	IH_CHECK(WIFSIGNALED(status) && WTERMSIG(status) == SIGKILL);
 	pid_t child;
 	IH_WHILE((child = waitpid(-1, &status, WNOHANG)) >= 0 || errno == EINTR)
 	{
 		if (child > 0)
-			IH_CHECK_EQ(status, 0);
+			IH_CHECK(status == 0 ||
+				 (WIFSIGNALED(status) &&
+				  WTERMSIG(status) == SIGKILL) ||
+				 (WIFEXITED(status) &&
+				  WEXITSTATUS(status) == 127));
 		else
 			sched_yield();
 	}
 	IH_CHECK_EQ(errno, ECHILD);
 }
 
-/* Wave A races the inherited preload chain. vfork returns at exec, before
- * any readiness handshake. Later kills can also land after initialization. */
+/* Wave A races preload startup. Close-on-exec gives us the exec boundary
+ * without waiting for a constructor or running prctl in a vfork child. */
 IH_TEST(startup_kills)
 {
 	char *args[] = { "/bin/sleep", "60", NULL };
-	for (volatile int i = 0; i < 16; ++i) {
-		pid_t pid = vfork();
+	for (int i = 0; i < 16; ++i) {
+		int fds[2];
+		IH_CHECK_EQ(pipe2(fds, O_CLOEXEC), 0);
+		pid_t pid = ih_fork();
+		IH_CHECK(pid >= 0);
 		if (!pid) {
 			execve(args[0], args, environ);
 			_exit(127);
 		}
-		IH_CHECK(pid > 0);
+		IH_CHECK_EQ(close(fds[1]), 0);
+		struct pollfd exec = { .fd = fds[0], .events = POLLIN };
+		IH_CHECK_EQ(poll(&exec, 1, 5000), 1);
+		IH_CHECK_EQ(exec.revents, POLLHUP);
+		IH_CHECK_EQ(close(fds[0]), 0);
 		if (i)
 			IH_CHECK_EQ(usleep(i * 37), 0);
 		kill_victim(pid);
@@ -314,10 +331,11 @@ IH_TEST(active_kills)
 {
 	for (int i = 0; i < 12; ++i) {
 		phase->dispatch_hits = phase->attach_ops = phase->fork_ops = 0;
-		pid_t pid = fork();
+		pid_t pid = ih_fork();
 		IH_CHECK(pid >= 0);
 		if (!pid) {
 			pthread_t threads[2], control;
+			IH_CHECK_EQ(setpgid(0, 0), 0);
 			start_workers(threads, 2);
 			IH_CHECK_EQ(pthread_create(&control, NULL, controller,
 						   NULL),
@@ -418,7 +436,7 @@ IH_TEST(quiescence_kills)
 {
 	for (int i = 0; i < 8; ++i) {
 		phase->dispatch_hits = phase->attach_ops = 0;
-		pid_t pid = fork();
+		pid_t pid = ih_fork();
 		IH_CHECK(pid >= 0);
 		if (!pid) {
 			quiesce_loop();

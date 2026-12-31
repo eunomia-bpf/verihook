@@ -99,12 +99,15 @@ fn safe_signal_reentry_and_fork_do_not_deadlock() {
         fn pthread_kill(thread: usize, sig: i32) -> i32;
         fn signal(sig: i32, handler: usize) -> usize;
         fn fork() -> i32;
+        fn kill(pid: i32, sig: i32) -> i32;
         fn waitpid(pid: i32, status: *mut i32, options: i32) -> i32;
         fn _exit(status: i32) -> !;
     }
 
     const SIGUSR2: i32 = if cfg!(target_os = "macos") { 31 } else { 12 };
     const SIG_IGN: usize = 1;
+    const SIGKILL: i32 = 9;
+    const WNOHANG: i32 = 1;
     const EBUSY: i32 = -16;
 
     static SIG_HOOK: AtomicPtr<Hook<UnitHandler>> = AtomicPtr::new(ptr::null_mut());
@@ -236,9 +239,30 @@ fn safe_signal_reentry_and_fork_do_not_deadlock() {
             }
             unsafe { _exit(0) };
         }
-        let mut status = 0i32;
-        let waited = unsafe { waitpid(pid, &mut status, 0) };
-        assert_eq!(waited, pid);
+        let mut status = 0;
+        let mut wait_until = |deadline| {
+            while Instant::now() < deadline {
+                let rc = unsafe { waitpid(pid, &mut status, WNOHANG) };
+                if rc == pid {
+                    return true;
+                }
+                if rc < 0 {
+                    let err = std::io::Error::last_os_error();
+                    assert_eq!(
+                        err.kind(),
+                        std::io::ErrorKind::Interrupted,
+                        "waitpid: {err}"
+                    );
+                }
+                thread::sleep(Duration::from_millis(1));
+            }
+            false
+        };
+        if !wait_until(Instant::now() + Duration::from_secs(15)) {
+            assert_eq!(unsafe { kill(pid, SIGKILL) }, 0);
+            let reaped = wait_until(Instant::now() + Duration::from_secs(5));
+            panic!("child {pid} timed out after 15s, sent SIGKILL, reaped={reaped}");
+        }
         assert_eq!(status, 0, "forked child failed with status={status:#x}");
     }
     fork_stop.store(true, Release);

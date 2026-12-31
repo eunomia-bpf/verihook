@@ -50,7 +50,7 @@ static void exercise(unsigned char *at, int rc, int call)
 /* Isolate the permanent filter and any blocked signals in a child. */
 static void deny_publication_syscall(unsigned char *at, int deny_wait)
 {
-	pid_t child = fork();
+	pid_t child = ih_fork();
 	IH_CHECK(child >= 0);
 	if (child) {
 		IH_CHECK_EQ(ih_reap(child), 0);
@@ -270,12 +270,21 @@ IH_TEST(live_quiescence)
 		exercise(code + 128 + i * 64 + 3 - i, 0, 1);
 	exercise(code + 32, 0, 1);
 	signal_cases(code);
+	/* A clock read inside the five-byte loop would move the worker PC
+	 * out of the patch window. Bound the entire spin through join. */
+	timer_t deadline;
+	struct sigevent event = { .sigev_notify = SIGEV_SIGNAL,
+				  .sigev_signo = SIGKILL };
+	struct itimerspec limit = { .it_value.tv_sec = 30 };
+	IH_CHECK_EQ(timer_create(CLOCK_MONOTONIC, &event, &deadline), 0);
+	IH_CHECK_EQ(timer_settime(deadline, 0, &limit, NULL), 0);
 	pthread_t spinner;
 	IH_CHECK_EQ(pthread_create(&spinner, NULL, spin, code + 400), 0);
 	IH_WAIT_UNTIL(atomic_load(&entered));
 	exercise(code + 403, -16, 0);
 	atomic_store(&done, 1);
 	IH_CHECK_EQ(pthread_join(spinner, NULL), 0);
+	IH_CHECK_EQ(timer_delete(deadline), 0);
 	exercise(code + 403, 0, 0);
 	real_entries(thread);
 	IH_CHECK(!munmap(code, size));

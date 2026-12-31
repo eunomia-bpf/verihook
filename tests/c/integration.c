@@ -558,7 +558,7 @@ IH_TEST(inline_lifecycle)
 	ih_site *s = 0;
 	unsigned count = 0;
 	ih_options reentry = { reenter, 0, 0, &count, IH_QUIESCENT };
-	pid_t child = fork();
+	pid_t child = ih_fork();
 	IH_CHECK(child >= 0);
 	if (child == 0) {
 		close(0);
@@ -612,7 +612,7 @@ IH_TEST(inline_lifecycle)
 	IH_CHECK(call(7) == 34);
 	IH_CHECK_EQ(ih_enable(s), 0);
 	IH_CHECK(call(7) == 107);
-	pid_t pid = fork();
+	pid_t pid = ih_fork();
 	IH_CHECK(pid >= 0);
 	if (pid == 0) {
 		IH_CHECK(call(5) == 105);
@@ -636,7 +636,7 @@ IH_TEST(inline_lifecycle)
 		if (i % 100 == 0)
 			IH_CHECK_EQ(pthread_kill(threads[i % 8], SIGUSR1), 0);
 	}
-	pid = fork();
+	pid = ih_fork();
 	IH_CHECK(pid >= 0);
 	if (pid == 0) {
 		IH_CHECK(call(5) == 105);

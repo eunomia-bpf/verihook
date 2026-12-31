@@ -140,7 +140,9 @@ pub fn mask_signals() -> Result<u64> {
     Err(abi::EOPNOTSUPP)
 }
 
-pub fn restore_signals(_: u64) {}
+pub fn restore_signals(_: u64) -> Result<()> {
+    Ok(())
+}
 
 pub fn yield_now() {
     sched_yield();

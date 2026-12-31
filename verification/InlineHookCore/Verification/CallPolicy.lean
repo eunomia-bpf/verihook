@@ -121,71 +121,68 @@ def pureEvents : EventTable :=
     ["Goto", "Return", "Switch", "UnwindResume", "core::cmp::PartialEq::ne",
       "core::option::map", "core::option::unwrap_or", "verihook::aarch64::class",
       "verihook::aarch64::target"] ++
-  same [«aarch64_validate_call_once», «abi_ALL_SIGNALS», «abi_ARCH_PRCTL»,
-      «abi_ARM_ARGS», «abi_ARM_CARRIER», «abi_ARM_LINK», «abi_ARM_NR»,
-      «abi_ARM_SIGPROCMASK», «abi_AT_FDCWD», «abi_AT_HWCAP», «abi_AT_HWCAP2»,
-      «abi_AT_PAGESZ», «abi_CLOCK_GETTIME», «abi_CLOEXEC»,
-      «abi_DARWIN_MAP_PRIVATE_ANON», «abi_EACCES», «abi_EBADF», «abi_EBUSY»,
-      «abi_EEXIST», «abi_EINTR», «abi_EINVAL», «abi_EIO», «abi_EM_AARCH64»,
-      «abi_EM_X86_64», «abi_ENOMEM», «abi_ENOSPC», «abi_ENOSYS», «abi_EOPNOTSUPP»,
-      «abi_ERANGE», «abi_ESRCH», «abi_FAST_LINK», «abi_FRAME_ARM», «abi_FRAME_X86»,
-      «abi_FUTEX», «abi_FUTEX_WAIT_PRIVATE», «abi_FUTEX_WAKE_PRIVATE»,
-      «abi_GETDENTS64», «abi_GETPID», «abi_GETTID», «abi_INTEL_ARGS», «abi_INTEL_NR»,
-      «abi_INTEL_SIGPROCMASK», «abi_PROT_BTI», «abi_PT_DYNAMIC», «abi_PT_GNU_RELRO»,
-      «abi_PT_LOAD», «abi_READ», «abi_RETURN_PC», «abi_RT_SIGACTION», «abi_RW»,
-      «abi_RWX», «abi_RX», «abi_SA_RESTART», «abi_SA_RESTORER», «abi_SA_SIGINFO»,
-      «abi_SCHED_YIELD», «abi_SHSTK_STATUS», «abi_SIGNAL_PC», «abi_SIGSET_SIZE»,
-      «abi_SIG_BLOCK», «abi_SIG_SETMASK», «abi_SITE_ORIGINAL_OFFSET»,
-      «abi_STACK_FRAME_BYTES», «abi_STACK_RETURN», «abi_STDIO_FD_END»,
-      «abi_SYS_CLOSE», «abi_SYS_MMAP», «abi_SYS_MPROTECT», «abi_SYS_MUNMAP»,
-      «abi_SYS_OPENAT», «abi_SYS_READ», «abi_TGKILL», «abi_VM_PROT_COPY»,
+  same [«aarch64_validate_call_once», «abi_ALL_SIGNALS», «abi_ARCH_PRCTL», «abi_ARM_ARGS»,
+      «abi_ARM_CARRIER», «abi_ARM_LINK», «abi_ARM_NR», «abi_ARM_SIGPROCMASK»,
+      «abi_AT_FDCWD», «abi_AT_HWCAP», «abi_AT_HWCAP2», «abi_AT_PAGESZ», «abi_CLOCK_GETTIME»,
+      «abi_CLOEXEC», «abi_DARWIN_MAP_PRIVATE_ANON», «abi_EACCES», «abi_EBADF», «abi_EBUSY»,
+      «abi_EEXIST», «abi_EINTR», «abi_EINVAL», «abi_EIO», «abi_EM_AARCH64», «abi_EM_X86_64»,
+      «abi_ENOMEM», «abi_ENOSPC», «abi_ENOSYS», «abi_EOPNOTSUPP», «abi_ERANGE», «abi_ESRCH»,
+      «abi_FAST_LINK», «abi_FRAME_ARM», «abi_FRAME_X86», «abi_FUTEX»,
+      «abi_FUTEX_WAIT_PRIVATE», «abi_FUTEX_WAKE_PRIVATE», «abi_GETDENTS64», «abi_GETPID»,
+      «abi_GETTID», «abi_INTEL_ARGS», «abi_INTEL_NR», «abi_INTEL_SIGPROCMASK»,
+      «abi_PROT_BTI», «abi_PT_DYNAMIC», «abi_PT_GNU_RELRO», «abi_PT_LOAD», «abi_READ»,
+      «abi_RETURN_PC», «abi_RT_SIGACTION», «abi_RW», «abi_RWX», «abi_RX», «abi_SA_RESTART»,
+      «abi_SA_RESTORER», «abi_SA_SIGINFO», «abi_SCHED_YIELD», «abi_SHSTK_STATUS»,
+      «abi_SIGNAL_PC», «abi_SIGSET_SIZE», «abi_SIG_BLOCK», «abi_SIG_SETMASK»,
+      «abi_SITE_ORIGINAL_OFFSET», «abi_STACK_FRAME_BYTES», «abi_STACK_RETURN»,
+      «abi_STDIO_FD_END», «abi_SYS_CLOSE», «abi_SYS_MMAP», «abi_SYS_MPROTECT»,
+      «abi_SYS_MUNMAP», «abi_SYS_OPENAT», «abi_SYS_READ», «abi_TGKILL», «abi_VM_PROT_COPY»,
       «abi_X86_CARRIER», «abi_X86_RESULT», «abi_addr», «abi_clone», «abi_flags»,
       «abi_is_return», «abi_is_stack_return», «abi_open_args», «abi_osxsave»,
       «abi_signal_args», «abi_size», «clone», «elf_EMPTY_SEGMENT»,
       «elf_EMPTY_SEGMENT_PromotedConst», «elf_clone», «elf_clone_2»,
-      «elf_headers_PromotedConst», «elf_headers_PromotedConst1»,
-      «elf_headers_call_once», «elf_headers_call_once_2», «elf_segment_call_once»,
-      «elf_u32at_call_once», «elf_u64at_call_once», «got_DARWIN_FIND»,
-      «got_HEADER_SIZE», «got_PHDR_LIMIT», «got_WALK_LIMIT»,
-      «hotpatch_validate_PromotedConst», «layout_reachable_PromotedConst»,
-      «layout_reachable_PromotedConst1», «lifecycle_IH_FAST_ABI»,
-      «lifecycle_IH_HOTPATCH», «lifecycle_IH_INT_ONLY», «lifecycle_IH_LIVE»,
-      «lifecycle_IH_QUIESCENT», «lifecycle_IH_STACK_FRAME», «lifecycle_clone»,
-      «lifecycle_clone_2», «lifecycle_clone_3», «maps_ibt_token_PromotedConst»,
-      «maps_threads_header_PromotedConst», «ops_emission»,
-      «ops_patch_text_ops_call_once», «patch_finish_PromotedConst»,
-      «patch_has_endbr64_PromotedConst», «patch_landing_PromotedConst»,
-      «patch_qword_call_once», «registry_CAPACITY», «registry_EMPTY»,
-      «registry_INITIAL», «registry_clone», «return_stack_CAPACITY»,
+      «elf_headers_PromotedConst», «elf_headers_PromotedConst1», «elf_headers_call_once»,
+      «elf_headers_call_once_2», «elf_segment_call_once», «elf_u32at_call_once»,
+      «elf_u64at_call_once», «got_DARWIN_FIND», «got_HEADER_SIZE», «got_PHDR_LIMIT»,
+      «got_WALK_LIMIT», «hotpatch_validate_PromotedConst», «layout_reachable_PromotedConst»,
+      «layout_reachable_PromotedConst1», «lifecycle_IH_FAST_ABI», «lifecycle_IH_HOTPATCH»,
+      «lifecycle_IH_INT_ONLY», «lifecycle_IH_LIVE», «lifecycle_IH_QUIESCENT»,
+      «lifecycle_IH_STACK_FRAME», «lifecycle_clone», «lifecycle_clone_2»,
+      «lifecycle_clone_3», «maps_ibt_token_PromotedConst»,
+      «maps_threads_header_PromotedConst», «ops_emission», «ops_patch_text_ops_call_once»,
+      «patch_finish_PromotedConst», «patch_has_endbr64_PromotedConst»,
+      «patch_landing_PromotedConst», «patch_qword_call_once», «registry_CAPACITY»,
+      «registry_EMPTY», «registry_INITIAL», «registry_clone», «return_stack_CAPACITY»,
       «return_stack_ENTRY_GUARD», «return_stack_PREVIOUS», «return_stack_SAVE_GUARD»,
-      «return_stack_TLS_SIZE», «return_stack_bias», «return_stack_clone»,
-      «stack_args_assert_fields_are_eq», «stack_args_clone»,
-      «stack_args_entry_start_PromotedConst», «stack_args_is_x86_byte_op»,
-      «stack_args_is_x86_grp», «stack_args_is_x86_noop», «stack_args_is_x86_vec»,
-      «stack_args_overlap», «stack_args_step_x86_PromotedConst», «stack_args_with_fp»,
-      «stack_args_x86_lea_PromotedConst», «stack_args_x86_lea_PromotedConst1»,
-      «stack_args_x86_lea_PromotedConst2», «stack_args_x86_lea_PromotedConst3»,
-      «stack_args_x86_lea_PromotedConst4», «stack_args_x86_lea_PromotedConst5»,
-      «sync_CONTROL_SLICE_NS», «sync_CONTROL_TIMEOUT_NS», «sync_DEPTH_MAX_RETRIES»,
-      «sync_DIRTY», «sync_FALLBACK_ITERS», «sync_GATE_MAX_RETRIES»,
-      «sync_MAX_CONTROL_ATTEMPTS», «sync_MAX_EINTR_RETRIES», «sync_MAX_PID»,
-      «sync_MAX_PROC_READS», «sync_MAX_RT_SIGNALS», «sync_MAX_VMA_STEPS»,
-      «sync_PARK_MAX_WAITS», «sync_PARK_SLICE_NS», «sync_POISONED»,
-      «sync_POISONED_U64», «sync_POLL_MAX_ITERS», «sync_WAITERS», «sync_YIELD_LIMIT»,
-      «sync_clone», «sync_clone_2», «thunk_ARM», «thunk_FAST_A», «thunk_FAST_X»,
-      «thunk_TAIL», «thunk_X86», «thunk_build_PromotedConst»,
-      «thunk_build_PromotedConst1», «thunk_build_PromotedConst2»,
-      «thunk_build_PromotedConst3», «thunk_check_fast_PromotedConst»,
-      «thunk_check_fast_PromotedConst1», «thunk_check_fast_PromotedConst2»,
-      «thunk_check_fast_PromotedConst3», «thunk_fast_PromotedConst»,
-      «thunk_fast_PromotedConst1», «thunk_fast_PromotedConst2»,
+      «return_stack_TLS_SIZE», «return_stack_clone», «stack_args_assert_fields_are_eq»,
+      «stack_args_clone», «stack_args_entry_start_PromotedConst»,
+      «stack_args_is_x86_byte_op», «stack_args_is_x86_grp», «stack_args_is_x86_noop»,
+      «stack_args_is_x86_vec», «stack_args_overlap», «stack_args_step_x86_PromotedConst»,
+      «stack_args_with_fp», «stack_args_x86_lea_PromotedConst»,
+      «stack_args_x86_lea_PromotedConst1», «stack_args_x86_lea_PromotedConst2»,
+      «stack_args_x86_lea_PromotedConst3», «stack_args_x86_lea_PromotedConst4»,
+      «stack_args_x86_lea_PromotedConst5», «sync_CONTROL_SLICE_NS»,
+      «sync_CONTROL_TIMEOUT_NS», «sync_DEPTH_MAX_RETRIES», «sync_DIRTY»,
+      «sync_FALLBACK_ITERS», «sync_GATE_MAX_RETRIES», «sync_MAX_CONTROL_ATTEMPTS»,
+      «sync_MAX_EINTR_RETRIES», «sync_MAX_PID», «sync_MAX_PROC_READS»,
+      «sync_MAX_RT_SIGNALS», «sync_MAX_VMA_STEPS», «sync_PARK_MAX_WAITS»,
+      «sync_PARK_SLICE_NS», «sync_POISONED», «sync_POISONED_U64», «sync_POLL_MAX_ITERS»,
+      «sync_WAITERS», «sync_YIELD_LIMIT», «sync_clone», «sync_clone_2», «thunk_ARM»,
+      «thunk_FAST_A», «thunk_FAST_X», «thunk_TAIL», «thunk_X86»,
+      «thunk_build_PromotedConst», «thunk_build_PromotedConst1»,
+      «thunk_build_PromotedConst2», «thunk_build_PromotedConst3»,
+      «thunk_check_fast_PromotedConst», «thunk_check_fast_PromotedConst1»,
+      «thunk_check_fast_PromotedConst2», «thunk_check_fast_PromotedConst3»,
+      «thunk_fast_PromotedConst», «thunk_fast_PromotedConst1», «thunk_fast_PromotedConst2»,
       «thunk_validate_PromotedConst», «thunk_validate_PromotedConst1»,
       «thunk_validate_PromotedConst2», «thunk_validate_PromotedConst3»,
       «validator_stream_PromotedConst», «validator_stream_PromotedConst1»,
-      «x86_assert_fields_are_eq», «x86_clone», «x86_clone_2», «x86_clone_3»,
-      «x86_clone_4», «x86_clone_6», «x86_emit_PromotedConst»,
-      «x86_emit_PromotedConst1», «x86_emit_PromotedConst2», «x86_target_call_once»]
+      «x86_assert_fields_are_eq», «x86_clone», «x86_clone_2», «x86_clone_3», «x86_clone_4»,
+      «x86_clone_6», «x86_emit_PromotedConst», «x86_emit_PromotedConst1»,
+      «x86_emit_PromotedConst2», «x86_target_call_once»]
     ["Return"] ++
+  same [«return_stack_bias»]
+    ["Goto", "Return", "Switch"] ++
   same [«abi_HWCAP2_BTI», «abi_HWCAP_PACA», «abi_cache_lines», «lifecycle_LEAVING_BIT»,
       «stack_args_is_arm_reg_alu»]
     ["Assert", "Return", "UnwindResume"] ++
@@ -520,13 +517,16 @@ def pureEvents : EventTable :=
       "core::result::from_residual", "core::slice::get_mut", "verihook::registry::find"] ++
   same [«return_stack_action»]
     ["Goto", "Return", "Switch", "UnwindResume", "verihook::return_stack::bypassed"] ++
-  same [«return_stack_peek», «stack_args_arm_single_info», «stack_args_x86_sib»,
-      «sync_darwin_wait_micros», «sync_encode_mutex», «sync_encode_owner»]
+  same [«return_stack_peek»]
+    ["Assert", "Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume"] ++
+  same [«stack_args_arm_single_info», «stack_args_x86_sib», «sync_darwin_wait_micros»,
+      «sync_encode_mutex», «sync_encode_owner»]
     ["Assert", "Goto", "Return", "Switch", "UnwindResume"] ++
   same [«return_stack_pop_destination»]
-    ["Return", "UnwindResume", "core::num::wrapping_add", "core::option::unwrap_or"] ++
+    ["Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
+      "core::num::wrapping_add"] ++
   same [«return_stack_pop_mode»]
-    ["Return", "UnwindResume", "core::option::unwrap_or"] ++
+    ["Goto", "Return", "Switch", "UndefinedBehavior"] ++
   same [«return_stack_save»]
     ["Assert", "Goto", "Return", "Switch", "UnwindResume", "core::num::wrapping_sub"] ++
   same [«return_stack_top»]
@@ -1045,10 +1045,14 @@ def lockEvents : EventTable :=
     ["Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
       "core::iter::range::next", "core::iter::traits::collect::into_iter",
       "core::result::branch", "core::result::from_residual",
-      "verihook::quiesce::QuiesceOs::now", "verihook::quiesce::QuiesceOs::yield_now",
-      "verihook::quiesce::check", "verihook::sync::poll_should_continue"]
+      "verihook::sync::PollOs::check", "verihook::sync::PollOs::now",
+      "verihook::sync::PollOs::yield_now", "verihook::sync::poll_should_continue"]
 
 def leaveEvents : EventTable :=
+  same [«lookup»]
+    ["Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
+      "core::result::branch", "core::result::from_residual", "core::result::map_err",
+      "verihook::registry::find", "verihook::sys::atomic::read"] ++
   same [«atomic_read»]
     ["Return", "UnwindResume", "core::cell::get"] ++
   same [«check_leave», «ih_set_leave_call_once_2», «set_leave_call_once»]
@@ -1064,9 +1068,8 @@ def leaveEvents : EventTable :=
       "Drop(core::result::Result::DropGlue)",
       "Drop(verihook::sys::atomic::MutexGuard::DropGlue)", "Goto", "Return", "Switch",
       "UndefinedBehavior", "UnwindResume", "UnwindTerminate", "core::result::branch",
-      "core::result::from_residual", "core::result::map_err",
-      "verihook::ops::set_leave_ops", "verihook::registry::find",
-      "verihook::sys::atomic::read", "verihook::sys::slots"] ++
+      "core::result::from_residual", "verihook::ops::set_leave_ops",
+      "verihook::sys::lookup", "verihook::sys::slots"] ++
   same [«ih_set_leave_call_mut»]
     ["Return", "UnwindResume", "verihook::sys::ih_set_leave::call"] ++
   same [«ih_set_leave_call_once»]
@@ -1079,8 +1082,9 @@ def leaveEvents : EventTable :=
     ["Return", "UnwindResume", "core::bool::then_some", "core::num::nonzero::get",
       "verihook::ops::checked", "verihook::sys::ih_set_leave"] ++
   same [«set_leave_2»]
-    ["Return", "UnwindResume", "core::option::map_or", "core::ptr::null_mut",
-      "verihook::sys::atomic::store_release", "verihook::sys::pinned"]
+    ["Goto", "Return", "Switch", "UnwindResume", "core::option::map_or",
+      "core::ptr::null_mut", "verihook::sys::atomic::store_release",
+      "verihook::sys::pinned"]
 
 def toggleEvents : EventTable :=
   same [«detach», «enable»]
@@ -1103,9 +1107,8 @@ def toggleEvents : EventTable :=
       "Drop(core::result::Result::DropGlue)",
       "Drop(verihook::sys::atomic::MutexGuard::DropGlue)", "Goto", "Return", "Switch",
       "UndefinedBehavior", "UnwindResume", "UnwindTerminate", "core::result::branch",
-      "core::result::from_residual", "core::result::map_err",
-      "verihook::ops::toggle_ops", "verihook::registry::find",
-      "verihook::sys::atomic::load_acquire", "verihook::sys::atomic::read",
+      "core::result::from_residual", "verihook::ops::toggle_ops",
+      "verihook::sys::atomic::load_acquire", "verihook::sys::lookup",
       "verihook::sys::pinned", "verihook::sys::slots"]
 
 def pointerEvents : EventTable :=
@@ -1288,21 +1291,26 @@ def heavyEvents : EventTable :=
       "verihook::ops::frame_window", "verihook::stack_args::register_only"] ++
   same [«bounds», «errno», «ih_attach_call_once», «ih_got_attach_call_once»,
       «ih_reclaim_quiescent_call_once», «open_call_once», «open_call_once_2»,
-      «pinned», «prepare_call_once_2», «reclaim_quiescent_call_once»]
+      «prepare_call_once_2», «reclaim_quiescent_call_once»]
     ["Return"] ++
+  same [«pinned», «pinned_2»]
+    ["Goto", "Return", "Switch", "UnwindResume", "core::option::ok_or",
+      "core::ptr::mut_ptr::as_ref"] ++
   same [«call_once»]
     ["Return", "UndefinedBehavior", "verihook::sys::GotSlot"] ++
   same [«call_once_2»]
     ["Return", "UndefinedBehavior", "verihook::sys::errno"] ++
   same [«change»]
-    ["Return", "UnwindResume", "verihook::sys::change", "verihook::sys::pinned"] ++
+    ["Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
+      "core::result::branch", "core::result::from_residual", "verihook::sys::change",
+      "verihook::sys::pinned"] ++
   same [«change_2», «change_3»]
     ["Goto", "Return", "Switch", "UnwindResume", "verihook::got::exchange",
       "verihook::ops::patch_text_ops", "verihook::sys::bounds", "verihook::sys::replace"] ++
   same [«dirty»]
     ["Return", "UnwindResume", "verihook::sys::atomic::mark_dirty"] ++
   same [«enable_2»]
-    ["Return", "UnwindResume", "verihook::sys::atomic::store_release",
+    ["Goto", "Return", "Switch", "UnwindResume", "verihook::sys::atomic::store_release",
       "verihook::sys::pinned"] ++
   same [«ih_attach», «ih_got_attach»]
     ["Return", "UnwindResume", "core::result::unwrap_or_else", "verihook::sys::attach"] ++
@@ -1354,30 +1362,28 @@ def heavyEvents : EventTable :=
       "core::intrinsics::sub_with_overflow"] ++
   same [«prepare»]
     ["Assert", "Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
+      "core::intrinsics::add_with_overflow", "core::mem::maybe_uninit::write",
+      "core::option::map_or", "core::ptr::mut_ptr::cast", "core::ptr::mut_ptr::is_null",
+      "core::ptr::null_mut", "core::result::and_then", "core::result::branch",
+      "core::result::from_residual", "core::result::inspect_err", "verihook::abi::select",
+      "verihook::ops::prepare_ops", "verihook::ops::protection",
+      "verihook::return_stack::stub", "verihook::sys::alloc_site_pages",
+      "verihook::sys::atomic::new", "verihook::sys::auto_frame", "verihook::sys::bounds",
+      "verihook::sys::check_leave", "verihook::sys::os::flush", "verihook::sys::os::vm",
+      "verihook::sys::page_size", "verihook::sys::pointer_perms",
+      "verihook::sys::synthesize", "verihook::sys::tls_offset"] ++
+  same [«prepare_2»]
+    ["Assert", "Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
       "core::bool::then", "core::core_arch::x86::cpuid::__cpuid",
       "core::intrinsics::add_with_overflow", "core::mem::maybe_uninit::write",
       "core::option::map_or", "core::option::unwrap_or", "core::ptr::mut_ptr::cast",
-      "core::ptr::null_mut", "core::result::and_then", "core::result::branch",
-      "core::result::from_residual", "core::result::inspect_err",
+      "core::ptr::mut_ptr::is_null", "core::ptr::null_mut", "core::result::and_then",
+      "core::result::branch", "core::result::from_residual", "core::result::inspect_err",
       "verihook::abi::osxsave", "verihook::abi::select", "verihook::abi::xsave_mask",
       "verihook::ops::prepare_ops", "verihook::ops::protection",
       "verihook::return_stack::stub", "verihook::sys::alloc_site_pages",
       "verihook::sys::atomic::new", "verihook::sys::atomic::publish_xsave",
-      "verihook::sys::auto_frame", "verihook::sys::bounds",
-      "verihook::sys::check_leave", "verihook::sys::os::flush",
-      "verihook::sys::os::vm", "verihook::sys::page_size",
-      "verihook::sys::pointer_perms", "verihook::sys::synthesize",
-      "verihook::sys::tls_offset"] ++
-  same [«prepare_2»]
-    ["Assert", "Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
-      "core::intrinsics::add_with_overflow", "core::mem::maybe_uninit::write",
-      "core::option::map_or", "core::ptr::mut_ptr::cast", "core::ptr::null_mut",
-      "core::result::and_then", "core::result::branch", "core::result::from_residual",
-      "core::result::inspect_err", "verihook::abi::select",
-      "verihook::ops::prepare_ops", "verihook::ops::protection",
-      "verihook::return_stack::stub", "verihook::sys::alloc_site_pages",
-      "verihook::sys::atomic::new", "verihook::sys::auto_frame",
-      "verihook::sys::bounds", "verihook::sys::check_leave",
+      "verihook::sys::auto_frame", "verihook::sys::bounds", "verihook::sys::check_leave",
       "verihook::sys::os::flush", "verihook::sys::os::vm", "verihook::sys::page_size",
       "verihook::sys::pointer_perms", "verihook::sys::synthesize",
       "verihook::sys::tls_offset"] ++
@@ -1394,17 +1400,26 @@ def heavyEvents : EventTable :=
     ["Return", "UnwindResume", "core::num::nonzero::get", "core::result::map_err",
       "verihook::ops::checked", "verihook::sys::ih_reclaim_quiescent"] ++
   same [«release»]
-    ["Return", "UnwindResume", "verihook::sys::os::unmap", "verihook::sys::pinned"] ++
-  same [«reserve», «take»]
-    ["Return", "UnwindResume", "core::result::map_err", "verihook::sys::atomic::mutate"] ++
+    ["Goto", "Return", "Switch", "UnwindResume", "core::option::is_some",
+      "core::ptr::null_mut", "verihook::sys::os::unmap", "verihook::sys::pinned"] ++
+  same [«reserve»]
+    ["Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
+      "core::option::is_none", "core::result::branch", "core::result::from_residual",
+      "core::result::map_err", "core::tuple::eq", "verihook::sys::atomic::mutate",
+      "verihook::sys::pinned"] ++
+  same [«take»]
+    ["Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume", "core::option::eq",
+      "core::result::branch", "core::result::from_residual", "core::result::map_err",
+      "verihook::sys::atomic::mutate"] ++
   same [«reserve_call_once»]
     ["Return", "UnwindResume", "verihook::registry::reserve"] ++
   same [«return_stack_stub»]
     ["Goto", "Return", "Switch", "UnwindResume", "core::num::wrapping_add",
       "verihook::return_stack::bias"] ++
   same [«set_return»]
-    ["Goto", "Return", "Switch", "UnwindResume", "core::slice::get",
-      "verihook::sys::atomic::store_release"] ++
+    ["Goto", "Return", "Switch", "UnwindResume", "core::option::is_some",
+      "core::ptr::null_mut", "core::slice::get", "verihook::sys::atomic::store_release",
+      "verihook::sys::pinned"] ++
   same [«synthesize», «synthesize_2»]
     ["Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
       "core::result::branch", "core::result::from_residual", "core::result::map_err",
@@ -1567,7 +1582,8 @@ def linuxEvents : EventTable :=
   same [«os_restore_rt»]
     ["InlineAsm", "UndefinedBehavior"] ++
   same [«os_restore_signals_2»]
-    ["Return", "UnwindResume", "verihook::abi::signal_args", "verihook::sys::os::sys"] ++
+    ["Return", "UnwindResume", "verihook::abi::signal_args", "verihook::ops::checked",
+      "verihook::sys::os::sys"] ++
   same [«os_sigaction»]
     ["Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
       "core::iter::range::next", "core::iter::traits::collect::into_iter",
@@ -1685,6 +1701,14 @@ def darwinEvents : EventTable :=
     ["Return", "UnwindResume", "verihook::sys::os::sched_yield"]
 
 def quiesceEvents : EventTable :=
+  same [«os_poll_wait»]
+    ["Return", "UnwindResume", "verihook::sync::wait_until_ops"] ++
+  same [«os_check»]
+    ["Return", "UnwindResume", "verihook::quiesce::check"] ++
+  same [«os_now_4»]
+    ["Return", "UnwindResume", "verihook::sys::os::now"] ++
+  same [«os_futex_ready»]
+    ["Return", "UnwindResume", "verihook::sys::os::futex_wait"] ++
   same [«os_PENDING_OLD», «os_SLOTS», «os_read_field_call_once»,
       «os_read_field_call_once_3», «quiesce_LEAVING», «quiesce_SLOTS_MAX»]
     ["Return"] ++
@@ -1769,7 +1793,7 @@ def quiesceEvents : EventTable :=
     ["Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
       "core::iter::range::next", "core::iter::traits::collect::into_iter",
       "core::result::branch", "core::result::from_residual",
-      "verihook::sync::wait_until_ops"] ++
+      "verihook::quiesce::QuiesceOs::poll_wait"] ++
   same [«quiesce_blocked»]
     ["Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume", "core::option::ok_or",
       "core::result::branch", "core::result::from_residual", "core::slice::get",
@@ -1784,13 +1808,15 @@ def quiesceEvents : EventTable :=
     ["Return", "UnwindResume", "verihook::quiesce::QuiesceOs::save_signal",
       "verihook::quiesce::QuiesceOs::save_used"] ++
   same [«quiesce_commit_if_parked»]
-    ["Goto", "Return", "Switch", "UnwindResume", "verihook::quiesce::Commit::commit",
+    ["Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
+      "core::result::branch", "core::result::from_residual",
+      "verihook::quiesce::Commit::commit", "verihook::quiesce::QuiesceOs::now",
       "verihook::quiesce::all_still_parked"] ++
   same [«quiesce_drain_slots»]
     ["Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
       "core::iter::range::next", "core::iter::traits::collect::into_iter",
-      "verihook::quiesce::QuiesceOs::load", "verihook::quiesce::retire",
-      "verihook::sync::wait_until_ops"] ++
+      "verihook::quiesce::QuiesceOs::load", "verihook::quiesce::QuiesceOs::poll_wait",
+      "verihook::quiesce::retire"] ++
   same [«quiesce_entries»]
     ["Assert", "Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
       "core::intrinsics::add_with_overflow", "core::iter::range::next",
@@ -1888,12 +1914,11 @@ def quiesceEvents : EventTable :=
     ["Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
       "core::iter::range::next", "core::iter::traits::collect::into_iter",
       "core::result::is_err", "verihook::quiesce::QuiesceOs::now",
-      "verihook::quiesce::QuiesceOs::reset",
+      "verihook::quiesce::QuiesceOs::poll_wait", "verihook::quiesce::QuiesceOs::reset",
       "verihook::quiesce::QuiesceOs::writer_pid",
-      "verihook::quiesce::QuiesceOs::writer_tid",
-      "verihook::quiesce::commit_if_parked", "verihook::quiesce::lower_free",
-      "verihook::quiesce::park_all", "verihook::quiesce::release",
-      "verihook::sync::wait_until_ops"] ++
+      "verihook::quiesce::QuiesceOs::writer_tid", "verihook::quiesce::commit_if_parked",
+      "verihook::quiesce::lower_free", "verihook::quiesce::park_all",
+      "verihook::quiesce::release"] ++
   same [«quiesce_status_field»]
     ["Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume", "core::result::branch",
       "core::result::from_residual", "core::slice::get", "verihook::maps::parse_uint",
@@ -1903,9 +1928,10 @@ def quiesceEvents : EventTable :=
       "core::intrinsics::sub_with_overflow", "core::iter::range::next",
       "core::iter::traits::collect::into_iter", "core::result::branch",
       "core::result::from_residual", "core::result::is_err",
-      "verihook::quiesce::QuiesceOs::finish", "verihook::quiesce::QuiesceOs::now",
-      "verihook::quiesce::acquire_round", "verihook::quiesce::finish",
-      "verihook::quiesce::install", "verihook::quiesce::settle"]
+      "verihook::quiesce::QuiesceOs::finish", "verihook::quiesce::QuiesceOs::futex_ready",
+      "verihook::quiesce::QuiesceOs::now", "verihook::quiesce::acquire_round",
+      "verihook::quiesce::finish", "verihook::quiesce::install",
+      "verihook::quiesce::settle"]
 
 def parkEvents : EventTable :=
   same [«atomic_signaled»]
@@ -1961,7 +1987,7 @@ def linuxSites : List Site := [
   ("verihook::sys::os::now", os_now_2, 1, "Sys::Clock", 252, 1),
   ("verihook::sys::os::pid", os_pid_2, 0, "Sys::Pid", 59, 0),
   ("verihook::sys::os::read", os_read, 1, "Sys::Read", 57, 2),
-  ("verihook::sys::os::restore_signals", os_restore_signals_2, 1, "Sys::Mask", 168, 1),
+  ("verihook::sys::os::restore_signals", os_restore_signals_2, 1, "Sys::Mask", 186, 1),
   ("verihook::sys::os::sigaction", os_sigaction, 7, "Sys::Action", 63, 7),
   ("verihook::sys::os::sys", os_sys, 0, "Call::Sys", 111, 0),
   ("verihook::sys::os::tgkill", os_tgkill, 0, "Sys::Signal", 41, 0),

@@ -15,6 +15,24 @@ Newest first. Read before starting a change. A pull request that reverses an
 entry is a design problem until a maintainer decides again. Every entry
 quotes the maintainer verbatim; changing a decision means adding a new entry.
 
+- **2026-12-31: count ordinary adapter methods and preserve publication ownership (#40)**
+  > 代码量可以不需要过于死板, 但是代码质量一定要保证
+  > - `Extracted Rust >= 70%` of production SLOC (or `>= 69%` if strictly needed, strongly prefer `>= 70%` cleanly without golf)
+
+  This revision supersedes the preceding size targets. With explicit methods,
+  baseline helper code and transaction checks, 5,216 of 7,536 production
+  SLOC are extracted (69.21%). The ceiling is 7,536 and the floor is 69%.
+  The audit still counts 39 unsafe signatures, 120 blocks, 131 inner SLOC,
+  maximum FFI complexity 13 and one transmute.
+
+  Hook transactions pin a site under the registry guard. A failed writer
+  mask restore after publication preserves the disabled handle and reports
+  the error unless a prior status takes priority. Linux probes private
+  futex waits before borrowing a signal and checks the deadline again before
+  commit. The public polling API is unchanged from the pre-extraction version.
+  The proofs cover rollback, both patch modes and a ready settle iteration
+  over abstract effects. The event tables cover 858 runtime bodies.
+
 - **2026-12-31: extract Linux quiescence and hook operations (#40, PR 2)**
   > Production SLOC (`tests/checks/check_lines.py`): **<= 7,188** (strictly flat or net-negative vs `main`!).
   > Extracted Rust SLOC share: **strictly >= 70%** (up from `61.28%`!).

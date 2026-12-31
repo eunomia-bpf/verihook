@@ -970,7 +970,9 @@ fn push_target(
     wl: &mut usize,
     sl: &mut usize,
 ) -> bool {
-    reject_if!(pos >= code_len, false);
+    if pos >= code_len {
+        return false;
+    }
     let ns = St { pos, ..st };
     let mut idx = 0;
     while idx < *sl {
@@ -1055,12 +1057,16 @@ pub fn register_only(code: &[u8], entry: usize, arm: bool) -> bool {
             };
             st = init;
         }
-        reject_if!(steps >= 256, false);
+        if steps >= 256 {
+            return false;
+        }
         steps += 1;
         let Some(tail) = code.get(st.pos..) else {
             return false;
         };
-        reject_if!(tail.is_empty(), false);
+        if tail.is_empty() {
+            return false;
+        }
         let Some((next, keep_going, tgt)) = step_one(tail, st, arm) else {
             return false;
         };

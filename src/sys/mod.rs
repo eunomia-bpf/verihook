@@ -4,14 +4,10 @@ use atomic::{AtomicRef, AtomicWord, BoundedMutex, MutexGuard};
 use core::{arch::global_asm, cell::UnsafeCell, ffi::*, marker::PhantomData, mem::MaybeUninit};
 use core::{num::NonZeroUsize, ptr, slice::from_raw_parts, slice::from_raw_parts_mut};
 
-// Forward stateless interface methods without storing function pointers.
-macro_rules! delegate {
-    ($receiver:ident; $($name:ident($($arg:ident: $ty:ty),*) $(-> $ret:ty)? $body:block)*) => {
-        $(fn $name(&mut $receiver, $($arg: $ty),*) $(-> $ret)? $body)*
-    };
-}
 macro_rules! dispatcher {
-    ($mode:expr, $($func:ident),*) => { abi::select($mode, $($func as *const () as usize),*) };
+    ($mode:expr, $($func:ident),*) => {
+        abi::select($mode, $($func as *const () as usize),*)
+    };
 }
 // Only for ABI-compatible code pointers with the indicated signature.
 macro_rules! function_ptr {
@@ -20,7 +16,11 @@ macro_rules! function_ptr {
     };
 }
 macro_rules! extern_fns {
-    ($($func:ident)*) => { unsafe extern "C" { $(fn $func();)* } };
+    ($($func:ident)*) => {
+        unsafe extern "C" {
+            $(fn $func();)*
+        }
+    };
 }
 
 mod atomic;
@@ -263,7 +263,12 @@ unsafe fn attach(at: usize, indirect: bool, opts: *const Options, out: *mut Hand
     let mut slots = slots()?;
     let (index, _) = slots.read().plan(target, got).map_err(errno)?;
 
-    let (id, rc) = attach_ops(&mut slots, opts_ref, target, got, index, plan)?;
+    let mut tx = HookTx {
+        slots: &mut slots,
+        active: ptr::null_mut(),
+        id: None,
+    };
+    let (id, rc) = attach_ops(&mut tx, opts_ref, target, got, index, plan)?;
     out.write(id as Handle);
     Ok(rc)
 }
@@ -271,26 +276,45 @@ unsafe fn attach(at: usize, indirect: bool, opts: *const Options, out: *mut Hand
 fn toggle(handle: Handle, event: Option<Event>) -> Result<i32> {
     let mut slots = slots()?;
     let id = handle as usize;
-    let (index, entry) = slots.read().find(id).map_err(errno)?;
-    // SAFETY: The registry guard serializes reclamation against concurrent control calls.
-    let site = slots.pinned(entry.site);
+    let mut tx = HookTx::lookup(&mut slots, id)?;
+    let addr = tx.active as usize;
+    let site = tx.pinned(addr)?;
     let state = (site.enabled.load_acquire(), site.active.load_acquire());
-    toggle_ops(&mut slots, id, entry.site, index, state, event)
+    let index = site.index as usize;
+    toggle_ops(&mut tx, id, addr, index, state, event)
 }
 
-// Only instantiated by the guarded transactions above. The registry guard
-// pins each prepared site until change rolls back or reclamation succeeds.
-impl SlotGuard {
-    // SAFETY: Only guarded transactions pass private prepared or registered addresses.
-    fn pinned(&self, site: usize) -> &Site {
-        unsafe { &*(site as Handle) }
+// Only lookup and fresh allocation can bind a site. The guard pins it until
+// the transaction ends or release consumes the unregistered mapping.
+struct HookTx<'a> {
+    slots: &'a mut SlotGuard,
+    active: Handle,
+    id: Option<usize>,
+}
+
+impl<'a> HookTx<'a> {
+    fn lookup(slots: &'a mut SlotGuard, id: usize) -> Result<Self> {
+        let (_, entry) = slots.read().find(id).map_err(errno)?;
+        Ok(Self {
+            slots,
+            active: entry.site as Handle,
+            id: Some(id),
+        })
+    }
+
+    fn pinned(&self, addr: usize) -> Result<&Site> {
+        ensure!(self.active as usize == addr, abi::EINVAL);
+        // SAFETY: Only the transaction's own live mapping is borrowed.
+        unsafe { self.active.as_ref() }.ok_or(abi::EINVAL)
     }
 }
 
-impl HookOs for SlotGuard {
+impl HookOs for HookTx<'_> {
     type Options = Options;
     type Leave = Option<Callback>;
+
     fn prepare(&mut self, at: Bounds, index: u16, mut plan: Plan, opts: &Options) -> Result<usize> {
+        ensure!(self.active.is_null(), abi::EINVAL);
         let (target, got_slot) = at;
         #[cfg(target_arch = "x86_64")]
         {
@@ -319,6 +343,7 @@ impl HookOs for SlotGuard {
         let initial = prepare_ops(pages, got, ret, index, plan, words, (*opts, leave));
         // SAFETY: Both fresh pages are exclusively owned until publication or cleanup.
         let fresh = unsafe { &mut *site.cast::<MaybeUninit<Site>>() }.write(initial);
+        self.active = site;
         synthesize(fresh)
             .and_then(|_| {
                 let rx = protection(bounds(), code, page, abi::RX, page)?;
@@ -329,28 +354,73 @@ impl HookOs for SlotGuard {
         Ok(site as usize)
     }
 
-    delegate! { self;
-        dirty() { self.mark_dirty() }
-        reserve(site: usize, target: usize, slot: usize) -> Result<usize> {
-            self.mutate(|r| r.reserve(site, target, slot)).map_err(errno)
-        }
-        take(id: usize) -> Result<usize> { self.mutate(|r| r.take(id)).map_err(errno) }
-        enable(site: usize, state: State) { self.pinned(site).enabled.store_release(state as usize) }
-        change(site: usize, restore: bool) -> Result<i32> { change(self.pinned(site), restore) }
+    fn dirty(&mut self) {
+        self.slots.mark_dirty();
     }
+
+    fn reserve(&mut self, site: usize, target: usize, slot: usize) -> Result<usize> {
+        let pinned = self.pinned(site)?;
+        ensure!(
+            self.id.is_none() && (pinned.target, pinned.got.0) == (target, slot),
+            abi::EINVAL
+        );
+        let id = self
+            .slots
+            .mutate(|r| r.reserve(site, target, slot))
+            .map_err(errno)?;
+        self.id = Some(id);
+        Ok(id)
+    }
+
+    fn take(&mut self, id: usize) -> Result<usize> {
+        ensure!(self.id == Some(id), abi::EINVAL);
+        let site = self.slots.mutate(|r| r.take(id)).map_err(errno)?;
+        self.id = None;
+        Ok(site)
+    }
+
+    fn enable(&mut self, site: usize, state: State) {
+        if let Ok(active) = self.pinned(site) {
+            active.enabled.store_release(state as usize);
+        }
+    }
+
+    fn change(&mut self, site: usize, restore: bool) -> Result<i32> {
+        change(self.pinned(site)?, restore)
+    }
+
     fn release(&mut self, addr: usize) {
+        let Ok(&Site { code, page, .. }) = self.pinned(addr) else {
+            return;
+        };
+        if self.id.is_some() {
+            return;
+        }
+        let site = self.active;
+        self.active = ptr::null_mut();
         // SAFETY: Both pages came from alloc_site_pages and all users have released them.
-        let Site { code, page, .. } = *self.pinned(addr);
         unsafe {
             os::unmap(code, page);
-            os::unmap(addr, page);
+            os::unmap(site as usize, page);
         }
     }
+
     fn set_return(&mut self, index: usize, site: usize) {
-        if let Some(slot) = RETURN_SITES.get(index) {
-            slot.store_release(site as Handle);
+        let Ok(active) = self.pinned(self.active as usize) else {
+            return;
+        };
+        let value = if self.id.is_some() {
+            self.active
+        } else {
+            ptr::null_mut()
+        };
+        if index == active.index as usize && site == value as usize {
+            if let Some(slot) = RETURN_SITES.get(index) {
+                slot.store_release(value);
+            }
         }
     }
+
     fn check_leave(&mut self, _leave: &Option<Callback>) -> Result<()> {
         #[cfg(all(target_arch = "x86_64", target_os = "linux"))]
         if _leave.is_some() {
@@ -358,9 +428,12 @@ impl HookOs for SlotGuard {
         }
         Ok(())
     }
+
     fn set_leave(&mut self, site: usize, leave: Option<Callback>) {
         let leave_ptr = leave.map_or(ptr::null_mut(), |cb| cb as *mut ());
-        self.pinned(site).leave.store_release(leave_ptr);
+        if let Ok(active) = self.pinned(site) {
+            active.leave.store_release(leave_ptr);
+        }
     }
 }
 
@@ -432,11 +505,17 @@ pub extern "C" fn ih_saved_return_pc() -> usize {
 
 #[cfg(target_arch = "aarch64")]
 macro_rules! pac {
-    ($($name:ident $op:literal),+) => { $(fn $name(mut addr: usize, sp: usize) -> usize {
-        // SAFETY: Only PAC-enabled sites use these register-only operations.
-        unsafe { core::arch::asm!(".arch_extension pauth", concat!($op, " {0}, {1}"), inout(reg) addr, in(reg) sp, options(nostack, preserves_flags)) };
-        addr
-    })+ };
+    ($($name:ident $op:literal),+) => {
+        $(
+            fn $name(mut addr: usize, sp: usize) -> usize {
+                // SAFETY: Only PAC-enabled sites use these register-only operations.
+                unsafe {
+                    core::arch::asm!(".arch_extension pauth", concat!($op, " {0}, {1}"), inout(reg) addr, in(reg) sp, options(nostack, preserves_flags))
+                };
+                addr
+            }
+        )+
+    };
 }
 #[cfg(target_arch = "aarch64")]
 pac!(sign "pacia", authenticate "autia");
@@ -476,7 +555,9 @@ impl ReturnOs for &Tls {
 
 #[no_mangle]
 pub unsafe extern "C" fn ih_resolve_return_pc(pc: usize, min: usize, cursor: *mut usize) -> usize {
-    reject_if!(!cursor.is_aligned() || cursor.is_null(), pc);
+    if !cursor.is_aligned() || cursor.is_null() {
+        return pc;
+    }
     resolve_return_pc(pc, min, unsafe { &mut *cursor })
 }
 
@@ -484,8 +565,9 @@ pub unsafe extern "C" fn ih_resolve_return_pc(pc: usize, min: usize, cursor: *mu
 pub unsafe extern "C" fn ih_set_leave(handle: Handle, leave: Option<Callback>) -> i32 {
     let update = || {
         let mut slots = slots()?;
-        let (_, entry) = slots.read().find(handle as usize).map_err(errno)?;
-        set_leave_ops(&mut slots, entry.site, leave)
+        let mut tx = HookTx::lookup(&mut slots, handle as usize)?;
+        let site = tx.active as usize;
+        set_leave_ops(&mut tx, site, leave)
     };
     update().unwrap_or_else(|err| err)
 }
@@ -873,11 +955,17 @@ unsafe fn replace(at: usize, pair: (usize, usize), ro: bool, retry: bool) -> Res
 }
 
 impl SlotOs for (&AtomicWord, os::Vm) {
-    // Both requests cover only the caller's validated slot.
-    delegate! { self;
-        load() -> usize { self.0.load_acquire() }
-        exchange(from: usize, to: usize) -> bool { self.0.exchange(from, to) }
-        protect(req: Request) -> i32 { unsafe { self.1.protect(req, abi::READ) } }
+    fn load(&mut self) -> usize {
+        self.0.load_acquire()
+    }
+
+    fn exchange(&mut self, from: usize, to: usize) -> bool {
+        self.0.exchange(from, to)
+    }
+
+    fn protect(&mut self, req: Request) -> i32 {
+        // SAFETY: Both requests cover only the caller's validated slot.
+        unsafe { self.1.protect(req, abi::READ) }
     }
 }
 

@@ -55,7 +55,9 @@ impl Registry {
     /// Check for duplicates and predict the next reservation without mutation.
     /// The caller must serialize planning and reservation.
     pub fn plan(&self, target: usize, got: usize) -> Result<(usize, usize)> {
-        reject_if!(target == 0, Err(Error::Invalid));
+        if target == 0 {
+            return Err(Error::Invalid);
+        }
         let mut free = CAPACITY;
         let mut duplicate = false;
         let mut idx = 0;
@@ -70,13 +72,17 @@ impl Registry {
             }
             idx += 1;
         }
-        reject_if!(duplicate, Err(Error::Duplicate));
+        if duplicate {
+            return Err(Error::Duplicate);
+        }
         Ok((free, ticket(free, self.epoch)?))
     }
 
     /// Commit the first available slot and return its new generation.
     pub fn reserve(&mut self, site: usize, target: usize, got: usize) -> Result<usize> {
-        reject_if!(site == 0, Err(Error::Invalid));
+        if site == 0 {
+            return Err(Error::Invalid);
+        }
         let (free, generation) = self.plan(target, got)?;
         let Some(slot) = self.slots.get_mut(free) else {
             return Err(Error::Capacity);
@@ -92,7 +98,9 @@ impl Registry {
     }
 
     pub fn find(&self, id: usize) -> Result<(usize, Entry)> {
-        reject_if!(id == 0, Err(Error::Invalid));
+        if id == 0 {
+            return Err(Error::Invalid);
+        }
         let mut idx = 0;
         while idx < CAPACITY {
             if self.slots[idx].generation == id {

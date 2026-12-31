@@ -158,16 +158,23 @@ fails before modifying the page.
 
 Under `bpftime`'s default `LD_PRELOAD` integration contract, default `IH_LIVE` attaches only to atomic prologues or single-threaded processes and returns `-EOPNOTSUPP` on multi-threaded non-atomic prologues so it never installs real-time signal handlers or parks sibling threads (`bpftime/attach/inline_hook_attach_impl` enforces this gate before calling `ih_attach`; `BPFTIME_INLINE_HOOK_QUIESCENT=1` remains fallback-only). In standalone `verihook`, other relocatable Linux entries can still enter cooperative publication when not gated by the embedder. Examples
 include GCC's five one-byte NOPs, short x86 pushes and Arm STP or SUB.
-The writer blocks maskable signals. If `/proc/self/status` reports one thread,
-it commits immediately. Otherwise it temporarily borrows the highest signal
-from 64 down to 37 with disposition `SIG_DFL`, skipping handlers and ignored
-signals. Each sibling records its interrupted PC and parks on a futex.
-Cooperative Linux RT-signal parking requires every sibling to permit only
-`tgkill(pid, tid, 0)`, `futex` and `rt_sigreturn`, so per-thread seccomp
-policies that kill a sibling on `tgkill` are unsupported. Parked siblings
-never open `/proc` or allocate file descriptors inside the signal handler;
-if a thread-group leader ever exits alone via `SYS_exit` into zombie state
-(which still answers `tgkill`), siblings remain bounded by `PARK_MAX_WAITS`.
+The writer blocks maskable signals before cooperative publication. Failure
+to block them skips the commit. If `/proc/self/status` reports one thread,
+the writer handles any pending cleanup and commits directly. Otherwise it
+probes `FUTEX_WAIT_PRIVATE` with a mismatched word and a zero timeout.
+Denial with `EPERM` or `ENOSYS` returns `-EOPNOTSUPP` before installing
+a handler or changing text. The writer borrows the highest available
+signal from 64 down to 37 with disposition `SIG_DFL`.
+
+Each sibling must permit `gettid`, `tgkill(pid, tid, 0)`, `futex`,
+`sched_yield` and `rt_sigreturn`. The writer's probe cannot detect a
+different seccomp filter on a sibling. The handler uses `gettid` to find
+its slot, records the interrupted PC and parks without opening files.
+If `gettid` fails, the handler returns without publishing a PC or a leaving
+acknowledgement. The writer cannot commit on that missing acknowledgement.
+Cleanup can stay in `DRAINING` until the thread exits or its slot can be
+retired safely.
+
 The writer reads `Threads:` in `/proc/self/status` before and after a fresh
 `/proc/self/task` scan. Both counts must equal the number of parked siblings
 plus the writer. The scan must find the same siblings and no new TIDs.
@@ -176,16 +183,28 @@ and retries. Once the window is clear it publishes and flushes the patch,
 restores RX and wakes the siblings. Signal return synchronizes their
 instruction streams.
 
-In a multithreaded process, one cooperative `IH_LIVE` attach can deliver up
-to 16 internal real-time signals to each sibling thread, one per attempt.
+For each selected signal the writer makes up to 16 attempts, sending at
+most one signal per invited sibling per attempt. It can try a lower signal
+when a sibling masks the selected one. All 28 candidate signals share the
+same 90 ms publication deadline.
 The handler uses `SA_RESTART`, but Linux does not restart `epoll_wait`,
 `poll`, `select`, `nanosleep`, `clock_nanosleep`, `io_getevents`, `sigtimedwait`
 or socket receives with `SO_RCVTIMEO` after a signal interrupts them.
 Sibling threads should handle `EINTR` and early returns from `sleep` (see
 [signal(7)](https://man7.org/linux/man-pages/man7/signal.7.html)).
 
-Allow up to 1024 sibling slots per attempt, eight scans per attempt and 16
-attempts sharing a 90 ms deadline. A blocked signal or persistent PC conflict
+Each attempt allows up to 1,024 sibling slots and eight scans.
+Immediately before committing, `commit_if_parked` rechecks the slots and
+requires a clock sample strictly before the deadline. Exclusion relies on
+bounded sibling sleeps lasting through the write and flush. At full length,
+`PARK_MAX_WAITS × PARK_SLICE_NS` is 65,536 × 5 ms = 327.68 s. A zombie
+writer that still answers `tgkill` cannot extend the iteration cap. Early
+wakes, interruptions or syscall failures can shorten this interval. The
+writer can stall after the final check. The post-commit scan detects a
+sibling marked as leaving, but cannot undo an escape. This protocol has
+no unbounded kernel stop-the-world barrier.
+
+A blocked signal or persistent PC conflict
 can return `-16`. No free signal or insufficient slots returns `-95`.
 Both leave the target untouched. The writer checks each sibling's signal
 mask before sending. Every accepted send keeps its slot until the thread
@@ -207,6 +226,13 @@ If a sibling leaves during publication, the call also reports `EIO` or the
 RX error even when cleanup succeeds. On error, a non-null output handle means
 the patch was published and the site remains disabled. Retain that handle
 for quiescent reclamation.
+
+After a successful mask operation the writer attempts to restore its old
+mask even on a failed commit. If publication otherwise succeeded, a failed
+`rt_sigprocmask(SIG_SETMASK)` returns its negative error with the disabled
+handle. An earlier publication or commit error takes precedence. A failed
+restore can leave the writer's mask changed. The caller must ensure its
+policy permits restoration.
 
 Serialize cold calls and changes to signal dispositions. Keep the borrowed
 signal available for delivery on every sibling and unused by the application,

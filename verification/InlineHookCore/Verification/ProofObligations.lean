@@ -154,7 +154,7 @@ theorem stack_round_trip (n : Usize) (small : n.val < 22) :
       m.val = n.val + 1 ∧ m.val ≤ 22 ∧ (m - 1#usize) = ok n := by
   unfold return_stack.reserve_step return_stack.CAPACITY
   have hh : n < 22#usize := (UScalar.lt_equiv ..).mpr small
-  rw [ite_eq_right (not_le.mpr hh)]
+  rw [ite_eq_left hh]
   have hh' : n.val + (1#usize).val ≤ Usize.max := by scalar_tac
   obtain ⟨r, hr, hv, _⟩ := WP.spec_imp_exists (Usize.add_bv_spec hh')
   refine ⟨r, by rw [hr,bind_ok], by scalar_tac, by scalar_tac, ?_⟩
@@ -166,7 +166,7 @@ theorem stack_round_trip (n : Usize) (small : n.val < 22) :
 theorem stack_full (n : Usize) (full : 22 ≤ n.val) :
     return_stack.reserve_step n = ok .None := by
   unfold return_stack.reserve_step return_stack.CAPACITY
-  exact ite_eq_left (show n ≥ 22#usize by scalar_tac)
+  exact ite_eq_right (fun h => Nat.not_lt_of_ge full ((UScalar.lt_equiv ..).mp h))
 
 theorem expansion (i : x86.Instruction) (short : i.width.val = 1) :
     (i.relative = .Jump → x86.expanded i = ok 5#usize) ∧

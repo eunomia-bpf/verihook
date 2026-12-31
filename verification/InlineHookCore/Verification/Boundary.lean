@@ -404,12 +404,7 @@ theorem cfi_bias (offset : Usize) (pc : BitVec 64) :
     X86Dispatcher.ordinaryRow = [7,0,16,15,0,224,0] ∧
     pc - (if offset = 0#usize then 0 else 1) + (if offset = 0#usize then 0 else 1) = pc := by
   unfold return_stack.bias
-  split_ifs with h <;> simp [X86Dispatcher.ordinaryRow, h]
-  · rfl
-  · rw [show (offset != 0#usize) = true from bne_iff_ne.mpr h]
-    apply UScalar.eq_of_val_eq
-    simp [UScalar.cast_fromBool]
-    rcases System.Platform.numBits_eq with hbits | hbits <;> simp [UScalar.val, hbits]
+  split_ifs <;> simp [X86Dispatcher.ordinaryRow]
 
 theorem clock_ns_spec (s ns : Usize) :
     abi.clock_ns s ns = ok ((s.wrapping_mul 1000000000#usize).wrapping_add ns) := by
@@ -462,8 +457,9 @@ theorem stub_spec (stack : Bool) (tls frame offset : Usize) :
       ok (if stack then (frame.wrapping_add 4#usize, 0#usize)
           else (tls.wrapping_add offset, if offset = 0#usize then 0#usize else 1#usize)) := by
   cases stack
-  · simp [return_stack.stub, (cfi_bias offset 0).1, core.num.Usize.wrapping_add,
+  · simp [return_stack.stub, return_stack.bias, core.num.Usize.wrapping_add,
       rust_primitives.arithmetic.wrapping_add_usize]
+    split <;> simp
   · simp [return_stack.stub, abi.RETURN_PC, core.num.Usize.wrapping_add,
       rust_primitives.arithmetic.wrapping_add_usize]
 

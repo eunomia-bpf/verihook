@@ -16,23 +16,22 @@ use core::{
 const _: () = assert!(cfg!(target_endian = "little"));
 
 // Keep word and pointer publication on the same acquire/release contract.
-macro_rules! cell {
-    ($name:ident $(<$t:ident>)?, $atom:ident, $value:ty) => {
-        #[repr(transparent)]
-        pub struct $name $(<$t>)? ($atom $(<$t>)?);
-
-        impl $(<$t>)? $name $(<$t>)? {
-            pub const fn new(value: $value) -> Self { Self($atom::new(value)) }
-            pub fn load_acquire(&self) -> $value { self.0.load(Acquire) }
-            pub fn store_release(&self, value: $value) { self.0.store(value, Release) }
-        }
-    };
-}
-
-cell!(AtomicWord, AtomicUsize, usize);
-cell!(AtomicRef<T>, AtomicPtr, *mut T);
+#[repr(transparent)]
+pub struct AtomicWord(AtomicUsize);
 
 impl AtomicWord {
+    pub const fn new(value: usize) -> Self {
+        Self(AtomicUsize::new(value))
+    }
+
+    pub fn load_acquire(&self) -> usize {
+        self.0.load(Acquire)
+    }
+
+    pub fn store_release(&self, value: usize) {
+        self.0.store(value, Release);
+    }
+
     pub fn fetch_add_acq_rel(&self, delta: usize) -> usize {
         self.0.fetch_add(delta, AcqRel)
     }
@@ -52,6 +51,23 @@ impl AtomicWord {
 
     pub fn exchange(&self, old: usize, new: usize) -> bool {
         self.0.compare_exchange(old, new, SeqCst, Acquire).is_ok()
+    }
+}
+
+#[repr(transparent)]
+pub struct AtomicRef<T>(AtomicPtr<T>);
+
+impl<T> AtomicRef<T> {
+    pub const fn new(ptr: *mut T) -> Self {
+        Self(AtomicPtr::new(ptr))
+    }
+
+    pub fn load_acquire(&self) -> *mut T {
+        self.0.load(Acquire)
+    }
+
+    pub fn store_release(&self, ptr: *mut T) {
+        self.0.store(ptr, Release);
     }
 }
 
@@ -84,14 +100,20 @@ impl sync::DepthOs for &AtomicUsize {
 pub(super) struct Text<'a>(pub &'a Site, pub &'a patch::Patch, pub bool);
 
 impl super::TextOs for Text<'_> {
-    fn load_word(&mut self, at: usize) -> u64 {
+    fn load_word(&mut self) -> u64 {
+        let at = self.1.at & !7;
         // SAFETY: The site retains readable target text at the aligned word.
         unsafe { (*(at as *const AtomicU64)).load(SeqCst) }
     }
-    delegate! { self;
-        mask() -> Result<u64> { os::mask_signals() }
-        restore_mask(old: u64) { os::restore_signals(old) }
+
+    fn mask(&mut self) -> Result<u64> {
+        os::mask_signals()
     }
+
+    fn restore_mask(&mut self, old: u64) -> Result<()> {
+        os::restore_signals(old)
+    }
+
     fn commit_text(&mut self, bytes: &[u8], word: Option<u64>, masked: bool) -> Result<i32> {
         let commit = || commit_text(self, bytes, word);
         if !masked {
@@ -233,25 +255,45 @@ impl sync::MutexOs for (&AtomicU64, Option<usize>) {
         let now = os::now().ok()?;
         Some(now.wrapping_sub(*self.1.get_or_insert(now)))
     }
+
     fn cas_u64(&mut self, old: u64, new: u64, claim: bool) -> bool {
         let order = if claim { Acquire } else { AcqRel };
         self.0.compare_exchange(old, new, order, Relaxed).is_ok()
     }
-    delegate! { self;
-        load() -> u64 { self.0.load(Acquire) }
-        yield_now() { os::yield_now() }
-        futex_wait(expected: u32, ns: usize) -> bool { os::futex_wait(self.0.as_ptr().cast(), expected, ns) }
-        swap(word: u64) -> u64 { self.0.swap(word, Release) }
-        futex_wake() { os::futex_wake(self.0.as_ptr().cast()) }
+
+    fn load(&mut self) -> u64 {
+        self.0.load(Acquire)
+    }
+
+    fn yield_now(&mut self) {
+        os::yield_now()
+    }
+
+    fn futex_wait(&mut self, expected: u32, ns: usize) -> bool {
+        os::futex_wait(self.0.as_ptr().cast(), expected, ns)
+    }
+
+    fn swap(&mut self, word: u64) -> u64 {
+        self.0.swap(word, Release)
+    }
+
+    fn futex_wake(&mut self) {
+        os::futex_wake(self.0.as_ptr().cast())
     }
 }
 
 #[cfg(target_os = "linux")]
 impl sync::GateOs for &AtomicU32 {
-    delegate! { self;
-        load() -> u32 { AtomicU32::load(self, Acquire) }
-        cas_u32(old: u32, new: u32) -> bool { self.compare_exchange(old, new, Acquire, Relaxed).is_ok() }
-        store(word: u32) { AtomicU32::store(self, word, Release) }
+    fn load(&mut self) -> u32 {
+        AtomicU32::load(self, Acquire)
+    }
+
+    fn cas_u32(&mut self, old: u32, new: u32) -> bool {
+        self.compare_exchange(old, new, Acquire, Relaxed).is_ok()
+    }
+
+    fn store(&mut self, word: u32) {
+        AtomicU32::store(self, word, Release)
     }
 }
 
@@ -293,10 +335,14 @@ impl BoundedEvent {
 
 #[cfg(target_os = "linux")]
 impl<F: FnMut() -> bool> sync::EventOs for (&AtomicU32, F) {
-    delegate! { self;
-        signaled() -> u32 { self.0.load(Acquire) }
-        writer_alive() -> bool { (self.1)() }
+    fn signaled(&mut self) -> u32 {
+        self.0.load(Acquire)
     }
+
+    fn writer_alive(&mut self) -> bool {
+        (self.1)()
+    }
+
     fn wait(&mut self, ns: usize) {
         if !os::futex_wait(self.0.as_ptr(), 0, ns) {
             os::yield_now();

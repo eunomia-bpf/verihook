@@ -168,9 +168,9 @@ pub fn replace_ops(
 }
 
 pub trait TextOs {
-    fn load_word(&mut self, at: usize) -> u64;
+    fn load_word(&mut self) -> u64;
     fn mask(&mut self) -> Result<u64>;
-    fn restore_mask(&mut self, old: u64);
+    fn restore_mask(&mut self, old: u64) -> Result<()>;
     fn commit_text(&mut self, bytes: &[u8], word: Option<u64>, masked: bool) -> Result<i32>;
 }
 
@@ -187,7 +187,7 @@ pub fn patch_text_ops<W, O, L>(
     let buf = patch::replacement(p, restore, arm);
     let bytes = buf.get(..len).ok_or(abi::EINVAL)?;
     let word = if atomic {
-        let cur = os.load_word(p.at & !7);
+        let cur = os.load_word();
         Some(patch::qword(p, cur, restore).map_err(|e| e as i32)?)
     } else {
         None
@@ -198,8 +198,12 @@ pub fn patch_text_ops<W, O, L>(
     // Restore the writer's mask even on failed publication or drain.
     let old = os.mask()?;
     let rc = os.commit_text(bytes, word, true);
-    os.restore_mask(old);
-    rc
+    let restored = os.restore_mask(old);
+    // Once published, keep the handle even if restoring the mask failed.
+    match (rc, restored) {
+        (Ok(0), Err(err)) => Ok(err),
+        _ => rc,
+    }
 }
 
 pub trait ReturnOs {

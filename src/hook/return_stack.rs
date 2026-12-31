@@ -3,14 +3,20 @@
 pub const CAPACITY: usize = 22;
 
 pub fn reserve_step(index: usize) -> Option<usize> {
-    reject_if!(index >= CAPACITY);
-    Some(index + 1)
+    if index < CAPACITY {
+        Some(index + 1)
+    } else {
+        None
+    }
 }
 
 /// A failed compare-exchange retries with the newly observed depth.
 pub fn release_step(depth: usize) -> Option<usize> {
-    reject_if!(depth == 0 || depth > CAPACITY);
-    Some(depth - 1)
+    if depth == 0 || depth > CAPACITY {
+        None
+    } else {
+        Some(depth - 1)
+    }
 }
 
 pub const TLS_SIZE: usize = 592;
@@ -101,7 +107,9 @@ impl Frames {
         carrier: usize,
         bias: usize,
     ) -> bool {
-        reject_if!(index >= CAPACITY, false);
+        if index >= CAPACITY {
+            return false;
+        }
         self.returns[index] = pc.wrapping_sub(bias);
         self.previous[index] = carrier;
         self.indices[index] = site;
@@ -157,9 +165,16 @@ impl Frames {
         }
         let sp = self.stack[index];
         match matched_sp {
-            Some(exact) if sp != exact => return Peek::Stop,
-            None if sp < min_sp => return Peek::Skip,
-            _ => (),
+            Some(exact) => {
+                if sp != exact {
+                    return Peek::Stop;
+                }
+            }
+            None => {
+                if sp < min_sp {
+                    return Peek::Skip;
+                }
+            }
         }
         Peek::Frame(Record {
             site: self.indices[index],
@@ -193,7 +208,11 @@ pub fn pending_depth(guard: usize, depth: usize) -> usize {
 /// Zero offset places the return on the boundary immediately after the
 /// ordinary FDE. Otherwise the signal FDE needs the exact call-site PC.
 pub fn bias(offset: usize) -> usize {
-    (offset != 0) as usize
+    if offset == 0 {
+        0
+    } else {
+        1
+    }
 }
 
 /// Select the return-stub mode for `pop()`, falling back to the caller stub's
@@ -201,14 +220,24 @@ pub fn bias(offset: usize) -> usize {
 /// has already been reclaimed (`site_stack_frame == None`).
 #[inline(always)]
 pub fn pop_mode(site_stack_frame: Option<bool>, ret_mode: Option<bool>, tls_owns: bool) -> bool {
-    site_stack_frame.unwrap_or(ret_mode.unwrap_or(!tls_owns))
+    match site_stack_frame {
+        Some(mode) => mode,
+        None => match ret_mode {
+            Some(mode) => mode,
+            None => !tls_owns,
+        },
+    }
 }
 
 /// Compute the resumed return PC, applying the site's recorded bias or the
 /// mode-matched fallback bias when the site was reclaimed.
 #[inline(always)]
 pub fn pop_destination(saved_pc: usize, site_bias: Option<usize>, fallback_bias: usize) -> usize {
-    saved_pc.wrapping_add(site_bias.unwrap_or(fallback_bias))
+    let ret_bias = match site_bias {
+        Some(value) => value,
+        None => fallback_bias,
+    };
+    saved_pc.wrapping_add(ret_bias)
 }
 
 pub fn saved_pc(guard: usize) -> usize {
@@ -232,6 +261,9 @@ pub fn stub(stack: bool, tls: usize, frame: usize, offset: usize) -> (usize, usi
 }
 
 pub fn resolve(pc: usize, saved: usize, ret: (usize, usize), signed: usize) -> Option<usize> {
-    reject_if!(pc != ret.0 && pc != signed);
-    Some(saved.wrapping_add(ret.1))
+    if pc == ret.0 || pc == signed {
+        Some(saved.wrapping_add(ret.1))
+    } else {
+        None
+    }
 }

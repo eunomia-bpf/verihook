@@ -1,7 +1,15 @@
 #define _GNU_SOURCE
 #include "inline_hook.h"
 #include <assert.h>
+#include <errno.h>
+#include <linux/filter.h>
+#include <linux/futex.h>
+#include <linux/seccomp.h>
 #include <pthread.h>
+#include <stddef.h>
+#include <sys/prctl.h>
+#include <sys/syscall.h>
+#include <sys/wait.h>
 #include <sched.h>
 #include <signal.h>
 #include <stdatomic.h>
@@ -34,6 +42,52 @@ static void exercise(unsigned char *at, int rc, int call) {
     } else assert(!s);
     assert(!memcmp(saved, at, sizeof saved));
 }
+/* Isolate the permanent filter and any blocked signals in a child. */
+static void deny_publication_syscall(unsigned char *at, int deny_wait) {
+    pid_t child = fork();
+    assert(child >= 0);
+    if (child) {
+        int status;
+        assert(waitpid(child, &status, 0) == child);
+        assert(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+        return;
+    }
+
+    pthread_t sibling;
+    if (deny_wait) {
+        atomic_store(&running, 1);
+        assert(!pthread_create(&sibling, NULL, worker, NULL));
+    }
+    unsigned nr = deny_wait ? SYS_futex : SYS_rt_sigprocmask;
+    unsigned arg = deny_wait ? offsetof(struct seccomp_data, args[1])
+                             : offsetof(struct seccomp_data, args[0]);
+    unsigned op = deny_wait ? FUTEX_WAIT_PRIVATE : SIG_SETMASK;
+    struct sock_filter rules[] = {
+        BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr)),
+        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, nr, 0, 3),
+        BPF_STMT(BPF_LD | BPF_W | BPF_ABS, arg),
+        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, op, 0, 1),
+        BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | EPERM),
+        BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),
+    };
+    struct sock_fprog filter = {sizeof rules / sizeof *rules, rules};
+    assert(!prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0));
+    assert(!prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, &filter));
+    if (deny_wait) {
+        exercise(at, -EOPNOTSUPP, 0);
+        struct sigaction current;
+        assert(!sigaction(SIGRTMAX, NULL, &current) && current.sa_handler == SIG_DFL);
+        atomic_store(&running, 0);
+        assert(!pthread_join(sibling, NULL));
+    } else {
+        ih_options options = {.flags = IH_LIVE};
+        ih_site *site = NULL;
+        assert(ih_attach(at, &options, &site) == -EPERM && site);
+        assert(!ih_reclaim_quiescent(site));
+    }
+    _exit(0);
+}
+
 static void occupied(int sig) {
     (void)sig;
     _exit(99);
@@ -165,6 +219,9 @@ int main(void) {
         at[5 + i] = 0xc3;
     }
     assert(!mprotect(code, size, PROT_READ | PROT_EXEC));
+    /* Offset 4 forces the five-byte jump across an aligned word. */
+    deny_publication_syscall(code + 32, 1);
+    deny_publication_syscall(code + 32, 0);
     exercise(code, 0, 1);
     exercise(code + 64, 0, 1);
     sigset_t mask, old;

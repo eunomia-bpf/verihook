@@ -50,7 +50,9 @@ mod loaded {
         pub fn read(self, address: u64, len: usize) -> Result<&'a [u8]> {
             let mut idx = 0;
             loop {
-                reject_if!(idx >= N, Err(Error::Invalid));
+                if idx >= N {
+                    return Err(Error::Invalid);
+                }
                 if let Ok(bytes) = self.part(idx, address, len) {
                     return Ok(bytes);
                 }
@@ -71,7 +73,9 @@ mod loaded {
             let (mut hash, mut gnu, mut pltrel) = (0, 0, 7);
             let mut pos = 0;
             loop {
-                reject_if!(pos >= 4096 * 16, Err(Error::Invalid));
+                if pos >= 4096 * 16 {
+                    return Err(Error::Invalid);
+                }
                 let entry = window(dynamic, pos, 16)?;
                 let val = u64at(entry, 8)?;
                 match u64at(entry, 0)? {
@@ -133,7 +137,9 @@ mod loaded {
             if size == 0 {
                 return Ok(None);
             }
-            reject_if!(!table_size(size), Err(Error::Capacity));
+            if !table_size(size) {
+                return Err(Error::Capacity);
+            }
             let (sym, limit, strings, name) = query;
             let table = self.read(address, size)?;
             let mut pos = 0;
@@ -195,7 +201,9 @@ impl Phdr {
     }
 
     pub fn readable_slot(&self, base: usize, slot: u64) -> bool {
-        reject_if!(self.kind != 1 || self.flags & 4 == 0, false);
+        if self.kind != 1 || self.flags & 4 == 0 {
+            return false;
+        }
         match (base as u64).checked_add(self.vaddr) {
             Some(at) => super::got::contains(at, self.memsz, slot),
             None => false,

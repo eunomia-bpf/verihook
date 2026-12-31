@@ -131,7 +131,9 @@ fn line_end(status: &[u8], end: usize) -> bool {
 }
 
 fn threads_value(status: &[u8], start: usize, end: usize) -> bool {
-    reject_if!(start >= end || end > status.len(), false);
+    if start >= end || end > status.len() {
+        return false;
+    }
     let mut idx = start;
     while idx < end && idx < status.len() && (status[idx] == b' ' || status[idx] == b'\t') {
         idx += 1;
@@ -152,7 +154,9 @@ pub fn single_threaded(status: &[u8]) -> bool {
     while end <= status.len() {
         if line_end(status, end) {
             if end - start >= 8 && threads_header(status, start) {
-                reject_if!(found || !threads_value(status, start + 8, end), false);
+                if found || !threads_value(status, start + 8, end) {
+                    return false;
+                }
                 found = true;
             }
             if end == status.len() {
@@ -171,7 +175,9 @@ fn ibt_token(line: &[u8], start: usize, end: usize) -> bool {
 
 /// Only a complete feature name in the thread feature field indicates IBT.
 pub fn ibt_active(line: &[u8]) -> bool {
-    reject_if!(!line.starts_with(b"x86_Thread_features:"), false);
+    if !line.starts_with(b"x86_Thread_features:") {
+        return false;
+    }
     let mut start = 0;
     let mut end = start;
     while end <= line.len() {
@@ -179,7 +185,9 @@ pub fn ibt_active(line: &[u8]) -> bool {
             if ibt_token(line, start, end) {
                 return true;
             }
-            reject_if!(end == line.len(), false);
+            if end == line.len() {
+                return false;
+            }
             start = end + 1;
         }
         end += 1;

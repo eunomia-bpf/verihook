@@ -4,7 +4,7 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
 
 * [Runtime](../verification/InlineHookCore/Runtime.lean) contains Charon control
   flow for the entire Rust library on Linux and macOS, x86-64 and AArch64.
-  All 25 Rust source files contribute. Each of the 852 distinct bodies carries
+  All 25 Rust source files contribute. Each of the 858 distinct bodies carries
   a kernel-checked proof that its entry exists and all successor indices are
   in bounds. Identical bodies share a definition across targets.
   [Flow](../verification/InlineHookCore/Verification/Flow.lean) permits every
@@ -14,7 +14,7 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   `Drop(verihook::sys::atomic::DirtyGuard::DropGlue)`,
   `Drop(verihook::sys::atomic::ReentrantLease::DropGlue)`).
   [RuntimeOrder](../verification/InlineHookCore/Verification/RuntimeOrder.lean)
-  contains 156 named CFG theorems covering all 852 distinct bodies. Walks
+  contains 157 named CFG theorems covering all 858 distinct bodies. Walks
   can include loops. `Flow.Requires` proves call-name dominance. `Flow.Guarded` proves
   via two-state abstract interpretation that `MutexGuard`, `DirtyGuard`,
   `ReentrantLease`, signal masks, and `/proc` descriptors remain actively held
@@ -48,8 +48,19 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   operations at the invitation, park, poll and drain sites.
   As in `OsOps.Counted`, completion assumes every reachable loop body returns.
   Kernel progress, scheduling and elapsed time remain outside the proof.
-  `commit_gate` distinguishes an unchanged callback on refusal from invocation
-  followed by a second scan. `finish_data` applies the cleanup rule and then
+  `futex_refusal` proves that a failed probe returns `EOPNOTSUPP` before
+  acquiring the round or invoking the callback. `park_all_snapshot` extracts
+  the final successful pass from any `Ok(true)` return. The two status reads
+  bracket the task scan, `lifecycle::snapshot` accepts the counts, the clock
+  is below the returned round's deadline and `outside` accepts the PCs.
+  `settle_commit` connects this result to one unmasked, ready settle iteration
+  and `commit_gate`. Given a successful parked scan and another clock sample
+  before the deadline, the callback runs and the post-commit scan determines
+  `escaped`. A failed precheck, clock error or expired deadline leaves the
+  callback untouched. The OS supplies these observations. The proof does
+  not infer continued exclusion between samples.
+
+  `finish_data` applies the cleanup rule and then
   the escape rule. A failed release or restoration passes the draining flag
   to the gate. A fork child with an inherited gate clears inherited slots before restoration and
   skips the parent drain. Same-process recovery attempts that drain again.
@@ -58,15 +69,27 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   successful inline publication, lifecycle decisions through reclamation,
   validated protection requests, atomic patch words and read-only slot
   exchanges through restoration. It also checks callback selection, page
-  construction and the successful automatic frame window. For an atomic
-  word, `patch_data` shows that a mask failure skips the commit. Once
-  masking succeeds, any returning commit triggers restoration of the saved
-  mask, including a commit that reports an error. The value proofs relate
-  specific branches to trait calls under explicit hypotheses on their
-  results. Return processing covers reservation, one pop step, the initial cursor and a matching frame.
-  `frame_round_trip` connects a successful save to both consumers, including
-  the inverse bias adjustment. `slot_no_exchange` checks rejection and the
-  protection-only retry after a previously successful exchange.
+  construction and the successful automatic frame window.
+  `attach_reserve_fail` follows release of the freshly allocated site.
+  `attach_rollback` follows a failed change through a successful take of the
+  same site, clearing the return slot to zero and releasing the site before
+  returning the original error. The CFG witness separately pins the index
+  and zero operand in rollback block 25, distinct from publication block 6.
+  The native `HookTx` borrows the guard and binds a pointer from allocation
+  or registry lookup. Integer arguments are checked against that binding.
+
+  `patch_data` follows the address-free word load and successful qword merge.
+  `patch_non_atomic_data` passes no word. Both reduce to `publishText`, which
+  commits directly when unmasked. A mask failure skips the commit. After a
+  successful mask, every returning commit is followed by restoration. A
+  restoration error changes `Ok(0)` to `Ok(error)`, preserving ownership of
+  published text. A nonzero publication status or an unpublished `Err` takes
+  precedence. These equations assume the indicated trait results and valid
+  preparation steps. Return processing covers reservation, one pop step,
+  the initial cursor and a matching frame. `frame_round_trip` connects a
+  successful save to both consumers, including the inverse bias adjustment.
+  `slot_no_exchange` checks rejection and the protection-only retry after a
+  previously successful exchange.
   The outer dispatch, callback execution, TLS access and pointer validity
   remain native obligations. These results are conjuncts of the master theorem
   alongside the trace guarantees.
@@ -125,7 +148,10 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   the previous low word. The gate stores the release result. The event
   skips the writer check on its first wait. A signal ends the wait and a
   successful poll or an error ends polling. The shared poll bound assumes
-  that `Wait::check`, the clock and yield return. `pc_check` follows a saved
+  that `PollOs::check`, the clock and yield return. Linux implements the
+  public `PollOs` interface for `Wait` and routes `QuiesceOs::poll_wait` to
+  `sync::wait_until_ops`. The value extraction treats that adapter call
+  abstractly and proves the polling loop separately. `pc_check` follows a saved
   PC or probes the TID when the PC is zero. Exit proofs cover a missing
   thread and the signal mask of a live, leaving sibling with no recorded
   start time. The proofs do not imply that a sibling will acknowledge.
@@ -174,7 +200,7 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   Darwin apply sites (initial, copy retry and rollback). It also checks
   `mutex_step` before `MutexOs::cas_u64`, `MutexOs::futex_wait`
   and `MutexOs::yield_now`. It checks the event and poll predicates before
-  `EventOs::wait` and `QuiesceOs::yield_now`, and `gate_release` before
+  `EventOs::wait` and `PollOs::yield_now`, and `gate_release` before
   `GateOs::store`. The CFG does not prove which implementation runs
   or that it supplies the abstract operands.
   Neither extraction proves elapsed time or OS scheduling behavior.
@@ -206,12 +232,22 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   resolve indirect calls nor interpret syscall arguments. In particular,
   `tid`, `tgkill`, `futex_wait` and `yield_now` use `os::sys` internally.
   Sibling seccomp policies must account for `gettid`, `tgkill`, `futex`,
-  `sched_yield` and `rt_sigreturn`.
-  A zombie thread-group leader that exited alone via
-  `SYS_exit` can still answer `tgkill` and is bounded by the outer wait cap.
-  A process stop such as `SIGSTOP` cannot exhaust the budget by elapsed time
-  alone. The cap is 65,536 attempts with 5 ms futex slices. Immediate futex
-  failures can exhaust it sooner, even with a live writer.
+  `sched_yield` and `rt_sigreturn`. If `gettid` fails in the handler, it
+  returns without saving a PC or marking the slot as leaving. A live sibling
+  without an acknowledgement prevents publication and can leave cleanup in
+  `DRAINING` until the send can be retired.
+
+  The writer probes `FUTEX_WAIT_PRIVATE` with a mismatched word and a zero
+  timeout before installing a handler. Denial by `EPERM` or `ENOSYS` yields
+  `-EOPNOTSUPP`. This probe cannot test different filters on other threads.
+  `commit_if_parked` relies on the sibling's bounded wait outlasting the
+  90 ms round and the write through flush. The nominal sleep budget is
+  `PARK_MAX_WAITS × PARK_SLICE_NS` (65,536 × 5 ms = 327.68 s). The cap
+  also covers a zombie writer still answering `tgkill`. Interruptions,
+  early wakes and immediate failures can shorten the wait. The writer can
+  stall after its last clock sample. A post-commit escape reports `-EIO`
+  unless a nonzero publication status already takes priority. Detection
+  cannot undo concurrent execution. There is no unbounded kernel barrier.
 
   The master boundary guarantee includes the wait and yield ordering proofs.
   In `read_proc_once_ops`, `stat_read_before_slice` places
@@ -273,8 +309,8 @@ body. An event may occur only on an infeasible branch. `Restricted` derives
 `Excludes` for every OS name outside the indicated subset and for explicitly
 forbidden names. The sets include control flow, cleanup and unwind events.
 
-The 156 named CFG theorems in `RuntimeOrder` include exact event checks
-for all 852 distinct bodies, up from 391. This count excludes basic graph
+The 157 named CFG theorems in `RuntimeOrder` include exact event checks
+for all 858 distinct bodies, up from 391. This count excludes basic graph
 validity proofs and generated equations. The audit evaluates the tables in
 reachable `ExactEvents` statements and counts distinct body constants in
 their rows. Any missing body fails the build, even if an ordering proof
@@ -282,15 +318,15 @@ mentions it. All ten C exports are included.
 
 | Source | Distinct bodies with exact event sets |
 | --- | ---: |
-| `sys/mod.rs` | 138 |
+| `sys/mod.rs` | 140 |
 | `sys/atomic.rs` | 59 |
-| `sys/linux.rs` | 98 |
+| `sys/linux.rs` | 102 |
 | `sys/darwin.rs` | 33 |
 | `sys/got.rs` | 4 |
 | `runtime/quiesce.rs` | 29 |
 | `hook/ops.rs` | 23 |
 | Remaining Rust sources | 468 |
-| Total | 852 |
+| Total | 858 |
 
 `Restricted` excludes direct `verihook::sys::os::` events and every name in
 `hostCalls` from the 23 support bodies and the 436 bodies in `pureEvents`.
@@ -305,7 +341,7 @@ eligibility and masking, clock conversion, PID admission, the signing stack
 pointer, return mode, original destination selection, saved PC filtering,
 carrier addressing, stub address and bias, and raw or signed PC resolution.
 The retry decision permits a landing check. The caller still checks ENDBR64
-and IBT before overwriting. `PublicationOrder` and `LandingRetry` check
+and IBT before overwriting. `publication_order` and `LandingRetry` check
 intraprocedural call order and selected operations separately. These facts
 do not bind the returned values to the operands of subsequent calls or
 prove that a retry loop terminates.
@@ -388,18 +424,20 @@ The fuzz driver is compiled directly with rustc, so it needs its own format chec
 
 | Tracked production files | Physical lines | SLOC |
 | --- | ---: | ---: |
-| Extraction scope (crate root, architecture, hook and runtime Rust) | 5,696 | 5,038 |
-| Unsafe boundary (`src/sys/*.rs`) | 1,868 | 1,483 |
+| Extraction scope (crate root, architecture, hook and runtime Rust) | 5,883 | 5,216 |
+| Unsafe boundary (`src/sys/*.rs`) | 2,099 | 1,653 |
 | Assembly and macros (`src/arch/*.S`, `src/arch/dispatch.h`) | 660 | 598 |
 | Build script (`build.rs`) | 38 | 36 |
 | Public header (`bindings/c/inline_hook.h`) | 86 | 33 |
-| Total | 8,348 | 7,188 |
-| Extraction share | 68.23% | 70.09% |
+| Total | 8,766 | 7,536 |
+| Extraction share | 67.11% | 69.21% |
 
 Under #40, keep shrinking `unsafe` and extending source-bound proofs across
 every production layer while reporting the current proof boundaries accurately.
-Each change must reduce production SLOC or keep it flat. Comments, tests and
-proofs are exempt from reduction targets.
+The current ceiling includes ordinary Rust methods for all hook, atomic and
+quiescence adapters. Each method is measured separately, including branches
+introduced by `ensure!`. Keep production SLOC flat or reduce it from this
+baseline. Comments, tests and proofs are exempt from reduction targets.
 
 CI reports the per-file totals and enforces
 `#![forbid(unsafe_code)]` on domain modules and the extraction root,
@@ -410,9 +448,9 @@ elsewhere in `src/`), zero `loop {` blocks outside the extracted modules
 zero `spin_loop` / `pthread_atfork` / `print` / stdio / `Mutex` / `RwLock`,
 `#![deny(unsafe_op_in_unsafe_fn)]` in `src/lib.rs`, at most 1 `transmute`,
 `unsafe fn <= 39`, `unsafe {} <= 120`, at most 131 SLOC inside those blocks,
-maximum FFI function cyclomatic complexity `<= 13` (13 in `commit_text`),
-at most 7,188 production SLOC and extraction share `>= 70%`. The platform
-boundary accounts for 2,117 SLOC including assembly and the build script.
+maximum FFI function cyclomatic complexity `<= 13` (13 in `HookTx::prepare`),
+at most 7,536 production SLOC and extraction share `>= 69%`. The platform
+boundary accounts for 2,287 SLOC including assembly and the build script.
 The theorem audit requires
 at least 295 extracted value functions and direct references to every one.
 The strength and hypotheses of each theorem vary.

@@ -718,12 +718,15 @@ def RuntimeGuarantees : Prop :=
   (type_of% @inline_hook_core.HookOps.frame_window_data) ∧
   (type_of% @inline_hook_core.HookOps.prepare_data) ∧
   (type_of% @inline_hook_core.HookOps.attach_inline) ∧
+  (type_of% @inline_hook_core.HookOps.attach_reserve_fail) ∧
+  (type_of% @inline_hook_core.HookOps.attach_rollback) ∧
   (type_of% @inline_hook_core.HookOps.toggle_data) ∧
   (type_of% @inline_hook_core.HookOps.reclaim_data) ∧
   (type_of% @inline_hook_core.HookOps.leave_data) ∧
   (type_of% @inline_hook_core.HookOps.protection_data) ∧
   (type_of% @inline_hook_core.HookOps.replace_data) ∧
   (type_of% @inline_hook_core.HookOps.patch_data) ∧
+  (type_of% @inline_hook_core.HookOps.patch_non_atomic_data) ∧
   (type_of% @inline_hook_core.HookOps.reserve_data) ∧
   (type_of% @inline_hook_core.HookOps.pop_data) ∧
   (type_of% @inline_hook_core.HookOps.resolve_start) ∧
@@ -754,6 +757,9 @@ def RuntimeGuarantees : Prop :=
   (type_of% @inline_hook_core.QuiesceOps.entries_bound) ∧
   (type_of% @inline_hook_core.QuiesceOps.invite_result) ∧
   (type_of% @inline_hook_core.QuiesceOps.commit_gate) ∧
+  (type_of% @inline_hook_core.QuiesceOps.park_all_snapshot) ∧
+  (type_of% @inline_hook_core.QuiesceOps.settle_commit) ∧
+  (type_of% @inline_hook_core.QuiesceOps.futex_refusal) ∧
   (type_of% @inline_hook_core.QuiesceOps.release_data) ∧
   (type_of% @inline_hook_core.QuiesceOps.finish_data) ∧
   (type_of% @inline_hook_core.QuiesceOps.reset_step) ∧
@@ -901,12 +907,15 @@ theorem runtime_guarantees : RuntimeGuarantees :=
    @inline_hook_core.HookOps.frame_window_data,
    @inline_hook_core.HookOps.prepare_data,
    @inline_hook_core.HookOps.attach_inline,
+   @inline_hook_core.HookOps.attach_reserve_fail,
+   @inline_hook_core.HookOps.attach_rollback,
    @inline_hook_core.HookOps.toggle_data,
    @inline_hook_core.HookOps.reclaim_data,
    @inline_hook_core.HookOps.leave_data,
    @inline_hook_core.HookOps.protection_data,
    @inline_hook_core.HookOps.replace_data,
    @inline_hook_core.HookOps.patch_data,
+   @inline_hook_core.HookOps.patch_non_atomic_data,
    @inline_hook_core.HookOps.reserve_data,
    @inline_hook_core.HookOps.pop_data,
    @inline_hook_core.HookOps.resolve_start,
@@ -937,6 +946,9 @@ theorem runtime_guarantees : RuntimeGuarantees :=
    @inline_hook_core.QuiesceOps.entries_bound,
    @inline_hook_core.QuiesceOps.invite_result,
    @inline_hook_core.QuiesceOps.commit_gate,
+   @inline_hook_core.QuiesceOps.park_all_snapshot,
+   @inline_hook_core.QuiesceOps.settle_commit,
+   @inline_hook_core.QuiesceOps.futex_refusal,
    @inline_hook_core.QuiesceOps.release_data,
    @inline_hook_core.QuiesceOps.finish_data,
    @inline_hook_core.QuiesceOps.reset_step,
@@ -1346,6 +1358,7 @@ def BoundaryGuarantees : Prop :=
   (type_of% Flow.Runtime.writer_store_before_park) ∧
   (type_of% Flow.Runtime.park_before_commit) ∧
   (type_of% Flow.Runtime.parked_check_before_commit) ∧
+  (type_of% Flow.Runtime.clock_before_commit) ∧
   (type_of% Flow.Runtime.parked_recheck_before_return) ∧
   (type_of% Flow.Runtime.release_before_writer_clear) ∧
   (type_of% Flow.Runtime.writer_clear_before_unlock) ∧
@@ -1452,6 +1465,7 @@ theorem boundary_guarantees : BoundaryGuarantees := by
     Flow.Runtime.writer_store_before_park,
     Flow.Runtime.park_before_commit,
     Flow.Runtime.parked_check_before_commit,
+    Flow.Runtime.clock_before_commit,
     Flow.Runtime.parked_recheck_before_return,
     Flow.Runtime.release_before_writer_clear,
     Flow.Runtime.writer_clear_before_unlock,

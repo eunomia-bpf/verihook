@@ -5,7 +5,7 @@ use crate::{
     abi::{EBUSY, EIO, EOPNOTSUPP, ESRCH},
     lifecycle, maps,
     os_ops::Result,
-    sync::{self, wait_until_ops, POLL_MAX_ITERS},
+    sync::{self, POLL_MAX_ITERS},
 };
 
 // Kernel sigaction layout (both LP64 ABIs): handler, flags, restorer, mask.
@@ -16,6 +16,7 @@ pub trait Commit {
     fn commit(&mut self) -> Result<i32>;
 }
 pub trait QuiesceOs {
+    fn futex_ready(&mut self) -> bool;
     fn now(&mut self) -> Result<usize>;
     fn pid(&mut self) -> Result<u32>;
     fn tid(&mut self) -> Result<u32>;
@@ -42,7 +43,7 @@ pub trait QuiesceOs {
     fn wake(&mut self);
     fn wait(&mut self);
     fn tasks(&mut self, r: &mut Round) -> Result<usize>;
-    fn yield_now(&mut self);
+    fn poll_wait(&mut self, wait: Wait, deadline: usize, max: usize) -> Result<()>;
 }
 
 pub enum Field {
@@ -90,7 +91,9 @@ impl Wait {
         match *self {
             Wait::Pause => Ok(false),
             Wait::Pc(i, pid) => {
-                reject_if!(os.load(i, SavedPc) != 0, Ok(true));
+                if os.load(i, SavedPc) != 0 {
+                    return Ok(true);
+                }
                 let tid = os.load(i, TidState);
                 ensure!(os.signal(pid, tid, 0) != ESRCH, EBUSY);
                 Ok(false)
@@ -125,7 +128,7 @@ fn drain_slots(
         let tid = os.load(i, TidState) & !LEAVING;
         if tid != 0 {
             let exit = Wait::Exit(i, pid, me, sig, tid, os.load(i, StartTime));
-            match wait_until_ops(os, deadline, POLL_MAX_ITERS, exit) {
+            match os.poll_wait(exit, deadline, POLL_MAX_ITERS) {
                 Ok(()) => retire(os, i),
                 Err(e) => status = Err(e),
             }
@@ -239,7 +242,9 @@ impl Round {
         ensure!(self.used <= SLOTS_MAX, EBUSY);
         for i in 0..self.used {
             let action = lifecycle::slot_invite_action(os.load(i, TidState), tid);
-            reject_if!(action == 1, Ok(()));
+            if action == 1 {
+                return Ok(());
+            }
             ensure!(action == 0, action);
         }
         let i = self.used;
@@ -268,6 +273,7 @@ impl Round {
         self.used += 1;
         Ok(())
     }
+
     pub fn scan(&mut self, os: &mut impl QuiesceOs, fd: usize) -> Result<usize> {
         let mut seen = 0usize;
         let mut found_self = false;
@@ -294,7 +300,9 @@ impl Round {
     ) -> Result<()> {
         let mut pos = 0;
         for _ in 0..data.len() {
-            reject_if!(pos == data.len(), Ok(()));
+            if pos == data.len() {
+                return Ok(());
+            }
             let (next, tid) = entry(data, pos)?;
             pos = next;
             if tid == 0 {
@@ -309,6 +317,7 @@ impl Round {
         }
         Ok(())
     }
+
     pub fn park_all(&mut self, os: &mut impl QuiesceOs, start: usize, end: usize) -> Result<bool> {
         for pass in 0usize..8 {
             let parked = self.used;
@@ -339,12 +348,14 @@ impl Round {
         }
         true
     }
+
     fn await_slots(&self, os: &mut impl QuiesceOs) -> Result<()> {
         for i in 0..self.used {
-            wait_until_ops(os, self.deadline, POLL_MAX_ITERS, Wait::Pc(i, self.pid))?;
+            os.poll_wait(Wait::Pc(i, self.pid), self.deadline, POLL_MAX_ITERS)?;
         }
         Ok(())
     }
+
     pub fn release(&mut self, os: &mut impl QuiesceOs) -> Result<()> {
         os.wake();
         // Start a separate grace period even when publication timed out.
@@ -355,18 +366,24 @@ impl Round {
     }
 
     fn all_still_parked(&self, os: &mut impl QuiesceOs) -> bool {
-        reject_if!(self.used > SLOTS_MAX, false);
+        if self.used > SLOTS_MAX {
+            return false;
+        }
         for i in 0..self.used {
-            reject_if!(os.load(i, TidState) & LEAVING != 0, false);
+            if os.load(i, TidState) & LEAVING != 0 {
+                return false;
+            }
         }
         true
     }
+
     pub fn commit_if_parked(
         &mut self,
         os: &mut impl QuiesceOs,
         job: &mut impl Commit,
     ) -> Result<i32> {
         ensure!(self.all_still_parked(os), EBUSY);
+        ensure!(os.now()? < self.deadline, EBUSY);
         let outcome = job.commit();
         self.escaped = !self.all_still_parked(os);
         outcome
@@ -386,7 +403,9 @@ impl Round {
             self.escaped = false;
             os.reset();
             let ready = self.park_all(os, lo, hi);
-            reject_if!(self.masked && self.lower_free(os), Err(EBUSY));
+            if self.masked && self.lower_free(os) {
+                return Err(EBUSY);
+            }
             match ready {
                 Ok(true) => return self.commit_if_parked(os, commit),
                 Ok(false) | Err(EBUSY) => (),
@@ -396,7 +415,7 @@ impl Round {
             if self.release(os).is_err() {
                 break;
             }
-            let _ = wait_until_ops(os, self.deadline, 1, Wait::Pause);
+            let _ = os.poll_wait(Wait::Pause, self.deadline, 1);
             if !matches!(os.now(), Ok(t) if t < self.deadline) {
                 break;
             }
@@ -404,6 +423,7 @@ impl Round {
         self.masked = false;
         Err(EBUSY)
     }
+
     fn lower_free(&self, os: &mut impl QuiesceOs) -> bool {
         for offset in 0..self.sig.saturating_sub(37) {
             if matches!(os.action(self.sig - 1 - offset, None), Ok(cur) if cur[0] == 0) {
@@ -412,6 +432,7 @@ impl Round {
         }
         false
     }
+
     pub fn finish(
         &mut self,
         os: &mut impl QuiesceOs,
@@ -464,6 +485,7 @@ pub fn with_quiesced_threads(
     end: usize,
     commit: &mut impl Commit,
 ) -> Result<i32> {
+    ensure!(os.futex_ready(), EOPNOTSUPP);
     let (owner_pid, me, deadline) = acquire_round(os)?;
     let mut top = 64usize;
     let mut round = Round {
@@ -488,7 +510,9 @@ pub fn with_quiesced_threads(
         let retry =
             round.masked && res.is_err() && sig > 37 && matches!(os.now(), Ok(t) if t < deadline);
         let status = round.finish(os, old, res, retry);
-        reject_if!(!retry || matches!(status, Err(EIO)), status);
+        if !retry || matches!(status, Err(EIO)) {
+            return status;
+        }
         top = sig - 1;
     }
     Err(EBUSY)

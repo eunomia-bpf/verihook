@@ -1,7 +1,6 @@
 #![forbid(unsafe_code)]
 //! Bounded control operations. The adapter supplies one observation or effect per call.
 use super::{abi, os_ops::Result};
-use crate::quiesce::{QuiesceOs, Wait};
 
 /// Highest OS PID representable in the 30-bit owner field (`0x3FFF_FFFE`);
 /// `0x3FFF_FFFF` is reserved so `u32::MAX` uniquely represents `POISONED`.
@@ -195,13 +194,30 @@ pub fn gate_acquire(word: u32, my_pid: u32) -> GateAcquire {
     let Some(fresh) = encode_owner(my_pid, false, false) else {
         return GateAcquire::Busy;
     };
-    let same_owner = word >> 2 == my_pid;
-    reject_if!(same_owner && word & DIRTY == 0, GateAcquire::Busy);
+    if word == 0 {
+        return GateAcquire::TryClaim {
+            expected: 0,
+            desired: fresh,
+            reset_stale: false,
+            recover_drain: false,
+        };
+    }
+    if (word >> 2) == my_pid {
+        if (word & DIRTY) != 0 {
+            return GateAcquire::TryClaim {
+                expected: word,
+                desired: fresh,
+                reset_stale: false,
+                recover_drain: true,
+            };
+        }
+        return GateAcquire::Busy;
+    }
     GateAcquire::TryClaim {
         expected: word,
         desired: fresh,
-        reset_stale: word != 0 && !same_owner,
-        recover_drain: same_owner,
+        reset_stale: true,
+        recover_drain: false,
     }
 }
 
@@ -220,13 +236,23 @@ pub fn gate_release(draining: bool, keep_lock: bool, my_pid: u32) -> u32 {
 /// or the hard outer cap `max_waits`. Does not depend on wall-clock time so
 /// whole-process stops (`SIGSTOP`, debugger, cgroup freezer) cannot release
 /// parked siblings while the writer is still inside `commit`.
-pub fn event_should_wait(signaled: u32, alive: bool, waits: usize, limit: usize) -> bool {
-    signaled == 0 && alive && waits < limit
+pub fn event_should_wait(
+    signaled: u32,
+    writer_alive: bool,
+    waits: usize,
+    max_waits: usize,
+) -> bool {
+    signaled == 0 && writer_alive && waits < max_waits
 }
 
-/// Strictly bounded predicate for deadline-based polling (times in nanoseconds).
-pub fn poll_should_continue(iter: usize, limit: usize, now: usize, deadline: usize) -> bool {
-    iter < limit && now < deadline
+/// Strictly bounded predicate for deadline-based polling (`wait_until`).
+pub fn poll_should_continue(
+    iter: usize,
+    max_iters: usize,
+    now_ns: usize,
+    deadline_ns: usize,
+) -> bool {
+    iter < max_iters && now_ns < deadline_ns
 }
 
 pub trait MutexOs {
@@ -243,7 +269,9 @@ pub fn lock_ops(os: &mut impl MutexOs, pid: u32, tid: u32, timeout: usize) -> Re
     use MutexStep::*;
     for attempt in 0..MAX_CONTROL_ATTEMPTS {
         let word = os.load();
-        reject_if!(word as u32 == POISONED, Err(abi::EBUSY));
+        if word as u32 == POISONED {
+            return Err(abi::EBUSY);
+        }
         let elapsed = if attempt < YIELD_LIMIT {
             None
         } else {
@@ -327,13 +355,20 @@ pub fn event_wait_ops(os: &mut impl EventOs, slice: usize, max: usize) {
     }
 }
 
-/// Check first so even an expired deadline allows a final acknowledgement.
-pub fn wait_until_ops(os: &mut impl QuiesceOs, end: usize, max: usize, wait: Wait) -> Result<()> {
+pub trait PollOs {
+    fn check(&mut self) -> Result<bool>;
+    fn now(&mut self) -> Result<usize>;
+    fn yield_now(&mut self);
+}
+
+pub fn wait_until_ops(os: &mut impl PollOs, deadline: usize, max: usize) -> Result<()> {
     for iter in 0..max {
-        if wait.check(os)? {
+        if os.check()? {
             return Ok(());
         }
-        ensure!(poll_should_continue(iter, max, os.now()?, end), abi::EBUSY);
+        if !poll_should_continue(iter, max, os.now()?, deadline) {
+            return Err(abi::EBUSY);
+        }
         os.yield_now();
     }
     Err(abi::EBUSY)

@@ -26,7 +26,7 @@ set_option maxRecDepth 2048
 namespace inline_hook_core
 
 /-- [inline_hook_core::Error]
-    Source: 'src/lib.rs', lines 78:0-85:1
+    Source: 'src/lib.rs', lines 75:0-82:1
     Visibility: public -/
 @[discriminant u32 [4294967274,4294967279,4294967201,4294967262,4294967268,4294967222]]
 inductive Error where
@@ -42,12 +42,12 @@ inductive Error where
 def aarch64.target.closure := Std.U64 × Std.U32
 
 /-- [inline_hook_core::aarch64::validate::{closure}]
-    Source: 'src/arch/aarch64.rs', lines 85:23-85:36 -/
+    Source: 'src/arch/aarch64.rs', lines 89:23-89:36 -/
 @[reducible]
 def aarch64.validate.closure := Unit
 
 /-- [inline_hook_core::x86::Relative]
-    Source: 'src/arch/x86.rs', lines 12:0-18:1
+    Source: 'src/arch/x86.rs', lines 20:0-26:1
     Visibility: public -/
 @[discriminant isize]
 inductive x86.Relative where
@@ -58,7 +58,7 @@ inductive x86.Relative where
 | Cond : Std.U8 → x86.Relative
 
 /-- [inline_hook_core::x86::Instruction]
-    Source: 'src/arch/x86.rs', lines 21:0-30:1
+    Source: 'src/arch/x86.rs', lines 29:0-38:1
     Visibility: public -/
 structure x86.Instruction where
   len : Std.Usize
@@ -68,7 +68,7 @@ structure x86.Instruction where
   terminal : Bool
 
 /-- [inline_hook_core::x86::ModRm]
-    Source: 'src/arch/x86.rs', lines 33:0-38:1 -/
+    Source: 'src/arch/x86.rs', lines 41:0-46:1 -/
 structure x86.ModRm where
   mb : Std.U8
   sib : Std.U8
@@ -76,7 +76,7 @@ structure x86.ModRm where
   ioff : Std.Usize
 
 /-- [inline_hook_core::x86::Meta]
-    Source: 'src/arch/x86.rs', lines 41:0-50:1 -/
+    Source: 'src/arch/x86.rs', lines 49:0-58:1 -/
 structure x86.Meta where
   ins : x86.Instruction
   op : Std.U8
@@ -103,7 +103,7 @@ structure stack_args.St where
   called : Bool
 
 /-- [inline_hook_core::x86::target::{closure}]
-    Source: 'src/arch/x86.rs', lines 279:62-279:80 -/
+    Source: 'src/arch/x86.rs', lines 287:62-287:80 -/
 @[reducible]
 def x86.target.closure := Unit
 
@@ -113,11 +113,11 @@ def x86.target.closure := Unit
 def elf.u32at.closure := Unit
 
 /-- [inline_hook_core::x86::Step]
-    Source: 'src/arch/x86.rs', lines 296:0-296:26 -/
+    Source: 'src/arch/x86.rs', lines 304:0-304:26 -/
 def x86.Step := Std.Usize × Std.Usize
 
 /-- [inline_hook_core::x86::Block]
-    Source: 'src/arch/x86.rs', lines 288:0-292:1
+    Source: 'src/arch/x86.rs', lines 296:0-300:1
     Visibility: public -/
 structure x86.Block where
   bytes : Array Std.U8 256#usize
@@ -150,17 +150,17 @@ def elf.u64at.closure := Unit
 def elf.segment.closure := Unit
 
 /-- [inline_hook_core::elf::headers::{closure#1}]
-    Source: 'src/hook/elf.rs', lines 166:58-166:74 -/
+    Source: 'src/hook/elf.rs', lines 172:58-172:74 -/
 @[reducible]
 def elf.headers.closure_1 := Unit
 
 /-- [inline_hook_core::elf::headers::{closure}]
-    Source: 'src/hook/elf.rs', lines 165:74-165:92 -/
+    Source: 'src/hook/elf.rs', lines 171:74-171:92 -/
 @[reducible]
 def elf.headers.closure := Unit
 
 /-- [inline_hook_core::elf::Phdr]
-    Source: 'src/hook/elf.rs', lines 175:0-184:1
+    Source: 'src/hook/elf.rs', lines 181:0-190:1
     Visibility: public -/
 structure elf.Phdr where
   kind : Std.U32
@@ -173,7 +173,7 @@ structure elf.Phdr where
   align : Std.U64
 
 /-- [inline_hook_core::elf::Link]
-    Source: 'src/hook/elf.rs', lines 218:0-224:1
+    Source: 'src/hook/elf.rs', lines 226:0-232:1
     Visibility: public -/
 structure elf.Link where
   base : Std.Usize
@@ -183,7 +183,7 @@ structure elf.Link where
   prev : Std.Usize
 
 /-- [inline_hook_core::elf::Debug]
-    Source: 'src/hook/elf.rs', lines 227:0-232:1
+    Source: 'src/hook/elf.rs', lines 235:0-240:1
     Visibility: public -/
 structure elf.Debug where
   version : Std.I32
@@ -192,7 +192,7 @@ structure elf.Debug where
   state : Std.I32
 
 /-- [inline_hook_core::got::SlotAction]
-    Source: 'src/hook/got.rs', lines 71:0-75:1
+    Source: 'src/hook/got.rs', lines 77:0-81:1
     Visibility: public -/
 @[discriminant isize]
 inductive got.SlotAction where
@@ -201,7 +201,7 @@ inductive got.SlotAction where
 | Exchange : got.SlotAction
 
 /-- [inline_hook_core::layout::pages::{closure}]
-    Source: 'src/hook/layout.rs', lines 25:18-25:49 -/
+    Source: 'src/hook/layout.rs', lines 29:18-29:49 -/
 @[reducible]
 def layout.pages.closure := Std.Usize
 
@@ -240,7 +240,7 @@ structure lifecycle.Plan where
   continuation : Std.Usize
 
 /-- [inline_hook_core::lifecycle::Retry]
-    Source: 'src/hook/lifecycle.rs', lines 212:0-216:1
+    Source: 'src/hook/lifecycle.rs', lines 214:0-218:1
     Visibility: public -/
 @[discriminant isize]
 inductive lifecycle.Retry where
@@ -309,9 +309,10 @@ structure ops.SlotOs (Self : Type _) where
     Source: 'src/hook/ops.rs', lines 170:0-175:1
     Visibility: public -/
 structure ops.TextOs (Self : Type _) where
-  load_word : Self → Std.Usize → RustM (Std.U64 × Self)
+  load_word : Self → RustM (Std.U64 × Self)
   mask : Self → RustM ((core.result.Result Std.U64 Std.I32) × Self)
-  restore_mask : Self → Std.U64 → RustM Self
+  restore_mask : Self → Std.U64 → RustM ((core.result.Result Unit Std.I32)
+    × Self)
   commit_text : Self → Slice Std.U8 → core.option.Option Std.U64 → Bool
     → RustM ((core.result.Result Std.I32 Std.I32) × Self)
 
@@ -326,12 +327,12 @@ structure patch.Patch where
   pac : Bool
 
 /-- [inline_hook_core::patch::qword::{closure}]
-    Source: 'src/hook/patch.rs', lines 331:52-331:70 -/
+    Source: 'src/hook/patch.rs', lines 347:52-347:70 -/
 @[reducible]
 def patch.qword.closure := Unit
 
 /-- [inline_hook_core::ops::SiteData]
-    Source: 'src/hook/ops.rs', lines 271:0-286:1
+    Source: 'src/hook/ops.rs', lines 275:0-290:1
     Visibility: public -/
 structure ops.SiteData (W : Type _) (O : Type _) (L : Type _) where
   enabled : W
@@ -357,14 +358,14 @@ def ops.patch_text_ops.closure (W : Type _) (O : Type _) (L : Type _) (T3 :
 Unit
 
 /-- Trait declaration: [inline_hook_core::ops::ReturnOs]
-    Source: 'src/hook/ops.rs', lines 205:0-207:1
+    Source: 'src/hook/ops.rs', lines 209:0-211:1
     Visibility: public -/
 structure ops.ReturnOs (Self : Type _) where
   link : Self → Std.U16 → Std.Usize → RustM ((core.option.Option
     ((Std.Usize × Std.Usize) × Std.Usize)) × Self)
 
 /-- [inline_hook_core::return_stack::Record]
-    Source: 'src/hook/return_stack.rs', lines 84:0-89:1
+    Source: 'src/hook/return_stack.rs', lines 90:0-95:1
     Visibility: public -/
 structure return_stack.Record where
   site : Std.U16
@@ -373,7 +374,7 @@ structure return_stack.Record where
   carrier : Std.Usize
 
 /-- [inline_hook_core::return_stack::Frames]
-    Source: 'src/hook/return_stack.rs', lines 76:0-82:1
+    Source: 'src/hook/return_stack.rs', lines 82:0-88:1
     Visibility: public -/
 structure return_stack.Frames where
   returns : Array Std.Usize 22#usize
@@ -383,7 +384,7 @@ structure return_stack.Frames where
   stack : Array Std.Usize 22#usize
 
 /-- [inline_hook_core::return_stack::Peek]
-    Source: 'src/hook/return_stack.rs', lines 38:0-42:1
+    Source: 'src/hook/return_stack.rs', lines 44:0-48:1
     Visibility: public -/
 @[discriminant isize]
 inductive return_stack.Peek where
@@ -392,7 +393,7 @@ inductive return_stack.Peek where
 | Frame : return_stack.Record → return_stack.Peek
 
 /-- [inline_hook_core::return_stack::Action]
-    Source: 'src/hook/return_stack.rs', lines 32:0-36:1
+    Source: 'src/hook/return_stack.rs', lines 38:0-42:1
     Visibility: public -/
 @[discriminant isize]
 inductive return_stack.Action where
@@ -401,7 +402,7 @@ inductive return_stack.Action where
 | Return : return_stack.Action
 
 /-- [inline_hook_core::patch::Page]
-    Source: 'src/hook/patch.rs', lines 250:0-258:1
+    Source: 'src/hook/patch.rs', lines 262:0-270:1
     Visibility: public -/
 structure patch.Page where
   base : Std.Usize
@@ -478,18 +479,18 @@ structure os_ops.Lines (Self : Type _) where
     Std.I32) × Self)
 
 /-- [inline_hook_core::os_ops::aux_value_ops::{closure}]
-    Source: 'src/runtime/os_ops.rs', lines 103:77-103:89 -/
+    Source: 'src/runtime/os_ops.rs', lines 113:77-113:89 -/
 @[reducible]
 def os_ops.aux_value_ops.closure (T0 : Type _) := Unit
 
 /-- Trait declaration: [inline_hook_core::os_ops::Protect]
-    Source: 'src/runtime/os_ops.rs', lines 173:0-175:1
+    Source: 'src/runtime/os_ops.rs', lines 187:0-189:1
     Visibility: public -/
 structure os_ops.Protect (Self : Type _) where
   apply : Self → abi.VerifiedProtect → Bool → RustM (Std.I32 × Self)
 
 /-- Trait declaration: [inline_hook_core::os_ops::DarwinOs]
-    Source: 'src/runtime/os_ops.rs', lines 176:0-179:1
+    Source: 'src/runtime/os_ops.rs', lines 190:0-193:1
     Visibility: public -/
 structure os_ops.DarwinOs (Self : Type _) where
   ProtectInst : os_ops.Protect Self
@@ -504,7 +505,7 @@ structure quiesce.Commit (Self : Type _) where
   commit : Self → RustM ((core.result.Result Std.I32 Std.I32) × Self)
 
 /-- [inline_hook_core::quiesce::Round]
-    Source: 'src/runtime/quiesce.rs', lines 227:0-235:1
+    Source: 'src/runtime/quiesce.rs', lines 230:0-238:1
     Visibility: public -/
 structure quiesce.Round where
   pid : Std.Usize
@@ -515,8 +516,24 @@ structure quiesce.Round where
   masked : Bool
   escaped : Bool
 
+/-- [inline_hook_core::quiesce::Wait]
+    Source: 'src/runtime/quiesce.rs', lines 83:0-87:1
+    Visibility: public -/
+@[discriminant isize]
+inductive quiesce.Wait where
+| Pause : quiesce.Wait
+| Pc : Std.Usize → Std.Usize → quiesce.Wait
+| Exit :
+  Std.Usize →
+  Std.Usize →
+  Std.Usize →
+  Std.Usize →
+  Std.Usize →
+  Std.Usize →
+  quiesce.Wait
+
 /-- [inline_hook_core::quiesce::Field]
-    Source: 'src/runtime/quiesce.rs', lines 48:0-52:1
+    Source: 'src/runtime/quiesce.rs', lines 49:0-53:1
     Visibility: public -/
 @[discriminant isize]
 inductive quiesce.Field where
@@ -525,9 +542,10 @@ inductive quiesce.Field where
 | StartTime : quiesce.Field
 
 /-- Trait declaration: [inline_hook_core::quiesce::QuiesceOs]
-    Source: 'src/runtime/quiesce.rs', lines 18:0-46:1
+    Source: 'src/runtime/quiesce.rs', lines 18:0-47:1
     Visibility: public -/
 structure quiesce.QuiesceOs (Self : Type _) where
+  futex_ready : Self → RustM (Bool × Self)
   now : Self → RustM ((core.result.Result Std.Usize Std.I32) × Self)
   pid : Self → RustM ((core.result.Result Std.U32 Std.I32) × Self)
   tid : Self → RustM ((core.result.Result Std.U32 Std.I32) × Self)
@@ -562,26 +580,11 @@ structure quiesce.QuiesceOs (Self : Type _) where
   wait : Self → RustM Self
   tasks : Self → quiesce.Round → RustM ((core.result.Result Std.Usize
     Std.I32) × Self × quiesce.Round)
-  yield_now : Self → RustM Self
-
-/-- [inline_hook_core::quiesce::Wait]
-    Source: 'src/runtime/quiesce.rs', lines 82:0-86:1
-    Visibility: public -/
-@[discriminant isize]
-inductive quiesce.Wait where
-| Pause : quiesce.Wait
-| Pc : Std.Usize → Std.Usize → quiesce.Wait
-| Exit :
-  Std.Usize →
-  Std.Usize →
-  Std.Usize →
-  Std.Usize →
-  Std.Usize →
-  Std.Usize →
-  quiesce.Wait
+  poll_wait : Self → quiesce.Wait → Std.Usize → Std.Usize → RustM
+    ((core.result.Result Unit Std.I32) × Self)
 
 /-- [inline_hook_core::sync::MutexStep]
-    Source: 'src/runtime/sync.rs', lines 50:0-57:1
+    Source: 'src/runtime/sync.rs', lines 49:0-56:1
     Visibility: public -/
 @[discriminant isize]
 inductive sync.MutexStep where
@@ -593,7 +596,7 @@ inductive sync.MutexStep where
 | Fail : Std.I32 → sync.MutexStep
 
 /-- [inline_hook_core::sync::GateAcquire]
-    Source: 'src/runtime/sync.rs', lines 60:0-68:1
+    Source: 'src/runtime/sync.rs', lines 59:0-67:1
     Visibility: public -/
 @[discriminant isize]
 inductive sync.GateAcquire where
@@ -601,7 +604,7 @@ inductive sync.GateAcquire where
 | Busy : sync.GateAcquire
 
 /-- Trait declaration: [inline_hook_core::sync::MutexOs]
-    Source: 'src/runtime/sync.rs', lines 232:0-240:1
+    Source: 'src/runtime/sync.rs', lines 258:0-266:1
     Visibility: public -/
 structure sync.MutexOs (Self : Type _) where
   load : Self → RustM (Std.U64 × Self)
@@ -613,7 +616,7 @@ structure sync.MutexOs (Self : Type _) where
   futex_wake : Self → RustM Self
 
 /-- Trait declaration: [inline_hook_core::sync::GateOs]
-    Source: 'src/runtime/sync.rs', lines 286:0-290:1
+    Source: 'src/runtime/sync.rs', lines 314:0-318:1
     Visibility: public -/
 structure sync.GateOs (Self : Type _) where
   load : Self → RustM (Std.U32 × Self)
@@ -621,15 +624,23 @@ structure sync.GateOs (Self : Type _) where
   store : Self → Std.U32 → RustM Self
 
 /-- Trait declaration: [inline_hook_core::sync::EventOs]
-    Source: 'src/runtime/sync.rs', lines 314:0-318:1
+    Source: 'src/runtime/sync.rs', lines 342:0-346:1
     Visibility: public -/
 structure sync.EventOs (Self : Type _) where
   signaled : Self → RustM (Std.U32 × Self)
   writer_alive : Self → RustM (Bool × Self)
   wait : Self → Std.Usize → RustM Self
 
+/-- Trait declaration: [inline_hook_core::sync::PollOs]
+    Source: 'src/runtime/sync.rs', lines 358:0-362:1
+    Visibility: public -/
+structure sync.PollOs (Self : Type _) where
+  check : Self → RustM ((core.result.Result Bool Std.I32) × Self)
+  now : Self → RustM ((core.result.Result Std.Usize Std.I32) × Self)
+  yield_now : Self → RustM Self
+
 /-- Trait declaration: [inline_hook_core::sync::DepthOs]
-    Source: 'src/runtime/sync.rs', lines 342:0-344:1
+    Source: 'src/runtime/sync.rs', lines 377:0-379:1
     Visibility: public -/
 structure sync.DepthOs (Self : Type _) where
   cas_depth : Self → Std.Usize → Std.Usize → RustM ((core.result.Result

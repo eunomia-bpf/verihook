@@ -222,7 +222,9 @@ pub fn each_line(path: &CStr, mut visit: impl FnMut(&[u8], bool) -> Result<bool>
 #[cfg(target_arch = "aarch64")]
 pub fn bti(at: usize) -> Result<bool> {
     let caps = aux_value(abi::AT_HWCAP2)?;
-    reject_if!(caps & abi::HWCAP2_BTI == 0, Ok(false));
+    if caps & abi::HWCAP2_BTI == 0 {
+        return Ok(false);
+    }
     let mut target = false;
     let scan = |line: &[u8], trunc| guarded_ops(line, at, &mut target, trunc);
     find_line(c"/proc/self/smaps", scan)
@@ -286,10 +288,10 @@ pub fn mask_signals() -> Result<u64> {
     Ok(old_mask)
 }
 
-pub fn restore_signals(old_mask: u64) {
+pub fn restore_signals(old_mask: u64) -> Result<()> {
     let args = abi::signal_args(abi::SIG_SETMASK, &old_mask as *const u64 as usize, 0);
     // SAFETY: The kernel reads a single live mask and has no output pointer.
-    unsafe { sys(Sys::Mask, args) };
+    super::checked(unsafe { sys(Sys::Mask, args) } as i32)
 }
 
 pub fn now() -> Result<usize> {
@@ -351,39 +353,132 @@ impl<F: FnOnce() -> Result<i32>> Commit for Option<F> {
     }
 }
 
-impl QuiesceOs for Linux {
-    delegate! { self;
-        tasks(r: &mut Round) -> Result<usize> { with_proc(c"/proc/self/task", |fd| r.scan(self, fd.0)) }
-        now() -> Result<usize> { now() }
-        pid() -> Result<u32> { pid() }
-        tid() -> Result<u32> { tid() }
-        busy() -> bool { sync::GateOs::load(&mut &QUIESCE_LOCK) != 0 }
-        acquire(pid:u32) -> Result<(bool,bool)> { sync::gate_acquire_ops(&mut &QUIESCE_LOCK, pid) }
-        finish(drain:bool,keep:bool,pid:u32) { sync::gate_finish_ops(&mut &QUIESCE_LOCK, drain, keep, pid) }
-        writer_pid(pid:usize) { WRITER_PID.store_release(pid) }
-        writer_tid(tid:usize) { WRITER_TID.store_release(tid) }
-        pending() -> usize { PENDING_SIG.load_acquire() }
-        used() -> usize { PENDING_USED.load_acquire() }
-        save_used(n:usize) { PENDING_USED.store_release(n) }
-        previous() -> SigAction { PENDING_OLD.each_ref().map(AtomicWord::load_acquire) }
-        handler() -> SigAction { park_sigaction() }
-        action(sig:usize,new:Option<&SigAction>) -> Result<SigAction> { sigaction(sig,new) }
-        save_old(i: usize, word: usize) { PENDING_OLD[i].store_release(word) }
-        save_signal(sig: usize) { PENDING_SIG.store_release(sig) }
-        load(i: usize, field: Field) -> usize {
-            SLOTS.get(i).map_or(0, |slot| slot[field as usize].load_acquire())
-        }
-        store(i: usize, field: Field, value: usize) { SLOTS[i][field as usize].store_release(value) }
-        yield_now() { yield_now() }
-        signal(pid:usize,tid:usize,sig:usize) -> isize { tgkill(pid,tid,sig) }
-        getdents(fd: usize, buf: &mut [u8]) -> isize {
-            let args = [fd, buf.as_mut_ptr() as usize, buf.len(), 0, 0, 0];
-            unsafe { sys(Sys::Tasks, args) }
-        }
-        reset() { WAKE.reset() }
-        wake() { WAKE.signal_all() }
-        wait() { WAKE.wait_bounded(sync::PARK_SLICE_NS, sync::PARK_MAX_WAITS, writer_alive) }
+// Wait carries the polling condition. Linux reads the same static slots
+// through every instance of its zero-sized adapter.
+impl sync::PollOs for Wait {
+    fn check(&mut self) -> Result<bool> {
+        Wait::check(self, &mut Linux)
     }
+
+    fn now(&mut self) -> Result<usize> {
+        now()
+    }
+
+    fn yield_now(&mut self) {
+        yield_now()
+    }
+}
+
+impl QuiesceOs for Linux {
+    fn futex_ready(&mut self) -> bool {
+        // A mismatched value returns EAGAIN without putting the writer to sleep.
+        let probe = 1u32;
+        futex_wait(&probe, 0, 0)
+    }
+
+    fn tasks(&mut self, r: &mut Round) -> Result<usize> {
+        with_proc(c"/proc/self/task", |fd| r.scan(self, fd.0))
+    }
+
+    fn now(&mut self) -> Result<usize> {
+        now()
+    }
+
+    fn pid(&mut self) -> Result<u32> {
+        pid()
+    }
+
+    fn tid(&mut self) -> Result<u32> {
+        tid()
+    }
+
+    fn busy(&mut self) -> bool {
+        sync::GateOs::load(&mut &QUIESCE_LOCK) != 0
+    }
+
+    fn acquire(&mut self, pid: u32) -> Result<(bool, bool)> {
+        sync::gate_acquire_ops(&mut &QUIESCE_LOCK, pid)
+    }
+
+    fn finish(&mut self, drain: bool, keep: bool, pid: u32) {
+        sync::gate_finish_ops(&mut &QUIESCE_LOCK, drain, keep, pid)
+    }
+
+    fn writer_pid(&mut self, pid: usize) {
+        WRITER_PID.store_release(pid)
+    }
+
+    fn writer_tid(&mut self, tid: usize) {
+        WRITER_TID.store_release(tid)
+    }
+
+    fn pending(&mut self) -> usize {
+        PENDING_SIG.load_acquire()
+    }
+
+    fn used(&mut self) -> usize {
+        PENDING_USED.load_acquire()
+    }
+
+    fn save_used(&mut self, n: usize) {
+        PENDING_USED.store_release(n)
+    }
+
+    fn previous(&mut self) -> SigAction {
+        PENDING_OLD.each_ref().map(AtomicWord::load_acquire)
+    }
+
+    fn handler(&mut self) -> SigAction {
+        park_sigaction()
+    }
+
+    fn action(&mut self, sig: usize, new: Option<&SigAction>) -> Result<SigAction> {
+        sigaction(sig, new)
+    }
+
+    fn save_old(&mut self, i: usize, word: usize) {
+        PENDING_OLD[i].store_release(word)
+    }
+
+    fn save_signal(&mut self, sig: usize) {
+        PENDING_SIG.store_release(sig)
+    }
+
+    fn load(&mut self, i: usize, field: Field) -> usize {
+        SLOTS
+            .get(i)
+            .map_or(0, |slot| slot[field as usize].load_acquire())
+    }
+
+    fn store(&mut self, i: usize, field: Field, value: usize) {
+        SLOTS[i][field as usize].store_release(value)
+    }
+
+    fn poll_wait(&mut self, mut wait: Wait, deadline: usize, max: usize) -> Result<()> {
+        sync::wait_until_ops(&mut wait, deadline, max)
+    }
+
+    fn signal(&mut self, pid: usize, tid: usize, sig: usize) -> isize {
+        tgkill(pid, tid, sig)
+    }
+
+    fn getdents(&mut self, fd: usize, buf: &mut [u8]) -> isize {
+        let args = [fd, buf.as_mut_ptr() as usize, buf.len(), 0, 0, 0];
+        unsafe { sys(Sys::Tasks, args) }
+    }
+
+    fn reset(&mut self) {
+        WAKE.reset()
+    }
+
+    fn wake(&mut self) {
+        WAKE.signal_all()
+    }
+
+    fn wait(&mut self) {
+        WAKE.wait_bounded(sync::PARK_SLICE_NS, sync::PARK_MAX_WAITS, writer_alive)
+    }
+
     fn read_field(&mut self, path: &[u8], key: &[u8], buf: &mut [u8; 64]) -> Result<(usize, bool)> {
         let path = CStr::from_bytes_with_nul(path).map_err(|_| abi::EBUSY)?;
 

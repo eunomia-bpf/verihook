@@ -245,12 +245,18 @@ theorem settle_bound (q : Round) (s : S) (a b : S) (lo hi : Usize) (k : quiesce.
     rank_step h into y using dec
   · rank_step h into y using hn
 
-theorem with_quiesced_threads_bound (s t : S) (lo hi me d pid : Usize) (p : U32) (k : quiesce.Commit C) (c : C)
-    (claim : quiesce.acquire_round o s = ok (.Ok (p,me,d),t))
+theorem futex_refusal (s t : S) (lo hi : Usize) (k : quiesce.Commit C) (c : C)
+    (probe : o.futex_ready s = ok (false,t)) :
+    quiesce.with_quiesced_threads o k s lo hi c = ok (.Err abi.EOPNOTSUPP,t,c) := by
+  simp! only [quiesce.with_quiesced_threads,probe,bind_ok,Bool.false_eq_true,ite_false]
+
+theorem with_quiesced_threads_bound (s a t : S) (lo hi me d pid : Usize) (p : U32) (k : quiesce.Commit C) (c : C)
+    (probe : o.futex_ready s = ok (true,a))
+    (claim : quiesce.acquire_round o a = ok (.Ok (p,me,d),t))
     (cast : UScalar.cast .Usize p = pid) :
     Counted (fun (r,u,cb,top,q) => quiesce.with_quiesced_threads_loop.body o k lo hi p d r u cb top q)
       (t,c,64#usize,⟨pid,me,0#usize,d,0#usize,false,false⟩) sync.MAX_RT_SIGNALS (quiesce.with_quiesced_threads o k s lo hi c) := by
-  simp! only [quiesce.with_quiesced_threads,claim,lift,bind_ok,cast,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch]
+  simp! only [quiesce.with_quiesced_threads,probe,ite_true,claim,lift,bind_ok,cast,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch]
   apply counted
   rintro r ⟨u,cb,top,q⟩ y h
   rcases advance_cases r with ⟨j,lt,eq,hn⟩ | ⟨_,hn⟩ <;> unfold advance at hn <;>
@@ -288,12 +294,113 @@ theorem commit_gate (k : quiesce.Commit C) (q : Round) (s t : S) (c : C) (ready 
     (check : quiesce.Round.all_still_parked o q s = ok (ready,t)) :
     quiesce.Round.commit_if_parked o k q s c =
       if ready then do
-        let (rc,c') ← k.commit c
-        let (parked,u) ← quiesce.Round.all_still_parked o q t
-        ok (rc,{q with escaped := !parked},u,c')
+        let (time,u) ← o.now t
+        match time with
+        | .Err e => ok (core.result.Result.Err e,q,u,c)
+        | .Ok now =>
+          if now < q.deadline then do
+            let (rc,c') ← k.commit c
+            let (parked,v) ← quiesce.Round.all_still_parked o q u
+            ok (rc,{q with escaped := !parked},v,c')
+          else ok (core.result.Result.Err abi.EBUSY,q,u,c)
       else ok (.Err abi.EBUSY,q,t,c) := by
   simp! only [quiesce.Round.commit_if_parked,check,bind_ok]
-  simp
+  cases ready
+  · rfl
+  simp only [ite_true]
+  congr 1
+  funext ⟨time,u⟩
+  cases time <;> simp! [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+    core.convert.From.Blanket.from]
+
+-- Evidence from the successful pass, including the state on both sides of
+-- the task scan and the exact clock and PC observations that ended the loop.
+def Snapshot (q : Round) (t : S) (lo hi : Usize) : Prop :=
+  ∃ prior s a b c d path key before seen after now,
+    quiesce.status_field o s path key 10#u32 = ok (.Ok before,a) ∧
+    o.tasks a prior = ok (.Ok seen,b,q) ∧
+    quiesce.status_field o b path key 10#u32 = ok (.Ok after,c) ∧
+    q.used ≤ quiesce.SLOTS_MAX ∧
+    lifecycle.snapshot prior.used q.used seen before after = ok true ∧
+    o.now c = ok (.Ok now,d) ∧ now < q.deadline ∧
+    quiesce.Round.outside o q d lo hi = ok (true,t)
+
+theorem park_all_snapshot (q q' : Round) (s t : S) (lo hi : Usize)
+    (park : quiesce.Round.park_all o q s lo hi = ok (.Ok true,q',t)) :
+    Snapshot o q' t lo hi := by
+  obtain ⟨⟨r,prior,u⟩,_,h⟩ := (park_all_bound o q s lo hi).2.1 _ park
+  change quiesce.Round.park_all_loop.body o lo hi r prior u = _ at h
+  rcases advance_cases r with ⟨j,_,_,hn⟩ | ⟨_,hn⟩ <;> unfold advance at hn <;>
+    simp! only [quiesce.Round.park_all_loop.body,
+      core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next,hn,bind_ok] at h
+  case inr => simp at h
+  obtain ⟨path,_,h⟩ := unbind h
+  obtain ⟨key,_,h⟩ := unbind h
+  obtain ⟨⟨before,a⟩,pre,h⟩ := unbind h
+  cases before <;> simp! only [bind_ok,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+    core.convert.From.Blanket.from] at h
+  case Err => simp at h
+  obtain ⟨⟨seen,b,next⟩,scan,h⟩ := unbind h
+  cases seen <;> simp! only [bind_ok,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+    core.convert.From.Blanket.from] at h
+  case Err => simp at h
+  split at h
+  · rename_i limit
+    split at h
+    · obtain ⟨⟨after,c⟩,post,h⟩ := unbind h
+      cases after <;> simp! only [bind_ok,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+        core.convert.From.Blanket.from] at h
+      case Err => simp at h
+      obtain ⟨stable,snap,h⟩ := unbind h
+      cases stable
+      · simp only [Bool.false_eq_true,ite_false] at h
+        obtain ⟨⟨rc,_⟩,_,h⟩ := unbind h
+        cases rc <;> simp! only [bind_ok,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+          core.convert.From.Blanket.from] at h <;> simp at h
+      simp only [ite_true] at h
+      obtain ⟨⟨time,d⟩,clock,h⟩ := unbind h
+      cases time <;> simp! only [bind_ok,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+        core.convert.From.Blanket.from] at h
+      case Err => simp at h
+      split at h
+      · rename_i early
+        obtain ⟨⟨outside,v⟩,pc,h⟩ := unbind h
+        simp at h
+        obtain ⟨rfl,rfl,rfl⟩ := h
+        exact ⟨prior,u,a,b,c,d,path,key,_,_,_,_,pre,scan,post,limit,snap,clock,early,pc⟩
+      simp at h
+    · obtain ⟨⟨rc,_⟩,_,h⟩ := unbind h
+      cases rc <;> simp! only [bind_ok,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+        core.convert.From.Blanket.from] at h <;> simp at h
+  simp at h
+
+theorem settle_commit (k : quiesce.Commit C) (q q' : Round) (s a b u v t : S)
+    (lo hi now : Usize) (r j : Iter) (c c' : C) (rc : Status) (parked : Bool)
+    (next : advance r = ok (some r.start,j)) (reset : o.reset s = ok a)
+    (park : quiesce.Round.park_all o {q with masked := false, escaped := false} a lo hi =
+      ok (.Ok true,q',b))
+    (unmasked : q'.masked = false)
+    (check : quiesce.Round.all_still_parked o q' b = ok (true,u))
+    (clock : o.now u = ok (.Ok now,v)) (early : now < q'.deadline)
+    (commit : k.commit c = ok (rc,c'))
+    (post : quiesce.Round.all_still_parked o q' v = ok (parked,t)) :
+    Snapshot o q' b lo hi ∧
+    quiesce.Round.settle_loop.body o k lo hi c r q.pid q.me q.sig q.deadline
+      q.used q.masked q.escaped s = ok (.done (rc,{q' with escaped := !parked},t,c')) := by
+  refine ⟨park_all_snapshot o _ _ _ _ _ _ park, ?_⟩
+  unfold advance at next
+  have gate := commit_gate o k q' b u c true check
+  simp! only [ite_true,clock,bind_ok,early,commit,post] at gate
+  simp! only [quiesce.Round.settle_loop.body,
+    core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next,next,reset,park,
+    bind_ok,unmasked,Bool.false_eq_true,ite_false,ite_true,gate]
 
 theorem release_data (q : Round) (s a b t : S) (now deadline : Usize)
     (rc : core.result.Result Unit I32)

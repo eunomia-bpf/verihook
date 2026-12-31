@@ -77,7 +77,9 @@ pub fn permitted(policy: u64, got: bool, arm: bool) -> bool {
 
 pub fn plan(target: usize, flags: u64, got: bool, arm: bool) -> Result<Plan> {
     let mode = super::thunk::mode(flags)?;
-    reject_if!(!permitted(flags & 7, got, arm), Err(Error::Unsupported));
+    if !permitted(flags & 7, got, arm) {
+        return Err(Error::Unsupported);
+    }
     let hotpatch = flags & IH_HOTPATCH != 0;
     let pad = if hotpatch { 5 } else { 0 };
     let start = target.checked_sub(pad).ok_or(Error::Unsupported)?;

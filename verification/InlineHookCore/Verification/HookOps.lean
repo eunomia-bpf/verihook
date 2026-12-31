@@ -54,6 +54,35 @@ theorem attach_inline (s a b c d e t : S) (opts : O)
   conv => lhs; arg 1; arg 1; change (ok true : RustM Bool)
   simp! only [bind_ok,decision,enable]
 
+theorem attach_reserve_fail (s a b c t : S) (opts : O)
+    (target got index site : Usize) (plan : lifecycle.Plan) (err : I32)
+    (prep : o.prepare s (target,got) (UScalar.cast .U16 index) plan opts = ok (.Ok site,a))
+    (mark : o.dirty a = ok b)
+    (reserve : o.reserve b site target got = ok (.Err err,c))
+    (free : o.release c site = ok t) :
+    ops.attach_ops o s opts target got index plan = ok (.Err err,t) := by
+  simp! only [ops.attach_ops,prep,lift,bind_ok,mark,reserve,free,
+    core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch]
+
+-- The slot path enables before the attempted exchange. Either path takes the
+-- generation back and clears the return slot before releasing the same site.
+theorem attach_rollback (s a b c d enabled e f g t : S) (opts : O)
+    (target got index site id : Usize) (plan : lifecycle.Plan) (err : I32)
+    (prep : o.prepare s (target,got) (UScalar.cast .U16 index) plan opts = ok (.Ok site,a))
+    (mark : o.dirty a = ok b)
+    (reserve : o.reserve b site target got = ok (.Ok id,c))
+    (pin : o.set_return c index site = ok d)
+    (arm : (if got != 0#usize then o.enable d site .Enabled else ok d) = ok enabled)
+    (change : o.change enabled site false = ok (.Err err,e))
+    (take : o.take e id = ok (.Ok site,f))
+    (clear : o.set_return f index 0#usize = ok g)
+    (free : o.release g site = ok t) :
+    ops.attach_ops o s opts target got index plan = ok (.Err err,t) := by
+  simp! only [ops.attach_ops,prep,lift,bind_ok,mark,reserve,pin,arm,change,
+    core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+    core.result.Result.is_ok,lifecycle.published,Bool.false_eq_true,ite_false,
+    take,clear,free,core.result.Result.err,core.option.Option.unwrap_or]
+
 theorem toggle_data (s t : S) (id site i st active : Usize)
     (ev : Option lifecycle.Event) (next : lifecycle.State)
     (step : lifecycle.toggle st ev active = ok (.Ok next))
@@ -100,6 +129,27 @@ theorem replace_data (slot : ops.SlotOs S) (s a b c t : S) (lo hi x page old src
   have checked : ops.checked 0#i32 = ok (.Ok ()) := by simp [ops.checked]
   simp! only [ops.replace_ops,rw,ro,bind_ok,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,load,act,ite_true,enable,checked,cas,restore,report]
 
+-- A mask error stops publication. After a returning commit, carry the
+-- restore state out even when the commit's own error has priority.
+def publishText (os : ops.TextOs S) (s : S) (bytes : Slice U8)
+    (word : Option U64) (masked : Bool) : RustM (core.result.Result I32 I32 × S) :=
+  if masked then do
+    let (result,u) ← os.mask s
+    match result with
+    | .Err e => ok (.Err e,u)
+    | .Ok old =>
+      let (rc,v) ← os.commit_text u bytes word true
+      let (restored,w) ← os.restore_mask v old
+      let result := match rc, restored with
+        | .Ok code, .Err err => .Ok (if code = 0#i32 then err else code)
+        | _, _ => rc
+      ok (result,w)
+  else os.commit_text s bytes word false
+
+private theorem bind_ext {A B : Type} {m : RustM A} {f g : A → RustM B}
+    (step : ∀ v, f v = g v) : (m >>= f) = (m >>= g) := by
+  rw [funext step]
+
 theorem patch_data (os : ops.TextOs S) (s t : S) (lo hi len : Usize)
     (p : patch.Patch) (site : ops.SiteData S O L) (restore arm masked : Bool)
     (buf : Array U8 32#usize) (data bytes : Slice U8) (cur word : U64)
@@ -107,20 +157,13 @@ theorem patch_data (os : ops.TextOs S) (s t : S) (lo hi len : Usize)
     (pub : patch.publication p site.plan restore arm = ok (len,true,masked))
     (repl : patch.replacement p restore arm = ok buf) (view : core.array.Array.as_slice buf = ok data)
     (take : core.slice.Slice.get (upto U8) data ⟨len⟩ = ok (some bytes))
-    (load : os.load_word s (p.at &&& ~~~7#usize) = ok (cur,t))
+    (load : os.load_word s = ok (cur,t))
     (merge : patch.qword p cur restore = ok (.Ok word)) :
     ops.patch_text_ops os s (lo,hi) p site restore arm =
-      (if masked then do
-        let (result,u) ← os.mask t
-        match result with
-        | .Err e => ok (.Err e,u)
-        | .Ok old =>
-          let (rc,v) ← os.commit_text u bytes (some word) true
-          let w ← os.restore_mask v old
-          ok (rc,w)
-      else os.commit_text t bytes (some word) false) := by
+      publishText os t bytes (some word) masked := by
   simp! only [ops.patch_text_ops,valid,bind_ok,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,pub,repl,view,take,
     core.option.Option.ok_or,ite_true,lift,load,merge,core.result.Result.map_err]
+  unfold publishText
   cases masked
   · rfl
   simp only [ite_true]
@@ -129,6 +172,41 @@ theorem patch_data (os : ops.TextOs S) (s t : S) (lo hi len : Usize)
   cases res <;> simp! [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
     core.convert.From.Blanket.from]
+  apply bind_ext
+  rintro ⟨rc,v⟩
+  apply bind_ext
+  rintro ⟨restored,w⟩
+  cases rc <;> cases restored <;> try rfl
+  dsimp! only
+  split <;> simp_all [show (0#32#iscalar : I32).val = 0 from rfl]
+
+theorem patch_non_atomic_data (os : ops.TextOs S) (s : S) (lo hi len : Usize)
+    (p : patch.Patch) (site : ops.SiteData S O L) (restore arm masked : Bool)
+    (buf : Array U8 32#usize) (data bytes : Slice U8)
+    (valid : ops.protection (lo,hi) p.at p.len abi.RW site.page = ok (.Ok (p.at,p.len,abi.RW,lo,hi,site.page)))
+    (pub : patch.publication p site.plan restore arm = ok (len,false,masked))
+    (repl : patch.replacement p restore arm = ok buf) (view : core.array.Array.as_slice buf = ok data)
+    (take : core.slice.Slice.get (upto U8) data ⟨len⟩ = ok (some bytes)) :
+    ops.patch_text_ops os s (lo,hi) p site restore arm =
+      publishText os s bytes none masked := by
+  simp! only [ops.patch_text_ops,valid,bind_ok,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,pub,repl,view,take,
+    core.option.Option.ok_or,Bool.false_eq_true,ite_false]
+  unfold publishText
+  cases masked
+  · rfl
+  simp only [ite_true]
+  congr 1
+  funext ⟨res,u⟩
+  cases res <;> simp! [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+    core.convert.From.Blanket.from]
+  apply bind_ext
+  rintro ⟨rc,v⟩
+  apply bind_ext
+  rintro ⟨restored,w⟩
+  cases rc <;> cases restored <;> try rfl
+  dsimp! only
+  split <;> simp_all [show (0#32#iscalar : I32).val = 0 from rfl]
 
 open return_stack
 
@@ -215,7 +293,7 @@ theorem frame_round_trip (os : ops.ReturnOs S) (s t : S) (f g : Frames)
       exact step ▸ h
     apply resolve_hit os s t g raw sp n n n d signed pc none ⟨site,sp,stored,carrier⟩
       (raw,bias) live more dec peek link
-    simp! only [resolve,bne_self_eq_false,Bool.false_eq_true,ite_false,addr,bind_ok]
+    simp! [resolve,addr]
   · obtain ⟨stored,top,addr⟩ := Retention.saved_return f g d n site sp pc carrier bias sp push save
     refine ⟨stored, ?_, addr⟩
     exact pop_data g n sp sp (some false) (some false) true false true true true _

@@ -11,13 +11,10 @@
 
 // Keep the early exit explicit in the extracted control flow.
 macro_rules! reject_if {
-    ($invalid:expr, $out:expr) => {
-        if $invalid {
-            return $out;
-        }
-    };
     ($invalid:expr) => {
-        reject_if!($invalid, None);
+        if $invalid {
+            return None;
+        }
     };
 }
 
@@ -89,7 +86,9 @@ pub(crate) type Result<T> = core::result::Result<T, Error>;
 /// Compute a signed displacement without wrapping either address.
 /// `bits` includes the sign bit of the destination field.
 pub fn delta(target: u64, next: u64, bits: u32) -> Result<i64> {
-    reject_if!(bits == 0 || bits > 64, Err(Error::Invalid));
+    if bits == 0 || bits > 64 {
+        return Err(Error::Invalid);
+    }
     let diff = target as i128 - next as i128;
     if diff < -(1i128 << (bits - 1)) || diff >= 1i128 << (bits - 1) {
         Err(Error::Range)

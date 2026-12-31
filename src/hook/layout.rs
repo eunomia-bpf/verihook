@@ -5,7 +5,9 @@ use super::{Error, Result};
 
 /// Return the half-open byte range within the trampoline page.
 pub fn slot(page: usize, index: usize) -> Result<(usize, usize)> {
-    reject_if!(index >= 2 || page < 4096, Err(Error::Capacity));
+    if index >= 2 || page < 4096 {
+        return Err(Error::Capacity);
+    }
     if index == 0 {
         Ok((0, 128))
     } else {
@@ -17,7 +19,9 @@ pub fn slot(page: usize, index: usize) -> Result<(usize, usize)> {
 /// Reject empty ranges and overflow when rounding up the exclusive end.
 #[inline(always)]
 pub fn pages(at: usize, len: usize, page: usize) -> Result<(usize, usize)> {
-    reject_if!(!valid_page(page) || len == 0, Err(Error::Invalid));
+    if !valid_page(page) || len == 0 {
+        return Err(Error::Invalid);
+    }
     let mask = page - 1;
     let start = at & !mask;
     let end = at

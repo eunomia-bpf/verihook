@@ -10,7 +10,7 @@ use std::{sync::Mutex, thread};
 fn with_signal_guard<T>(body: impl FnOnce() -> Result<T>) -> Result<T> {
     let old = super::mask_signals()?;
     let result = body();
-    super::restore_signals(old);
+    super::restore_signals(old)?;
     result
 }
 
@@ -54,13 +54,13 @@ fn late_delivery_and_masked_exit() {
     assert_eq!(round.release(&mut Linux), Err(abi::EBUSY));
     assert_eq!(slot[Field::TidState as usize].load_acquire(), me);
     assert_eq!(SLOTS[1][Field::TidState as usize].load_acquire(), 0);
-    super::restore_signals(mask);
+    super::restore_signals(mask).unwrap();
     assert_eq!(slot[Field::TidState as usize].load_acquire(), me | LEAVING);
 
     // Even a completed acknowledgement cannot retire a masked signal frame.
     let mask = super::mask_signals().unwrap();
     assert_eq!(round.release(&mut Linux), Err(abi::EBUSY));
-    super::restore_signals(mask);
+    super::restore_signals(mask).unwrap();
     round.release(&mut Linux).unwrap();
     sigaction(sig, Some(&old)).unwrap();
 }
@@ -144,6 +144,70 @@ fn publish_during_thread_churn() {
 }
 
 #[test]
+fn mask_restore_error_preserves_publication_and_prior_errors() {
+    use crate::{ops::*, patch::Patch};
+
+    // Inject distinct commit and restoration errors to check their priority.
+    struct Writer(Result<i32>);
+
+    impl TextOs for Writer {
+        fn load_word(&mut self) -> u64 {
+            0
+        }
+
+        fn mask(&mut self) -> Result<u64> {
+            Ok(42)
+        }
+
+        fn restore_mask(&mut self, old: u64) -> Result<()> {
+            assert_eq!(old, 42);
+            Err(abi::EACCES)
+        }
+
+        fn commit_text(&mut self, _: &[u8], _: Option<u64>, masked: bool) -> Result<i32> {
+            assert!(masked);
+            self.0
+        }
+    }
+
+    for at in [0x2000, 0x2004] {
+        let mut plan = lifecycle::plan(at, crate::IH_LIVE, false, false).unwrap();
+        plan.quiescent_live = true;
+        let site = prepare_ops(
+            (at, 0x3000, 4096),
+            (0, false),
+            (0, 0),
+            0,
+            plan,
+            ((), ()),
+            ((), ()),
+        );
+        let patch = Patch {
+            at,
+            len: 5,
+            saved: [0; 32],
+            word: 0,
+            pac: false,
+        };
+        for (rc, expected) in [
+            (Ok(0), Ok(abi::EACCES)),
+            (Ok(abi::EIO), Ok(abi::EIO)),
+            (Err(abi::EBUSY), Err(abi::EBUSY)),
+        ] {
+            let result = patch_text_ops(
+                &mut Writer(rc),
+                (0x4000, 0x5000),
+                &patch,
+                &site,
+                false,
+                false,
+            );
+            assert_eq!(result, expected);
+        }
+    }
+}
+
+#[test]
 fn failed_restoration_preserves_publication() {
     let _guard = SIGNAL_TEST.lock().unwrap();
     let (sig, old) = install(&mut Linux, 64).unwrap();
@@ -195,7 +259,7 @@ fn masked_signal_falls_back_to_lower_rt_signal() {
         assert_eq!(unsafe { sys(Mask, args) }, 0);
         ready_tx.send(()).unwrap();
         let _ = stop_rx.recv();
-        super::restore_signals(old);
+        super::restore_signals(old).unwrap();
     });
     ready_rx.recv().unwrap();
     let res = with_signal_guard(|| with_quiesced_threads(0, 1, || Ok(7)));
@@ -243,7 +307,7 @@ fn release_is_idempotent_on_retired_slots_and_transient_mask_retries() {
         while !WAKE.is_signaled() && now().unwrap() < wait_until_ns {
             thread::yield_now();
         }
-        super::restore_signals(old);
+        super::restore_signals(old).unwrap();
         let _ = stop_rx.recv();
     });
     ready_rx.recv().unwrap();
@@ -474,6 +538,15 @@ fn leaving_before_and_during_commit() {
             WRITER_TID.store_release(me);
             WAKE.reset();
             assert_eq!(round.park_all(&mut Linux, 0, 1), Ok(true));
+            // All slots are still parked, but a stalled writer has run out of time.
+            let deadline = round.deadline;
+            round.deadline = now()?;
+            assert_eq!(
+                round.commit_if_parked(&mut Linux, &mut commit),
+                Err(abi::EBUSY)
+            );
+            assert!(commit.is_some());
+            round.deadline = deadline;
             wake_sibling().unwrap();
             round.commit_if_parked(&mut Linux, &mut commit)
         });

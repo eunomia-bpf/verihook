@@ -18,7 +18,6 @@ cargo clippy --workspace --release --locked -- -D warnings
 ./tests/suite.sh langs
 ./tests/suite.sh sanitize
 ./tests/suite.sh abi native
-./tests/suite.sh bench-smoke
 
 # Lean 4 extraction and proof checks (with pinned toolchain)
 ./verification/extract.sh

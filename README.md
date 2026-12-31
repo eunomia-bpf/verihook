@@ -339,13 +339,20 @@ default rustfmt and bpftime’s [`.clang-format`](.clang-format) with clang-form
 ./tests/suite.sh c native        # shared and static, including chaos and late TLS
 ./tests/suite.sh chaos aarch64   # portable cases under QEMU
 ./tests/suite.sh langs           # C, C++, Rust, Go, Python, Node.js, Java JNI
-./benchmarks/run.sh --smoke      # short Markdown report, no Gum dependency
-./benchmarks/run.sh --all --json
+./tests/suite.sh san             # native sanitizer fixtures
+taskset -c 0 ./benchmarks/run.sh
 ```
 
-See [reproducibility](docs/reproducibility.md#tests) for prerequisites,
-individual checks, process stress coverage and benchmark options.
-The tables above use earlier benchmark settings.
+On native x86-64 Linux, the C suite includes x86 hotpatch and live signal
+tests. On native Arm Linux, run `c native` for AArch64 live publication
+and real signal delivery. Both native runs exercise preload pipelines,
+fork, vfork, exec and forced termination during concurrent hook activity.
+
+On x86-64, `c aarch64` runs cross-built binaries under QEMU user mode.
+It covers short entries, including unpadded relocation under IH_QUIESCENT,
+atomic live entries, threaded callers, nonlocal returns and loader cycles.
+The preload pipeline and process storms require a native kernel. The cross
+language group (`langs aarch64`) covers C++ unwinding only.
 
 ---
 

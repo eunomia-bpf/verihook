@@ -23,21 +23,22 @@ cargo fetch --locked
 
 ```sh
 export RUSTUP_TOOLCHAIN=1.98.1 CARGO_NET_OFFLINE=true
-./tests/repro.sh
-./tests/repro.sh aarch64
+./tests/suite.sh abi native
+./tests/suite.sh abi aarch64
 ```
 
 Each invocation runs two clean cargo build --frozen --release -p inline-hook
 commands in separate empty target directories. The cross run adds
 --target aarch64-unknown-linux-gnu. The script compares SHA-256 manifests
-and the actual bytes of both outputs with cmp. Reference results follow.
+and the actual bytes of both outputs with cmp. These reference hashes are for
+the release sources at `main@7e1dc88`.
 
 | Target | File | SHA-256 |
 | --- | --- | --- |
-| x86-64 | libinline_hook.so | 22ed81526ab500d7769bab5d346c9a8d256262006ca2a2e919f464c4e09af356 |
-| x86-64 | libinline_hook.a | db4b0df1a2b0aa8d0fff92d6f312670e87d9881528b81074f3211c3a3df376a2 |
-| AArch64 | libinline_hook.so | 79da703fe658bdef93658b0396c0262d3e3aab98704ac2b5cd6686cc301efc85 |
-| AArch64 | libinline_hook.a | 11c86a41c2e8099dc3c2838e31d77b0035865d1759460faca89ad61c65b57b71 |
+| x86-64 | libinline_hook.so | 0a49cbf543b38ff53a37d9bd3f8e55a9f20cd3a9d0946e5de15b93d46b186b4f |
+| x86-64 | libinline_hook.a | 1a48e69e60e9048a76b5b9961d94232860635e02c3d3436fbe2b3cbf5e2cecd0 |
+| AArch64 | libinline_hook.so | 4226cb9aca7e5ba64a395b3844a6a627fc8d15110760d9ccd9fcc9b1e8bdcdd3 |
+| AArch64 | libinline_hook.a | bb8296b234fca8f59e98f0b8c1e9342d8bcc25bbc0c29f64457b0cc3317c0408 |
 
 ## Verification inputs
 
@@ -62,49 +63,9 @@ tools at the same paths. For proof commands see [verification](verification.md).
 
 ## Tests
 
-Run `./tests/suite.sh all` on Linux x86-64 to get a timed result for each
-group. It finishes the remaining groups after a failure and exits nonzero if
-any group failed. The C group includes chaos. The older `tests/run.sh` and
-`tests/langs/run_all.sh` commands forward to `c` and `langs`.
-
-| Group after `./tests/suite.sh` | Coverage |
-| --- | --- |
-| `format` | Default rustfmt, Rust AST style, C diagnostics, clang-format, production budgets and decision quotes |
-| `unit` | Locked workspace tests in debug and release |
-| `c [native\|aarch64]` | Shared and static C harness, short functions, eight callers with two controllers, chaos and late loading after 1,000 bytes of static TLS |
-| `chaos [native\|aarch64]` | Return-stack overflow, nonlocal returns, thread exit, weak and IFUNC targets, GOT and loader cycles |
-| `langs` | Seven native languages, including SIGKILL and clean restarts of C++, Python and Node.js under three preloads |
-| `langs aarch64` | Concurrent C++ exception unwinding under QEMU |
-| `abi [native\|aarch64]` | ELF imports, ten visible functions, C and Rust layouts, reproducible release builds |
-| `sanitize` | ASan and UBSan on C callers, preload fixtures, short functions, concurrent control, chaos and benchmark smoke. Unwind-sensitive cases use UBSan alone. |
-| `bench-smoke` | `./benchmarks/run.sh --smoke`, with optional `--json` |
-
-Install clang-format 18 and the Python packages `markdown-it-py==3.0.0`,
-`tree-sitter==0.23.2` and `tree-sitter-rust==0.23.2` for the format group.
-CI requires clang-format. Use `clang-format-18 -i <file>` to apply the repository
-[`.clang-format`](../.clang-format) to C/C++ sources and headers. Tests and
-benchmarks have no line-count limits.
-
-The language group uses GCC/G++, libunwind.so.8, Rust, Go with cgo, Python 3,
-Node.js with matching development headers and JDK 21. Cross groups need
-`aarch64-linux-gnu-gcc`, `aarch64-linux-gnu-g++`, `qemu-aarch64` and the sysroot
-at `/usr/aarch64-linux-gnu`. QEMU exposes host helper threads, so the short
-functions use an atomic NOP there. Native Arm CI also tests unpadded entries.
-
-Native chaos checks both preload orders, byte-exact pipeline output, silent
-stderr and statuses 0, 1 and 42. Each executable reports a successful hook
-on a separate descriptor. Eight callers race control changes across 24
-fork/exec and vfork rounds. Each of 32 kill victims starts workers, reaps
-its own child and completes a live transaction before the parent sends
-SIGKILL. The parent checks the signal, exercises its own hooks and verifies
-that no children remain. These host process tests run outside QEMU.
-
-A thread that calls `pthread_exit` inside a return probe leaves a pending
-reference. The test checks that reclamation reports `-EBUSY` in the isolated
-child. Normal reclamation runs after callers drain. The contention tests
-leave the public requirement to serialize cold operations unchanged.
-
-Run `./fuzz/run.sh` for deterministic parser and relocation coverage.
+Run `./tests/suite.sh c native` and `./tests/suite.sh abi native`, then repeat
+both commands with `aarch64`. QEMU user mode needs the cross sysroot.
+Run ./fuzz/run.sh for deterministic parser and relocation coverage.
 For coverage-guided testing with a local Clang installation including
 compiler-rt, run the following commands. The driver consumes raw byte
 slices and exports LLVMFuzzerTestOneInput.
@@ -113,35 +74,3 @@ slices and exports LLVMFuzzerTestOneInput.
 CLANG=clang-19 ./fuzz/run.sh libfuzzer
 target/fuzz/fuzz -runs=5000
 ```
-
-## Benchmarks
-
-```sh
-./benchmarks/run.sh --smoke
-./benchmarks/run.sh --all --json > results.json
-taskset -c 0 ./benchmarks/run.sh --hot --markdown
-./benchmarks/run.sh --mt --control --scale
-./benchmarks/run.sh --gum --hot     # optional Linux x86-64 comparison
-```
-
-The default runs all four suites as Markdown. Only `--gum` needs the Frida
-Gum 17.27.6 devkit. Put it in `benchmarks/vendor/` or let that command fetch
-the pinned archive. Record the CPU, affinity and compiler version with results.
-Choose an available CPU for single-thread comparisons and leave multiple CPUs
-available for scaling. Run cooperative control measurements on native Linux.
-
-After one warmup, each row summarizes 21 rounds using nearest-rank percentiles
-of round-average ns/op. Mops/s is 1,000 divided by mean ns/op. Smoke mode
-uses three rounds, 1,000 calls per caller and at most 64 sites.
-
-- `--hot` measures 100,000 calls per round through the same indirect call
-  path, including the raw baseline and a writable slot for GOT dispatch.
-- `--mt` divides elapsed wall time from first start to last finish by total
-  calls from 1, 2, 4 or 8 synchronized callers. Thread startup is excluded.
-- `--control` times each API call at idle and with one caller during cooperative
-  live publication. The largest gap between caller timestamps includes scheduling
-  delays. Reclaim starts only after the caller exits.
-- `--scale` holds N−1 sites active and times the last attach at N = 1, 64,
-  1,024 and 4,096. Lookup uses idempotent enable on that handle. A toggle
-  includes detach and enable. RSS growth comes from `/proc/self/smaps_rollup`
-  at N active sites relative to the start of that batch.

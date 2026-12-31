@@ -1,2 +1,0 @@
-# Keep bpftime's configuration byte-for-byte, including its final blank line.
-/.clang-format -text whitespace=-blank-at-eof

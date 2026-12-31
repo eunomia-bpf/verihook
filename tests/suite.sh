@@ -22,7 +22,7 @@ if [[ $suite == all ]]; then
     for group in format unit c langs abi sanitize 'c aarch64' 'langs aarch64' 'abi aarch64'; do
         echo "=== $group ==="
         start=$(date +%s%3N)
-        if tests/suite.sh $group; then
+        if timeout -k 5 1800 tests/suite.sh $group; then
             status=PASS
         else
             status=FAIL
@@ -36,40 +36,52 @@ if [[ $suite == all ]]; then
     exit "$failed"
 fi
 
+# Bound standalone tests as well as the individual programs in each group.
+run() { timeout -k 5 180 "$@"; }
+
 case $suite in
     format)
-        tests/check_format.sh
-        cargo fmt --all -- --check
-        rustfmt --edition 2021 --check fuzz/input.rs tests/langs/rust_unwind/main.rs
-        python3 .github/scripts/check_rust_style.py --self-test
-        python3 .github/scripts/check_rust_style.py
-        python3 tests/checks/check_lines.py
-        exec python3 .github/scripts/check_pr_template.py --decisions DECISIONS.md ;;
+        run tests/check_format.sh
+        run cargo fmt --all -- --check
+        run rustfmt --edition 2021 --check fuzz/input.rs tests/langs/rust_unwind/main.rs
+        run python3 .github/scripts/check_rust_style.py --self-test
+        run python3 .github/scripts/check_rust_style.py
+        run python3 tests/checks/check_lines.py
+        exec timeout -k 5 180 python3 .github/scripts/check_pr_template.py --decisions DECISIONS.md ;;
     unit)
-        cargo test --workspace --locked
-        exec cargo test --workspace --locked --release ;;
+        timeout -k 5 600 cargo test --workspace --locked
+        exec timeout -k 5 600 cargo test --workspace --locked --release ;;
 esac
 
 cc=cc
 cxx=g++
-dir="$PWD/target/release"
+root=$(realpath -m "${CARGO_TARGET_DIR:-target}")
+dir="$root/release"
+out="$root/suite/$arch"
+if [[ $suite == sanitize ]]; then out="$root/suite/san"; fi
+if [[ $suite == langs ]]; then
+    out="$root/suite/langs"
+    if [[ $arch == aarch64 ]]; then out+=/aarch64; fi
+fi
 runner=()
 target=()
 if [[ $arch == aarch64 ]]; then
     cc=aarch64-linux-gnu-gcc
     cxx=aarch64-linux-gnu-g++
-    dir="$PWD/target/aarch64-unknown-linux-gnu/release"
+    dir="$root/aarch64-unknown-linux-gnu/release"
     runner=(qemu-aarch64 -R 8G -L /usr/aarch64-linux-gnu)
     target=(--target aarch64-unknown-linux-gnu)
 fi
 cargo build --locked --release -p inline-hook "${target[@]}"
 if [[ $suite == abi ]]; then
-    tests/artifacts.sh "$arch"
-    tests/check_abi.sh "$arch"
-    exec tests/repro.sh "$arch"
+    run tests/artifacts.sh "$arch"
+    run tests/check_abi.sh "$arch"
+    exec timeout -k 5 600 tests/repro.sh "$arch"
 fi
 
-flags=(-std=c11 -O2 -Wall -Wextra -Werror -Iinclude -Wl,-z,now,-z,relro)
+mkdir -p "$out"
+warnings=(-O2 -Wall -Wextra -Werror -Iinclude)
+flags=(-std=c11 "${warnings[@]}" -Wl,-z,now,-z,relro)
 link=(-L"$dir" -Wl,-rpath,"$dir")
 extra=()
 asan_preload=
@@ -77,11 +89,12 @@ if [[ $suite == sanitize ]]; then
     extra=(-g -fsanitize=address,undefined -fno-sanitize-recover=all)
     export ASAN_OPTIONS=detect_leaks=0
     # libasan must load before instrumented DSOs, including after execve.
-    asan_preload="$(cc -print-file-name=libasan.so):"
+    asan_preload=$(cc -print-file-name=libasan.so)
+    asan_preload+=:
 fi
 
-tls="$PWD/target/libtls_fixture.so"
-preload="$PWD/target/libpreload_chain.so"
+tls="$out/libtls_fixture.so"
+preload="$out/libpreload_chain.so"
 chain="$dir/libinline_hook.so:$preload:$tls"
 "$cc" "${flags[@]}" -shared -fPIC -ftls-model=initial-exec -x c -o "$tls" - <<'C'
 static _Thread_local volatile unsigned char storage[1000];
@@ -91,55 +104,64 @@ C
 
 # Require a successful hook in each separately loaded executable, including
 # the utilities inside the substitutions. Keep trailing newlines observable.
-pipelines() {
-    local order rc expected
+pipelines() (
+    work=$(mktemp -d)
+    trap 'rm -rf "$work"' EXIT
     for order in "$chain" "$tls:$preload:$dir/libinline_hook.so"; do
         for expected in 0 1 42; do
             rc=0
-            LD_PRELOAD="$asan_preload$order" IH_REPORT_LOAD=1 /bin/sh -ec '
-                result=$(printf "%s" "$(env sh -c "echo one; echo two" |
-                    sed s/two/42/ | grep 42 | awk "{print}")")
-                printf "<%s>\n" "$result"
+            run env LD_PRELOAD="$asan_preload$order" IH_REPORT_LOAD=1 bash -o pipefail -c '
+                result=$(
+                    env sh -ec "echo one; echo two" | sed s/two/42/ | grep 42 | awk "{print}"
+                    stages=("${PIPESTATUS[@]}")
+                    printf "%s\n" "${stages[@]}" >&4 || exit 125
+                    for status in "${stages[@]}"; do
+                        (( status == 0 )) || exit "$status"
+                    done
+                )
+                inner=$?
+                printf "%s\n" "$inner" >&4 || exit 125
+                printf "<%s>\n" "$result" || exit 125
                 exit "$1"
-            ' sh "$expected" >target/chain.out 2>target/chain.err 3>target/chain.loads || rc=$?
-            if [[ $rc != "$expected" || -s target/chain.err ]]; then
+            ' bash "$expected" >"$work/chain.out" 2>"$work/chain.err" \
+                3>"$work/chain.loads" 4>"$work/status" || rc=$?
+            if [[ $rc != "$expected" || -s $work/chain.err ]] ||
+                ! printf '0\n0\n0\n0\n0\n' | cmp - "$work/status"; then
                 echo "Preload pipeline exited $rc (expected $expected) under $order" >&2
-                cat target/chain.err >&2
+                cat "$work/status" "$work/chain.err" >&2
                 exit 1
             fi
-            printf '<42>\n' | cmp - target/chain.out
-            printf '++++++' | cmp - target/chain.loads
+            printf '<42>\n' | cmp - "$work/chain.out"
+            printf '++++++' | cmp - "$work/chain.loads"
         done
     done
     echo '[PASS] preload pipelines'
-}
+)
 
 if [[ $suite == langs ]]; then
     src=tests/langs
-    out="$PWD/target/langs"
-    mkdir -p "$out"
-    "$cxx" -O2 -Iinclude "$src/cpp_unwind.cpp" "${link[@]}" -linline_hook -pthread -o "$out/cpp"
+    "$cxx" "${warnings[@]}" "$src/cpp_unwind.cpp" "${link[@]}" -linline_hook -pthread -o "$out/cpp"
     if [[ $arch == aarch64 ]]; then
-        exec "${runner[@]}" "$out/cpp"
+        exec timeout -k 5 180 "${runner[@]}" "$out/cpp"
     fi
-    cc -Iinclude -O2 "$src/c_edge.c" -rdynamic -ldl -pthread -o "$out/c"
-    "$out/c" "$dir/libinline_hook.so"
-    g++ -Iinclude -O2 "$src/cpp_unwind.cpp" -Wl,--no-as-needed -l:libunwind.so.8 \
+    cc "${flags[@]}" "$src/c_edge.c" -rdynamic -ldl -pthread -o "$out/c"
+    run "$out/c" "$dir/libinline_hook.so"
+    g++ "${warnings[@]}" "$src/cpp_unwind.cpp" -Wl,--no-as-needed -l:libunwind.so.8 \
         "${link[@]}" -linline_hook -pthread -o "$out/cpp-unwind"
-    "$out/cpp-unwind"
+    run "$out/cpp-unwind"
     rustc --edition 2021 -C panic=unwind -O "$src/rust_unwind/main.rs" -L "$dir" \
         -l inline_hook -C link-arg=-Wl,-rpath,"$dir" -o "$out/rust"
-    "$out/rust"
+    run "$out/rust"
     shared() {
-        cc -O2 -shared -fPIC -Iinclude "$src/native.c" "${link[@]}" -linline_hook "$@"
+        cc "${flags[@]}" -shared -fPIC "$src/native.c" "${link[@]}" -linline_hook "$@"
     }
     shared -o "$out/libfixture.so"
-    (cd "$src/go_goroutines" && CGO_LDFLAGS="-L$dir -Wl,-rpath,$dir -L$out -lfixture -Wl,-rpath,$out" go run .)
+    (cd "$src/go_goroutines" && CGO_LDFLAGS="-L$dir -Wl,-rpath,$dir -L$out -lfixture -Wl,-rpath,$out" run go run .)
     shared -DNODE -I/usr/include/node -o "$out/probe.node"
     export PYTHONPATH=bindings/python
     # Stop only after a real hooked call, then reap and rerun the same workload.
     killed_then_clean() {
-        python3 - "$chain" "$@" <<'PY'
+        run python3 - "$chain" "$@" <<'PY'
 import os, signal, subprocess, sys
 
 def timeout(*_):
@@ -163,14 +185,16 @@ PY
     killed_then_clean "$out/cpp"
     killed_then_clean python3 -B "$src/python_ctypes.py" "$out/libfixture.so" "$dir/libinline_hook.so"
     killed_then_clean node --expose-gc "$src/node_v8.mjs" "$out/probe.node"
-    jdk=$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")
+    javac=$(command -v javac)
+    javac=$(readlink -f "$javac")
+    jdk=${javac%/bin/javac}
     shared -DJVM -I"$jdk/include" -I"$jdk/include/linux" -o "$out/jni.so"
     javac -d "$out" "$src/JavaJniTest.java"
-    exec java -cp "$out" JavaJniTest "$out/jni.so"
+    exec timeout -k 5 180 java -cp "$out" JavaJniTest "$out/jni.so"
 fi
 
 "$cc" "${flags[@]}" -pedantic -x c -fsyntax-only include/inline_hook.h
-"$cc" "${flags[@]}" "${extra[@]}" -shared -fPIC -fno-builtin tests/c/got_dso.c -o target/libgot_fixture.so
+"$cc" "${flags[@]}" "${extra[@]}" -shared -fPIC -fno-builtin tests/c/got_dso.c -o "$out/libgot_fixture.so"
 machine=$("$cc" -dumpmachine)
 entry=()
 short=()
@@ -186,20 +210,23 @@ build() {
     local name=$1
     shift
     "$cc" "${flags[@]}" "${extra[@]}" -fPIE -pie "$@" "${link[@]}" "-l:libinline_hook.$ext" \
-        -pthread -ldl -o "target/$name"
+        -pthread -ldl -o "$out/$name"
 }
 run_case() {
     build "$1" "tests/c/$1.c" "${@:2}"
-    "${runner[@]}" "target/$1"
+    (cd "$out" && run "${runner[@]}" "./$1")
 }
-chaos() {
+chaos() (
     build chaos tests/c/chaos.c tests/c/fixture.S tests/c/got_call.S
+    cd "$out"
     if [[ $arch == aarch64 ]]; then
-        "${runner[@]}" -E LD_PRELOAD="$chain" target/chaos --qemu
+        # User-mode QEMU covers nonlocal returns and loader cycles only.
+        run "${runner[@]}" -E LD_PRELOAD="$chain" ./chaos --qemu
     else
-        LD_PRELOAD="$asan_preload$chain" target/chaos
+        # Native x86-64 and Arm Linux also exercise real fork/exec and SIGKILL.
+        run env LD_PRELOAD="$asan_preload$chain" ./chaos
     fi
-}
+)
 
 if [[ $arch == native ]]; then pipelines; fi
 for ext in so a; do
@@ -218,7 +245,7 @@ for ext in so a; do
     else
         run_case capacity
         build stack_frame_unwind_fp -fno-omit-frame-pointer tests/c/stack_frame_unwind.c
-        "${runner[@]}" target/stack_frame_unwind_fp
+        run "${runner[@]}" "$out/stack_frame_unwind_fp"
     fi
     run_case integration tests/c/fixture.S
     run_case stack_frame_unwind
@@ -229,10 +256,10 @@ for ext in so a; do
     if [[ $suite == sanitize ]]; then exit 0; fi
 done
 if [[ $suite == c ]]; then
-    "$cc" "${flags[@]}" -fPIE -pie -DLATE_LOAD tests/c/leave.c -pthread -ldl -o target/late
+    "$cc" "${flags[@]}" -fPIE -pie -DLATE_LOAD tests/c/leave.c -pthread -ldl -o "$out/late"
     memsz=$(readelf -lW "$tls" | awk '$1=="TLS"{print $6}')
     [[ $((memsz)) == 1000 ]]
     readelf -rW "$tls" | grep -E 'R_X86_64_TPOFF64|R_AARCH64_TLS_TPREL'
     unset GLIBC_TUNABLES
-    "${runner[@]}" target/late "$dir/libinline_hook.so" "$tls"
+    run "${runner[@]}" "$out/late" "$dir/libinline_hook.so" "$tls"
 fi

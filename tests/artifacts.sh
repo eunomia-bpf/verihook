@@ -1,11 +1,12 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-dir=target/release
-if [ "${1:-}" = aarch64 ]; then dir=target/aarch64-unknown-linux-gnu/release; fi
+root=${CARGO_TARGET_DIR:-target}
+dir=$root/release
+if [ "${1:-}" = aarch64 ]; then dir=$root/aarch64-unknown-linux-gnu/release; fi
 lib=$dir/libinline_hook
 loader=ld-linux-x86-64.so.2
-if [ "${1:-}" = aarch64 ]; then loader=ld-linux-aarch64.so.1; fi
+if [ "${1:-}" = aarch64 ] || [ "$(uname -m)" = aarch64 ]; then loader=ld-linux-aarch64.so.1; fi
 needed=$(readelf -d "$lib.so" | awk '/NEEDED/ {gsub(/[][]/, "", $NF); print $NF}' | LC_ALL=C sort)
 test "$needed" = "$(printf '%s\n' "$loader" libc.so.6)"
 nm -D --defined-only "$lib.so"

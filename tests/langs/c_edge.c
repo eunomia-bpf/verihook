@@ -47,16 +47,20 @@ target(int action)
 
 static void enter(ih_context *c, void *user)
 {
+	(void)user;
+	(void)c;
 	++entries;
 }
 static void leave(ih_context *c, void *user)
 {
+	(void)user;
 	assert(c->retval == 42);
 	++leaves;
 }
 
 static void *small(void *unused)
 {
+	(void)unused;
 	errno = EDOM;
 	assert(!attach(target, &options, &site));
 	assert(target(0) == 42 && entries == 1 && leaves == 1);
@@ -67,12 +71,14 @@ static void *small(void *unused)
 
 static void *park(void *unused)
 {
+	(void)unused;
 	assert(target(2) == 42);
 	return NULL;
 }
 
 static void handler(int sig)
 {
+	(void)sig;
 	if (target(0) != 42)
 		_exit(2);
 	++signals;
@@ -82,6 +88,7 @@ static void handler(int sig)
  * quiescent reclamation outside the filtered thread. */
 static void *deny_restore(void *unused)
 {
+	(void)unused;
 	struct sock_filter rules[] = {
 		BPF_STMT(BPF_LD | BPF_W | BPF_ABS,
 			 offsetof(struct seccomp_data, nr)),

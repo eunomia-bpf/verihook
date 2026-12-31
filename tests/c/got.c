@@ -109,12 +109,11 @@ static void shared_library(uint64_t mode)
 {
 	void **slot;
 	ih_site *s;
-	void *module =
-		dlopen("./target/libgot_fixture.so", RTLD_NOW | RTLD_LOCAL);
+	void *module = dlopen("./libgot_fixture.so", RTLD_NOW | RTLD_LOCAL);
 	IH_CHECK(module);
 	int (*cross)(int) = dlsym(module, "fixture_call");
 	IH_CHECK(cross && cross(-7) == 7);
-	IH_CHECK_EQ(ih_got_find("./target/libgot_fixture.so", "abs", &slot), 0);
+	IH_CHECK_EQ(ih_got_find("./libgot_fixture.so", "abs", &slot), 0);
 	ih_options o = { entry, leave, NULL, NULL, IH_LIVE | mode };
 	unsigned before = hits;
 	IH_CHECK_EQ(ih_got_attach(slot, &o, &s), 0);

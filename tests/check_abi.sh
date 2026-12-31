@@ -1,9 +1,10 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
+root=${CARGO_TARGET_DIR:-target}
 case ${1:-native} in
-    native) cc=cc; path=target/release; triple=x86_64-unknown-linux-gnu ;;
-    aarch64) cc=aarch64-linux-gnu-gcc; triple=aarch64-unknown-linux-gnu; path=target/$triple/release ;;
+    native) cc=cc; path=$root/release; triple=$(uname -m)-unknown-linux-gnu ;;
+    aarch64) cc=aarch64-linux-gnu-gcc; triple=aarch64-unknown-linux-gnu; path=$root/$triple/release ;;
     *) exit 2 ;;
 esac
 export LC_ALL=C
@@ -82,7 +83,7 @@ const _: () = {
     assert!(Error::Capacity as i32 == -28 && Error::Validation as i32 == -74);
 };
 RS
-} | rustc -Dwarnings --edition=2021 --crate-type lib --emit metadata --target "$triple" -o target/abi-$triple.rmeta -
+} | rustc -Dwarnings --edition=2021 --crate-type lib --emit metadata --target "$triple" -o /dev/null -
 # The C integration suite also exercises busy reclamation (-16).
 grep -q -- '-16 busy' bindings/c/inline_hook.h
 echo "$triple ABI verified"

@@ -20,18 +20,8 @@ else
 fi
 
 # Use the same C dialect and diagnostics as the Linux integration builds.
-cc -std=c11 -O2 -Wall -Wextra -Werror -pthread -Iinclude -fsyntax-only tests/c/*.c benchmarks/compare.c
+cc -std=c11 -O2 -Wall -Wextra -Werror -pthread -Iinclude -fsyntax-only tests/c/*.c tests/langs/native.c tests/langs/c_edge.c benchmarks/compare.c
 # src/arch/dispatch.h is an assembly template, not a C header.
-formatter=clang-format
-if command -v clang-format-18 >/dev/null 2>&1; then
-    formatter=clang-format-18
-fi
-if command -v "$formatter" >/dev/null 2>&1; then
-    git ls-files -z '*.c' '*.cc' '*.cpp' '*.h' '*.hpp' ':!src/arch/dispatch.h' |
-        xargs -0 "$formatter" --dry-run --Werror
-elif [ "${CI:-}" = true ]; then
-    echo 'clang-format is required in CI' >&2
-    exit 1
-else
-    echo 'Skipping C/C++ formatting (install clang-format-18)' >&2
-fi
+test "$(git hash-object .clang-format)" = b3813702dfd86482cd065b54a3b0c157d679a894
+git ls-files -z '*.c' '*.cc' '*.cpp' '*.h' '*.hpp' ':!src/arch/dispatch.h' |
+    xargs -0 clang-format-18 --dry-run --Werror

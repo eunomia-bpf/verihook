@@ -10,6 +10,7 @@ static ih_site *site;
 
 static void enter(ih_context *ctx, void *data)
 {
+	(void)data;
 	atomic_fetch_add(&entered, 1);
 	if (ctx->args[0] == 1234) {
 		ctx->override_value = 42;
@@ -20,6 +21,7 @@ static void enter(ih_context *ctx, void *data)
 
 static void leave(ih_context *ctx, void *data)
 {
+	(void)data;
 	assert(ctx->retval == 7 && ctx->sp != 0);
 	atomic_fetch_add(&left, 1);
 }
@@ -40,7 +42,10 @@ int observe(void)
 
 void finish_mode(int count)
 {
-	assert(entered == count * 2 && left == count && replaced == count);
+	assert(count >= 0);
+	unsigned expected = (unsigned)count;
+	assert(entered == expected * 2 && left == expected &&
+	       replaced == expected);
 	assert(!ih_detach(site) && !ih_reclaim_quiescent(site));
 	assert(observed(1234) == 1234);
 }
@@ -65,6 +70,7 @@ static napi_value run(napi_env env, napi_callback_info info)
 }
 static napi_value init(napi_env env, napi_value exports)
 {
+	(void)exports;
 	napi_value fn;
 	assert(napi_create_function(env, "run", 3, run, NULL, &fn) == napi_ok);
 	return fn;
@@ -77,6 +83,8 @@ NAPI_MODULE(probe, init)
 JNIEXPORT void JNICALL Java_JavaJniTest_run(JNIEnv *env, jclass cls,
 					    jint command)
 {
+	(void)env;
+	(void)cls;
 	if (command < 0)
 		finish_mode(-command);
 	else if (command == 1)

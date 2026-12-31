@@ -117,7 +117,7 @@ IH_TEST(nonlocal_returns)
 
 IH_TEST(loader_cycles)
 {
-	const char *path = "./target/libgot_fixture.so";
+	const char *path = "./libgot_fixture.so";
 	const char *symbols[] = { "fixture_weak", "fixture_ifunc" };
 	ih_options opts = { enter, leave, NULL, NULL, IH_LIVE };
 	for (int i = 0; i < 16; ++i) {

@@ -127,6 +127,7 @@ run_cmd do
       ``Installation.maintenance,``Installation.footprint,``Installation.atomic_safe,
       ``AtomicQword.atomic_qword_result,``inline_hook_core.intel_summary,``Installation.shadow_gate,``inline_hook_core.loaded_find,
       ``PublicIsa.Intel.stream,``PublicIsa.Arm.stream,``inline_hook_core.plan_sound,
+      ``inline_hook_core.HookOps.site_index,
       ``X86Dispatcher.frame_round_trip,``AArch64Dispatcher.frame_round_trip,
       ``X86Dispatcher.edge_stubs_decoded,``X86Dispatcher.darwin_structure,
       ``AArch64Dispatcher.bridge_bytes,``AArch64Dispatcher.darwin_structure,

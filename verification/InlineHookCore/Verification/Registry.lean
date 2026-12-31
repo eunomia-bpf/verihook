@@ -6,12 +6,12 @@ open RustM registry
 set_option maxHeartbeats 2000000
 private theorem find_loop_sound (r r' : Registry) (id i j : Usize)
     (h : r.find_loop id i = ok (r',j)) :
-    r' = r ∧ (j.val < 1024 →
+    r' = r ∧ (j.val < registry.CAPACITY.val →
       ∃ e, Array.index_usize r.slots j = ok e ∧ e.generation = id) := by
   unfold Registry.find_loop at h
   unfold loop at h
   obtain ⟨step,hs,h⟩ := unbind h
-  simp only [Registry.find_loop.body,CAPACITY] at hs
+  simp only [Registry.find_loop.body] at hs
   split at hs
   case isFalse =>
     simp at hs
@@ -32,12 +32,13 @@ private theorem find_loop_sound (r r' : Registry) (id i j : Usize)
   simp at hs
   subst step
   exact find_loop_sound r r' id k j h
-termination_by 1024 - i.val
+termination_by registry.CAPACITY.val - i.val
 decreasing_by scalar_tac
 
 theorem find_index (r : Registry) (id i : Usize) (e : Entry)
     (h : r.find id = ok (.Ok (i,e))) :
-    id ≠ 0#usize ∧ i.val < 1024 ∧ ∃ f, Array.index_usize r.slots i = ok f ∧ f.generation = id := by
+    id ≠ 0#usize ∧ i.val < registry.CAPACITY.val ∧
+      ∃ f, Array.index_usize r.slots i = ok f ∧ f.generation = id := by
   unfold Registry.find at h
   split at h
   · simp at h
@@ -55,7 +56,8 @@ theorem find_index (r : Registry) (id i : Usize) (e : Entry)
     simp [core.option.Option.ok_or,
       core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch] at rest
     obtain ⟨rfl,rfl⟩ := rest
-    exact ⟨nz,by scalar_tac,good (by scalar_tac)⟩
+    have lt : j.val < registry.CAPACITY.val := by unfold registry.CAPACITY; scalar_tac
+    exact ⟨nz,lt,good lt⟩
   · simp [core.option.Option.ok_or,
       core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
@@ -214,15 +216,15 @@ theorem safe_history {r b : Registry} {ops : List RegistryOp}
 
 theorem history_rejection {r b : Registry} {ops : List RegistryOp}
     (empty : ∀ k id, Held r k id → id = 0#usize) (trace : History r ops b) :
-    (b.slots.val.filter (fun e => e.site != 0#usize)).length ≤ 1024 ∧
+    (b.slots.val.filter (fun e => e.site != 0#usize)).length ≤ registry.CAPACITY.val ∧
     (∀ id site, RegistryOp.remove id site ∈ ops →
       (∀ i e, b.find id ≠ ok (.Ok (i,e))) ∧
       (∀ addr next, b.take id ≠ ok (.Ok addr,next))) ∧
-    (∀ (k : Usize) e target got, k.val < 1024 → Array.index_usize b.slots k = ok e →
+    (∀ (k : Usize) e target got, k.val < registry.CAPACITY.val → Array.index_usize b.slots k = ok e →
       conflicts e target got = ok true →
       ∀ addr id next, b.reserve addr target got ≠ ok (.Ok id,next)) := by
   have safe := safe_history empty trace
-  refine ⟨(List.length_filter_le _ _).trans (by simp),?_,?_⟩
+  refine ⟨(List.length_filter_le _ _).trans (by simp [registry.CAPACITY]),?_,?_⟩
   · intro id site removed
     have miss (i e) (h : b.find id = ok (.Ok (i,e))) : False :=
       (safe.retired id site removed).2.2 i.val (find_generation _ _ _ _ h).2

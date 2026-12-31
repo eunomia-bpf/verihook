@@ -210,7 +210,14 @@ The writer checks for escape after committing. If cleanup or signal-mask
 restoration fails after publication, retain the disabled handle returned
 with the error for quiescent reclamation.
 
-Control plane notes: `ih_detach` logically disables callbacks in ~45 ns while retaining mappings (`ih_enable` reactivates); `ih_set_leave(site, cb)` dynamically toggles return probes; call `ih_reclaim_quiescent` only after draining all active/pending executions. Capacity is 1024 retained sites and 22 pending returns per thread (592 bytes of TLS). Deeper calls run without a new return callback.
+Inline and GOT hooks share **16,384 retained sites per process**.
+`ih_detach` disables callbacks while retaining the slot and mappings.
+Use `ih_enable` to reactivate the site or `ih_reclaim_quiescent` to release
+it after draining all active and pending executions.
+
+`ih_set_leave(site, cb)` toggles return probes. Each thread can hold 22
+pending returns in 592 bytes of TLS. Deeper calls run without a new return
+callback.
 
 ---
 

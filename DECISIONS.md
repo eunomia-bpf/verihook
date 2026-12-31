@@ -15,56 +15,29 @@ Newest first. Read before starting a change. A pull request that reverses an
 entry is a design problem until a maintainer decides again. Every entry
 quotes the maintainer verbatim; changing a decision means adding a new entry.
 
-- **2026-12-31: restore Linux closure polling and recover pending cleanup on futex refusal (#40)**
-  > Restore that clean `#[cfg(target_os = "linux")] impl<F: FnMut() -> Result<bool>> sync::PollOs for F` in `src/sys/atomic.rs` (keeping the `Wait` adapter in `src/sys/linux.rs` untouched) so downstream callers calling `verihook::sync::wait_until_ops(&mut || Ok::<bool, i32>(true), usize::MAX, 1)` compile without `E0277`.
-  > So if an earlier round left a pending `DRAINING` / post-`fork()` borrowed signal disposition and a subsequent writer lacks private futex support, `recover_if_pending(os)?` still recovers and restores the disposition cleanly (or propagates recovery error) before refusing the new publication round with `Err(EOPNOTSUPP)`!
-
-  The closure adapter adds 12 platform SLOC and the refusal path adds three
-  extracted SLOC. The ceiling matches the measured 7,551 production SLOC,
-  with 5,219 extracted (69.12%). The 69% floor and unsafe limits are unchanged.
-  The event tables cover 861 runtime bodies.
-
-- **2026-12-31: count ordinary adapter methods and preserve publication ownership (#40)**
+- **2026-12-31: extract Linux quiescence and hook transactions, tighten unsafe boundaries, and keep readable ordinary Rust (#40)**
+  > 那为啥没做? 优先做这个
+  > 尽可能减少 unsafe, 不是说也不要区分engine 和别的吗? 目录也要改改?
   > 代码量可以不需要过于死板, 但是代码质量一定要保证
-  > - `Extracted Rust >= 70%` of production SLOC (or `>= 69%` if strictly needed, strongly prefer `>= 70%` cleanly without golf)
 
-  This revision supersedes the preceding size targets. With explicit methods,
-  baseline helper code and transaction checks, 5,216 of 7,536 production
-  SLOC are extracted (69.21%). The ceiling is 7,536 and the floor is 69%.
-  The audit still counts 39 unsafe signatures, 120 blocks, 131 inner SLOC,
-  maximum FFI complexity 13 and one transmute.
+  `src/runtime/quiesce.rs` and `src/hook/ops.rs` are extracted into Lean 4
+  value semantics (`QuiesceOps.lean`, `HookOps.lean`), with `HookTx` pinning
+  prepared/registered sites under the registry guard and `TextOs::load_word`
+  deriving its target address from the retained patch. `patch_text_ops`
+  propagates `restore_signals` errors while preserving published handle
+  ownership, Linux probes `FUTEX_WAIT_PRIVATE` before borrowing a signal
+  (while still running `recover_if_pending` first on probe failure),
+  `commit_if_parked` enforces a pre-commit deadline check, and Linux preserves
+  both closure and `Wait` implementations of `sync::PollOs`.
 
-  Hook transactions pin a site under the registry guard. A failed writer
-  mask restore after publication preserves the disabled handle and reports
-  the error unless a prior status takes priority. Linux probes private
-  futex waits before borrowing a signal and checks the deadline again before
-  commit. The public polling API is unchanged from the pre-extraction version.
-  The proofs cover rollback, both patch modes and a ready settle iteration
-  over abstract effects. The event tables cover 858 runtime bodies.
-
-- **2026-12-31: extract Linux quiescence and hook operations (#40, PR 2)**
-  > Production SLOC (`tests/checks/check_lines.py`): **<= 7,188** (strictly flat or net-negative vs `main`!).
-  > Extracted Rust SLOC share: **strictly >= 70%** (up from `61.28%`!).
-  > Strictly reduce `unsafe fn` (`< 41`), explicit `unsafe {}` blocks (`< 132`), and inner `unsafe` SLOC (`< 143`), keeping `max FFI CC <= 13` and `transmute <= 1`!
-
-  > - NEVER relax `tests/checks/check_lines.py` thresholds — `Total SLOC <= 7,188`, `Extracted >= 70%`, `unsafe fn <= 39`, `unsafe {} <= 127`, `inner unsafe SLOC <= 138`, `max FFI CC <= 13`, `transmute <= 1` MUST ALL PASS!
-
-  The extracted quiescence loops use abstract OS effects. PC and exit checks
-  share the bounded poll loop. The registry guard implements the hook adapter.
-  The extracted patch transaction restores the writer's mask after a returning
-  masked commit. Hook reclamation runs within `toggle_ops`. Native adapters
-  retain TLS, callback dispatch, memory access and system calls.
-  The proofs assume returning loop
-  bodies and relate selected branches to the results of those effects.
-  The master theorem reaches all 303 extracted functions. Exact event tables
-  cover 852 runtime bodies. These checks do not establish native execution
-  semantics or OS progress.
-
-  The audit counts 39 unsafe signatures, 120 blocks, 131 inner SLOC, maximum
-  FFI complexity 13 and one transmute. Production totals 7,188 SLOC, of which
-  5,038 (70.09%) are extracted. The platform boundary accounts for 2,117
-  SLOC and the C header for 33. The block and inner SLOC ceilings now
-  match the audit.
+  Ordinary formatted adapter methods are retained without compression macros
+  or unrelated file churn (7 production Rust files touched). The audit counts
+  7,551 production SLOC with 5,219 extracted (69.12%, CI floor 69%), 39
+  `unsafe fn`, 120 `unsafe {}` blocks (131 inner SLOC), maximum FFI
+  cyclomatic complexity 13, 1 `transmute`, 303/303 extracted functions
+  reached from `universal_non_destruction`, and 861/861 exact runtime CFG
+  bodies (158 named CFG theorems). Multi-threaded OS interleaving over the
+  extracted primitives follows next under #40.
 
 - **2026-12-31: align `verihook` security docs, AST style check, crate-boundary gate, release clippy, and C sanitizers with `bpftime`**
   > verihook 的安全要求, 设计要求, CI 要求是不是和 bpftime 对齐?

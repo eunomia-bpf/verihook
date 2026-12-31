@@ -143,7 +143,7 @@ IH_TEST(loader_cycles)
 enum { WORKERS = 8 };
 static atomic_uint ready, stop;
 struct activity {
-	atomic_uint dispatch_hits, attach_ops, fork_ops;
+	atomic_uint dispatch_hits, attach_ops, fork_ops, worker_failed;
 };
 static struct activity *phase;
 static ih_site *toggle;
@@ -270,22 +270,32 @@ IH_TEST(fork_storm)
 	IH_CHECK_EQ(pthread_join(control, NULL), 0);
 	for (int i = 0; i < WORKERS; ++i)
 		IH_CHECK_EQ(pthread_join(threads[i], NULL), 0);
+	IH_CHECK(!phase->worker_failed);
 	ih_wait_single_threaded(5000);
 	dispatch();
+}
+
+/* Only the single-threaded parent owns a victim across checks and waits.
+ * Other forks go straight to ih_reap, which handles its own timeout. */
+static pid_t victim;
+
+static pid_t fork_victim(void)
+{
+	victim = ih_fork();
+	IH_CHECK(victim >= 0);
+	return victim;
 }
 
 /* A fork_exec in flight may finish, receive the parent-death signal, or
  * notice reparenting before arming it (127). Exec failure uses 126. */
 static void kill_victim(pid_t pid)
 {
+	victim = 0; /* Cleanup checks must not recursively kill a reaped PID. */
 	/* The active victim leads a group including any child that has
 	 * not yet run its first instruction after fork. */
-	if (kill(-pid, SIGKILL) < 0) {
-		IH_CHECK_EQ(errno, ESRCH);
-		IH_CHECK_EQ(kill(pid, SIGKILL), 0);
-	}
-	int status = ih_reap(pid);
-	IH_CHECK(WIFSIGNALED(status) && WTERMSIG(status) == SIGKILL);
+	int group_error = kill(-pid, SIGKILL) < 0 ? errno : 0;
+	int rc = group_error ? kill(pid, SIGKILL) : 0;
+	int leader = ih_reap(pid), status;
 	pid_t child;
 	IH_WHILE((child = waitpid(-1, &status, WNOHANG)) >= 0 || errno == EINTR)
 	{
@@ -299,6 +309,22 @@ static void kill_victim(pid_t pid)
 			sched_yield();
 	}
 	IH_CHECK_EQ(errno, ECHILD);
+	IH_CHECK(!group_error || group_error == ESRCH);
+	IH_CHECK_EQ(rc, 0);
+	IH_CHECK(WIFSIGNALED(leader) && WTERMSIG(leader) == SIGKILL);
+	IH_CHECK(!phase->worker_failed);
+}
+
+static void cleanup_on_failure(void)
+{
+	/* A worker must not abort the process while its main thread is
+	 * forking. Report its failure after the parent has reaped the child. */
+	if (gettid() != getpid()) {
+		phase->worker_failed = 1;
+		pthread_exit(NULL);
+	}
+	if (victim > 0)
+		kill_victim(victim);
 }
 
 /* Wave A races preload startup. Close-on-exec gives us the exec boundary
@@ -309,8 +335,7 @@ IH_TEST(startup_kills)
 	for (int i = 0; i < 16; ++i) {
 		int fds[2];
 		IH_CHECK_EQ(pipe2(fds, O_CLOEXEC), 0);
-		pid_t pid = ih_fork();
-		IH_CHECK(pid >= 0);
+		pid_t pid = fork_victim();
 		if (!pid) {
 			execve(args[0], args, environ);
 			_exit(127);
@@ -332,8 +357,7 @@ IH_TEST(active_kills)
 {
 	for (int i = 0; i < 12; ++i) {
 		phase->dispatch_hits = phase->attach_ops = phase->fork_ops = 0;
-		pid_t pid = ih_fork();
-		IH_CHECK(pid >= 0);
+		pid_t pid = fork_victim();
 		if (!pid) {
 			pthread_t threads[2], control;
 			IH_CHECK_EQ(setpgid(0, 0), 0);
@@ -437,8 +461,7 @@ IH_TEST(quiescence_kills)
 {
 	for (int i = 0; i < 8; ++i) {
 		phase->dispatch_hits = phase->attach_ops = 0;
-		pid_t pid = ih_fork();
-		IH_CHECK(pid >= 0);
+		pid_t pid = fork_victim();
 		if (!pid) {
 			quiesce_loop();
 			_exit(1);
@@ -477,7 +500,9 @@ int main(int argc, char **argv)
 		     MAP_SHARED | MAP_ANONYMOUS, -1, 0);
 	IH_CHECK(phase != MAP_FAILED);
 	IH_CHECK_EQ(prctl(PR_SET_CHILD_SUBREAPER, 1), 0);
+	ih_before_abort = cleanup_on_failure;
 	IH_RUN_SUITE(fork_storm, startup_kills, active_kills, quiescence_kills);
+	ih_before_abort = NULL;
 	dispatch();
 	transaction(0);
 	fork_exec(0);

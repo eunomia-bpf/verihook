@@ -8,6 +8,7 @@
 #include <time.h>
 
 static const char *ih_case_name = "setup";
+static void (*ih_before_abort)(void);
 
 static _Noreturn void ih_fail(const char *file, int line, const char *expr,
 			      int64_t actual, int64_t expected, int error)
@@ -16,6 +17,8 @@ static _Noreturn void ih_fail(const char *file, int line, const char *expr,
 		"[FAIL] %s at %s:%d: %s (expected %lld, actual %lld, errno %d)\n",
 		ih_case_name, file, line, expr, (long long)expected,
 		(long long)actual, error);
+	if (ih_before_abort)
+		ih_before_abort();
 	abort();
 }
 

@@ -18,7 +18,6 @@ quotes the maintainer verbatim; changing a decision means adding a new entry.
 - **2026-12-31: extend x86-64 hotpatch heads and guard short entries (#85)**
   > 值得补齐：src/arch/hotpatch.rs 目前写死只认 66 90（2 字节 NOP），可安全扩展到常见 2 字节热补丁头（如 mov edi, edi 89 ff/8b ff 及可安全重定位的 2 字节首指令 + 5 字节 90/cc 前导填充），同步 Lean 证明；同时对 < 5 B 无前导短函数、或函数体内有内部跳转落进被覆写窗口的情况，保持严格 fail-closed 拒绝并补齐完整回归测试。是啊去做
   > 也要尽可能增加覆盖面。的都要覆盖
-  > Both `66 9D` (`POPF`) and `48 9D` (`POPFQ`, and any REX/prefix + `0x9d`) can enable `TF` (Trap Flag), making the trampoline's inserted jump change which instruction executes before the `#DB` single-step exception!
 
   Require one aligned two-byte non-relative, non-terminal instruction and
   five caller-owned NOP or INT3 bytes. Exclude prefixed POPF/POPFQ and STI

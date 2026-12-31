@@ -210,9 +210,8 @@ latency.
 
 The following latency and RSS figures predate the decoder refactor.
 
-Under the [`6bcfdfd`](#benchmark-runner-revision) December 19 runner (and
-the [`e005899`/`7441590`](#benchmark-runner-revision) pre-PR #84 reference),
-the command was `taskset -c 0 ./benchmarks/run.sh`. The script checks the SHA256 of
+Under the December 20 runner introduced in [`0b97df6`](https://github.com/eunomia-bpf/verihook/blob/0b97df64a129a061958649786b2f5a7b42a17dcf/benchmarks/run.sh)
+(published in `e349957`), the command was `taskset -c 0 ./benchmarks/run.sh`. The script checks the SHA256 of
 the Frida Gum 17.27.6 Linux x86_64 devkit. Each row is a fresh process
 with 64 generated functions. Latency measures one indirect call target
 after 10,000 warmup checks, taking the median of five samples of one

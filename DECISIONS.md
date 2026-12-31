@@ -15,6 +15,20 @@ Newest first. Read before starting a change. A pull request that reverses an
 entry is a design problem until a maintainer decides again. Every entry
 quotes the maintainer verbatim; changing a decision means adding a new entry.
 
+- **2026-12-31: align `verihook` security docs, AST style check, crate-boundary gate, release clippy, and C sanitizers with `bpftime`**
+  > verihook 的安全要求, 设计要求, CI 要求是不是和 bpftime 对齐?
+  > 立刻修
+
+  `verihook` adopts `bpftime`'s remaining mechanical CI and governance gates:
+  `.github/scripts/check_rust_style.py` in `.github/workflows/pr-template-check.yml`,
+  the cross-crate `#[path = "../..."]` / `include!("../...")` boundary check,
+  `cargo clippy --workspace --all-targets --locked -- -D warnings` and
+  `cargo clippy --workspace --release --locked -- -D warnings`, and C
+  integration coverage under `-fsanitize=address,undefined` and
+  `-fsanitize=undefined` in `.github/workflows/ci.yml`. `CLAUDE.md` preserves
+  all inherited `bpftime` host-process invariants and `LD_PRELOAD` redlines
+  without stale `bpftime`-only subsystem references.
+
 - **2026-12-29: keep reducing `unsafe` and extending proofs across every production layer (#40)**
   > verihook 我们是不是原话说过好多次所有东西都必须证明? 为啥原话没有加进去?
   > unsafe 现在占据多少? 是不是也要大幅度压缩?

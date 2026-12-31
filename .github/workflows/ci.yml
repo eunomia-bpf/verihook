@@ -43,7 +43,29 @@ jobs:
         run: ./tests/check_format.sh
       - run: cargo fmt --all -- --check
       - run: rustfmt --edition 2021 --check fuzz/input.rs
-      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Check Rust crate boundaries
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          def package(path):
+              return next((p for p in path.resolve().parents if (p / "Cargo.toml").is_file()), None)
+
+          pattern = re.compile(
+              r'(?:#\s*\[\s*(?:cfg_attr\s*\([^\]]*?,\s*)?path\s*=|\binclude\s*!\s*[(\[{])'
+              r'\s*(?:r#*)?"(\.\./[^"]+)"'
+          )
+          for source in Path('.').rglob('*.rs'):
+              if {"target", ".git", "verification"}.intersection(source.parts):
+                  continue
+              code = re.sub(r'(?m)^\s*//.*', '', source.read_text())
+              for relative in pattern.findall(code):
+                  if package(source) != package(source.parent / relative):
+                      raise SystemExit(f"{source}: {relative} crosses a crate boundary. Use a Cargo dependency.")
+          PY
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo clippy --workspace --release --locked -- -D warnings
       - name: Production physical lines, SLOC and safe core shares
         run: python3 tests/checks/check_lines.py
       - run: cargo test --workspace -- --nocapture
@@ -54,6 +76,35 @@ jobs:
       - run: ./tests/check_abi.sh
       - run: ./tests/repro.sh
       - run: ./fuzz/run.sh
+      - name: C integration suite under ASan and UBSan
+        run: |
+          for pair in \
+            "leave:tests/c/leave.c" \
+            "fast:tests/c/fast.c" \
+            "negative_security:tests/c/negative_security.c tests/c/fixture.S" \
+            "got:tests/c/got.c tests/c/got_call.S" \
+            "boundary_safety:tests/c/boundary_safety.c"
+          do
+            name=${pair%%:*}
+            srcs=${pair#*:}
+            cc -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -Wall -Wextra -Iinclude \
+              -fPIE -pie -Wl,-z,now,-z,relro $srcs -Ltarget/release -l:libinline_hook.so \
+              -Wl,-rpath,"$PWD/target/release" -pthread -ldl -o "target/asan_$name"
+            ASAN_OPTIONS=detect_leaks=0 "target/asan_$name"
+          done
+          for pair in \
+            "integration:tests/c/integration.c tests/c/fixture.S" \
+            "stack_frame_unwind:tests/c/stack_frame_unwind.c" \
+            "hotpatch:tests/c/hotpatch.c tests/c/hotpatch.S" \
+            "live:tests/c/live.c"
+          do
+            name=${pair%%:*}
+            srcs=${pair#*:}
+            cc -O2 -g -fsanitize=undefined -fno-sanitize-recover=all -Wall -Wextra -Iinclude \
+              -fPIE -pie -Wl,-z,now,-z,relro $srcs -Ltarget/release -l:libinline_hook.so \
+              -Wl,-rpath,"$PWD/target/release" -pthread -ldl -o "target/ubsan_$name"
+            "target/ubsan_$name"
+          done
       - name: Embed the shared library
         run: |
           cmake -S . -B target/cmake -DINLINE_HOOK_EXAMPLE=ON

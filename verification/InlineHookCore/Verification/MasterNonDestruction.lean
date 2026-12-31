@@ -1018,7 +1018,13 @@ def RuntimeGuarantees : Prop :=
   (type_of% @inline_hook_core.OsOps.walk_step) ∧
   (type_of% @inline_hook_core.OsOps.self_overlap) ∧
   (type_of% @inline_hook_core.OsOps.linux_data) ∧
+  (type_of% @inline_hook_core.plan_segments_sound) ∧
+  (type_of% @inline_hook_core.OsOps.spares_callee_sound) ∧
+  (type_of% @inline_hook_core.OsOps.spares_callees_sound) ∧
   (type_of% @inline_hook_core.OsOps.darwin_data) ∧
+  (type_of% @inline_hook_core.OsOps.darwin_drops_exec_guards_callees) ∧
+  (type_of% @Flow.Runtime.callees_before_disjoint) ∧
+  (type_of% @Flow.Runtime.validate_before_spares_callees) ∧
   (type_of% @inline_hook_core.OsOps.restore_plan) ∧
   (type_of% @inline_hook_core.OsOps.darwin_rollback) ∧
   (type_of% @inline_hook_core.OsOps.darwin_perms) ∧
@@ -1236,7 +1242,13 @@ theorem runtime_guarantees : RuntimeGuarantees :=
    @inline_hook_core.OsOps.walk_step,
    @inline_hook_core.OsOps.self_overlap,
    @inline_hook_core.OsOps.linux_data,
+   @inline_hook_core.plan_segments_sound,
+   @inline_hook_core.OsOps.spares_callee_sound,
+   @inline_hook_core.OsOps.spares_callees_sound,
    @inline_hook_core.OsOps.darwin_data,
+   @inline_hook_core.OsOps.darwin_drops_exec_guards_callees,
+   @Flow.Runtime.callees_before_disjoint,
+   @Flow.Runtime.validate_before_spares_callees,
    @inline_hook_core.OsOps.restore_plan,
    @inline_hook_core.OsOps.darwin_rollback,
    @inline_hook_core.OsOps.darwin_perms,

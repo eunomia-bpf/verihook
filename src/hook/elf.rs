@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 //! ELF64 little-endian loaded-image parsing; all reads stay in supplied segments.
-use super::{window, Error, Result};
+use super::{got::PHDR_LIMIT, window, Error, Result};
 
 #[derive(Clone, Copy)]
 pub struct Segment<'a> {
@@ -239,11 +239,6 @@ pub struct Debug {
     pub state: i32,
 }
 
-pub const EMPTY_SEGMENT: Segment<'static> = Segment {
-    address: 0,
-    bytes: &[],
-};
-
 /// Require the entire pointer to belong to a readable load.
 pub fn loaded_slot(headers: &[Phdr], base: usize, slot: u64) -> Option<usize> {
     let mut idx = 0;
@@ -254,4 +249,23 @@ pub fn loaded_slot(headers: &[Phdr], base: usize, slot: u64) -> Option<usize> {
         idx += 1;
     }
     None
+}
+
+pub type Ranges = ([usize; PHDR_LIMIT], [usize; PHDR_LIMIT], usize, usize);
+
+/// Plan overflow-checked read-only metadata and `PT_DYNAMIC` ranges from `headers`.
+pub fn plan_segments(base: usize, headers: &[Phdr]) -> Option<Ranges> {
+    let (mut addrs, mut lens) = ([0; PHDR_LIMIT], [0; PHDR_LIMIT]);
+    let (mut dyn_a, mut dyn_n, mut idx) = (0, 0, 0);
+    while idx < headers.len() && idx < PHDR_LIMIT {
+        let phdr = &headers[idx];
+        let address = phdr.address(base)?;
+        if phdr.kind == super::abi::PT_DYNAMIC {
+            (dyn_a, dyn_n) = (address, phdr.memsz as usize);
+        } else if phdr.metadata() {
+            (addrs[idx], lens[idx]) = (address, phdr.memsz as usize);
+        }
+        idx += 1;
+    }
+    Some((addrs, lens, dyn_a, dyn_n))
 }

@@ -314,7 +314,13 @@ run_cmd do
       ``inline_hook_core.OsOps.walk_step,
       ``inline_hook_core.OsOps.self_overlap,
       ``inline_hook_core.OsOps.linux_data,
+      ``inline_hook_core.plan_segments_sound,
+      ``inline_hook_core.OsOps.spares_callee_sound,
+      ``inline_hook_core.OsOps.spares_callees_sound,
       ``inline_hook_core.OsOps.darwin_data,
+      ``inline_hook_core.OsOps.darwin_drops_exec_guards_callees,
+      ``Flow.Runtime.callees_before_disjoint,
+      ``Flow.Runtime.validate_before_spares_callees,
       ``inline_hook_core.OsOps.restore_plan,
       ``inline_hook_core.OsOps.darwin_rollback,
       ``inline_hook_core.OsOps.darwin_perms,
@@ -444,5 +450,5 @@ run_cmd do
   let missing := functions.toArray.filter fun n => !reachable.contains n
   logInfo m!"RuntimeOrder contains {cfgTheorems} named CFG theorems."
   logInfo m!"Audited {count} declarations, {theorems} named theorems. Extraction: {functions.size - indirect.size}/{functions.size} named in theorem statements, {functions.size - missing.size}/{functions.size} reachable. Missing: {missing}. No direct reference: {indirect}"
-  unless functions.size ≥ 319 && missing.isEmpty && indirect.isEmpty do
+  unless functions.size ≥ 322 && missing.isEmpty && indirect.isEmpty do
     throwError "Extracted function coverage decreased"

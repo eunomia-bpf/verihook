@@ -82,11 +82,15 @@ fn darwin_rollback_attempts_original_permissions_even_on_failure() {
         }
     }
     impl DarwinOs for Vm {
-        fn spares_callees(&mut self, _: &VerifiedProtect) -> bool {
-            true
+        fn callees(&mut self) -> ([usize; 3], usize) {
+            ([16384, 20480, 24576], 4096)
         }
         fn region(&mut self, addr: usize) -> Result<(usize, usize, usize), i32> {
-            self.observed.map(|flags| (addr, addr + 4096, flags))
+            if addr >= 16384 {
+                Ok((addr, addr + 4096, RX))
+            } else {
+                self.observed.map(|flags| (addr, addr + 4096, flags))
+            }
         }
     }
 
@@ -104,4 +108,91 @@ fn darwin_rollback_attempts_original_permissions_even_on_failure() {
             }
         }
     }
+}
+
+#[test]
+fn darwin_spares_callees_rejects_overlap_missing_region_and_bounds() {
+    use verihook::{
+        abi::{EACCES, EOPNOTSUPP},
+        os_ops::{darwin_protect_ops, spares_callees_ops, DarwinOs, Protect},
+    };
+
+    struct Vm {
+        callees: [usize; 3],
+        regions: [Result<(usize, usize, usize), i32>; 3],
+        applies: usize,
+    }
+    impl Protect for Vm {
+        fn apply(&mut self, _: VerifiedProtect, _: bool) -> i32 {
+            self.applies += 1;
+            0
+        }
+    }
+    impl DarwinOs for Vm {
+        fn callees(&mut self) -> ([usize; 3], usize) {
+            (self.callees, 4096)
+        }
+        fn region(&mut self, addr: usize) -> Result<(usize, usize, usize), i32> {
+            for (c, r) in self.callees.into_iter().zip(self.regions) {
+                if c == addr {
+                    return r;
+                }
+            }
+            Ok((addr, addr + 4096, RX))
+        }
+    }
+
+    let ok_regions = [
+        Ok((16384, 20480, RX)),
+        Ok((20480, 24576, RX)),
+        Ok((24576, 28672, RX)),
+    ];
+    let callees = [16400, 20496, 24592];
+    let plan_rw = (4104, 8, RW, 8192, 12288, 4096);
+    let plan_rx = (4104, 8, RX, 8192, 12288, 4096);
+
+    // Every single callee region overlapping target page [4096, 8192) must block RW before apply.
+    for idx in 0..3 {
+        let mut regions = ok_regions;
+        regions[idx] = Ok((4096, 28672, RX));
+        let mut vm = Vm {
+            callees,
+            regions,
+            applies: 0,
+        };
+        let prot = VerifiedProtect::new(4104, 8, RW, 8192, 12288, 4096).unwrap();
+        assert!(!spares_callees_ops(&mut vm, &prot));
+        assert_eq!(darwin_protect_ops(&mut vm, plan_rw, RX), EACCES);
+        assert_eq!(vm.applies, 0);
+        // Restoring RX (flags & 4 != 0) never drops execute, so it proceeds.
+        assert_eq!(darwin_protect_ops(&mut vm, plan_rx, RX), 0);
+        assert_eq!(vm.applies, 1);
+    }
+
+    // Missing VM region or lo > pc for any callee must fail closed before apply.
+    for idx in 0..3 {
+        for bad in [
+            Err(EOPNOTSUPP),
+            Ok((callees[idx] + 1, callees[idx] + 4096, RX)),
+        ] {
+            let mut regions = ok_regions;
+            regions[idx] = bad;
+            let mut vm = Vm {
+                callees,
+                regions,
+                applies: 0,
+            };
+            assert_eq!(darwin_protect_ops(&mut vm, plan_rw, RX), EACCES);
+            assert_eq!(vm.applies, 0);
+        }
+    }
+
+    // Disjoint callee regions admit RW transitions.
+    let mut vm = Vm {
+        callees,
+        regions: ok_regions,
+        applies: 0,
+    };
+    let prot = VerifiedProtect::new(4104, 8, RW, 8192, 12288, 4096).unwrap();
+    assert!(spares_callees_ops(&mut vm, &prot));
 }

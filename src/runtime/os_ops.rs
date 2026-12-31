@@ -179,7 +179,22 @@ pub trait Protect {
 }
 pub trait DarwinOs: Protect {
     fn region(&mut self, addr: usize) -> Result<(usize, usize, usize)>;
-    fn spares_callees(&mut self, request: &VerifiedProtect) -> bool;
+    fn callees(&mut self) -> ([usize; 3], usize);
+}
+
+fn spares_callee(os: &mut impl DarwinOs, prot: &VerifiedProtect, pc: usize, page: usize) -> bool {
+    let Ok((lo, hi, _)) = os.region(pc) else {
+        return false;
+    };
+    lo <= pc && abi::page_disjoint(prot.addr(), prot.size(), lo, hi, page)
+}
+
+/// Every resolved libSystem callee must lie in a region page-disjoint from `prot`.
+pub fn spares_callees_ops(os: &mut impl DarwinOs, prot: &VerifiedProtect) -> bool {
+    let ([a, b, c], page) = os.callees();
+    spares_callee(os, prot, a, page)
+        && spares_callee(os, prot, b, page)
+        && spares_callee(os, prot, c, page)
 }
 
 pub type Request = (usize, usize, usize, usize, usize, usize);
@@ -201,7 +216,7 @@ pub fn darwin_protect_ops(os: &mut impl DarwinOs, request: Request, restore: usi
         return EACCES;
     };
     let (addr, size, flags) = (prot.addr(), prot.size(), prot.flags());
-    if flags & 4 == 0 && !os.spares_callees(&prot) {
+    if flags & 4 == 0 && !spares_callees_ops(os, &prot) {
         return EACCES;
     }
     if os.apply(prot, false) != 0 && (flags & 2 == 0 || os.apply(prot, true) != 0) {

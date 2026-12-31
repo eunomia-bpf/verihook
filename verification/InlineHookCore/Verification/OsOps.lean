@@ -638,16 +638,83 @@ def tryProtect (o : os_ops.DarwinOs S) (s : S) (p : abi.VerifiedProtect)
       if retry != 0#i32 then ok (abi.EACCES,z) else verifyRegion o z p lo hi pg restore
   else verifyRegion o v p lo hi pg restore
 
+theorem spares_callee_sound (o : os_ops.DarwinOs S) (s v : S) (p : abi.VerifiedProtect)
+    (pc page : Usize)
+    (h : os_ops.spares_callee o s p pc page = ok (true,v)) :
+    ∃ lo hi fl,
+      o.region s pc = ok (.Ok (lo,hi,fl),v) ∧
+      lo.val ≤ pc.val ∧
+      abi.page_disjoint p.addr p.size lo hi page = ok true := by
+  unfold os_ops.spares_callee at h
+  obtain ⟨addr,size,_⟩ := OS.protect_fields p
+  obtain ⟨⟨r,s1⟩,hreg,h⟩ := unbind h
+  cases r with
+  | Err e => simp! at h
+  | Ok reg =>
+    rcases reg with ⟨lo,hi,fl⟩
+    simp! only at h
+    split at h
+    · simp! only [addr,size,bind_ok] at h
+      obtain ⟨b,hb,h⟩ := unbind h
+      simp! at h
+      rcases h with ⟨rfl, rfl⟩
+      exact ⟨lo,hi,fl,hreg,by scalar_tac,hb⟩
+    · simp! at h
+
+theorem spares_callees_sound (o : os_ops.DarwinOs S) (s v : S) (p : abi.VerifiedProtect)
+    (h : os_ops.spares_callees_ops o s p = ok (true,v)) :
+    ∃ (callees : Array Usize 3#usize) (page : Usize) (s0 s1 s2 : S)
+      (pc0 pc1 pc2 lo0 hi0 fl0 lo1 hi1 fl1 lo2 hi2 fl2 : Usize),
+      o.callees s = ok ((callees,page),s0) ∧
+      Array.index_usize callees 0#usize = ok pc0 ∧
+      o.region s0 pc0 = ok (.Ok (lo0,hi0,fl0),s1) ∧
+      lo0.val ≤ pc0.val ∧ abi.page_disjoint p.addr p.size lo0 hi0 page = ok true ∧
+      Array.index_usize callees 1#usize = ok pc1 ∧
+      o.region s1 pc1 = ok (.Ok (lo1,hi1,fl1),s2) ∧
+      lo1.val ≤ pc1.val ∧ abi.page_disjoint p.addr p.size lo1 hi1 page = ok true ∧
+      Array.index_usize callees 2#usize = ok pc2 ∧
+      o.region s2 pc2 = ok (.Ok (lo2,hi2,fl2),v) ∧
+      lo2.val ≤ pc2.val ∧ abi.page_disjoint p.addr p.size lo2 hi2 page = ok true := by
+  unfold os_ops.spares_callees_ops at h
+  obtain ⟨⟨⟨callees,page⟩,s0⟩,hc,h⟩ := unbind h
+  obtain ⟨pc0,hpc0,h⟩ := unbind h
+  obtain ⟨pc1,hpc1,h⟩ := unbind h
+  obtain ⟨pc2,hpc2,h⟩ := unbind h
+  obtain ⟨⟨b1,s1⟩,hs1,h⟩ := unbind h
+  cases b1 with
+  | false => simp! at h
+  | true =>
+    simp! only [ite_true] at h
+    obtain ⟨⟨b2,s2⟩,hs2,h⟩ := unbind h
+    cases b2 with
+    | false => simp! at h
+    | true =>
+      simp! only [ite_true] at h
+      obtain ⟨lo0,hi0,fl0,hr0,hle0,hd0⟩ := spares_callee_sound o s0 s1 p pc0 page hs1
+      obtain ⟨lo1,hi1,fl1,hr1,hle1,hd1⟩ := spares_callee_sound o s1 s2 p pc1 page hs2
+      obtain ⟨lo2,hi2,fl2,hr2,hle2,hd2⟩ := spares_callee_sound o s2 v p pc2 page h
+      exact ⟨callees,page,s0,s1,s2,pc0,pc1,pc2,lo0,hi0,fl0,lo1,hi1,fl1,lo2,hi2,fl2,
+        hc,hpc0,hr0,hle0,hd0,hpc1,hr1,hle1,hd1,hpc2,hr2,hle2,hd2⟩
+
 theorem darwin_data (o : os_ops.DarwinOs S) (s : S) (x n f lo hi pg restore : Usize)
     (p : abi.VerifiedProtect) (h : os_ops.validate (x,n,f,lo,hi,pg) = ok (some p)) :
     os_ops.darwin_protect_ops o s (x,n,f,lo,hi,pg) restore =
       if p.flags &&& 4#usize = 0#usize then
-        (do let (safe,v) ← o.spares_callees s p
+        (do let (safe,v) ← os_ops.spares_callees_ops o s p
             if safe then tryProtect o v p lo hi pg restore else ok (abi.EACCES,v))
       else tryProtect o s p lo hi pg restore := by
   obtain ⟨addr,size,flags⟩ := OS.protect_fields p
   simp! only [os_ops.darwin_protect_ops,h,bind_ok,addr,size,flags,lift]
   rfl
+
+theorem darwin_drops_exec_guards_callees (o : os_ops.DarwinOs S) (s v : S)
+    (x n f lo hi pg restore : Usize) (p : abi.VerifiedProtect)
+    (h : os_ops.validate (x,n,f,lo,hi,pg) = ok (some p))
+    (drop : p.flags &&& 4#usize = 0#usize)
+    (unsafeCallee : os_ops.spares_callees_ops o s p = ok (false,v)) :
+    os_ops.darwin_protect_ops o s (x,n,f,lo,hi,pg) restore = ok (abi.EACCES,v) := by
+  rw [darwin_data _ _ _ _ _ _ _ _ _ _ h]
+  simp [drop,unsafeCallee]
 
 -- The guard and either successful forward path determine the state that
 -- the permission query sees. A failed query supplies zero via unwrap_or.
@@ -656,7 +723,7 @@ theorem darwin_data (o : os_ops.DarwinOs S) (s : S) (x n f lo hi pg restore : Us
 theorem darwin_rollback (o : os_ops.DarwinOs S) (s t u v : S) (p : abi.VerifiedProtect)
     (x n f lo hi pg restore observed : Usize) (region : core.result.Result Usize I32)
     (valid : os_ops.validate (x,n,f,lo,hi,pg) = ok (some p))
-    (guard : if p.flags &&& 4#usize = 0#usize then o.spares_callees s p = ok (true,t) else s = t)
+    (guard : if p.flags &&& 4#usize = 0#usize then os_ops.spares_callees_ops o s p = ok (true,t) else s = t)
     (changed : o.ProtectInst.apply t p false = ok (0#i32,u) ∨
       ∃ rc w, o.ProtectInst.apply t p false = ok (rc,w) ∧ rc ≠ 0#i32 ∧
         p.flags &&& 2#usize ≠ 0#usize ∧ o.ProtectInst.apply w p true = ok (0#i32,u))

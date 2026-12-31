@@ -200,9 +200,15 @@ theorem range_before_flags :
     [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 28, 30, 31, 32, 33, 34] (by decide +kernel) path⟩
 
 theorem header_before_visit :
-    Requires got_find 25 "verihook::sys::got::visit" "verihook::got::header_address" := by
-  exact ⟨by decide +kernel, fun _ path => precedes _ _ _
-    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 31, 32, 33, 34, 35, 36, 37, 38, 39] (by decide +kernel) path⟩
+    Requires got_find 25 "verihook::elf::plan_segments" "verihook::got::header_address" ∧
+    Requires got_find 27 "core::array::from_fn" "verihook::elf::plan_segments" ∧
+    Requires got_find 29 "verihook::elf::loaded::find" "verihook::elf::plan_segments" := by
+  exact ⟨⟨by decide +kernel, fun _ path => precedes _ _ _
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46] (by decide +kernel) path⟩,
+    ⟨by decide +kernel, fun _ path => precedes _ _ _
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46] (by decide +kernel) path⟩,
+    ⟨by decide +kernel, fun _ path => precedes _ _ _
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46] (by decide +kernel) path⟩⟩
 
 theorem guard_before_callback :
     Requires route 14 "verihook::sys::invoke" "verihook::sys::atomic::enter" ∧
@@ -385,9 +391,30 @@ theorem linux_flags_before_address_2 :
     [0, 1, 2, 3, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18] (by decide +kernel) path⟩
 
 theorem header_before_visit_arm :
-    Requires got_find_2 25 "verihook::sys::got::visit" "verihook::got::header_address" := by
+    Requires got_find_2 25 "verihook::elf::plan_segments" "verihook::got::header_address" ∧
+    Requires got_find_2 27 "core::array::from_fn" "verihook::elf::plan_segments" ∧
+    Requires got_find_2 29 "verihook::elf::loaded::find" "verihook::elf::plan_segments" := by
+  exact ⟨⟨by decide +kernel, fun _ path => precedes _ _ _
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46] (by decide +kernel) path⟩,
+    ⟨by decide +kernel, fun _ path => precedes _ _ _
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46] (by decide +kernel) path⟩,
+    ⟨by decide +kernel, fun _ path => precedes _ _ _
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46] (by decide +kernel) path⟩⟩
+
+theorem callees_before_disjoint :
+    Requires os_ops_spares_callees_ops 1 "verihook::os_ops::spares_callee" "verihook::os_ops::DarwinOs::callees" ∧
+    Requires os_ops_spares_callees_ops 3 "verihook::os_ops::spares_callee" "verihook::os_ops::DarwinOs::callees" ∧
+    Requires os_ops_spares_callees_ops 5 "verihook::os_ops::spares_callee" "verihook::os_ops::DarwinOs::callees" ∧
+    Requires os_ops_spares_callee 5 "verihook::abi::page_disjoint" "verihook::os_ops::DarwinOs::region" := by
+  exact ⟨⟨by decide +kernel, fun _ path => precedes _ _ _ [0, 11] (by decide +kernel) path⟩,
+    ⟨by decide +kernel, fun _ path => precedes _ _ _ [0, 11] (by decide +kernel) path⟩,
+    ⟨by decide +kernel, fun _ path => precedes _ _ _ [0, 11] (by decide +kernel) path⟩,
+    ⟨by decide +kernel, fun _ path => precedes _ _ _ [0, 11] (by decide +kernel) path⟩⟩
+
+theorem validate_before_spares_callees :
+    Requires os_ops_darwin_protect_ops 6 "verihook::os_ops::spares_callees_ops" "verihook::os_ops::validate" := by
   exact ⟨by decide +kernel, fun _ path => precedes _ _ _
-    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 31, 32, 33, 34, 35, 36, 37, 38, 39] (by decide +kernel) path⟩
+    [0, 34] (by decide +kernel) path⟩
 
 theorem recovery_before_restore :
     Requires quiesce_recover_pending 22 "verihook::quiesce::restore_disposition" "verihook::quiesce::QuiesceOs::pending" ∧

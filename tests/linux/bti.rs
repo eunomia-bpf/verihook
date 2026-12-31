@@ -211,3 +211,64 @@ fn attach_across_cow_split_rx_vmas() {
         os::unmap(base, page * 2);
     }
 }
+
+#[test]
+fn plan_segments_validates_bounds_and_classifies_headers() {
+    use crate::{abi, elf};
+
+    #[repr(C)]
+    struct RawPhdr {
+        kind: u32,
+        flags: u32,
+        offset: u64,
+        vaddr: u64,
+        paddr: u64,
+        filesz: u64,
+        memsz: u64,
+        align: u64,
+    }
+    const _: () = assert!(core::mem::size_of::<RawPhdr>() == core::mem::size_of::<elf::Phdr>());
+    let mk = |kind, flags, vaddr, memsz| -> elf::Phdr {
+        let raw = RawPhdr {
+            kind,
+            flags,
+            offset: 0,
+            vaddr,
+            paddr: 0,
+            filesz: memsz,
+            memsz,
+            align: 8,
+        };
+        // SAFETY: `RawPhdr` and `elf::Phdr` are both `#[repr(C)]` with identical 56-byte fields.
+        unsafe { core::mem::transmute(raw) }
+    };
+
+    let base = 0x10_0000usize;
+    let headers = [
+        mk(abi::PT_LOAD, 4, 0x1000, 0x200),      // PF_R metadata
+        mk(abi::PT_LOAD, 6, 0x2000, 0x300),      // PF_R|PF_W skipped
+        mk(abi::PT_LOAD, 5, 0x3000, 0x400),      // PF_R|PF_X metadata
+        mk(abi::PT_GNU_RELRO, 4, 0x4000, 0x100), // RELRO metadata
+        mk(abi::PT_DYNAMIC, 6, 0x5000, 0x80),    // PT_DYNAMIC
+    ];
+    let (addrs, lens, da, dn) = elf::plan_segments(base, &headers).expect("valid headers");
+    assert_eq!((addrs[0], lens[0]), (base + 0x1000, 0x200));
+    assert_eq!((addrs[1], lens[1]), (0, 0));
+    assert_eq!((addrs[2], lens[2]), (base + 0x3000, 0x400));
+    assert_eq!((addrs[3], lens[3]), (base + 0x4000, 0x100));
+    assert_eq!((addrs[4], lens[4]), (0, 0));
+    assert_eq!((da, dn), (base + 0x5000, 0x80));
+
+    // Overflow in base + vaddr or base + vaddr + memsz must fail closed.
+    assert!(elf::plan_segments(base, &[mk(abi::PT_LOAD, 4, u64::MAX, 16)]).is_none());
+    assert!(elf::plan_segments(base, &[mk(abi::PT_DYNAMIC, 6, 0x1000, u64::MAX)]).is_none());
+
+    // Entries beyond PHDR_LIMIT (32) are not inspected.
+    let over = core::array::from_fn::<_, 33, _>(|i| {
+        let vaddr = if i < 32 { i as u64 * 0x100 } else { u64::MAX };
+        mk(abi::PT_LOAD, 4, vaddr, 0x40)
+    });
+    let (ca, cn, cda, cdn) = elf::plan_segments(base, &over).expect("capped at PHDR_LIMIT");
+    assert_eq!((ca[31], cn[31]), (base + 31 * 0x100, 0x40));
+    assert_eq!((cda, cdn), (0, 0));
+}

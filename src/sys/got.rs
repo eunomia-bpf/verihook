@@ -1,36 +1,11 @@
 //! Cold-plane loaded-image enumeration and callback GOT slot resolution.
 use super::*;
-use crate::elf::{self, Debug, Image, Link, Phdr};
+use crate::elf::{self, Debug, Image, Link, Phdr, Segment};
 use crate::got::*;
 use core::ffi::CStr;
 
 unsafe extern "C" {
     static _r_debug: Debug;
-}
-
-unsafe fn visit(base: usize, headers: &[Phdr], symbol: &[u8]) -> Option<usize> {
-    let (mut segments, mut dynamic) = ([elf::EMPTY_SEGMENT; PHDR_LIMIT], &[][..]);
-    for (phdr, segment) in headers.iter().zip(&mut segments) {
-        let address = phdr.address(base)?;
-        if phdr.metadata() || phdr.kind == abi::PT_DYNAMIC {
-            // SAFETY: Loaded ELF program header maps readable metadata at `address..address+memsz`.
-            let bytes = unsafe { from_raw_parts(address as *const u8, phdr.memsz as usize) };
-            if phdr.kind == abi::PT_DYNAMIC {
-                // SAFETY: PT_DYNAMIC segment lies within the mapped image.
-                dynamic = bytes;
-            } else {
-                segment.address = address as u64;
-                segment.bytes = bytes;
-            }
-        }
-    }
-    let image = Image {
-        base: base as u64,
-        machine: MACHINE,
-        segments,
-    };
-    let slot = image.find(dynamic, symbol).ok()?;
-    elf::loaded_slot(headers, base, slot)
 }
 
 pub unsafe fn find(module: *const c_char, symbol: *const c_char, out: *mut Slot) -> i32 {
@@ -41,6 +16,13 @@ pub unsafe fn find(module: *const c_char, symbol: *const c_char, out: *mut Slot)
     if unsafe { ptr::read_volatile(&_r_debug.state) != 0 } {
         return abi::EBUSY;
     }
+    // SAFETY: Only ranges verified by `elf::plan_segments` reach `slice`.
+    let slice = |a, n| {
+        if n == 0 {
+            return &[] as &[u8];
+        }
+        unsafe { from_raw_parts(a as *const u8, n) }
+    };
     let mut link = unsafe { _r_debug.map } as *const Link;
     for _ in 0..WALK_LIMIT {
         // SAFETY: Link-map nodes remain valid while loader state is quiescent.
@@ -51,18 +33,30 @@ pub unsafe fn find(module: *const c_char, symbol: *const c_char, out: *mut Slot)
         if image.name == 0 {
             continue;
         }
-        let path = unsafe { CStr::from_ptr(image.name as *const _) };
-        if module_matches(image.base, path.to_bytes(), module) {
-            let header_bytes = unsafe { from_raw_parts(image.base as *const u8, HEADER_SIZE) };
-            if let Ok((offset, count)) = elf::headers(header_bytes) {
+        let path = unsafe { CStr::from_ptr(image.name as *const _) }.to_bytes();
+        if module_matches(image.base, path, module) {
+            let hdr = unsafe { from_raw_parts(image.base as *const u8, HEADER_SIZE) };
+            if let Ok((offset, count)) = elf::headers(hdr) {
                 let Some(phdr_addr) = header_address(image.base, offset, count) else {
                     return abi::ERANGE;
                 };
                 let headers = unsafe { from_raw_parts(phdr_addr as *const Phdr, count as usize) };
-                if let Some(slot) = unsafe { visit(image.base, headers, symbol) } {
-                    // SAFETY: Caller supplies a valid writable `out` slot pointer.
-                    unsafe { *out = slot as *mut _ };
-                    return 0;
+                if let Some((addrs, lens, da, dn)) = elf::plan_segments(image.base, headers) {
+                    let segments: [_; PHDR_LIMIT] = core::array::from_fn(|i| Segment {
+                        address: addrs[i] as u64,
+                        bytes: slice(addrs[i], lens[i]),
+                    });
+                    let view = Image {
+                        base: image.base as u64,
+                        machine: MACHINE,
+                        segments,
+                    };
+                    let raw = view.find(slice(da, dn), symbol).ok();
+                    if let Some(slot) = raw.and_then(|s| elf::loaded_slot(headers, image.base, s)) {
+                        // SAFETY: Caller supplies a valid writable `out` slot pointer.
+                        unsafe { *out = slot as *mut _ };
+                        return 0;
+                    }
                 }
             }
         }

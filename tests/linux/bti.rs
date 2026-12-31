@@ -17,6 +17,12 @@ fn check_smaps(maps: &[u8], at: usize) -> super::Result<bool> {
 
 #[test]
 fn bti_is_local_to_the_target_vma() {
+    for byte in 0..=u8::MAX {
+        assert_eq!(
+            super::bti_ops(&[b'b', b't', byte]),
+            byte.is_ascii_whitespace()
+        );
+    }
     let maps = b"1000-2000 r-xp 0 00:00 0\nVmFlags: rd ex bt me\n\
                  2000-3000 r-xp 0 00:00 0 bt\nVmFlags: rd ex bti me\n";
     assert_eq!(check_smaps(maps, 0x1ffc), Ok(true));
@@ -83,7 +89,7 @@ fn retain_bti_on_attach_and_reclaim() {
         // BTI c, NOP, RET
         (at as *mut [u32; 3]).write([0xd503245f, 0xd503201f, 0xd65f03c0]);
         let rx = crate::sys::protection(at, page, abi::RX, page).unwrap();
-        assert_eq!(os::Vm(true).protect(rx), 0);
+        assert_eq!(os::Vm(true).protect(rx, abi::RW), 0);
         assert!(os::bti(at).unwrap());
         for flags in [IH_LIVE, IH_QUIESCENT] {
             let opts = Options {
@@ -160,9 +166,9 @@ fn attach_across_cow_split_rx_vmas() {
         let rw0 = crate::sys::protection(base, page, abi::RWX, page).unwrap();
         let rx0 = crate::sys::protection(base, page, abi::RX, page).unwrap();
         let vm = os::Vm(false);
-        assert_eq!(vm.protect(rw0), 0);
+        assert_eq!(vm.protect(rw0, abi::RX), 0);
         *(base as *mut u8) = 0x00;
-        assert_eq!(vm.protect(rx0), 0);
+        assert_eq!(vm.protect(rx0, abi::RX), 0);
 
         // Confirm Linux split the mapping into two adjacent r-xp VMAs.
         let mut vmas = 0usize;
@@ -195,7 +201,7 @@ fn attach_across_cow_split_rx_vmas() {
 
         // Downgrading page 1 to RO must still fail closed with -EOPNOTSUPP.
         let ro1 = crate::sys::protection(base + page, page, abi::READ, page).unwrap();
-        assert_eq!(vm.protect(ro1), 0);
+        assert_eq!(vm.protect(ro1, abi::RX), 0);
         assert_eq!(
             os::candidates(target, 32, page).unwrap_err(),
             abi::EOPNOTSUPP

@@ -122,7 +122,7 @@ pub fn aux_value_ops(os: &mut impl LinuxOs<usize>, key: usize) -> Result<usize> 
 pub fn bti_ops(flags: &[u8]) -> bool {
     let mut start = 0;
     for i in 0..flags.len() {
-        if matches!(flags[i], b' ' | b'\t'..=b'\r') {
+        if matches!(flags[i], b' ' | b'\t' | b'\n' | b'\x0c' | b'\r') {
             if let Some(token) = flags.get(start..i) {
                 if maps::bti_token(token) {
                     return true;
@@ -206,7 +206,7 @@ pub fn linux_protect_ops(os: &mut impl Protect, request: Request) -> i32 {
     }
 }
 
-pub fn darwin_protect_ops(os: &mut impl DarwinOs, request: Request) -> i32 {
+pub fn darwin_protect_ops(os: &mut impl DarwinOs, request: Request, restore: usize) -> i32 {
     let Some(prot) = validate(request) else {
         return EACCES;
     };
@@ -214,16 +214,11 @@ pub fn darwin_protect_ops(os: &mut impl DarwinOs, request: Request) -> i32 {
     if flags & 4 == 0 && !os.spares_callees(&prot) {
         return EACCES;
     }
-    if os.apply(prot, false) != 0 {
-        if flags & 2 == 0 {
-            return EACCES;
-        }
-        if os.apply(prot, true) != 0 {
-            return EACCES;
-        }
+    if os.apply(prot, false) != 0 && (flags & 2 == 0 || os.apply(prot, true) != 0) {
+        return EACCES;
     }
     let observed = darwin_perms_ops(os, addr, size).unwrap_or(0);
-    if let Some(mask) = abi::revert(flags, observed) {
+    if let Some(mask) = abi::revert(flags, observed, restore) {
         let (_, _, _, lo, hi, page) = request;
         if let Some(back) = VerifiedProtect::new(addr, size, mask, lo, hi, page) {
             os.apply(back, false);

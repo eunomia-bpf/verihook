@@ -38,7 +38,7 @@ def symbol(meta):
     return "::".join(parts)
 
 
-def exit_edges(term, names):
+def exit_edges(term, names, methods):
     if isinstance(term, str):
         return term, []
     [(kind, data)] = term.items()
@@ -55,7 +55,16 @@ def exit_edges(term, names):
         if kind == "Call":
             fn = data["call"]["func"]
             callee = fn.get("Regular", {}).get("kind", {})
-            kind = names[callee["Fun"]] if "Fun" in callee else "Indirect"
+            if "Fun" in callee:
+                kind = names[callee["Fun"]]
+            elif "Trait" in callee:
+                ref, index = callee["Trait"]
+                key = ref["Value"][0] if "Value" in ref else ref["Deduplicated"]
+                kind = symbol(methods[key][index]["skip_binder"]["item_meta"])
+            elif "Dynamic" in fn:
+                kind = "Indirect"
+            else:
+                raise ValueError(fn)
         elif kind == "Drop":
             callee = data.get("fn_ptr", {}).get("kind", {})
             if isinstance(callee, dict) and "Fun" in callee:
@@ -105,10 +114,23 @@ def extract(target, label, out):
                     "--rustc-arg=--cfg=ih_standalone", "--dest-file", path,
                     "--", "--locked", "-p", "verihook", "--lib", "--target", target],
                    check=True)
-    raw = json.loads(path.read_text())
+    # Charon interns trait references separately from types and spans. The
+    # first occurrence can be outside a call (e.g. in a generic argument).
+    traits = {}
+
+    def collect_ref(obj):
+        value = obj.get("Value")
+        if isinstance(value, list) and len(value) == 2:
+            key, ref = value
+            if isinstance(ref, dict) and "trait_decl_ref" in ref:
+                traits[key] = ref["trait_decl_ref"]["id"]
+        return obj
+
+    raw = json.loads(path.read_text(), object_hook=collect_ref)
     if raw["has_errors"]:
         raise ValueError(target)
     crate = raw["translated"]
+    methods = {key: crate["trait_decls"][tid]["methods"] for key, tid in traits.items()}
     enums = adapter_facts(crate, label, out)
     functions = []
     names = {}
@@ -150,7 +172,7 @@ def extract(target, label, out):
             index, ops = next(printed)
             if int(index) != i:
                 raise ValueError((target, meta["name"], index, i))
-            event, edges = exit_edges(b["terminator"]["kind"], names)
+            event, edges = exit_edges(b["terminator"]["kind"], names, methods)
             blocks.append((event, tuple(edges), " ".join(l.strip() for l in ops.splitlines())))
         yield names[f["def_id"]], source, span["beg"]["line"], tuple(blocks), tuple(constructors)
     if next(printed, None) is not None:

@@ -79,7 +79,7 @@ fn bounded_mutex_reentry_contention_wake_and_fork_recovery() {
     assert_eq!(lock.raw_state(), sync::POISONED_U64);
     assert_eq!(
         unsafe { lock.lock_with(pid, tid, sync::CONTROL_TIMEOUT_NS) }.err(),
-        Some(abi::EIO)
+        Some(abi::EBUSY)
     );
     lock.raw_set_for_test(0);
 
@@ -126,7 +126,7 @@ fn mark_dirty_persists_across_nested_mutate_until_drop() {
         // Poisoning persists on subsequent child attempts.
         assert_eq!(
             unsafe { lock.lock_with(child_pid, tid, sync::CONTROL_TIMEOUT_NS) }.err(),
-            Some(abi::EIO)
+            Some(abi::EBUSY)
         );
     }
 

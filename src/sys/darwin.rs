@@ -85,8 +85,8 @@ impl Vm {
     }
 
     // The caller owns the mapping transition.
-    pub unsafe fn protect(&self, request: Request) -> i32 {
-        os_ops::darwin_protect_ops(&mut &*self, request)
+    pub unsafe fn protect(&self, request: Request, restore: usize) -> i32 {
+        os_ops::darwin_protect_ops(&mut &*self, request, restore)
     }
 }
 

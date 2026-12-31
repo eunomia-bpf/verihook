@@ -69,7 +69,7 @@ pub enum Error {
     Validation = (-74i32) as u32,
 }
 
-pub type Result<T> = core::result::Result<T, Error>;
+pub(crate) type Result<T> = core::result::Result<T, Error>;
 
 /// Compute a signed displacement without wrapping either address.
 /// `bits` includes the sign bit of the destination field.

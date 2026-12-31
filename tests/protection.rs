@@ -57,3 +57,43 @@ fn wrap_and_invalid_inputs_fail_closed_even_on_restore() {
         assert!(VerifiedProtect::new(0, p, usize::MAX, p, 2 * p, p).is_none());
     }
 }
+
+#[test]
+fn darwin_rollback_preserves_the_original_mapping() {
+    use verihook::{
+        abi::EACCES,
+        os_ops::{darwin_protect_ops, DarwinOs, Protect},
+    };
+
+    struct Vm {
+        observed: Result<usize, i32>,
+        changes: Vec<usize>,
+    }
+    impl Protect for Vm {
+        fn apply(&mut self, request: VerifiedProtect, copy: bool) -> i32 {
+            assert_eq!((request.addr(), request.size(), copy), (4096, 4096, false));
+            self.changes.push(request.flags());
+            0
+        }
+    }
+    impl DarwinOs for Vm {
+        fn spares_callees(&mut self, _: &VerifiedProtect) -> bool {
+            true
+        }
+        fn region(&mut self, addr: usize) -> Result<(usize, usize, usize), i32> {
+            self.observed.map(|flags| (addr, addr + 4096, flags))
+        }
+    }
+
+    for (request, restore) in [(RW, RX), (RWX, RX), (RW, READ), (RX, RW)] {
+        for observed in [Err(EACCES), Ok(READ)] {
+            let mut vm = Vm {
+                observed,
+                changes: Vec::new(),
+            };
+            let plan = (4104, 8, request, 8192, 12288, 4096);
+            assert_eq!(darwin_protect_ops(&mut vm, plan, restore), EACCES);
+            assert_eq!(vm.changes, [request, restore]);
+        }
+    }
+}

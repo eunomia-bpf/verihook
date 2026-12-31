@@ -173,7 +173,7 @@ impl Protect for &Vm {
 impl Vm {
     // The caller owns the mapping transition.
     #[inline(always)]
-    pub unsafe fn protect(&self, request: Request) -> i32 {
+    pub unsafe fn protect(&self, request: Request, _restore: usize) -> i32 {
         linux_protect_ops(&mut &*self, request)
     }
 
@@ -205,30 +205,32 @@ impl Vm {
     }
 }
 
+struct ProcFd(usize);
+
 /// Open a `/proc/*` pseudo-file with `O_CLOEXEC`, refusing stdio descriptors
 /// (`fd < 3`) and closing the descriptor unconditionally on every exit path.
-pub(crate) fn with_proc<T>(path: &CStr, read: impl FnOnce(usize) -> Result<T>) -> Result<T> {
+fn with_proc<T>(path: &CStr, read: impl FnOnce(ProcFd) -> Result<T>) -> Result<T> {
     let fd = unsafe { sys(Sys::Open, abi::open_args(path.as_ptr() as usize)) };
     ensure!(fd >= 0, fd as i32);
     let res = if fd < abi::STDIO_FD_END {
         Err(abi::EBADF)
     } else {
-        read(fd as usize)
+        read(ProcFd(fd as usize))
     };
     unsafe { sys(Sys::Close, [fd as usize, 0, 0, 0, 0, 0]) };
     res
 }
 
-impl LinuxOs<u8> for usize {
+impl LinuxOs<u8> for ProcFd {
     fn read(&mut self, buf: &mut [u8]) -> isize {
-        let args = [*self, buf.as_mut_ptr() as usize, buf.len(), 0, 0, 0];
+        let args = [self.0, buf.as_mut_ptr() as usize, buf.len(), 0, 0, 0];
         unsafe { sys(Sys::Read, args) }
     }
 }
-impl LinuxOs<usize> for usize {
+impl LinuxOs<usize> for ProcFd {
     fn read(&mut self, buf: &mut [usize]) -> isize {
         let len = core::mem::size_of_val(buf);
-        unsafe { sys(Sys::Read, [*self, buf.as_mut_ptr() as usize, len, 0, 0, 0]) }
+        unsafe { sys(Sys::Read, [self.0, buf.as_mut_ptr() as usize, len, 0, 0, 0]) }
     }
 }
 

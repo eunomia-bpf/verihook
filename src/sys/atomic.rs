@@ -127,11 +127,11 @@ pub(super) fn commit_text(
     let vm = os::Vm(site.arm.1);
     #[cfg(not(all(target_os = "linux", target_arch = "aarch64")))]
     let vm = os::vm()?;
-    let plan = |flags| protection(patch.at, patch.len, flags, site.page);
-    let write = plan(abi::text_write(site.plan.live, restore))?;
-    let rx = plan(abi::RX)?;
+    let flags = abi::text_write(site.plan.live, restore);
+    let write = protection(patch.at, patch.len, flags, site.page)?;
+    let rx = protection(patch.at, patch.len, abi::RX, site.page)?;
     // SAFETY: The site retains its mapped patch window through flush and RX restore.
-    checked(unsafe { vm.protect(write) })?;
+    checked(unsafe { vm.protect(write, abi::RX) })?;
     if let Some(word) = word {
         // SAFETY: `patch.at..patch.at+patch.len` lies inside an aligned 8-byte writable text qword.
         unsafe { (*((patch.at & !7) as *const AtomicU64)).store(word, SeqCst) };
@@ -151,7 +151,7 @@ pub(super) fn commit_text(
     }
     unsafe {
         vm.flush(patch.at, patch.at + patch.len);
-        Ok(vm.protect(rx))
+        Ok(vm.protect(rx, abi::RX))
     }
 }
 

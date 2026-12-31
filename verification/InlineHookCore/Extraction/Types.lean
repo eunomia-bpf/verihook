@@ -329,7 +329,7 @@ structure return_stack.Frames where
   stack : Array Std.Usize 22#usize
 
 /-- [inline_hook_core::abi::Context]
-    Source: 'src/runtime/abi.rs', lines 150:0-159:1
+    Source: 'src/runtime/abi.rs', lines 148:0-157:1
     Visibility: public -/
 structure abi.Context where
   args : Array Std.U64 8#usize
@@ -342,21 +342,21 @@ structure abi.Context where
   gpr : Array Std.U64 32#usize
 
 /-- [inline_hook_core::abi::Transfer]
-    Source: 'src/runtime/abi.rs', lines 243:0-246:1
+    Source: 'src/runtime/abi.rs', lines 241:0-244:1
     Visibility: public -/
 structure abi.Transfer where
   dest : Std.Usize
   carrier : Std.U64
 
 /-- [inline_hook_core::abi::Registers]
-    Source: 'src/runtime/abi.rs', lines 249:0-252:1
+    Source: 'src/runtime/abi.rs', lines 247:0-250:1
     Visibility: public -/
 structure abi.Registers where
   x : Array Std.U64 31#usize
   flags : Std.U64
 
 /-- [inline_hook_core::abi::Read]
-    Source: 'src/runtime/abi.rs', lines 256:0-260:1
+    Source: 'src/runtime/abi.rs', lines 254:0-258:1
     Visibility: public -/
 @[discriminant isize]
 inductive abi.Read where
@@ -365,7 +365,7 @@ inductive abi.Read where
 | Failed : Std.I32 → abi.Read
 
 /-- [inline_hook_core::abi::VerifiedProtect]
-    Source: 'src/runtime/abi.rs', lines 303:0-307:1
+    Source: 'src/runtime/abi.rs', lines 301:0-305:1
     Visibility: public -/
 structure abi.VerifiedProtect where
   addr : Std.Usize

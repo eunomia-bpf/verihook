@@ -1,4 +1,4 @@
-import InlineHookCore.Verification.Boundary
+import InlineHookCore.Verification.Retention
 
 namespace inline_hook_core.Sync
 open inline_hook_core CoreModels Aeneas
@@ -1204,7 +1204,7 @@ theorem lock_bound (o : sync.MutexOs S) (s : S) (p t : U32) (d : Usize)
 
 theorem lock_poisoned (o : sync.MutexOs S) (s v : S) (p t : U32) (d : Usize) (w : U64)
     (load : o.load s = ok (w,v)) (bad : UScalar.cast .U32 w = sync.POISONED) :
-    sync.lock_ops o s p t d = ok (.Err abi.EIO,v) := by
+    sync.lock_ops o s p t d = ok (.Err abi.EBUSY,v) := by
   obtain ⟨j,h⟩ := first_next sync.MAX_CONTROL_ATTEMPTS (by unfold sync.MAX_CONTROL_ATTEMPTS; decide)
   unfold advance first at h
   rw [sync.lock_ops,sync.lock_ops_loop,loop]
@@ -1410,6 +1410,45 @@ theorem poll_bound (o : sync.PollOs S) (s : S) (d n : Usize)
     · exact ⟨_,rfl,by simp⟩
   · unfold advance at hn
     simp! only [sync.wait_until_ops_loop.body,core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next,hn,bind_ok]
+    exact ⟨_,rfl,by simp⟩
+
+theorem decrement_data (o : sync.DepthOs S) (s : S) (current : Usize) (r j : Iter)
+    (hn : advance r = ok (some r.start,j)) :
+    sync.decrement_ops_loop.body o r s current = (do
+      let step ← return_stack.release_step current
+      match step with
+      | none => ok (.done s)
+      | some next =>
+        let (result,v) ← o.cas_depth s current next
+        match result with
+        | .Ok _ => ok (.done v)
+        | .Err observed => ok (.cont (j,v,observed))) := by
+  unfold advance at hn
+  simp! only [sync.decrement_ops_loop.body,core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next,
+    hn,bind_ok]
+  rfl
+
+theorem decrement_bound (o : sync.DepthOs S) (s : S) (current : Usize)
+    (cas : ∀ u a b, Total (o.cas_depth u a b)) :
+    Bounded (fun (r,u,d) => sync.decrement_ops_loop.body o r u d)
+      (first sync.DEPTH_MAX_RETRIES,s,current) sync.DEPTH_MAX_RETRIES.val
+      (sync.decrement_ops o s current) := by
+  apply bounded (fun x => remaining x.1) _ (first sync.DEPTH_MAX_RETRIES,s,current)
+  rintro ⟨r,u,d⟩
+  rcases advance_cases r with ⟨j,lt,eq,hn⟩ | ⟨_,hn⟩
+  · have dec : remaining ⟨j,r.end⟩ < remaining r := by unfold remaining; dsimp; omega
+    simp only [decrement_data o u d _ _ hn]
+    obtain ⟨stop,step⟩ := Retention.release_spec d
+    by_cases bad : d.val = 0 ∨ 22 < d.val
+    · rw [stop.mpr bad,bind_ok]
+      exact ⟨_,rfl,by simp⟩
+    obtain ⟨next,hs,_⟩ := step (by omega) (by omega)
+    obtain ⟨⟨result,v⟩,hc⟩ := cas u d next
+    simp! only [hs,bind_ok,hc]
+    cases result <;> exact ⟨_,rfl,by simp [dec]⟩
+  · unfold advance at hn
+    simp! only [sync.decrement_ops_loop.body,core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next,
+      hn,bind_ok]
     exact ⟨_,rfl,by simp⟩
 
 theorem depth_zero (o : sync.DepthOs S) (s : S)

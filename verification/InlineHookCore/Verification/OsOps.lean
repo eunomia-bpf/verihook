@@ -35,17 +35,17 @@ termination_by remaining x.1
 
 private theorem final_step {A B : Type} (f : Iter × A → RustM (ControlFlow (Iter × A) B))
     (move : ∀ x y, f x = ok (.cont y) → remaining y.1 < remaining x.1)
-    (x : Iter × A) (v : B) (h : loop f x = ok v) :
-    ∃ y, f y = ok (.done v) := by
+    (initial x : Iter × A) (reach : Reaches f initial x) (v : B) (h : loop f x = ok v) :
+    ∃ y, Reaches f initial y ∧ f y = ok (.done v) := by
   rw [loop] at h
   obtain ⟨step,hs,h⟩ := unbind h
   cases step with
   | done z =>
     simp at h
-    exact ⟨x,h ▸ hs⟩
+    exact ⟨x,reach,h ▸ hs⟩
   | cont y =>
     have lt := move x y hs
-    exact final_step f move y v h
+    exact final_step f move initial y (.next reach hs) v h
 termination_by remaining x.1
 
 -- The rank proof holds for every successful continuation, even for arbitrary
@@ -53,7 +53,7 @@ termination_by remaining x.1
 def Counted {A B : Type} (body : Iter × A → RustM (ControlFlow (Iter × A) B))
     (s : A) (cap : Usize) (result : RustM B) :=
   (∀ x y, body x = ok (.cont y) → remaining y.1 < remaining x.1) ∧
-  (∀ v, result = ok v → ∃ y, body y = ok (.done v)) ∧
+  (∀ v, result = ok v → ∃ y, Reaches body (first cap,s) y ∧ body y = ok (.done v)) ∧
   ((∀ x, Reaches body (first cap,s) x → Total (body x)) → Bounded body (first cap,s) cap.val result)
 
 private theorem counted {A B : Type} (f : Iter × A → RustM (ControlFlow (Iter × A) B))
@@ -62,7 +62,7 @@ private theorem counted {A B : Type} (f : Iter × A → RustM (ControlFlow (Iter
     Counted f s cap (loop f (first cap,s)) :=
   by
     have lt : ∀ x y, f x = ok (.cont y) → remaining y.1 < remaining x.1 := fun (r,t) => move r t
-    exact ⟨lt,final_step f lt _,fun ht => finish f lt _ ht _ .begin⟩
+    exact ⟨lt,final_step f lt _ _ .begin,fun ht => finish f lt _ ht _ .begin⟩
 
 -- Eliminate successful monadic binds until the extracted continuation is visible.
 local macro "consume " h:ident " into " y:ident " using " dec:ident : tactic =>
@@ -75,8 +75,8 @@ local macro "consume " h:ident " into " y:ident " using " dec:ident : tactic =>
 
 theorem stat_bound (o : os_ops.LinuxOs S U8) (s : S) (b : Buffer)
     (init : core.array.repeat 512#usize core.U8.Insts.CoreCloneClone 0#u8 = ok b) :
-    Counted (statBody o) (s,b,0#usize) 64#usize (os_ops.read_proc_once_ops o s) := by
-  rw [os_ops.read_proc_once_ops,init,bind_ok,sync.MAX_EINTR_RETRIES]
+    Counted (statBody o) (s,b,0#usize) sync.MAX_EINTR_RETRIES (os_ops.read_proc_once_ops o s) := by
+  rw [os_ops.read_proc_once_ops,init,bind_ok]
   apply counted
   rintro r ⟨u,buf,n⟩ y h
   rcases advance_cases r with ⟨j,lt,eq,hn⟩ | ⟨_,hn⟩ <;> unfold advance at hn <;>
@@ -91,8 +91,8 @@ abbrev auxBody (o : os_ops.LinuxOs S Usize) (k : Usize) :=
 
 theorem aux_bound (o : os_ops.LinuxOs S Usize) (s : S) (k : Usize) (b : Array Usize 128#usize)
     (init : core.array.repeat 128#usize core.Usize.Insts.CoreCloneClone 0#usize = ok b) :
-    Counted (auxBody o k) (s,b) 64#usize (os_ops.aux_value_ops o s k) := by
-  rw [os_ops.aux_value_ops,init,bind_ok,sync.MAX_EINTR_RETRIES]
+    Counted (auxBody o k) (s,b) sync.MAX_EINTR_RETRIES (os_ops.aux_value_ops o s k) := by
+  rw [os_ops.aux_value_ops,init,bind_ok]
   apply counted
   rintro r ⟨u,buf⟩ y h
   rcases advance_cases r with ⟨j,lt,eq,hn⟩ | ⟨_,hn⟩ <;> unfold advance at hn <;>
@@ -176,12 +176,7 @@ theorem bti_bound (flags : Slice U8) (len : Usize) (size : core.slice.Slice.len 
       core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next,hn,bind_ok] at h
   · have dec : remaining ⟨j,r.end⟩ < remaining r := by unfold remaining; dsimp; omega
     obtain ⟨ch,_,h⟩ := unbind h
-    split at h
-    · simp! only [bind_ok] at h
-      consume h into y using dec
-    · by_cases lo : 9#u8 ≤ ch <;> by_cases hi : ch ≤ 13#u8 <;>
-        simp! only [lo,hi,ite_true,ite_false,bind_ok,Bool.false_eq_true] at h <;>
-        consume h into y using dec
+    split at h <;> simp! only [bind_ok] at h <;> consume h into y using dec
   · obtain ⟨_ | token,_,h⟩ := unbind h
     · simp at h
     · obtain ⟨_,_,h⟩ := unbind h
@@ -291,20 +286,30 @@ theorem stat_empty (o : os_ops.LinuxOs S U8) (s z : S) (b : Buffer) (r j : Iter)
     simp [UScalar.tryMk,UScalar.tryMkOpt,RustM.ofOption]
   simp [ne,lift,sub,add]
 
--- Every successful stat parse came from exactly the nonempty prefix passed to the parser.
+-- Keep both write-back functions from the mutable suffix borrow. The final
+-- read may return EOF after earlier iterations filled the buffer.
+def StatRead (o : os_ops.LinuxOs S U8) (s z : S) (b : Buffer) (used answer : Usize) :=
+  ∃ (before dst bytes raw input : Slice U8) (back : Slice U8 → Buffer)
+    (write : Option (Slice U8) → Slice U8) (rc : Isize) (n : Usize),
+    core.array.Array.as_mut_slice b = ok (before,back) ∧
+    core.slice.Slice.get_mut suffix before ⟨used⟩ = ok (some dst,write) ∧
+    o.read s dst = ok (rc,z,bytes) ∧
+    used + IScalar.hcast .Usize rc = ok n ∧ 0 < n.val ∧ n.val ≤ 512 ∧
+    core.array.Array.as_slice (back (write (some bytes))) = ok raw ∧
+    core.slice.Slice.get (upto U8) raw ⟨n⟩ = ok (some input) ∧
+    maps.parse_stat_starttime input = ok (some answer)
+
 theorem stat_prefix (o : os_ops.LinuxOs S U8) (s z : S) (b : Buffer) (r : Iter)
     (used answer : Usize)
     (h : os_ops.read_proc_once_ops_loop.body o r s b used = ok (.done (some answer,z))) :
-    ∃ (raw input : Slice U8) (n : Usize), 0 < n.val ∧ n.val ≤ 512 ∧
-      core.slice.Slice.get (upto U8) raw ⟨n⟩ = ok (some input) ∧
-      maps.parse_stat_starttime input = ok (some answer) := by
+    StatRead o s z b used answer := by
   rcases advance_cases r with ⟨j,_,_,hn⟩ | ⟨_,hn⟩ <;> unfold advance at hn <;>
     simp! only [os_ops.read_proc_once_ops_loop.body,
       core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next,hn,bind_ok,lift] at h
-  · obtain ⟨⟨_,_⟩,_,h⟩ := unbind h
-    obtain ⟨⟨_ | dst,_⟩,_,h⟩ := unbind h
+  · obtain ⟨⟨before,back⟩,mutSlice,h⟩ := unbind h
+    obtain ⟨⟨_ | dst,write⟩,getDst,h⟩ := unbind h
     · simp at h
-    obtain ⟨⟨rc,_,_⟩,_,h⟩ := unbind h
+    obtain ⟨⟨rc,v,bytes⟩,read,h⟩ := unbind h
     dsimp! only at h
     split at h
     · simp at h
@@ -325,50 +330,62 @@ theorem stat_prefix (o : os_ops.LinuxOs S U8) (s z : S) (b : Buffer) (r : Iter)
       split at h
       case isFalse => simp at h
     all_goals
-      obtain ⟨raw,_,h⟩ := unbind h
+      obtain ⟨raw,view,h⟩ := unbind h
       obtain ⟨_ | input,take,h⟩ := unbind h
       · simp! [core.option.Option.Insts.CoreOpsTry_traitTryTOptionInfallible.branch,
           core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionInfallible.from_residual] at h
       simp! only [core.option.Option.Insts.CoreOpsTry_traitTryTOptionInfallible.branch,bind_ok] at h
       obtain ⟨result,parsed,h⟩ := unbind h
       simp at h
-      exact ⟨raw,input,n,pos,cap,take,parsed.trans (congrArg ok h.1)⟩
+      exact ⟨before,dst,bytes,raw,input,back,write,rc,n,mutSlice,getDst,
+        h.2 ▸ read,sum,pos,cap,view,take,parsed.trans (congrArg ok h.1)⟩
   · simp at h
 
 theorem stat_success (o : os_ops.LinuxOs S U8) (s z : S) (answer : Usize)
     (h : os_ops.read_proc_once_ops o s = ok (some answer,z)) :
-    ∃ (raw input : Slice U8) (n : Usize), 0 < n.val ∧ n.val ≤ 512 ∧
-      core.slice.Slice.get (upto U8) raw ⟨n⟩ = ok (some input) ∧
-      maps.parse_stat_starttime input = ok (some answer) := by
+    ∃ initial r u buf used,
+      core.array.repeat 512#usize core.U8.Insts.CoreCloneClone 0#u8 = ok initial ∧
+      Reaches (statBody o) (first sync.MAX_EINTR_RETRIES,s,initial,0#usize) (r,u,buf,used) ∧
+      statBody o (r,u,buf,used) = ok (.done (some answer,z)) ∧
+      StatRead o u z buf used answer := by
   have run := h
   unfold os_ops.read_proc_once_ops at h
   obtain ⟨b,init,_⟩ := unbind h
-  obtain ⟨⟨r,u,buf,n⟩,done⟩ := (stat_bound o s b init).2.1 _ run
-  exact stat_prefix o u z buf r n answer done
+  obtain ⟨⟨r,u,buf,n⟩,reach,done⟩ := (stat_bound o s b init).2.1 _ run
+  exact ⟨b,r,u,buf,n,init,reach,done,stat_prefix o u z buf r n answer done⟩
 
 theorem aux_match (o : os_ops.LinuxOs S Usize) (s z : S) (key answer : Usize)
     (run : os_ops.aux_value_ops o s key = ok (.Ok answer,z)) :
-    ∃ (raw data : Slice Usize) (stop count a b : Usize),
+    ∃ initial r u arr, ∃ (dst words raw data : Slice Usize), ∃ back rc, ∃ (stop count a b : Usize),
+      core.array.repeat 128#usize core.Usize.Insts.CoreCloneClone 0#usize = ok initial ∧
+      Reaches (auxBody o key) (first sync.MAX_EINTR_RETRIES,s,initial) (r,u,arr) ∧
+      auxBody o key (r,u,arr) = ok (.done (.Ok answer,z)) ∧
+      core.array.Array.as_mut_slice arr = ok (dst,back) ∧
+      o.read u dst = ok (rc,z,words) ∧
+      abi.read_step 0#usize 1024#usize rc false = ok (.Done stop) ∧
+      core.array.Array.as_slice (back words) = ok raw ∧
       stop / 8#usize = ok count ∧
       core.slice.Slice.get (upto Usize) raw ⟨count⟩ = ok (some data) ∧
+      layout.aux data key = ok (.Ok answer) ∧
       b.val = a.val + 1 ∧ Slice.index_usize data a = ok key ∧ Slice.index_usize data b = ok answer := by
   have h := run
   unfold os_ops.aux_value_ops at h
   obtain ⟨buf,init,_⟩ := unbind h
-  obtain ⟨⟨r,u,arr⟩,h⟩ := (aux_bound o s key buf init).2.1 _ run
+  obtain ⟨⟨r,u,arr⟩,reach,done⟩ := (aux_bound o s key buf init).2.1 _ run
+  have h := done
   rcases advance_cases r with ⟨j,_,_,hn⟩ | ⟨_,hn⟩ <;> unfold advance at hn <;>
     simp! only [auxBody,os_ops.aux_value_ops_loop.body,
       core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next,hn,bind_ok] at h
-  · obtain ⟨⟨_,_⟩,_,h⟩ := unbind h
-    obtain ⟨⟨rc,_,_⟩,_,h⟩ := unbind h
+  · obtain ⟨⟨dst,back⟩,mutSlice,h⟩ := unbind h
+    obtain ⟨⟨rc,v,words⟩,read,h⟩ := unbind h
     dsimp! only at h
     split at h
     · simp at h
-    obtain ⟨step,_,h⟩ := unbind h
+    obtain ⟨step,status,h⟩ := unbind h
     cases step with
     | More | Failed => simp at h
     | Done stop =>
-      obtain ⟨raw,_,h⟩ := unbind h
+      obtain ⟨raw,view,h⟩ := unbind h
       obtain ⟨count,div,h⟩ := unbind h
       obtain ⟨_ | data,take,h⟩ := unbind h
       · simp! [core.option.Option.ok_or,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
@@ -385,7 +402,8 @@ theorem aux_match (o : os_ops.LinuxOs S Usize) (s z : S) (key answer : Usize)
         simp! [core.result.Result.map_err] at h
         rw [h.1] at parsed
         obtain ⟨a,b,eq,hk,hv⟩ := aux_success data key answer parsed
-        exact ⟨raw,data,stop,count,a,b,div,take,eq,hk,hv⟩
+        exact ⟨buf,r,u,arr,dst,words,raw,data,back,rc,stop,count,a,b,init,reach,done,
+          mutSlice,h.2 ▸ read,status,view,div,take,parsed,eq,hk,hv⟩
   · simp at h
 
 abbrev Request := Usize × Usize × Usize × Usize × Usize × Usize
@@ -490,11 +508,11 @@ theorem walk_step (o : os_ops.DarwinOs S) (s z : S) (x stop lo hi f mask next : 
     hn,bind_ok,region,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,select,cover]
 
 theorem self_overlap (linux : os_ops.Protect S) (darwin : os_ops.DarwinOs V)
-    (s : S) (v : V) (x n f lo hi pg : Usize) (pc : Nat)
+    (s : S) (v : V) (x n f lo hi pg restore : Usize) (pc : Nat)
     (drop : OS.dropExec f) (active : OS.Active lo hi pc)
     (hit : OS.pageSpan x.val n.val pg.val pc) :
     os_ops.linux_protect_ops linux s (x,n,f,lo,hi,pg) = ok (abi.EACCES,s) ∧
-    os_ops.darwin_protect_ops darwin v (x,n,f,lo,hi,pg) = ok (abi.EACCES,v) := by
+    os_ops.darwin_protect_ops darwin v (x,n,f,lo,hi,pg) restore = ok (abi.EACCES,v) := by
   obtain ⟨_ | p,h⟩ := protect_total x n f lo hi pg
   · rw [os_ops.linux_protect_ops,os_ops.darwin_protect_ops,validate_data,h,bind_ok,bind_ok]
     exact ⟨rfl,rfl⟩
@@ -508,38 +526,53 @@ theorem linux_data (o : os_ops.Protect S) (s : S) (req : Request) (p : abi.Verif
     os_ops.linux_protect_ops o s req = o.apply s p false := by
   rw [os_ops.linux_protect_ops,h,bind_ok]
 
+-- A mismatch selects the caller's original permission, even when the query
+-- failed. Validation and the actual OS result remain visible in this equation.
+def rollback (o : os_ops.DarwinOs S) (v : S) (p : abi.VerifiedProtect)
+    (lo hi pg restore : Usize) : RustM (I32 × S) := do
+  let valid ← abi.VerifiedProtect.new p.addr p.size restore lo hi pg
+  match valid with
+  | none => ok (abi.EACCES,v)
+  | some back =>
+    let (_,z) ← o.ProtectInst.apply v back false
+    ok (abi.EACCES,z)
+
 def verifyRegion (o : os_ops.DarwinOs S) (s : S) (p : abi.VerifiedProtect)
-    (lo hi pg : Usize) : RustM (I32 × S) := do
+    (lo hi pg restore : Usize) : RustM (I32 × S) := do
   let (region,v) ← os_ops.darwin_perms_ops o s p.addr p.size
   let observed ← core.result.Result.unwrap_or region 0#usize
-  let result ← abi.revert p.flags observed
+  let result ← abi.revert p.flags observed restore
   match result with
   | none => ok (0#i32,v)
-  | some mask =>
-    let valid ← abi.VerifiedProtect.new p.addr p.size mask lo hi pg
-    match valid with
-    | none => ok (abi.EACCES,v)
-    | some back =>
-      let (_,z) ← o.ProtectInst.apply v back false
-      ok (abi.EACCES,z)
+  | some mask => rollback o v p lo hi pg mask
+
+theorem darwin_rollback (o : os_ops.DarwinOs S) (s v : S) (p : abi.VerifiedProtect)
+    (lo hi pg observed : Usize) (region : core.result.Result Usize I32)
+    (query : os_ops.darwin_perms_ops o s p.addr p.size = ok (region,v))
+    (obs : core.result.Result.unwrap_or region 0#usize = ok observed) (bad : p.flags ≠ observed) :
+    verifyRegion o s p lo hi pg abi.RX = rollback o v p lo hi pg abi.RX ∧
+    verifyRegion o s p lo hi pg abi.READ = rollback o v p lo hi pg abi.READ ∧
+    verifyRegion o s p lo hi pg abi.RW = rollback o v p lo hi pg abi.RW := by
+  obtain ⟨text,got,fresh⟩ := darwin_protect_rollback _ _ bad
+  simp! [verifyRegion,query,obs,text,got,fresh]
 
 def tryProtect (o : os_ops.DarwinOs S) (s : S) (p : abi.VerifiedProtect)
-    (lo hi pg : Usize) : RustM (I32 × S) := do
+    (lo hi pg restore : Usize) : RustM (I32 × S) := do
   let (rc,v) ← o.ProtectInst.apply s p false
   if rc != 0#i32 then
     if p.flags &&& 2#usize = 0#usize then ok (abi.EACCES,v)
     else
       let (retry,z) ← o.ProtectInst.apply v p true
-      if retry != 0#i32 then ok (abi.EACCES,z) else verifyRegion o z p lo hi pg
-  else verifyRegion o v p lo hi pg
+      if retry != 0#i32 then ok (abi.EACCES,z) else verifyRegion o z p lo hi pg restore
+  else verifyRegion o v p lo hi pg restore
 
-theorem darwin_data (o : os_ops.DarwinOs S) (s : S) (x n f lo hi pg : Usize)
+theorem darwin_data (o : os_ops.DarwinOs S) (s : S) (x n f lo hi pg restore : Usize)
     (p : abi.VerifiedProtect) (h : os_ops.validate (x,n,f,lo,hi,pg) = ok (some p)) :
-    os_ops.darwin_protect_ops o s (x,n,f,lo,hi,pg) =
+    os_ops.darwin_protect_ops o s (x,n,f,lo,hi,pg) restore =
       if p.flags &&& 4#usize = 0#usize then
         (do let (safe,v) ← o.spares_callees s p
-            if safe then tryProtect o v p lo hi pg else ok (abi.EACCES,v))
-      else tryProtect o s p lo hi pg := by
+            if safe then tryProtect o v p lo hi pg restore else ok (abi.EACCES,v))
+      else tryProtect o s p lo hi pg restore := by
   obtain ⟨addr,size,flags⟩ := OS.protect_fields p
   simp! only [os_ops.darwin_protect_ops,h,bind_ok,addr,size,flags,lift]
   rfl
@@ -631,8 +664,7 @@ theorem token_match (flags token : Slice U8) (a : Usize) (r j : Iter)
   unfold advance at hn
   simp! only [os_ops.bti_ops_loop.body,core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next,
     hn,bind_ok,space,piece,matchToken,ite_true]
-  change (do let (it,b) ← ok (j,true); if b then ok (done true) else ok (cont (it,a))) = _
-  simp!
+  split <;> first | solve | simp! | contradiction
 
 theorem permission_miss (line : Slice U8) (x n : Usize) (e : inline_hook_core.Error)
     (h : maps.lookup line x n = ok (.Err e)) : os_ops.perms_ops line x n = ok none := by

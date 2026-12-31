@@ -498,6 +498,34 @@ def PathGuarantees : Prop :=
   (LinuxNumbers ∧ RawDispatch os_syscall ∧ RawDispatch os_syscall_2) ∧
   AssemblyChecked ∧
   LinuxSitesChecked ∧
+  (type_of% hook_toggle_arguments) ∧
+  (type_of% restore_arguments) ∧
+  (type_of% publication_sites) ∧
+  (type_of% validate_before_protect) ∧
+  (type_of% protect_before_atomic) ∧
+  (type_of% protect_before_atomic32) ∧
+  (type_of% protect_before_atomic16) ∧
+  (type_of% protect_before_copy) ∧
+  (type_of% flush_before_rx) ∧
+  (type_of% validate_before_protect_2) ∧
+  (type_of% protect_before_atomic_2) ∧
+  (type_of% protect_before_atomic32_2) ∧
+  (type_of% protect_before_atomic16_2) ∧
+  (type_of% protect_before_copy_2) ∧
+  (type_of% flush_before_rx_2) ∧
+  (type_of% mutex_step_before_claim_cas) ∧
+  (type_of% mutex_step_before_poison_cas) ∧
+  (type_of% mutex_step_before_waiters_cas) ∧
+  (type_of% mutex_step_before_yield) ∧
+  (type_of% mutex_step_before_futex) ∧
+  (type_of% mutex_step_before_futex_err_yield) ∧
+  (type_of% gate_acquire_before_cas) ∧
+  (type_of% gate_release_before_store) ∧
+  (type_of% needs_wake_before_futex_wake) ∧
+  (type_of% poll_bound_before_yield) ∧
+  (type_of% read_before_feed) ∧
+  (type_of% push_before_visit) ∧
+  (type_of% mach_query_before_rollback) ∧
   ToggleGate ∧
   NoReclaim
 
@@ -507,7 +535,17 @@ theorem path_guarantees : PathGuarantees :=
     raw_only_events, park_syscall_closure, lock_only_events, lock_excludes_os, leave_only_events,
     leave_excludes_os, toggle_only_events, pointer_only_events, pointer_excludes_os, got_only_events,
     got_excludes_os, heavy_only_events, linux_only_events, quiesce_only_events, darwin_only_events,
-    darwin_symbols, linux_dispatch, assembly_operations, linux_syscall_sites, toggle_gate,
+    darwin_symbols, linux_dispatch, assembly_operations, linux_syscall_sites,
+    hook_toggle_arguments, restore_arguments, publication_sites,
+    validate_before_protect, protect_before_atomic, protect_before_atomic32,
+    protect_before_atomic16, protect_before_copy, flush_before_rx,
+    validate_before_protect_2, protect_before_atomic_2, protect_before_atomic32_2,
+    protect_before_atomic16_2, protect_before_copy_2, flush_before_rx_2,
+    mutex_step_before_claim_cas, mutex_step_before_poison_cas, mutex_step_before_waiters_cas,
+    mutex_step_before_yield, mutex_step_before_futex, mutex_step_before_futex_err_yield,
+    gate_acquire_before_cas, gate_release_before_store, needs_wake_before_futex_wake,
+    poll_bound_before_yield, read_before_feed, push_before_visit,
+    mach_query_before_rollback, toggle_gate,
     toggle_no_reclaim⟩
 
 end Flow.Runtime
@@ -662,6 +700,8 @@ def RuntimeGuarantees : Prop :=
   (type_of% @inline_hook_core.Sync.event_bound) ∧
   (type_of% @inline_hook_core.Sync.poll_data) ∧
   (type_of% @inline_hook_core.Sync.poll_bound) ∧
+  (type_of% @inline_hook_core.Sync.decrement_data) ∧
+  (type_of% @inline_hook_core.Sync.decrement_bound) ∧
   (type_of% @inline_hook_core.Sync.depth_zero) ∧
   (type_of% @inline_hook_core.Sync.gate_busy) ∧
   (type_of% @inline_hook_core.Sync.first_wait) ∧
@@ -688,6 +728,7 @@ def RuntimeGuarantees : Prop :=
   (type_of% @inline_hook_core.OsOps.self_overlap) ∧
   (type_of% @inline_hook_core.OsOps.linux_data) ∧
   (type_of% @inline_hook_core.OsOps.darwin_data) ∧
+  (type_of% @inline_hook_core.OsOps.darwin_rollback) ∧
   (type_of% @inline_hook_core.OsOps.darwin_perms) ∧
   (type_of% @inline_hook_core.OsOps.perms_data) ∧
   (type_of% @inline_hook_core.OsOps.candidates_data) ∧
@@ -713,6 +754,8 @@ theorem runtime_guarantees : RuntimeGuarantees :=
    @inline_hook_core.Sync.event_bound,
    @inline_hook_core.Sync.poll_data,
    @inline_hook_core.Sync.poll_bound,
+   @inline_hook_core.Sync.decrement_data,
+   @inline_hook_core.Sync.decrement_bound,
    @inline_hook_core.Sync.depth_zero,
    @inline_hook_core.Sync.gate_busy,
    @inline_hook_core.Sync.first_wait,
@@ -739,6 +782,7 @@ theorem runtime_guarantees : RuntimeGuarantees :=
    @inline_hook_core.OsOps.self_overlap,
    @inline_hook_core.OsOps.linux_data,
    @inline_hook_core.OsOps.darwin_data,
+   @inline_hook_core.OsOps.darwin_rollback,
    @inline_hook_core.OsOps.darwin_perms,
    @inline_hook_core.OsOps.perms_data,
    @inline_hook_core.OsOps.candidates_data,
@@ -775,8 +819,7 @@ def BoundaryGuarantees : Prop :=
    X86Dispatcher.darwinCompactUnwindMode = 0x04000000 ∧
    AArch64Dispatcher.darwinUnwindRow = [31, 0, 30, 28, 0, 224, 4] ∧
    AArch64Dispatcher.darwinCompactUnwindMode = 0x03000000) ∧
-  (∀ flags observed rollback, abi.revert flags observed = ok (.Some rollback) →
-   flags ≠ observed ∧ (rollback = abi.RX ∨ rollback = abi.READ) ∧ rollback &&& 2#usize = 0#usize) ∧
+  (type_of% darwin_protect_rollback) ∧
   (X86Dispatcher.return_offsetCode.length = 29 ∧ AArch64Dispatcher.bridgeCode.length = 11) ∧
   (AArch64Dispatcher.darwinEntryCode.take 75 = AArch64Dispatcher.entryCode.take 75 ∧
    AArch64Dispatcher.darwinEntryCode[75]! = 0xf9404ff3) ∧
@@ -1032,13 +1075,13 @@ def BoundaryGuarantees : Prop :=
   Flow.Requires Flow.Runtime.attach_2 20 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "verihook::sys::slots" ∧
   Flow.Requires Flow.Runtime.toggle 4 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "verihook::sys::slots" ∧
   Flow.Requires Flow.Runtime.patch_text_call_once_3 7 "verihook::sys::patch_text::call" "verihook::sys::os::quiesce::recover_if_pending" ∧
-  Flow.Requires Flow.Runtime.sync_event_wait_ops 14 "Indirect" "verihook::sync::event_should_wait" ∧
+  Flow.Requires Flow.Runtime.sync_event_wait_ops 14 "verihook::sync::EventOs::wait" "verihook::sync::event_should_wait" ∧
   Flow.Requires Flow.Runtime.atomic_wait 4 "verihook::sys::os::yield_now" "verihook::sys::os::futex_wait" ∧
-  Flow.Requires Flow.Runtime.os_ops_read_proc_once_ops 26 "core::slice::get" "Indirect" ∧
+  Flow.Requires Flow.Runtime.os_ops_read_proc_once_ops 26 "core::slice::get" "verihook::os_ops::LinuxOs::read" ∧
   (∀ pc, pc = 0 ∨ pc = 1 → Flow.Guarded Flow.Runtime.os_quiesce_settle 7
     "verihook::sys::os::quiesce::park_all" pc "verihook::sys::atomic::store_release" "verihook::sys::os::quiesce::finish") ∧
   Flow.Requires Flow.Runtime.os_quiesce_settle 32 "core::result::and_then" "verihook::sys::os::quiesce::park_all" ∧
-  Flow.Requires Flow.Runtime.os_quiesce_commit_if_parked 7 "Indirect" "verihook::sys::os::quiesce::all_still_parked" ∧
+  Flow.Requires Flow.Runtime.os_quiesce_commit_if_parked 7 "core::ops::function::FnOnce::call_once" "verihook::sys::os::quiesce::all_still_parked" ∧
   Flow.MustReachBefore Flow.Runtime.os_quiesce_commit_if_parked 7 "verihook::sys::os::quiesce::all_still_parked" "Return" ∧
   (∀ pc, pc = 6 ∨ pc = 7 → Flow.Requires Flow.Runtime.os_quiesce_finish pc
     "verihook::sys::atomic::store_release" "verihook::sys::os::quiesce::release") ∧
@@ -1048,7 +1091,7 @@ def BoundaryGuarantees : Prop :=
     "verihook::sys::atomic::finish" pc "verihook::lifecycle::finish" "verihook::sys::os::quiesce::release") ∧
   Flow.Guarded Flow.Runtime.attach_2 40 "verihook::sys::change" 20 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "Drop(verihook::sys::atomic::MutexGuard::DropGlue)" ∧
   Flow.Guarded Flow.Runtime.toggle 18 "verihook::sys::change" 4 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "Drop(verihook::sys::atomic::MutexGuard::DropGlue)" ∧
-  Flow.Guarded Flow.Runtime.atomic_mutate 2 "Indirect" 0 "core::sync::atomic::fetch_or" "Drop(verihook::sys::atomic::DirtyGuard::DropGlue)" ∧
+  Flow.Guarded Flow.Runtime.atomic_mutate 2 "core::ops::function::FnOnce::call_once" 0 "core::sync::atomic::fetch_or" "Drop(verihook::sys::atomic::DirtyGuard::DropGlue)" ∧
   Flow.Guarded Flow.Runtime.route 14 "verihook::sys::pop" 2 "verihook::sys::atomic::enter" "Drop(verihook::sys::atomic::ReentrantLease::DropGlue)" ∧
   Flow.Guarded Flow.Runtime.route 34 "verihook::sys::reserve_leave" 2 "verihook::sys::atomic::enter" "Drop(verihook::sys::atomic::ReentrantLease::DropGlue)" ∧
   Flow.Guarded Flow.Runtime.route 46 "Indirect" 2 "verihook::sys::atomic::enter" "Drop(verihook::sys::atomic::ReentrantLease::DropGlue)" ∧

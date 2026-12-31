@@ -811,7 +811,9 @@ def hotEvents : EventTable :=
   same [«authenticate», «sign», «strip_pac»]
     ["InlineAsm", "Return", "UndefinedBehavior"] ++
   same [«callback_trampoline»]
-    ["Goto", "Indirect", "Return", "Switch", "UnwindResume", "core::ptr::mut_ptr::cast"] ++
+    ["Goto", "Return", "Switch", "UnwindResume", "core::ptr::mut_ptr::cast",
+      "verihook::sys::Handler::on_entry", "verihook::sys::Handler::on_leave",
+      "verihook::sys::Handler::on_replace"] ++
   same [«context»]
     ["Assert", "Return", "UnwindResume", "core::iter::traits::iterator::Iterator::for_each",
       "core::mem::maybe_uninit::as_mut_ptr", "core::mem::maybe_uninit::assume_init_mut",
@@ -941,9 +943,9 @@ def hotEvents : EventTable :=
   same [«snapshot»]
     ["Return", "UnwindResume", "core::ptr::write_volatile"] ++
   same [«sync_decrement_ops»]
-    ["Goto", "Indirect", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
-      "core::iter::range::next", "core::iter::traits::collect::into_iter",
-      "verihook::return_stack::release_step"] ++
+    ["Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume", "core::iter::range::next",
+      "core::iter::traits::collect::into_iter", "verihook::return_stack::release_step",
+      "verihook::sync::DepthOs::cas_depth"] ++
   same [«tls_offset_2»]
     ["Return", "UnwindResume", "verihook::sys::ih_return_offset"]
 
@@ -985,7 +987,7 @@ def lockEvents : EventTable :=
     ["Goto", "Return", "Switch", "UnwindResume", "core::result::is_ok",
       "core::sync::atomic::compare_exchange"] ++
   same [«atomic_check»]
-    ["Indirect", "Return", "UnwindResume"] ++
+    ["Return", "UnwindResume", "core::ops::function::FnMut::call_mut"] ++
   same [«atomic_drop_3»]
     ["Return", "UnwindResume", "verihook::sync::unlock_ops"] ++
   same [«atomic_elapsed», «atomic_elapsed_2»]
@@ -1019,21 +1021,25 @@ def lockEvents : EventTable :=
   same [«slots»]
     ["Return", "UnwindResume", "verihook::sys::atomic::lock"] ++
   same [«sync_gate_acquire_ops»]
-    ["Goto", "Indirect", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
-      "core::iter::range::next", "core::iter::traits::collect::into_iter",
-      "verihook::sync::gate_acquire"] ++
+    ["Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume", "core::iter::range::next",
+      "core::iter::traits::collect::into_iter", "verihook::sync::GateOs::cas_u32",
+      "verihook::sync::GateOs::load", "verihook::sync::gate_acquire"] ++
   same [«sync_gate_finish_ops»]
-    ["Indirect", "Return", "UnwindResume", "verihook::sync::gate_release"] ++
+    ["Return", "UnwindResume", "verihook::sync::GateOs::store", "verihook::sync::gate_release"] ++
   same [«sync_lock_ops»]
-    ["Goto", "Indirect", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
-      "core::iter::range::next", "core::iter::traits::collect::into_iter",
+    ["Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume", "core::iter::range::next",
+      "core::iter::traits::collect::into_iter", "verihook::sync::MutexOs::cas_u64",
+      "verihook::sync::MutexOs::elapsed", "verihook::sync::MutexOs::futex_wait",
+      "verihook::sync::MutexOs::load", "verihook::sync::MutexOs::yield_now",
       "verihook::sync::mutex_step"] ++
   same [«sync_unlock_ops»]
-    ["Goto", "Indirect", "Return", "Switch", "UnwindResume", "verihook::sync::needs_wake"] ++
+    ["Goto", "Return", "Switch", "UnwindResume", "verihook::sync::MutexOs::futex_wake",
+      "verihook::sync::MutexOs::swap", "verihook::sync::needs_wake"] ++
   same [«sync_wait_until_ops»]
-    ["Goto", "Indirect", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
-      "core::iter::range::next", "core::iter::traits::collect::into_iter",
-      "core::result::branch", "core::result::from_residual",
+    ["Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume", "core::iter::range::next",
+      "core::iter::traits::collect::into_iter", "core::result::branch",
+      "core::result::from_residual", "verihook::sync::PollOs::check",
+      "verihook::sync::PollOs::now", "verihook::sync::PollOs::yield_now",
       "verihook::sync::poll_should_continue"]
 
 def leaveEvents : EventTable :=
@@ -1191,25 +1197,18 @@ def heavyEvents : EventTable :=
       "core::iter::traits::collect::into_iter",
       "core::iter::traits::iterator::Iterator::enumerate", "core::ptr::write_volatile",
       "core::result::branch", "core::result::from_residual", "core::slice::iter",
-      "core::sync::atomic::fence", "core::sync::atomic::store",
-      "verihook::abi::text_write", "verihook::sys::atomic::commit_text::call",
-      "verihook::sys::checked", "verihook::sys::os::flush", "verihook::sys::os::protect"] ++
+      "core::sync::atomic::fence", "core::sync::atomic::store", "verihook::abi::text_write",
+      "verihook::sys::checked", "verihook::sys::os::flush", "verihook::sys::os::protect",
+      "verihook::sys::protection"] ++
   same [«atomic_commit_text_2»]
     ["Assert", "Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
       "core::intrinsics::add_with_overflow", "core::iter::adapters::enumerate::next",
       "core::iter::traits::collect::into_iter",
       "core::iter::traits::iterator::Iterator::enumerate", "core::ptr::write_volatile",
       "core::result::branch", "core::result::from_residual", "core::slice::iter",
-      "core::sync::atomic::fence", "core::sync::atomic::store",
-      "verihook::abi::text_write", "verihook::sys::atomic::commit_text::call",
+      "core::sync::atomic::fence", "core::sync::atomic::store", "verihook::abi::text_write",
       "verihook::sys::checked", "verihook::sys::os::flush", "verihook::sys::os::protect",
-      "verihook::sys::os::vm"] ++
-  same [«atomic_commit_text_call»]
-    ["Return", "UnwindResume", "verihook::sys::protection"] ++
-  same [«atomic_commit_text_call_mut»]
-    ["Return", "UnwindResume", "verihook::sys::atomic::commit_text::call"] ++
-  same [«atomic_commit_text_call_once»]
-    ["Return", "UndefinedBehavior", "verihook::sys::atomic::commit_text::call_mut"] ++
+      "verihook::sys::os::vm", "verihook::sys::protection"] ++
   same [«atomic_drop_2»]
     ["Goto", "Return", "Switch", "UnwindResume", "core::sync::atomic::fetch_and"] ++
   same [«atomic_exchange»]
@@ -1221,8 +1220,8 @@ def heavyEvents : EventTable :=
   same [«atomic_mark_dirty»]
     ["Return", "UnwindResume", "core::sync::atomic::fetch_or"] ++
   same [«atomic_mutate»]
-    ["Drop", "Drop(verihook::sys::atomic::DirtyGuard::DropGlue)", "Indirect", "Return",
-      "UnwindResume", "UnwindTerminate", "core::cell::get",
+    ["Drop", "Drop(verihook::sys::atomic::DirtyGuard::DropGlue)", "Return", "UnwindResume",
+      "UnwindTerminate", "core::cell::get", "core::ops::function::FnOnce::call_once",
       "core::sync::atomic::fetch_or"] ++
   same [«atomic_new», «atomic_new_2», «atomic_new_4», «atomic_new_5»]
     ["Return", "UnwindResume", "core::sync::atomic::new"] ++
@@ -1301,9 +1300,9 @@ def heavyEvents : EventTable :=
   same [«lifecycle_retry»]
     ["Goto", "Return", "Switch", "UnwindResume", "verihook::lifecycle::can_overwrite_landing"] ++
   same [«open»]
-    ["Drop", "Goto", "Indirect", "Return", "Switch", "UnwindResume", "UnwindTerminate",
-      "core::num::nonzero::new", "core::option::map", "core::option::ok_or",
-      "core::ptr::const_ptr::cast_mut", "core::ptr::from_ref",
+    ["Drop", "Goto", "Return", "Switch", "UnwindResume", "UnwindTerminate",
+      "core::num::nonzero::new", "core::ops::function::FnOnce::call_once", "core::option::map",
+      "core::option::ok_or", "core::ptr::const_ptr::cast_mut", "core::ptr::from_ref",
       "core::ptr::mut_ptr::cast", "core::ptr::null_mut", "verihook::sys::open::call"] ++
   same [«open_call»]
     ["Return", "UnwindResume", "core::bool::then_some"] ++
@@ -1399,8 +1398,9 @@ def heavyEvents : EventTable :=
       "verihook::lifecycle::retry", "verihook::patch::synthesize",
       "verihook::sys::os::bti", "verihook::sys::os::pac", "verihook::sys::synthesize"] ++
   same [«with_signal_guard»]
-    ["Drop", "Drop(core::result::Result::DropGlue)", "Goto", "Indirect", "Return", "Switch",
-      "UndefinedBehavior", "UnwindResume", "UnwindTerminate", "core::result::branch",
+    ["Drop", "Drop(core::result::Result::DropGlue)", "Goto", "Return", "Switch",
+      "UndefinedBehavior", "UnwindResume", "UnwindTerminate",
+      "core::ops::function::FnOnce::call_once", "core::result::branch",
       "core::result::from_residual", "verihook::sys::os::mask_signals",
       "verihook::sys::os::restore_signals"]
 
@@ -1463,11 +1463,11 @@ def linuxEvents : EventTable :=
     ["Assert", "Goto", "Return", "Switch", "UnwindResume", "core::slice::as_mut_ptr",
       "verihook::abi::clock_ns", "verihook::sys::os::sys"] ++
   same [«os_ops_aux_value_ops»]
-    ["Assert", "Goto", "Indirect", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
+    ["Assert", "Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
       "core::iter::range::next", "core::iter::traits::collect::into_iter",
       "core::option::ok_or", "core::result::branch", "core::result::from_residual",
       "core::result::map_err", "core::slice::get", "verihook::abi::read_step",
-      "verihook::layout::aux"] ++
+      "verihook::layout::aux", "verihook::os_ops::LinuxOs::read"] ++
   same [«os_ops_bti_ops»]
     ["Assert", "Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
       "core::intrinsics::add_with_overflow", "core::iter::range::next",
@@ -1477,16 +1477,16 @@ def linuxEvents : EventTable :=
     ["Goto", "Return", "Switch", "UnwindResume", "verihook::layout::candidate",
       "verihook::layout::larger", "verihook::maps::cover", "verihook::maps::parse_line"] ++
   same [«os_ops_each_line_read_ops»]
-    ["Goto", "Indirect", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
-      "core::iter::range::next", "core::iter::traits::collect::into_iter",
-      "core::option::ok_or", "core::result::branch", "core::result::from_residual",
-      "core::slice::get", "verihook::os_ops::feed"] ++
+    ["Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume", "core::iter::range::next",
+      "core::iter::traits::collect::into_iter", "core::option::ok_or", "core::result::branch",
+      "core::result::from_residual", "core::slice::get", "verihook::os_ops::Lines::visit",
+      "verihook::os_ops::LinuxOs::read", "verihook::os_ops::feed"] ++
   same [«os_ops_feed»]
-    ["Assert", "Goto", "Indirect", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
+    ["Assert", "Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
       "core::intrinsics::add_with_overflow", "core::iter::range::next",
-      "core::iter::traits::collect::into_iter", "core::option::ok_or",
-      "core::result::branch", "core::result::from_residual", "core::slice::get",
-      "verihook::maps::push_line"] ++
+      "core::iter::traits::collect::into_iter", "core::option::ok_or", "core::result::branch",
+      "core::result::from_residual", "core::slice::get", "verihook::maps::push_line",
+      "verihook::os_ops::Lines::visit"] ++
   same [«os_ops_guarded_ops»]
     ["Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume", "core::option::is_some",
       "core::option::ok_or", "core::result::branch", "core::result::from_residual",
@@ -1494,16 +1494,17 @@ def linuxEvents : EventTable :=
       "verihook::maps::parse_line", "verihook::os_ops::bti_ops",
       "verihook::os_ops::perms_ops"] ++
   same [«os_ops_linux_protect_ops»]
-    ["Goto", "Indirect", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
-      "verihook::os_ops::validate"] ++
+    ["Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
+      "verihook::os_ops::Protect::apply", "verihook::os_ops::validate"] ++
   same [«os_ops_perms_ops»]
     ["Return", "UnwindResume", "core::result::ok", "verihook::maps::lookup"] ++
   same [«os_ops_read_proc_once_ops»]
-    ["Assert", "Goto", "Indirect", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
+    ["Assert", "Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
       "core::intrinsics::add_with_overflow", "core::intrinsics::sub_with_overflow",
       "core::iter::range::next", "core::iter::traits::collect::into_iter",
       "core::option::branch", "core::option::from_residual", "core::slice::get",
-      "core::slice::get_mut", "verihook::maps::parse_stat_starttime"] ++
+      "core::slice::get_mut", "verihook::maps::parse_stat_starttime",
+      "verihook::os_ops::LinuxOs::read"] ++
   same [«os_ops_single_threaded_ops»]
     ["Goto", "Return", "Switch", "UnwindResume", "core::slice::starts_with",
       "verihook::maps::single_threaded"] ++
@@ -1550,10 +1551,10 @@ def linuxEvents : EventTable :=
   same [«os_single_threaded_call_once»]
     ["Return", "UndefinedBehavior", "verihook::sys::os::single_threaded::call_mut"] ++
   same [«os_visit»]
-    ["Indirect", "Return", "UnwindResume"] ++
+    ["Return", "UnwindResume", "core::ops::function::FnMut::call_mut"] ++
   same [«os_with_proc»]
-    ["Drop", "Drop(core::result::Result::DropGlue)", "Goto", "Indirect", "Return", "Switch",
-      "UnwindResume", "UnwindTerminate", "core::ffi::c_str::as_ptr",
+    ["Drop", "Drop(core::result::Result::DropGlue)", "Goto", "Return", "Switch", "UnwindResume",
+      "UnwindTerminate", "core::ffi::c_str::as_ptr", "core::ops::function::FnOnce::call_once",
       "verihook::abi::open_args", "verihook::sys::os::sys"]
 
 def darwinEvents : EventTable :=
@@ -1586,25 +1587,25 @@ def darwinEvents : EventTable :=
     ["Assert", "Goto", "Return", "Switch", "UnwindResume", "verihook::abi::clock_ns",
       "verihook::sys::os::clock_gettime"] ++
   same [«os_ops_darwin_candidates_ops»]
-    ["Goto", "Indirect", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
-      "core::iter::range::next", "core::iter::traits::collect::into_iter",
-      "core::result::branch", "core::result::from_residual",
-      "verihook::layout::candidate", "verihook::layout::search",
-      "verihook::os_ops::darwin_perms_ops"] ++
+    ["Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume", "core::iter::range::next",
+      "core::iter::traits::collect::into_iter", "core::result::branch",
+      "core::result::from_residual", "verihook::layout::candidate", "verihook::layout::search",
+      "verihook::os_ops::DarwinOs::region", "verihook::os_ops::darwin_perms_ops"] ++
   same [«os_ops_darwin_perms_ops»]
     ["Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
       "core::num::checked_add", "core::option::ok_or", "core::result::branch",
       "core::result::from_residual", "verihook::os_ops::darwin_walk"] ++
   same [«os_ops_darwin_protect_ops»]
-    ["Goto", "Indirect", "Return", "Switch", "UnwindResume", "core::result::unwrap_or",
+    ["Goto", "Return", "Switch", "UnwindResume", "core::result::unwrap_or",
       "verihook::abi::addr", "verihook::abi::flags", "verihook::abi::new",
       "verihook::abi::revert", "verihook::abi::size",
+      "verihook::os_ops::DarwinOs::spares_callees", "verihook::os_ops::Protect::apply",
       "verihook::os_ops::darwin_perms_ops", "verihook::os_ops::validate"] ++
   same [«os_ops_darwin_walk»]
-    ["Goto", "Indirect", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
-      "core::iter::range::next", "core::iter::traits::collect::into_iter",
-      "core::option::unwrap_or", "core::result::branch", "core::result::from_residual",
-      "verihook::maps::cover"] ++
+    ["Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume", "core::iter::range::next",
+      "core::iter::traits::collect::into_iter", "core::option::unwrap_or",
+      "core::result::branch", "core::result::from_residual", "verihook::maps::cover",
+      "verihook::os_ops::DarwinOs::region"] ++
   same [«os_page_size»]
     ["Return", "UnwindResume", "verihook::sys::os::getpagesize"] ++
   same [«os_perms»]
@@ -1691,9 +1692,9 @@ def quiesceEvents : EventTable :=
     ["Return", "UnwindResume", "verihook::sys::atomic::store_release"] ++
   same [«os_quiesce_commit_if_parked»]
     ["Drop", "Drop(core::ops::control_flow::ControlFlow::DropGlue)",
-      "Drop(core::option::Option::DropGlue)", "Drop(core::result::Result::DropGlue)",
-      "Goto", "Indirect", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
-      "UnwindTerminate", "core::option::ok_or", "core::option::take",
+      "Drop(core::option::Option::DropGlue)", "Drop(core::result::Result::DropGlue)", "Goto",
+      "Return", "Switch", "UndefinedBehavior", "UnwindResume", "UnwindTerminate",
+      "core::ops::function::FnOnce::call_once", "core::option::ok_or", "core::option::take",
       "core::result::branch", "core::result::from_residual",
       "verihook::sys::os::quiesce::all_still_parked"] ++
   same [«os_quiesce_drain_slots»]
@@ -1869,7 +1870,7 @@ def parkEvents : EventTable :=
     ["Drop", "Drop(DropGlue)", "Return", "UnwindResume", "UnwindTerminate",
       "verihook::sync::event_wait_ops"] ++
   same [«atomic_writer_alive»]
-    ["Indirect", "Return", "UnwindResume"] ++
+    ["Return", "UnwindResume", "core::ops::function::FnMut::call_mut"] ++
   same [«os_park_trampoline»]
     ["Assert", "Goto", "Return", "Switch", "UnwindResume", "core::ptr::mut_ptr::add",
       "core::ptr::mut_ptr::cast", "core::ptr::mut_ptr::read",
@@ -1886,8 +1887,9 @@ def parkEvents : EventTable :=
     ["Goto", "Return", "Switch", "UnwindResume", "verihook::sys::atomic::load_acquire",
       "verihook::sys::os::tgkill"] ++
   same [«sync_event_wait_ops»]
-    ["Goto", "Indirect", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
-      "core::iter::range::next", "core::iter::traits::collect::into_iter",
+    ["Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume", "core::iter::range::next",
+      "core::iter::traits::collect::into_iter", "verihook::sync::EventOs::signaled",
+      "verihook::sync::EventOs::wait", "verihook::sync::EventOs::writer_alive",
       "verihook::sync::event_should_wait"]
 
 -- Locations of aggregate construction and dispatch can differ (e.g. Read).

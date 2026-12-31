@@ -280,7 +280,7 @@ impl Round {
         for pass in 0..8 {
             let parked = self.used;
             let before = thread_count()?;
-            let seen = with_proc(c"/proc/self/task", |fd| self.scan(fd))?;
+            let seen = with_proc(c"/proc/self/task", |fd| self.scan(fd.0))?;
             let slots = SLOTS.get(..self.used).ok_or(abi::EBUSY)?;
             // A directory cursor can skip a survivor during thread exit.
             // Only a fresh scan bracketed by matching kernel counts suffices.

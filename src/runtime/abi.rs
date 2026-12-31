@@ -113,13 +113,11 @@ pub fn mach_protection(flags: usize, copy: bool) -> usize {
     }
 }
 
-pub fn revert(flags: usize, observed: usize) -> Option<usize> {
+pub fn revert(flags: usize, observed: usize, restore: usize) -> Option<usize> {
     if flags == observed {
         None
-    } else if flags == RWX || flags == RX {
-        Some(RX)
     } else {
-        Some(READ)
+        Some(restore)
     }
 }
 

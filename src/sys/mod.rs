@@ -656,7 +656,7 @@ fn prepare(
     synthesize(fresh)
         .and_then(|_| {
             let rx = protection(code, page, abi::RX, page)?;
-            checked(unsafe { vm.protect(rx) })
+            checked(unsafe { vm.protect(rx, abi::RW) })
         })
         .inspect_err(|_| unsafe { release(site) })?;
     unsafe { vm.flush(code, code + page) };
@@ -1024,7 +1024,13 @@ unsafe fn replace(at: usize, from: usize, to: usize, ro: bool, retry: bool) -> R
     let (page, vm) = (page_size()?, os::vm()?);
     let rw = protection(at, 8, abi::RW, page)?;
     let read = protection(at, 8, abi::READ, page)?;
-    let prot = |plan| if ro { unsafe { vm.protect(plan) } } else { 0 };
+    let prot = |plan| {
+        if ro {
+            unsafe { vm.protect(plan, abi::READ) }
+        } else {
+            0
+        }
+    };
     let slot = unsafe { &*(at as *const AtomicWord) };
     let current = slot.load_acquire();
     match slot_action(current, from, to, retry) {

@@ -15,6 +15,14 @@ Newest first. Read before starting a change. A pull request that reverses an
 entry is a design problem until a maintainer decides again. Every entry
 quotes the maintainer verbatim; changing a decision means adding a new entry.
 
+- **2026-12-31: expand short-function coverage and benchmark reporting (#83)**
+  > verihook 功能测试是不是要更完整？代码质量？避免改来改去？工程质量做好一些？代码 unsafe 和混乱的压缩？更多的短函数多线程啥的要不要支持？
+  > 包括 bench 和测试款家？
+
+  Exercise short entries and concurrent callers on both Linux architectures.
+  Keep timing measurements in the benchmark runner and functional checks in
+  the shared C test harness.
+
 - **2026-12-31: extract preparation and return routing (#40)**
   > 尽可能减少 unsafe, 不是说也不要区分engine 和别的吗? 目录也要改改?
 

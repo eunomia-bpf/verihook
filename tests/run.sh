@@ -11,12 +11,12 @@ case "$arch" in
   *) exit 2 ;;
 esac
 "$cc" -std=c11 -Wall -Wextra -Werror -pedantic -x c -fsyntax-only include/inline_hook.h
-"$cc" -shared -fPIC -fno-builtin -Wl,-z,now,-z,relro tests/c/got_dso.c -o target/libgot_fixture.so
+"$cc" -std=c11 -Wall -Wextra -Werror -shared -fPIC -fno-builtin -Wl,-z,now,-z,relro tests/c/got_dso.c -o target/libgot_fixture.so
 
 run_case() {
   name=$1
   shift
-  "$cc" -O2 -Wall -Wextra -Iinclude -fPIE -pie -Wl,-z,now,-z,relro "$@" \
+  "$cc" -std=c11 -O2 -Wall -Wextra -Werror -Iinclude -fPIE -pie -Wl,-z,now,-z,relro "$@" \
     "-L$dir" "-l:libinline_hook.$link" -Wl,-rpath,"$PWD/$dir" -pthread -ldl -o "target/$name"
   execute "target/$name"
 }
@@ -43,7 +43,7 @@ for link in so a; do
     run_case live tests/c/live.c
   fi
 done
-"$cc" -O2 -Wall -Wextra -Iinclude -fPIE -pie -DLATE_LOAD tests/c/leave.c -pthread -ldl -o target/late
+"$cc" -std=c11 -O2 -Wall -Wextra -Werror -Iinclude -fPIE -pie -DLATE_LOAD tests/c/leave.c -pthread -ldl -o target/late
 # Reserve static TLS before loading the hook library, as in a late-loading host.
 "$cc" -O2 -shared -fPIC -ftls-model=initial-exec -x c -o target/libtls_fixture.so - <<'EOF'
 static _Thread_local volatile unsigned char storage[1000];

@@ -202,11 +202,29 @@ fn hotpatch_heads_and_padding() {
         [0x01, 0xf8],
         [0x85, 0xff],
         [0x41, 0x54],
+        [0xb0, 0x9d], // MOV AL, imm8, not POPF
+        [0x89, 0xfb], // MOV EBX, EDI, not STI
     ] {
         for mask in 0..32 {
             let pad: [u8; 5] =
                 std::array::from_fn(|i| if mask & (1 << i) == 0 { 0x90 } else { 0xcc });
             assert_eq!(validate(&pad, &head, 0x1002), Ok(()));
+        }
+    }
+}
+
+#[test]
+fn hotpatch_rejects_delayed_effects() {
+    // Both instructions decode normally. Inserting a jump immediately after
+    // either one can change which instruction runs before an event.
+    for prefix in std::iter::once(0x66).chain(0x40..=0x4f) {
+        for op in [0x9d, 0xfb] {
+            let head = [prefix, op];
+            assert_eq!(x::decode(&head).unwrap().len, 2);
+            assert_eq!(
+                verihook::hotpatch::validate(&[0x90; 5], &head, 0x1000),
+                Err(Error::Unsupported)
+            );
         }
     }
 }

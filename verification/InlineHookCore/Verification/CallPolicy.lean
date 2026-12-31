@@ -347,7 +347,7 @@ def pureEvents : EventTable :=
     ["Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
       "core::cmp::PartialEq::ne", "core::result::branch", "core::result::from_residual",
       "core::slice::iter", "core::slice::iter::all",
-      "core::slice::len", "verihook::x86::decode"] ++
+      "core::slice::len", "verihook::x86::decode_meta"] ++
   same [«hotpatch_validate_call_once»]
     ["Return", "UndefinedBehavior", "verihook::hotpatch::validate::call_mut"] ++
   same [«layout_aux», «maps_push_line», «maps_threads_value»]
@@ -828,10 +828,9 @@ def pureEvents : EventTable :=
       "verihook::validator::trailing", "verihook::x86::emit", "verihook::x86::layout"] ++
   same [«x86_target»]
     ["Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
-      "core::convert::try_into", "core::num::checked_add", "core::num::from_le_bytes",
-      "core::num::wrapping_add", "core::option::ok_or", "core::result::branch",
-      "core::result::from_residual", "core::result::map_err", "core::slice::first",
-      "core::slice::get"]
+      "core::convert::try_into", "core::num::from_le_bytes", "core::num::wrapping_add",
+      "core::option::ok_or", "core::result::branch", "core::result::from_residual",
+      "core::result::map_err", "core::slice::first", "verihook::window"]
 
 def atomicEvents : EventTable :=
   same [«atomic_load_acquire», «atomic_load_acquire_2»]

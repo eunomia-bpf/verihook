@@ -37,6 +37,56 @@ theorem readByte (xs : Slice U8) (p q : Usize) (x : U8)
     rust_primitives.slice.slice_length,rust_primitives.slice.slice_index, Slice.index_usize, get, add,
     core.option.Option.ok_or,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch]
 
+-- Cover all supported legacy and REX prefixes. An immediate 9D is harmless.
+theorem hotpatch_rejects_prefixed_popf (pad s : Slice U8) (pc : U64) (p : U8)
+    (first : s.val[0]? = some p)
+    (kind : p ∈ [38#u8,46#u8,54#u8,62#u8,100#u8,101#u8,102#u8,103#u8,242#u8,243#u8] ∨
+      64 ≤ p.val ∧ p.val ≤ 79)
+    (second : s.val[1]? = some 157#u8) :
+    hotpatch.validate pad s pc ≠ ok (.Ok ()) := by
+  have a := readByte s 0#usize 1#usize p (by simp) (by simp) (by simpa)
+  have step : ∃ flags rex, x86.prefixes_loop.body s false 0#usize 0#u8 0#u8 =
+      ok (.cont (1#usize,flags,rex)) := by
+    simp [x86.prefixes_loop.body,a,lift,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch]
+    rcases kind with legacy | rex
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at legacy
+      rcases legacy with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl
+      all_goals split <;> first | contradiction | simp
+    · split <;> simp_all
+      all_goals first | (revert rex; decide) | (split <;> simp_all)
+  obtain ⟨flags,rex,one⟩ := step
+  have b := readByte s 1#usize 2#usize 157#u8 (by simp) (by simp) (by simpa)
+  have two : x86.prefixes_loop.body s false 1#usize flags rex =
+      ok (.done (.Ok (157#u8,flags,rex),2#usize)) := by
+    simp [x86.prefixes_loop.body,b,lift,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch]
+    split <;> first | contradiction | simp
+  have px : x86.prefixes s 0#usize false = ok (.Ok (157#u8,flags,rex),2#usize) := by
+    unfold x86.prefixes x86.prefixes_loop loop
+    simp only [one,bind_ok]
+    rw [loop]
+    simp only [two,bind_ok]
+  have ops (os : Usize) (addr wide : Bool) :
+      x86.operands 157#u8 0#u8 os addr wide false false =
+        ok (.Ok (⟨0#usize,0#usize,0#usize,.None,false⟩,false,0#usize)) := by
+    delta x86.operands
+    simp
+    repeat' first | contradiction | split | simp [x86.plain]
+  intro accepted
+  obtain ⟨_,_,m,hmeta,_⟩ := hotpatch_shape _ _ _ accepted
+  refine hotpatch_rejects_popf pad s pc m hmeta ?_ ?_ accepted
+  all_goals
+    simp [x86.decode_meta,px,lift,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch] at hmeta
+    split at hmeta <;> try contradiction
+    obtain ⟨⟨pos,os⟩,_,hmeta⟩ := unbind hmeta
+    simp [ops,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch] at hmeta
+    obtain ⟨_,_,hmeta⟩ := unbind hmeta
+    obtain ⟨r,_,hmeta⟩ := unbind hmeta
+    cases r <;> simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+      core.convert.From.Blanket.from] at hmeta
+    subst m
+    rfl
+
 -- Any suffix is allowed, including 90 and 0F 1F /0.
 theorem reject_lock (s : Slice U8) (first : s.val[0]? = some 240#u8) :
     x86.decode s = ok (.Err .Unsupported) := by
@@ -660,7 +710,9 @@ theorem hotpatch_plan (src pad body out : Slice U8) (entry base : Usize) (live o
   have same : pc = entry := by scalar_tac
   subst pc
   rw [ite_eq_left rfl] at win
-  obtain ⟨sz,align,i,dec,two,rel,term⟩ := hotpatch_shape _ _ _ valid
+  obtain ⟨sz,align,m,hmeta,two,rel,term,_⟩ := hotpatch_shape _ _ _ valid
+  have dec : x86.decode input = ok (.Ok m.ins) := by
+    simp [x86.decode,hmeta,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch]
   have padLen : pad.len = 5#usize := UScalar.eq_of_val_eq sz
   rw [padLen] at sub
   obtain ⟨used,len,copy,clear⟩ := hotpatch_relocation _ _ _ _ _ dec two rel moved
@@ -672,7 +724,7 @@ theorem hotpatch_plan (src pad body out : Slice U8) (entry base : Usize) (live o
   obtain ⟨code,jump,j,tail,resume,read,decode,width,atTail,back,target⟩ :=
     emit_pair _ _ _ _ _ _ _ len used emit
   refine ⟨sz,hotpatch_padding _ _ _ valid,align,pad_start _ _ sub,size,?_,rfl,?_,
-    ⟨input,i,win,dec,two,rel,term,clear⟩,jump,j,tail,resume,read,decode,width,?_,back,target⟩
+    ⟨input,m.ins,win,dec,two,rel,term,clear⟩,jump,j,tail,resume,read,decode,width,?_,back,target⟩
   · simpa [size,used,first] using saved
   · rw [code,copy,first]
   · simp [atTail, checked_size _ _ _ dstEq, Nat.add_assoc]
@@ -749,12 +801,10 @@ end
 theorem displacement_width (src : Slice U8) (pc t : U64) (i : x86.Instruction)
     (h : x86.target src pc i = ok (.Ok t)) : i.width.val = 1 ∨ i.width.val = 4 := by
   unfold x86.target at h
-  iterate 2
-    obtain ⟨o,_,h⟩ := unbind h
-    cases o <;> simp [core.option.Option.ok_or,
-      core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
-      core.convert.From.Blanket.from] at h
+  obtain ⟨r,_,h⟩ := unbind h
+  cases r <;> simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+    core.convert.From.Blanket.from] at h
   split at h <;> simp_all
 
 theorem hotpatch_step (s : X86_64.State) (ready : !s.halted && !s.fault) :

@@ -239,8 +239,9 @@ theorem relative_ne_none (r : x86.Relative) :
 theorem hotpatch_shape (before entry : Slice U8) (pc : U64)
     (h : hotpatch.validate before entry pc = ok (.Ok ())) :
     before.length = 5 ∧ pc &&& 1#u64 = 0#u64 ∧
-    ∃ i, x86.decode entry = ok (.Ok i) ∧ i.len.val = 2 ∧
-      i.relative = .None ∧ i.terminal = false := by
+    ∃ m, x86.decode_meta entry false = ok (.Ok m) ∧ m.ins.len.val = 2 ∧
+      m.ins.relative = .None ∧ m.ins.terminal = false ∧
+      (m.map = 0#u8 → m.op ≠ 157#u8 ∧ m.op ≠ 251#u8) := by
   simp only [hotpatch.validate, core.slice.Slice.len, rust_primitives.slice.slice_length,
     lift, bind_ok] at h
   split at h
@@ -260,12 +261,32 @@ theorem hotpatch_shape (before entry : Slice U8) (pc : U64)
   | Err => simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
       core.convert.From.Blanket.from] at h
-  | Ok i =>
-    refine ⟨i,hr,?_⟩
+  | Ok m =>
+    refine ⟨m,hr,?_⟩
     simp only [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
       bind_ok, relative_ne_none] at h
-    cases rel : i.relative <;> cases term : i.terminal <;> simp [rel,term] at h ⊢
-    exact h
+    by_cases map : m.map = 0#u8
+    · simp [map] at h ⊢
+      split at h
+      · simp at h
+      split at h
+      · simp at h
+      rename_i popf sti
+      simp at popf sti
+      cases rel : m.ins.relative <;> cases term : m.ins.terminal <;> simp [rel,term] at h ⊢
+      exact ⟨h,popf,sti⟩
+    · cases rel : m.ins.relative <;> cases term : m.ins.terminal <;> simp [map,rel,term] at h ⊢
+      exact h
+
+theorem hotpatch_rejects_popf (before entry : Slice U8) (pc : U64) (m : x86.Meta)
+    (decoded : x86.decode_meta entry false = ok (.Ok m))
+    (plain : m.map = 0#u8) (popf : m.op = 157#u8) :
+    hotpatch.validate before entry pc ≠ ok (.Ok ()) := by
+  intro accepted
+  obtain ⟨_,_,other,read,_,_,_,safe⟩ := hotpatch_shape _ _ _ accepted
+  simp only [decoded, ok.injEq, core.result.Result.Ok.injEq] at read
+  subst other
+  exact (safe plain).1 popf
 
 private abbrev padTest := hotpatch.validate.closure.Insts.CoreOpsFunctionFnMutTupleShared2U8Bool
 private abbrev padIter := core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT U8

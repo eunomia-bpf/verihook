@@ -472,6 +472,9 @@ theorem Installation.endbr64_window (src pad : Slice U8) (target : Usize) (live 
   simp [nil,bytes.2.2,len,List.take_take,Nat.min_eq_left fits]
 
 def ShortTargetGuarantees : Prop :=
+  (type_of% hotpatch_shape) ∧
+  (type_of% hotpatch_rejects_popf) ∧
+  (type_of% hotpatch_rejects_prefixed_popf) ∧
   (type_of% hotpatch_plan) ∧
   (type_of% Live.hotpatch_publication) ∧
   (type_of% Relocation.hotpatch_routes) ∧
@@ -501,7 +504,8 @@ def ShortTargetGuarantees : Prop :=
   Flow.Runtime.IbtScan
 
 theorem Installation.short_target_guarantees : ShortTargetGuarantees :=
-  ⟨hotpatch_plan, Live.hotpatch_publication, Relocation.hotpatch_routes, installed_hotpatch,
+  ⟨hotpatch_shape, hotpatch_rejects_popf, hotpatch_rejects_prefixed_popf, hotpatch_plan,
+   Live.hotpatch_publication, Relocation.hotpatch_routes, installed_hotpatch,
    intel_guard_failure, inbound_rejected, validation_rejected,
    Flow.Runtime.scan_before_emit, Flow.Runtime.hotpatch_store,
    can_overwrite_landing_spec, ThreadStatus.has_endbr64_bytes, ThreadStatus.endbr64_skip,

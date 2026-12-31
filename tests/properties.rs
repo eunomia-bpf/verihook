@@ -413,18 +413,43 @@ fn hotpatch_instruction_space() {
     use verihook::{hotpatch, patch};
     let pad = [0x90, 0xcc, 0x90, 0xcc, 0x90];
     let mut entry = [0xc3; 32];
-    // Interpret representative heads under Miri. Native tests enumerate every pair.
-    for word in 0..=u16::MAX {
-        if cfg!(miri) && !matches!(word, 0x9066 | 0xff89 | 0xff8b | 0x5355 | 0x00eb) {
-            continue;
-        }
-        entry[..2].copy_from_slice(&word.to_le_bytes());
-        let safe = x86::decode(&entry)
-            .is_ok_and(|i| i.len == 2 && i.relative == x86::Relative::None && !i.terminal);
+    // Use the reference decoder for instruction boundaries and effects.
+    // The production decoder only determines the supported subset.
+    #[cfg(not(miri))]
+    let cases = (0..=u16::MAX).map(|word| {
+        use iced_x86::{Decoder, DecoderOptions, Mnemonic, OpKind};
+        let head = word.to_le_bytes();
+        let insn = Decoder::new(64, &head, DecoderOptions::NONE).decode();
+        let safe = !insn.is_invalid()
+            && insn.len() == 2
+            && !insn.is_ip_rel_memory_operand()
+            && insn.op0_kind() != OpKind::NearBranch64
+            && !matches!(
+                insn.mnemonic(),
+                Mnemonic::Jmp | Mnemonic::Ret | Mnemonic::Popf | Mnemonic::Popfq | Mnemonic::Sti
+            )
+            && x86::decode(&head).is_ok();
+        (head, safe)
+    });
+    // Keep all REX flag pops in the interpreted subset.
+    #[cfg(miri)]
+    let cases = [
+        ([0x66, 0x90], true),
+        ([0x89, 0xff], true),
+        ([0x8b, 0xff], true),
+        ([0x55, 0x53], false),
+        ([0xeb, 0], false),
+        ([0x66, 0x9d], false),
+        ([0x48, 0xfb], false),
+    ]
+    .into_iter()
+    .chain((0x40..=0x4f).map(|rex| ([rex, 0x9d], false)));
+    for (head, safe) in cases {
+        entry[..2].copy_from_slice(&head);
         assert_eq!(
             hotpatch::validate(&pad, &entry, 0x2000).is_ok(),
             safe,
-            "{word:04x}"
+            "{head:02x?}"
         );
         if safe {
             let mut body = [0; 128];

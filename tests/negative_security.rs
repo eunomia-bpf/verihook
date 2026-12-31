@@ -361,6 +361,21 @@ fn hotpatch_rejections() {
         bad[i] = 0;
         assert!(validate(&bad, &head, 8).is_err());
     }
+    for prefix in [0x26, 0x2e, 0x36, 0x3e, 0x64, 0x65, 0x66, 0x67, 0xf2, 0xf3]
+        .into_iter()
+        .chain(0x40..=0x4f)
+    {
+        let mut src = [0xc3; 32];
+        src[..2].copy_from_slice(&[prefix, 0x9d]);
+        for live in [false, true] {
+            let mut body = [0xaa; 128];
+            assert!(matches!(
+                patch::intel(&src, &pad, 0x2000, live, 0x4000, &mut body),
+                Err(Error::Unsupported)
+            ));
+            assert_eq!(body, [0xaa; 128]);
+        }
+    }
     for before in [&pad[..], &[]] {
         let mut src = [0x90; 32];
         src[..2].copy_from_slice(&head);

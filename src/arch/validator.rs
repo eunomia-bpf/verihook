@@ -58,13 +58,13 @@ pub fn x86(src: &[u8], pc: u64, dst: u64, block: &Block) -> Result<()> {
 fn stream(src: &[u8], pc: u64, dst: u64, block: &Block) -> Result<()> {
     let (mut src_pos, mut dst_pos) = (0, 0);
     loop {
-        let orig = x86::decode(src.get(src_pos..).ok_or(Error::Invalid)?)?;
-        let reloc = x86::decode(
-            block
-                .bytes
-                .get(dst_pos..block.len)
-                .ok_or(Error::Validation)?,
-        )?;
+        let input = src.get(src_pos..).ok_or(Error::Invalid)?;
+        let orig = x86::decode(input)?;
+        let output = block
+            .bytes
+            .get(dst_pos..block.len)
+            .ok_or(Error::Validation)?;
+        let reloc = x86::decode(output)?;
         if orig.relative != reloc.relative
             || (orig.terminal && src_pos + orig.len != block.consumed)
             || (orig.width == 1 && reloc.width != 4)
@@ -73,22 +73,15 @@ fn stream(src: &[u8], pc: u64, dst: u64, block: &Block) -> Result<()> {
         }
         compare(src, block, src_pos, dst_pos, orig, reloc)?;
         if orig.relative != Relative::None {
-            let old = x86::target(
-                src.get(src_pos..).ok_or(Error::Validation)?,
-                pc.wrapping_add(src_pos as u64),
-                orig,
-            )?;
-            let new = x86::target(
-                block.bytes.get(dst_pos..).ok_or(Error::Validation)?,
-                dst.wrapping_add(dst_pos as u64),
-                reloc,
-            )?;
+            let old = x86::target(input, pc.wrapping_add(src_pos as u64), orig)?;
+            let new = x86::target(output, dst.wrapping_add(dst_pos as u64), reloc)?;
             let expected = if old >= pc && old < pc.wrapping_add(block.consumed as u64) {
                 remap(src, block, pc, dst, old, orig.relative == Relative::Rip)?
             } else {
                 old
             };
-            check_target(new, expected, dst + (dst_pos + reloc.len) as u64)?;
+            let next = dst + (dst_pos + reloc.len) as u64;
+            check_target(new, expected, next)?;
         }
         src_pos += orig.len;
         dst_pos += reloc.len;

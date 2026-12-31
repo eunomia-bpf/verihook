@@ -67,15 +67,11 @@ pub unsafe fn unmap(addr: usize, size: usize) {
     unsafe { munmap(addr, size) };
 }
 
-pub fn map(hint: usize, size: usize, exact: bool) -> Result<usize> {
+pub fn map(hint: usize, size: usize, _exact: bool) -> Result<usize> {
     // MAP_PRIVATE | MAP_ANON; never replace a racing allocation.
     let flags = abi::DARWIN_MAP_PRIVATE_ANON;
     let addr = unsafe { mmap(hint, size, abi::RW as i32, flags, -1, 0) };
     ensure!(addr != usize::MAX, abi::ENOMEM);
-    if !abi::accepted_address(addr, hint, exact) {
-        unsafe { unmap(addr, size) };
-        return Err(abi::ENOMEM);
-    }
     Ok(addr)
 }
 
@@ -92,18 +88,16 @@ impl Vm {
 
 impl DarwinOs for &Vm {
     fn region(&mut self, mut addr: usize) -> Result<(usize, usize, usize)> {
-        let mut size = 0usize;
-        let mut depth = u32::MAX;
-        let mut count = 32u32;
+        let (mut size, mut depth) = (0usize, u32::MAX);
         let mut info = [0u32; 32];
+        let mut count = info.len() as u32;
         let data = info.as_mut_ptr();
         let query = self.query;
         let task = unsafe { mach_task_self_ };
         let rc = unsafe { query(task, &mut addr, &mut size, &mut depth, data, &mut count) };
         ensure!(rc == 0 && count > 0 && size != 0, abi::EOPNOTSUPP);
-        let flags = info[0];
         let end = addr.checked_add(size).ok_or(abi::ERANGE)?;
-        Ok((addr, end, flags as usize))
+        Ok((addr, end, info[0] as usize))
     }
 
     // A target in the shared cache must also spare the complete VM regions
@@ -142,15 +136,13 @@ pub fn ibt() -> bool {
     false
 }
 
-pub fn single_threaded() -> bool {
-    false
-}
-
-pub fn mask_signals(_: &mut u64) -> Result<()> {
+pub fn mask_signals() -> Result<u64> {
     Err(abi::EOPNOTSUPP)
 }
 
-pub fn restore_signals(_: u64) {}
+pub fn restore_signals(_: u64) -> Result<()> {
+    Ok(())
+}
 
 pub fn yield_now() {
     sched_yield();
@@ -159,10 +151,8 @@ pub fn yield_now() {
 pub fn now() -> Result<usize> {
     const CLOCK_MONOTONIC: i32 = 6;
     let mut ts = [0usize; 2];
-    ensure!(
-        clock_gettime(CLOCK_MONOTONIC, &mut ts) == 0,
-        abi::EOPNOTSUPP
-    );
+    let rc = clock_gettime(CLOCK_MONOTONIC, &mut ts);
+    ensure!(rc == 0, abi::EOPNOTSUPP);
     Ok(abi::clock_ns(ts[0], ts[1]))
 }
 

@@ -15,6 +15,30 @@ Newest first. Read before starting a change. A pull request that reverses an
 entry is a design problem until a maintainer decides again. Every entry
 quotes the maintainer verbatim; changing a decision means adding a new entry.
 
+- **2026-12-31: extract Linux quiescence and hook transactions, tighten unsafe boundaries, and keep readable ordinary Rust (#40)**
+  > 那为啥没做? 优先做这个
+  > 尽可能减少 unsafe, 不是说也不要区分engine 和别的吗? 目录也要改改?
+  > 代码量可以不需要过于死板, 但是代码质量一定要保证
+
+  `src/runtime/quiesce.rs` and `src/hook/ops.rs` are extracted into Lean 4
+  value semantics (`QuiesceOps.lean`, `HookOps.lean`), with `HookTx` pinning
+  prepared/registered sites under the registry guard and `TextOs::load_word`
+  deriving its target address from the retained patch. `patch_text_ops`
+  propagates `restore_signals` errors while preserving published handle
+  ownership, Linux probes `FUTEX_WAIT_PRIVATE` before borrowing a signal
+  (while still running `recover_if_pending` first on probe failure),
+  `commit_if_parked` enforces a pre-commit deadline check, and Linux preserves
+  both closure and `Wait` implementations of `sync::PollOs`.
+
+  Ordinary formatted adapter methods are retained without compression macros
+  or unrelated file churn (7 production Rust files touched). The audit counts
+  7,551 production SLOC with 5,219 extracted (69.12%, CI floor 69%), 39
+  `unsafe fn`, 120 `unsafe {}` blocks (131 inner SLOC), maximum FFI
+  cyclomatic complexity 13, 1 `transmute`, 303/303 extracted functions
+  reached from `universal_non_destruction`, and 861/861 exact runtime CFG
+  bodies (158 named CFG theorems). Multi-threaded OS interleaving over the
+  extracted primitives follows next under #40.
+
 - **2026-12-31: align `verihook` security docs, AST style check, crate-boundary gate, release clippy, and C sanitizers with `bpftime`**
   > verihook 的安全要求, 设计要求, CI 要求是不是和 bpftime 对齐?
   > 立刻修

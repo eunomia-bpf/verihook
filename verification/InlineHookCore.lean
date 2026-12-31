@@ -302,32 +302,41 @@ run_cmd do
   let mut count : Nat := 0
   let mut functions : NameSet := {}
   let mut mentioned : NameSet := {}
-  let mut deps : NameMap (Array Name) := {}
+  let mut localDecls : NameSet := {}
+  let mut theorems : Nat := 0
   for mod in env.header.moduleNames, data in env.header.moduleData do
     unless (`InlineHookCore).isPrefixOf mod do continue
     for n in data.constNames do
       let some info := env.find? n | throwError "missing {n}"
       count := count + 1
+      localDecls := localDecls.insert n
       for a in ← collectAxioms n do
         unless #[``propext, ``Classical.choice, ``Quot.sound].contains a do
           throwError "{n} depends on {a}"
       if mod == `InlineHookCore.Extraction.Funs then
         if let .defnInfo d := info then
-          deps := deps.insert n d.value.getUsedConstants
           if (`inline_hook_core).isPrefixOf n && d.type.isForall &&
               !n.isInternal && !n.toString.contains "Insts" &&
               !n.toString.contains "_loop" && !n.toString.contains ".match_" then
             functions := functions.insert n
       else if info.isTheorem && !n.isInternal && !(← Elab.Command.liftCoreM (Meta.isEqnThm n)) then
+        theorems := theorems + 1
         for c in info.type.getUsedConstants do mentioned := mentioned.insert c
-  let mut reachable := mentioned
-  for _ in [:deps.size] do
-    let before := reachable.size
-    for n in reachable do
-      for c in (deps.getD n #[]) do reachable := reachable.insert c
-    if before == reachable.size then break
+  -- Count a dependency only if the master theorem reaches it through a
+  -- statement or proof body in this library, including extracted callees.
+  let mut reachable : NameSet := {}
+  let mut todo := #[``universal_non_destruction]
+  while !todo.isEmpty do
+    let n := todo.back!
+    todo := todo.pop
+    if reachable.contains n || !localDecls.contains n then continue
+    reachable := reachable.insert n
+    let some info := env.find? n | continue
+    todo := todo ++ info.type.getUsedConstants
+    if let some body := info.value? (allowOpaque := true) then
+      todo := todo ++ body.getUsedConstants
   let indirect := functions.toArray.filter fun n => !mentioned.contains n
   let missing := functions.toArray.filter fun n => !reachable.contains n
-  logInfo m!"Audited {count} declarations. Extraction: {functions.size - indirect.size}/{functions.size} named in theorem statements, {functions.size - missing.size}/{functions.size} reachable. Missing: {missing}. No direct reference: {indirect}"
-  unless functions.size ≥ 261 && missing.isEmpty && indirect.isEmpty do
+  logInfo m!"Audited {count} declarations, {theorems} named theorems. Extraction: {functions.size - indirect.size}/{functions.size} named in theorem statements, {functions.size - missing.size}/{functions.size} reachable. Missing: {missing}. No direct reference: {indirect}"
+  unless functions.size ≥ 295 && missing.isEmpty && indirect.isEmpty do
     throwError "Extracted function coverage decreased"

@@ -81,9 +81,9 @@ def unsafe_block_stats(code):
 
 def check_unsafe_limits(functions, blocks, inner):
     for metric, count, limit in (
-        ("unsafe fn", functions, 41),
-        ("explicit unsafe blocks", blocks, 132),
-        ("SLOC inside unsafe blocks", inner, 143),
+        ("unsafe fn", functions, 39),
+        ("explicit unsafe blocks", blocks, 120),
+        ("SLOC inside unsafe blocks", inner, 131),
     ):
         if count > limit:
             raise SystemExit(f"Exceeded limit for {metric}: {count} > {limit}")
@@ -100,7 +100,7 @@ def audit_unsafe_and_complexity():
     max_fn = ""
     total_ufn = total_ublk = total_inner = total_xmute = 0
     fn_re = re.compile(
-        r'^[ \t]*(?:pub(?:\([^)]*\))?\s+)?(?:unsafe\s+)?(?:extern\s+"C"\s+)?fn\s+(\w+)',
+        r'^[ \t]*(?:pub(?:\([^)]*\))?\s+)?(?:const\s+)?(?:unsafe\s+)?(?:extern\s+"C"\s+)?fn\s+(\w+)',
         re.M,
     )
     extracted_loops = 0
@@ -135,11 +135,23 @@ def audit_unsafe_and_complexity():
         blocks, inner = unsafe_block_stats(code)
         total_ublk += blocks
         total_inner += inner
-        matches = list(fn_re.finditer(raw))
-        for idx, m in enumerate(matches):
-            end = matches[idx + 1].start() if idx + 1 < len(matches) else len(raw)
-            body = tokens.sub(strip_comment, raw[m.start():end])
-            cc = len(re.findall(r"\b(?:if|else if|for|while|loop|match)\b|&&|\|\||\?|=>", body)) + 1
+        # Stop at the method's matching brace. Extern declarations, following
+        # impl headers and adjacent macros are not part of its control flow.
+        source = tokens.sub(lambda m: m[0] if m[0] == '"C"' else '""', code)
+        for m in fn_re.finditer(source):
+            depth = 0
+            for mark in re.finditer(r"[{};\[\]]", source[m.end():]):
+                # An array type in the signature can contain a semicolon.
+                if mark[0] in "{[":
+                    depth += 1
+                elif mark[0] in "}]":
+                    depth -= 1
+                if not depth and mark[0] in "};":
+                    break
+            if mark[0] == ";":
+                continue
+            body = source[m.end():m.end() + mark.end()]
+            cc = len(re.findall(r"\b(?:if|else if|for|while|loop|match)\b|ensure!|&&|\|\||\?|=>", body)) + 1
             if cc > max_cc:
                 max_cc = cc
                 max_fn = f"{rel}:{m.group(1)}"
@@ -161,7 +173,7 @@ def audit_unsafe_and_complexity():
 print("Physical  SLOC  File")
 verified = {"src/lib.rs"} | {
     p.as_posix() for folder in ("arch", "hook", "runtime")
-    for p in Path("src", folder).glob("*.rs") if p.name != "quiesce.rs"
+    for p in Path("src", folder).glob("*.rs")
 }
 core_lines, core_sloc = measure(*sorted(verified))
 ffi_lines, ffi_sloc = measure("src", "build.rs", *(":!" + p for p in verified))
@@ -174,7 +186,10 @@ print(f"{core_lines:8} {core_sloc:5}  Extracted Rust "
       f"({core_lines / lines:.2%} physical, {core_sloc / sloc:.2%} SLOC)")
 print(f"{ffi_lines:8} {ffi_sloc:5}  Platform boundary (including assembly and build script)")
 audit_unsafe_and_complexity()
-if sloc > 7192:
-    raise SystemExit("Production SLOC exceeds 7192")
-if 100 * core_sloc < 61 * sloc:
-    raise SystemExit("Extracted Rust is below 61% of production SLOC")
+violations = []
+if sloc > 7551:
+    violations.append(f"Production SLOC exceeds 7551 by {sloc - 7551}")
+if 100 * core_sloc < 69 * sloc:
+    violations.append(f"Extracted Rust is below 69% of production SLOC ({core_sloc / sloc:.2%})")
+if violations:
+    raise SystemExit("\n".join(violations))

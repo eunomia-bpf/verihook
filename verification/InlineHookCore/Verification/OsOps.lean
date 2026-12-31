@@ -56,7 +56,7 @@ def Counted {A B : Type} (body : Iter × A → RustM (ControlFlow (Iter × A) B)
   (∀ v, result = ok v → ∃ y, Reaches body (first cap,s) y ∧ body y = ok (.done v)) ∧
   ((∀ x, Reaches body (first cap,s) x → Total (body x)) → Bounded body (first cap,s) cap.val result)
 
-private theorem counted {A B : Type} (f : Iter × A → RustM (ControlFlow (Iter × A) B))
+theorem counted {A B : Type} (f : Iter × A → RustM (ControlFlow (Iter × A) B))
     (s : A) (cap : Usize)
     (move : ∀ r t y, f (r,t) = ok (.cont y) → remaining y.1 < remaining r) :
     Counted f s cap (loop f (first cap,s)) :=

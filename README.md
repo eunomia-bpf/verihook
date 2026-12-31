@@ -177,7 +177,7 @@ For AArch64 cross-builds, pass `-DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc -DINLIN
 
 ## Core Features & Primitives
 
-- **Formally Verified Safe Core (Lean 4)**: All instruction decoding, PC-relative relocation, trampoline layout, ELF64/GOT parsing, near-page planning, return-stack reservation, and lifecycle rules live in `#![forbid(unsafe_code)]` Rust under `src/arch/`, `src/hook/` and `src/runtime/`. The same flat modules supply the Lean extraction. The [verification guide](docs/verification.md) details the iteration bounds, argument checks and return assumptions for synchronization and OS operations. Linux quiescence is outside the value extraction. The audit finds `261/261` extracted functions in theorem statements and reaches all of them through dependencies. The [behavioral review](docs/verification.md#behavioral-specification-review) added or revised 52 specifications for results, rejection conditions and bounds. The proofs use only the three standard axioms, with `0 sorry`, `0 admit`, `0 axiom` and `0 bv_decide`. The x86 decoder rejects LOCK and indirect calls (`FF /2`, `FF /3`) before patching. [Public instruction proofs](docs/verification.md#public-instruction-rules) cover a subset of the relocation language.
+- **Formally Verified Safe Core (Lean 4)**: All instruction decoding, PC-relative relocation, trampoline layout, ELF64/GOT parsing, near-page planning, return-stack reservation, and lifecycle rules live in `#![forbid(unsafe_code)]` Rust under `src/arch/`, `src/hook/` and `src/runtime/`. The same flat modules supply the Lean extraction. The [verification guide](docs/verification.md) details the iteration bounds, argument checks and return assumptions for synchronization and OS operations. The extraction includes Linux quiescence and hook transactions over abstract OS operations. The audit finds `303/303` extracted functions in theorem statements and reaches all of them through dependencies. The [behavioral review](docs/verification.md#behavioral-specification-review) added or revised 52 specifications for results, rejection conditions and bounds. The proofs use only the three standard axioms, with `0 sorry`, `0 admit`, `0 axiom` and `0 bv_decide`. The x86 decoder rejects LOCK and indirect calls (`FF /2`, `FF /3`) before patching. [Public instruction proofs](docs/verification.md#public-instruction-rules) cover a subset of the relocation language.
 - **Production Hot-Path Safety**: Zero heap allocations, zero locks, zero syscalls, zero worker threads, and zero logging on the Linux hit path. Preserves host `errno`, bounds recursive return probes at 22 frames/thread, routes callback-induced reentry cleanly to the original target, and supports async signals and `fork()`.
 - **Three ABI Speed Tiers**:
   - `Full` *(default)*: Saves the documented register state (including 2,688-byte `XSAVE` on x86-64 and full NEON/FP state on AArch64) for nonstandard conventions or arbitrary instruction sites.
@@ -203,9 +203,12 @@ See the [publication requirements](docs/bpftime-integration.md).
 During cooperative Linux publication, parked siblings check writer liveness
 with `tgkill(pid, tid, 0)` after each futex wait while the event remains
 unsignaled and never open `/proc` or file descriptors in the signal handler.
-The `PARK_MAX_WAITS` cap allows 65,536 attempts with five-millisecond
-futex slices, including when a zombie thread-group leader still answers
-`tgkill`. This limits iterations. Scheduling and early wakeups affect elapsed time.
+The writer probes private futex waits before installing a handler and checks
+the 90 ms deadline immediately before commit. The 65,536 five-millisecond
+wait slices give a nominal 327.68 s budget. Early returns can shorten it.
+The writer checks for escape after committing. If cleanup or signal-mask
+restoration fails after publication, retain the disabled handle returned
+with the error for quiescent reclamation.
 
 Control plane notes: `ih_detach` logically disables callbacks in ~45 ns while retaining mappings (`ih_enable` reactivates); `ih_set_leave(site, cb)` dynamically toggles return probes; call `ih_reclaim_quiescent` only after draining all active/pending executions. Capacity is 1024 retained sites and 22 pending returns per thread (592 bytes of TLS). Deeper calls run without a new return callback.
 
@@ -230,7 +233,7 @@ Linux CI runs C, C++, Rust, Go, Python, Node and OpenJDK across all three ABI mo
 |  - Return-stack reservation, generation & lifecycle state rules   |
 |             │  hax / Aeneas extraction (CI diff-checked)          |
 |             ▼                                                     |
-|  Lean 4 Proofs (261/261 fns referenced, 0 sorry, 3 std axioms)    |
+|  Lean 4 Proofs (303/303 fns referenced, 0 sorry, 3 std axioms)    |
 +-------------------------------------------------------------------+
                                │
                                ▼
@@ -250,19 +253,18 @@ Linux CI runs C, C++, Rust, Go, Python, Node and OpenJDK across all three ABI mo
 | **Instruction Decoding & Relocation** | Lean 4 proofs + `3,731,063` native ELF instruction lengths matched against `iced-x86` in the local library corpus + `16,075` concrete ISA steps (`x86-64` & `AArch64`) + `6,400` upstream `x86lean`/`LNSym` branch vectors | Unsupported/unsafe forms (`FF /2`, `FF /3`, out-of-range branches) rejected fail-closed before patching |
 | **Dispatcher Machine Code** | `tests/checks/check_asm_proof_sync.py` verifies `889` x86-64 bytes and `258` AArch64 words (20 + 15 ELF `.eh_frame` ranges), including TLS-carrier and `IH_STACK_FRAME` return-stub CFI | Darwin Mach-O text, `__eh_frame`, `__compact_unwind` & TLS checked on both ISAs; macOS C++/`longjmp` unwind & Linux syscall-boundary tests in CI |
 | **Memory & Rust UB Freedom** | `#![forbid(unsafe_code)]` core, Miri tests on core, `32,775` deterministic fuzz inputs, reproducible offline builds | Assembly/C ABI & OS syscalls sit outside Miri |
-| **Concurrency, Signals & Reclaim** | Lean 4 linearized trace and pinning proofs, 175 intraprocedural CFG theorems with exact event allowlists for 860/860 distinct bodies + 16-thread `160,000`-cycle live CMODX & `fork`/signal stress tests | Caller must serialize cold ops and ensure quiescence before `ih_reclaim_quiescent` |
-| **Production Code Discipline** | `7,188` production SLOC, `61.28%` in extraction scope (floor `61%`), `unsafe fn <= 41`, `unsafe {} <= 132` (at most 143 inner SLOC), `max FFI CC <= 13`, at most 1 `transmute`, `#![deny(unsafe_op_in_unsafe_fn)]` | Default 100-column formatting without overrides or skips, `-D warnings`. See the [production source budget](docs/verification.md#production-source-budget). |
+| **Concurrency, Signals & Reclaim** | Lean 4 linearized trace and pinning proofs, 158 intraprocedural CFG theorems with exact event allowlists for 861/861 distinct bodies + 16-thread `160,000`-cycle live CMODX & `fork`/signal stress tests | Caller must serialize cold ops and ensure quiescence before `ih_reclaim_quiescent` |
+| **Production Code Discipline** | `7,551` production SLOC, `5,219` (`69.12%`) in extraction scope, `unsafe fn <= 39`, `unsafe {} <= 120` (at most 131 inner SLOC), `max FFI CC <= 13`, at most 1 `transmute`, `#![deny(unsafe_op_in_unsafe_fn)]` | Default 100-column formatting without overrides or skips, `-D warnings`. See the [production source budget](docs/verification.md#production-source-budget). |
 
 | Tracked production files | Physical lines | SLOC |
 | --- | ---: | ---: |
-| Extraction scope (crate root, architecture, hook and runtime Rust except quiescence) | 4,989 | 4,405 |
-| Safe Linux quiesce (`src/runtime/quiesce.rs`) | 465 | 411 |
-| Unsafe boundary (`src/sys/*.rs`) | 2,109 | 1,705 |
+| Extraction scope (crate root, architecture, hook and runtime Rust) | 5,886 | 5,219 |
+| Unsafe boundary (`src/sys/*.rs`) | 2,114 | 1,665 |
 | Assembly and macros (`src/arch/*.S`, `src/arch/dispatch.h`) | 660 | 598 |
 | Build script (`build.rs`) | 38 | 36 |
 | Public header (`bindings/c/inline_hook.h`) | 86 | 33 |
-| Total | 8,347 | 7,188 |
-| Extraction share | 59.77% | 61.28% |
+| Total | 8,784 | 7,551 |
+| Extraction share | 67.01% | 69.12% |
 
 ---
 

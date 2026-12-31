@@ -18,6 +18,14 @@ macro_rules! reject_if {
     };
 }
 
+// Keep validation ahead of publication and preserve the original errno.
+macro_rules! ensure {
+    ($ok:expr, $err:expr) => {
+        if !$ok {
+            return Err($err);
+        }
+    };
+}
 #[cfg(ih_runtime)]
 mod sys;
 #[cfg(ih_runtime)]
@@ -39,10 +47,14 @@ pub mod layout;
 pub mod lifecycle;
 #[path = "runtime/maps.rs"]
 pub mod maps;
+#[path = "hook/ops.rs"]
+pub mod ops;
 #[path = "runtime/os_ops.rs"]
 pub mod os_ops;
 #[path = "hook/patch.rs"]
 pub mod patch;
+#[path = "runtime/quiesce.rs"]
+pub mod quiesce;
 #[path = "hook/registry.rs"]
 pub mod registry;
 #[path = "hook/return_stack.rs"]

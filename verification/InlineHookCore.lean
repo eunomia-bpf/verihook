@@ -1,3 +1,4 @@
+import InlineHookCore.Verification.Multithread
 import InlineHookCore.Verification.RuntimeOrder
 import InlineHookCore.Verification.Quiesce
 import InlineHookCore.Verification.Live
@@ -38,6 +39,18 @@ example (sys : WeakMemory.SystemAssumptions) {xs s b a u}
     WeakMemory.Pinned b ∧ SafeStep sys b u a ∧ WeakMemory.Pinned u ∧ WeakMemory.Visible u.log :=
   (universal_non_destruction sys run).2.2.2.2.2.2 b a u mem
 
+-- Project the installation guarantee on the dispatch that writes the bytes.
+open inline_hook_core.Multi WeakMemory in
+example {sys xs w k s t h cb restored v} (history : Trace sys xs w)
+    (trace : MtTrace k sys s) (free : Runnable s t)
+    (allow : AllowedAction k sys s t v (.install h cb restored))
+    (op : Step sys s.site (.install h cb restored) v) :
+    InstalledSafely s {s with site := v} h := by
+  have safe := (universal_non_destruction sys history).2.2.2.2.2.1.2.2 trace
+  apply safe.2.2.2.2.2.2.2.1 _ (.dispatch t _ v free allow op) h
+  · cases op with | attach _ _ _ _ empty => exact empty
+  · cases op; rfl
+
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
 open Lean in
@@ -57,7 +70,59 @@ run_cmd do
             #[`WeakMemory,`Installation,`Retention,`inline_hook_core,`PublicIsa,
               `AArch64Dispatcher,`X86Dispatcher,`AtomicQword,`Flow].any (·.isPrefixOf c) then
           pending := pending.push c
-  for n in #[``runtime_guarantees,``safe_step,``WeakMemory.trace_to_graph,``WeakMemory.step_pinned,
+  for n in #[``inline_hook_core.concurrency_guarantees,
+      ``Flow.Runtime.control_orders,
+      ``Flow.Runtime.gate_orders,
+      ``Flow.Runtime.wake_orders,
+      ``Flow.Runtime.slot_orders,
+      ``Flow.Runtime.mir_park_poll,
+      ``Flow.Runtime.mir_resume,
+      ``Flow.Runtime.mir_handoff,
+      ``Flow.Runtime.mir_publication,
+      ``WeakMemory.lock_visibility,
+      ``WeakMemory.pc_visibility,
+      ``WeakMemory.arm_pc_visibility,
+      ``WeakMemory.wake_visibility,
+      ``inline_hook_core.Multi.safe_execution,
+      ``inline_hook_core.Multi.park_bound,
+      ``inline_hook_core.Multi.exclusion,
+      ``inline_hook_core.Multi.fork_snapshot,
+      ``inline_hook_core.Multi.child_lock,
+      ``inline_hook_core.Multi.retryable,
+      ``inline_hook_core.Multi.recovery_trace,
+      ``inline_hook_core.Multi.round_recovery,
+      ``inline_hook_core.Multi.crash_prefix,
+      ``inline_hook_core.Multi.fork_recovery,
+      ``inline_hook_core.Multi.abandoned,
+      ``inline_hook_core.Multi.peer_preserves,
+      ``inline_hook_core.Multi.wait_progress,
+      ``inline_hook_core.Multi.writer_dead,
+      ``inline_hook_core.Multi.park_iteration,
+      ``inline_hook_core.Multi.commit_exclusion,
+      ``inline_hook_core.Multi.commit_result,
+      ``inline_hook_core.Multi.settle_result,
+      ``inline_hook_core.Multi.patch_exclusion,
+      ``inline_hook_core.Multi.drain_recycled,
+      ``inline_hook_core.Multi.drain_iteration,
+      ``inline_hook_core.Multi.exit_recycled,
+      ``inline_hook_core.Multi.finish_word,
+      ``inline_hook_core.Multi.install_signal,
+      ``inline_hook_core.Multi.RoundHistory.bounds,
+      ``inline_hook_core.Multi.round_history,
+      ``inline_hook_core.Multi.active_slots,
+      ``inline_hook_core.Multi.finish_active,
+      ``inline_hook_core.Multi.retry_progress,
+      ``inline_hook_core.Multi.install_failed_gate,
+      ``inline_hook_core.Multi.retry_held,
+      ``inline_hook_core.Multi.writer_responds,
+      ``Flow.Runtime.linux_quiesced_change,
+      ``inline_hook_core.Multi.pinned,
+      ``inline_hook_core.Multi.invariant,
+      ``inline_hook_core.Multi.reset_slots,
+      ``inline_hook_core.Multi.recover,
+      ``inline_hook_core.Multi.outside_slots,
+      ``inline_hook_core.Multi.gate_cas,
+      ``runtime_guarantees,``safe_step,``WeakMemory.trace_to_graph,``WeakMemory.step_pinned,
       ``WeakMemory.switch_visibility,``WeakMemory.covers,``Retention.saved_return,
       ``Installation.maintenance,``Installation.footprint,``Installation.atomic_safe,
       ``AtomicQword.atomic_qword_result,``inline_hook_core.intel_summary,``Installation.shadow_gate,``inline_hook_core.loaded_find,
@@ -304,6 +369,7 @@ run_cmd do
   let mut mentioned : NameSet := {}
   let mut localDecls : NameSet := {}
   let mut theorems : Nat := 0
+  let mut cfgTheorems : Nat := 0
   for mod in env.header.moduleNames, data in env.header.moduleData do
     unless (`InlineHookCore).isPrefixOf mod do continue
     for n in data.constNames do
@@ -321,6 +387,10 @@ run_cmd do
             functions := functions.insert n
       else if info.isTheorem && !n.isInternal && !(← Elab.Command.liftCoreM (Meta.isEqnThm n)) then
         theorems := theorems + 1
+        -- Count the CFG statements declared directly in Flow.Runtime.
+        -- Imported definitions can also emit nested equation lemmas here.
+        if mod == `InlineHookCore.Verification.RuntimeOrder && n.getPrefix == `Flow.Runtime then
+          cfgTheorems := cfgTheorems + 1
         for c in info.type.getUsedConstants do mentioned := mentioned.insert c
   -- Count a dependency only if the master theorem reaches it through a
   -- statement or proof body in this library, including extracted callees.
@@ -337,6 +407,7 @@ run_cmd do
       todo := todo ++ body.getUsedConstants
   let indirect := functions.toArray.filter fun n => !mentioned.contains n
   let missing := functions.toArray.filter fun n => !reachable.contains n
+  logInfo m!"RuntimeOrder contains {cfgTheorems} named CFG theorems."
   logInfo m!"Audited {count} declarations, {theorems} named theorems. Extraction: {functions.size - indirect.size}/{functions.size} named in theorem statements, {functions.size - missing.size}/{functions.size} reachable. Missing: {missing}. No direct reference: {indirect}"
   unless functions.size ≥ 295 && missing.isEmpty && indirect.isEmpty do
     throwError "Extracted function coverage decreased"

@@ -896,24 +896,25 @@ fn reused_tid_retires_pending_slot() {
 
 #[test]
 fn fork_recovers_draining_quiesce_lock() {
-    unsafe extern "C" {
-        fn fork() -> i32;
-        fn waitpid(pid: i32, status: *mut i32, options: i32) -> i32;
-        fn _exit(status: i32) -> !;
-    }
-    // Force the guarded live path with a non-atomic prologue.
-    #[unsafe(naked)]
-    unsafe extern "C" fn target() {
-        #[cfg(target_arch = "x86_64")]
-        core::arch::naked_asm!("nop", "nop", "nop", "nop", "nop", "ret");
-        #[cfg(target_arch = "aarch64")]
-        core::arch::naked_asm!("add x0, x0, #1", "ret");
-    }
+    fork_pending(false);
+    fork_pending(true);
+}
 
-    let _guard = SIGNAL_TEST.lock().unwrap();
-    let (sig, old) = pending_live_slot();
-    SLOTS[1023][Field::SavedPc as usize].store_release(42);
-    SLOTS[1023][Field::StartTime as usize].store_release(17);
+unsafe extern "C" {
+    fn fork() -> i32;
+    fn waitpid(pid: i32, status: *mut i32, options: i32) -> i32;
+    fn _exit(status: i32) -> !;
+}
+
+#[test]
+fn fork_dirty_control_refuses_attach() {
+    use crate::sys::CONTROL;
+
+    if run_isolated("sys::os::quiesce_tests::fork_dirty_control_refuses_attach") {
+        return;
+    }
+    let mut guard = CONTROL.lock(sync::CONTROL_TIMEOUT_NS).unwrap();
+    guard.mark_dirty();
     let child = unsafe { fork() };
     if child == 0 {
         let opts = crate::Options {
@@ -925,7 +926,59 @@ fn fork_recovers_draining_quiesce_lock() {
         };
         let mut site = core::ptr::null_mut();
         let rc = unsafe { crate::ih_attach(target as *mut _, &opts, &mut site) };
-        let clean = rc == 0
+        let refused =
+            rc == abi::EBUSY && site.is_null() && CONTROL.raw_state() == sync::POISONED_U64;
+        unsafe { _exit(i32::from(!refused)) }
+    }
+    drop(guard);
+    assert!(child > 0);
+    let mut status = 0;
+    assert_eq!(unsafe { waitpid(child, &mut status, 0) }, child);
+    assert_eq!(status, 0);
+    assert_eq!(CONTROL.raw_state(), 0);
+    drop(CONTROL.lock(sync::CONTROL_TIMEOUT_NS).unwrap());
+}
+
+// Force the guarded live path with a non-atomic prologue.
+#[unsafe(naked)]
+unsafe extern "C" fn target() {
+    #[cfg(target_arch = "x86_64")]
+    core::arch::naked_asm!("nop", "nop", "nop", "nop", "nop", "ret");
+    #[cfg(target_arch = "aarch64")]
+    core::arch::naked_asm!("add x0, x0, #1", "ret");
+}
+
+fn fork_pending(recovering: bool) {
+    let _guard = SIGNAL_TEST.lock().unwrap();
+    let (sig, old) = pending_live_slot();
+    SLOTS[1023][Field::SavedPc as usize].store_release(42);
+    SLOTS[1023][Field::StartTime as usize].store_release(17);
+    // Snapshot both sides of the recovery CAS before any slot is retired.
+    let pid = current_pid().unwrap();
+    if recovering {
+        assert_eq!(
+            sync::gate_acquire_ops(&mut &QUIESCE_LOCK, pid),
+            Ok((false, true))
+        );
+    }
+    let lock = crate::sys::atomic::BoundedMutex::new(0usize);
+    let mut guard = lock.lock(sync::CONTROL_TIMEOUT_NS).unwrap();
+    guard.mark_dirty();
+    guard.mutate(|v| *v = 7);
+    let child = unsafe { fork() };
+    if child == 0 {
+        let opts = crate::Options {
+            entry: None,
+            leave: None,
+            replace: None,
+            user: core::ptr::null_mut(),
+            flags: crate::IH_LIVE,
+        };
+        let mut site = core::ptr::null_mut();
+        let rc = unsafe { crate::ih_attach(target as *mut _, &opts, &mut site) };
+        let clean = lock.lock(sync::CONTROL_TIMEOUT_NS).err() == Some(abi::EBUSY)
+            && lock.raw_state() == sync::POISONED_U64
+            && rc == 0
             && !site.is_null()
             && sync::GateOs::load(&mut &QUIESCE_LOCK) == 0
             && SLOTS[0][Field::TidState as usize].load_acquire() == 0
@@ -933,6 +986,15 @@ fn fork_recovers_draining_quiesce_lock() {
             && SLOTS[1023][Field::StartTime as usize].load_acquire() == 0
             && sigaction(sig, None) == Ok(old);
         unsafe { _exit(i32::from(!clean)) }
+    }
+    drop(guard);
+    assert_eq!(*lock.lock(sync::CONTROL_TIMEOUT_NS).unwrap().read(), 7);
+    if recovering {
+        assert_eq!(
+            sync::gate_acquire_ops(&mut &QUIESCE_LOCK, pid),
+            Err(abi::EBUSY)
+        );
+        sync::gate_finish_ops(&mut &QUIESCE_LOCK, true, false, pid);
     }
     SLOTS[1023][Field::SavedPc as usize].store_release(0);
     SLOTS[1023][Field::StartTime as usize].store_release(0);

@@ -10,6 +10,8 @@ abbrev ThreadId := Nat
 -- Logical cells of one retained slot. TLS cells are indexed by thread.
 inductive Cell where
   | metadata | site | enabled | leave | active | text | code
+  | control | quiesceLock | wake | writerPid | writerTid | pendingSig
+  | slotTid (i : Fin 1024) | slotStart (i : Fin 1024) | slotPc (i : Fin 1024)
   | guard (tid : Nat) | depth (tid : Nat)
   deriving DecidableEq
 abbrev Rel (E : Type) := E → E → Prop
@@ -852,5 +854,104 @@ theorem trace_to_graph {sys xs s} (run : Trace sys xs s) :
     Pinned s ∧ Visible s.log ∧ Coherence (graph s.log) ∧ RC11 (graph s.log) ∧
     ArmOrder (graph s.log) ∧ FetchOrder (graph s.log) :=
   ⟨return_sites_pinned run,switch_visibility run,coherent_graph _,rc_graph _,arm_graph _,fetch_graph _⟩
+
+-- Use the read half of the successful acquire CAS. Release swaps are
+-- represented by their write half. The two halves need no SC total order.
+inductive Protected : Cell → Cell → Prop
+  | metadata : Protected .control .metadata
+  | site : Protected .control .site
+  | signal : Protected .quiesceLock .pendingSig
+  | tid i : Protected .quiesceLock (.slotTid i)
+  | start i : Protected .quiesceLock (.slotStart i)
+  | pc i : Protected .quiesceLock (.slotPc i)
+
+def LockVisibility : Prop :=
+  ∀ w unlock claim r, Protected (g.loc unlock) (g.loc w) →
+    g.po w unlock → Releases (g.kind unlock) → g.rf unlock claim →
+    g.kind claim = .ldar → g.thread unlock ≠ g.thread claim → g.po claim r →
+    store g w → load g r → g.loc w = g.loc r →
+    (RC11 g → hb g w r ∧ ¬fr g r w) ∧ (ArmOrder g → ¬fr g r w) ∧
+    ((∀ v, ¬g.co w v) → (RC11 g ∨ ArmOrder g) → g.input r = g.val w)
+
+theorem lock_visibility : LockVisibility g := by
+  intro w u a r _ before release rf acquire remote after wr rd same
+  have seen : sw g u a := ⟨release,rf,acquire⟩
+  have arm := fun h => arm_publication g h before seen after remote
+  refine ⟨fun rc => ?_,arm,?_⟩
+  · have h : hb g w r :=
+      .trans (.one (.inl before)) (.trans (.one (.inr seen)) (.one (.inl after)))
+    exact ⟨h,fun stale => rc.coherent h (.one (.inr (.inr stale)))⟩
+  · rintro last (rc|ar)
+    · exact (publication g rc before seen after rd wr same last).2.2
+    obtain ⟨v,hv⟩ := ar.reads rd
+    obtain ⟨write,_,loc,value⟩ := ar.value hv
+    rcases ar.total wr write (same.trans loc.symm) with eq|newer|older
+    · exact eq.symm ▸ value
+    · exact (last _ newer).elim
+    · exact (arm ar ⟨v,hv,older⟩).elim
+
+-- Wait::Pc polls SavedPc itself. The writer cleared this lane before
+-- sending. Within this generation only the interrupted task writes a PC.
+def PcVisibility : Prop :=
+  ∀ (i : Fin 1024) clear save poll, g.loc poll = .slotPc i →
+    g.kind poll = .ldar → g.input poll ≠ 0 → g.val clear = 0 →
+    g.po clear poll → store g clear → g.loc clear = g.loc poll →
+    g.kind save = .stlr → (∀ v, g.co clear v → ¬hb g poll v → v = save) →
+    (∀ v, store g v → g.loc v = g.loc poll → Releases (g.kind v)) →
+    RC11 g → sw g save poll ∧ hb g save poll ∧ g.input poll = g.val save ∧
+      (g.thread save ≠ g.thread poll → ob g save poll)
+
+theorem pc_visibility : PcVisibility g := by
+  intro i clear save poll _ read nonzero zero prior wr same rel uniqueSave writers rc
+  obtain ⟨v,sync,value,_,fresh⟩ := switch_value g rc poll read writers
+  obtain ⟨w,_,loc,_⟩ := rc.value sync.2.1
+  rcases rc.total wr w (same.trans loc.symm) with eq|later|earlier
+  · exact (nonzero (value.trans ((congrArg g.val eq.symm).trans zero))).elim
+  · have eq := uniqueSave _ later (fun after => rc.coherent after (.one (.inl sync.2.1)))
+    subst v
+    exact ⟨⟨.inl rel,sync.2⟩,.one (.inr sync),value,
+      fun diff => .one (.inr (.inl ⟨sync.2.1,diff⟩))⟩
+  · exact (fresh _ (.one (.inl prior)) earlier).elim
+
+-- Signal return is a separate architectural assumption. A data acquire
+-- alone does not propagate instruction-cache maintenance across cores.
+def WakeVisibility : Prop :=
+  ∀ old patch done wake read ret fetch,
+    g.loc patch = .text → g.loc wake = .wake → g.val wake = 1 →
+    g.icache patch done → g.po done wake → g.kind wake = .stlr →
+    g.rf wake read → g.kind read = .ldar → g.thread wake ≠ g.thread read →
+    g.po read ret → g.po ret fetch → Window g old patch fetch →
+    (∀ x, g.icache x wake → sw g wake read → g.icache x ret) →
+    FetchOrder g → hb g done ret ∧ ob g done ret ∧ g.input fetch = g.val patch
+
+theorem wake_visibility : WakeVisibility g := by
+  intro old patch done wake read ret fetch _ _ _ maintained before rel rf acq remote after
+    resume win context order
+  have seen : sw g wake read := ⟨.inl rel,rf,acq⟩
+  refine ⟨.trans (.one (.inl before)) (.trans (.one (.inr seen)) (.one (.inl after))),
+    .trans (.one (.inl ⟨before,.inr (.inl seen.1)⟩))
+      (.trans (.one (.inr (.inl ⟨rf,remote⟩))) (.one (.inl ⟨after,.inl acq⟩))),?_⟩
+  have fresh := order.pipeline (context _ (order.pipeline maintained before) seen) resume
+  exact (live g order win).elim (fun stale => (stale.2.2 fresh).elim) And.right
+
+-- ArmOrder only constrains external cycles. Supply local coherence
+-- (po-loc against from-read) separately for the writer's own clear.
+theorem arm_pc_visibility (ar : ArmOrder g) (i : Fin 1024) (clear save poll : E)
+    (pc : g.loc poll = .slotPc i) (read : g.kind poll = .ldar)
+    (nonzero : g.input poll ≠ 0) (zero : g.val clear = 0)
+    (prior : g.po clear poll) (wr : store g clear) (same : g.loc clear = .slotPc i)
+    (rel : g.kind save = .stlr) (uniqueSave : ∀ v, g.co clear v → g.rf v poll → v = save)
+    (localCoherence : ∀ x y, g.po x y → g.loc x = g.loc y → ¬fr g y x)
+    (remote : g.thread save ≠ g.thread poll) :
+    sw g save poll ∧ ob g save poll ∧ g.input poll = g.val save := by
+  obtain ⟨v,rf⟩ := ar.reads (r := poll) (.inr (.inl read))
+  obtain ⟨w,_,loc,value⟩ := ar.value rf
+  have eq := same.trans pc.symm
+  rcases ar.total wr w (eq.trans loc.symm) with e|later|earlier
+  · exact (nonzero (value.trans ((congrArg g.val e.symm).trans zero))).elim
+  · have h := uniqueSave _ later rf
+    subst v
+    exact ⟨⟨.inl rel,rf,read⟩,.one (.inr (.inl ⟨rf,remote⟩)),value⟩
+  · exact (localCoherence _ _ prior eq ⟨v,rf,earlier⟩).elim
 
 end WeakMemory

@@ -1495,4 +1495,17 @@ theorem poll_clock (o : sync.PollOs S) (s v z : S) (d n t : Usize) (r j : Iter)
   rw [poll_data o s v d n r j _ hn hc]
   simp! [ht,stop,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch]
 
+-- Any outstanding guard identifies the exact word copied at fork,
+-- including both low flags after concurrent waiter publication.
+theorem held_encoding {f p w owners t} (trace : MutexTrace f p w owners)
+    (mem : (p,t) ∈ owners) :
+    ∃ wait dirty, ValidPid p ∧ t ≠ 0#u32 ∧
+      sync.encode_mutex p t wait dirty = ok (.Some w) := by
+  cases mutex_invariant trace with
+  | free | inherited => simp at mem
+  | held hp ht enc =>
+    simp at mem
+    subst_vars
+    exact ⟨_,_,hp,ht,enc⟩
+
 end inline_hook_core.Sync

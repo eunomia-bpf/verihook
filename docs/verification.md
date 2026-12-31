@@ -14,7 +14,7 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   `Drop(verihook::sys::atomic::DirtyGuard::DropGlue)`,
   `Drop(verihook::sys::atomic::ReentrantLease::DropGlue)`).
   [RuntimeOrder](../verification/InlineHookCore/Verification/RuntimeOrder.lean)
-  contains 158 named CFG theorems covering all 861 distinct bodies. Walks
+  contains 163 named CFG theorems covering all 861 distinct bodies. Walks
   can include loops. `Flow.Requires` proves call-name dominance. `Flow.Guarded` proves
   via two-state abstract interpretation that `MutexGuard`, `DirtyGuard`,
   `ReentrantLease`, signal masks, and `/proc` descriptors remain actively held
@@ -158,8 +158,9 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   `Wait` to `sync::wait_until_ops`. The value extraction treats that adapter
   call abstractly and proves the polling loop separately. `pc_check` follows a saved
   PC or probes the TID when the PC is zero. Exit proofs cover a missing
-  thread and the signal mask of a live, leaving sibling with no recorded
-  start time. The proofs do not imply that a sibling will acknowledge.
+  thread, a changed start time and the signal mask of a live, leaving
+  sibling with no recorded start time. The proofs do not imply that a sibling will
+  acknowledge.
 
   `decrement_bound` allows any initial depth and assumes each `cas_depth`
   returns. At most 32 attempts are available. `decrement_data` follows
@@ -305,6 +306,182 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   The two extractions do not establish an end-to-end refinement of unsafe
   execution to the safe functions.
 
+## Interleaved Linux operations
+
+[Multithread](../verification/InlineHookCore/Verification/Multithread.lean)
+lets any thread take the next enabled step. `MtTrace` covers arbitrary
+finite prefixes. A task can run at a new PC, mask a pending signal, park,
+take a wait slice, leave, exit or reuse a TID. Reuse assigns a fresh TLS
+identity even if the start-time samples coincide. Outstanding ownership
+belongs to the old identity. Each `CONTROL` decision uses the task's
+attempt number below `MAX_CONTROL_ATTEMPTS`. A lost claim, marking
+waiters, yielding or sleeping consumes one attempt. A claim, rejection,
+poison decision, exhaustion or unlock resets that counter. A fork copies the
+words, slot array, wake state, dispositions and retained site, including
+its outstanding pins. The child keeps only the caller live and inherits
+its TLS view. Parent guards confer no ownership in the child.
+
+The induction projects each prefix to `MutexTrace`, `GateTrace` and the
+retained-site history. Outstanding claims are counted separately from
+the words. A second active gate claim contradicts the extracted busy
+decision. The transition rules require a control guard to enter the gate
+and an empty gate-owner list to unlock control. They preserve nesting.
+Peer steps preserve both lock words and both owner lists.
+
+The separate CFG checks are intraprocedural. `attach_2_change_guarded`
+and `toggle_change_guarded` check guard liveness at the calls to
+`attach_ops` and `toggle_ops`. Within those functions, `dirty` dominates
+`HookOs::change`. `linux_quiesced_change` checks that `pinned` precedes
+the call to `change`, `bounds` precedes `patch_text_ops`, and
+`live_quiescent` precedes `with_quiesced_threads` inside Linux
+`TextOs::commit_text`. The masked commit call in `patch_text_ops` has
+its own mask guard check. These local dominance and guard checks leave
+trait dispatch and end-to-end native refinement as assumptions.
+
+Reclaim requires caller quiescence. The active count equals the number
+of outstanding tickets, including saved returns.
+A successful reclaim requires zero tickets. Inherited pins may prevent it.
+
+For valid identities, reentry fails with `EBUSY`. A foreign clean word
+permits a claim. A dirty one selects `TryPoison`. With a successful child
+CAS the extracted lock operation returns `EBUSY` and latches the sentinel.
+The gate has no such sentinel. The same PID may retry `DRAINING`, and a
+different PID may reset an inherited gate. `reset_slots` executes the
+extracted reset loop symbolically over all 1,024 slots. Given control,
+a successful drain or fork reset and successful disposition handling,
+`recovery_trace` constructs a claim followed by recovery-only cleanup
+that releases the gate to zero. `round_recovery` runs the acquire callback
+through `gate_acquire_ops` on the observed word. The separate CAS witness
+carries the resulting gate word. A successful recovery for a continuing
+round keeps the gate. A failed recovery records `DRAINING`.
+
+Acquisition starts a search at signal 64 with a supplied deadline.
+`install_signal` derives `36 < sig ≤ top` from the extracted search.
+Each successful installation spends one of `MAX_RT_SIGNALS` (28) attempts
+and starts an empty `activeRound`. Each accepted `Peer.send` stores the
+round returned by `Round.invite`. A blocked invitation sets `masked`.
+If a lower signal is free, settlement returns `EBUSY` with the accepted
+slots intact. `active_slots` proves that intervening steps
+cannot shrink the slot count. Authorization requires a confirming
+`park_all` scan on that round. `finish_active` traces the round back to
+installation and shows that only `Round.finish` on that exact round can
+consume it within the process. Fork clears the child's local round and
+retry budget while preserving the shared cleanup state.
+
+`finish_word` derives the gate word from the extracted finish. A clean
+retry requires a masked round, an error, a signal above 37 and a clock
+observation before the deadline. `retry_held` preserves the writer's gate.
+`retry_progress` proves that the next search starts at `sig - 1`, strictly
+below the previous ceiling. The attempt count increases between loop
+entries and stays at most 28. A failed drain or restoration records
+`DRAINING` even if the writer requested a retry.
+
+If installation itself fails, `install_failed_gate` proves that `EIO`
+stores the draining owner word `(pid << 2) | DIRTY` and permits a same-PID
+recovery claim. Every other installation error releases the gate to zero.
+Both paths clear gate ownership and reset the search.
+
+A child refused control cannot recover the gate through the public
+transaction. An active gate encodes only the PID. `abandoned` proves that
+after owner exit the same PID still gets `EBUSY`. `crash_prefix` constructs
+that case from a free pair of words. A stalled handler or
+persistent restoration error can also prevent successful cleanup.
+
+The handler stores the interrupted PC into `SavedPc` before waiting; `Wait::Pc` and `outside` require a nonzero saved PC for acknowledgement and publication.
+The handler sets `LEAVING` on return from the wait. The first unsignaled
+slice skips the writer probe. On later slices `WriterAlive` takes the
+two writer words from the shared state and uses the supplied result of
+`tgkill(pid, tid, 0)`. Either zero word or `-ESRCH` stops waiting. With
+nonzero words any other result counts as alive, including a zombie
+that still answers the probe. The two acquire sites are checked in MIR.
+The transition uses one snapshot and assumes the probe result.
+
+For parking and control contention the wait effect distinguishes wake,
+spurious return or timeout from an `EAGAIN` race and from a fallback
+yield on `EPERM`, `ENOSYS` or `EINTR`. Each outcome consumes a slice or
+attempt. `park_bound` limits one handler to 65,536 scheduled slices,
+allowing intervening steps that preserve the waiting task. Extracted loop
+bounds assume returning operations and reachable loop bodies. The cap
+can expire while a writer is alive. These results give no elapsed-time,
+general deadlock-freedom or eventual-success guarantee.
+
+`commit_exclusion` selects each `MtStep` where the retained site changes
+from empty to installed. Only `dispatch` with `Step.attach` and the
+`.install` action can do this. `InstalledSafely` identifies the resulting
+memory with the write of that hook's bytes and establishes that the
+runnable writer holds control.
+For a quiescent live install the half-open window is the installed
+hook's window. On the single-thread path the admission contract requires
+every live OS task to be the writer. On the cooperative path
+`Authorization` supplies gate ownership and writer identity. Nesting
+gives control ownership. Inverting the successful extracted `park_all`
+and every `outside` iteration establishes that all live siblings have PCs
+outside the window. Atomic live installation has no such exclusion claim.
+
+This uses `CompleteSnapshot`, coverage of the live peer set and the
+signal-frame contract binding each peer to its lane in `on_park`, with
+matching TID and interrupted PC. `outside` checks nonzero state, a clear
+`LEAVING` bit and a nonzero disjoint PC. `all_still_parked` checks the
+slot limit and absence of `LEAVING`. A slot with `StartTime = 0` is
+admissible. The precheck and clock observation do not freeze scheduling
+through the write. A later escape can be detected after publication.
+The foreign-executor and suspended-PC exclusions still apply.
+
+`StartTime` is used during drain. Failed or disagreeing samples around
+the send leave it zero. Linux reports `/proc/<tid>/stat` start time in
+clock ticks, so different tasks can share a timestamp. It is neither
+unique nor a commit-time check. With state-preserving observations,
+`exit_recycled` proves that `Wait::Exit` accepts `-ESRCH` or a present
+TID whose sampled start time differs from a nonzero recorded value.
+`drain_iteration` runs the first extracted poll check and retires that
+slot at any iteration, preserving the running status. `drain_recycled`
+executes the whole one-slot `drain_slots` call and proves that both
+`StartTime` and `TidState` become zero. A missing sample or equal ticks
+cannot establish reuse by this comparison.
+
+### Synchronization visibility
+
+The MIR certificates check selected blocks, successors, atomic receivers,
+order arguments and slot indices, including both arms of the mutex CAS,
+the `PENDING_USED` and `PENDING_OLD` receivers and field zero of
+`Wait::Pc` as the saved-PC index.
+`mir_handoff` reads the release and acquire operands at their checked
+locations. For a graph projecting those operations and an external
+reads-from edge, it derives synchronization, happens-before and Arm
+observed-before. The acquire CAS uses its read half and the unlock swap
+its write half. In the RC11 and Arm order fragments, control protects
+metadata and the site, and the gate protects pending signal and slot
+state. A reader cannot observe an older write. Exact equality additionally
+requires no later modification of the payload.
+
+`mir_park_poll` relates a handler's saved PC to the extracted
+`Wait::Pc` result when the graph inputs and outputs describe the two
+states. Coherence rules out writes older than the writer's zero clear,
+and a nonzero observation excludes the clear itself. RC11 requires
+uniqueness among writes after the clear in coherence order that do not
+happen after the poll. The Arm result restricts uniqueness to writes
+after the clear that feed this poll and assumes local coherence for the
+clear. Both allow later generations to clear and reuse the slot.
+For a wake that reads the release of one, `mir_resume` binds the
+receiving read to the resumed task and proves that the subsequent
+fetch is on that task. The proof requires completed maintenance and a
+context-synchronization contract at signal return. It excludes stale
+fetch in the two-write window. It does not apply to timeout or writer-death escapes.
+
+`Multi.SafeExecution` applies the site postconditions at every reachable
+OS prefix, including the zero-pin precondition for reclaim and the live
+site requirement for return. `ConcurrencyGuarantees` includes the trace
+results and the conditional
+graph results in `universal_non_destruction`. The synchronization graphs
+are supplied separately from the retained-site log. No theorem reconstructs
+an arbitrary binary execution from MIR. Scheduling can interleave at the
+specified transitions, including between matched handler publication and
+return. Some extracted calls, including cleanup and scans, are summarized
+as whole operations over abstract observations. Kernel syscall behavior,
+thread enumeration, scheduling, signal frames, cache synchronization and
+compiler/linker lowering remain trusted. ISA refinement of `stack_args`
+remains open.
+
 ## Per-path syscall and OS-call allowlists
 
 [CallPolicy](../verification/InlineHookCore/Verification/CallPolicy.lean)
@@ -315,7 +492,7 @@ body. An event may occur only on an infeasible branch. `Restricted` derives
 `Excludes` for every OS name outside the indicated subset and for explicitly
 forbidden names. The sets include control flow, cleanup and unwind events.
 
-The 158 named CFG theorems in `RuntimeOrder` include exact event checks
+The 163 named CFG theorems in `RuntimeOrder` include exact event checks
 for all 861 distinct bodies, up from 391. This count excludes basic graph
 validity proofs and generated equations. The audit evaluates the tables in
 reachable `ExactEvents` statements and counts distinct body constants in
@@ -481,8 +658,8 @@ theorem universal_non_destruction (sys : SystemAssumptions) {xs s} (run : Trace 
 ```
 
 Induction on the history establishes a postcondition for every transition and
-the pin invariant on both sides of it. The same event log determines every
-atomic observation, the execution graph and the visible callback values.
+the pin invariant on both sides of it. The retained-site event log determines its
+atomic observations, execution graph and visible callback values.
 CI elaborates a projection for an arbitrary member of the history, inspects
 the proof dependencies and checks the package for forbidden declarations.
 The only logical dependencies reported for this theorem are `propext`,
@@ -749,8 +926,9 @@ See [test conditions](results.md#round-9-late-loading-and-live-return-probes).
 ## Reproduction
 
 Use cargo-hax 0.5.1 with the pinned Aeneas backend. The value extraction
-runs sequentially with a 3,900,000 KiB virtual memory limit. Install the
-four Rust targets for nightly-2026-11-25 as in [CI](../.github/workflows/ci.yml).
+runs sequentially with a 3,900,000 KiB virtual memory limit. The extraction
+script disables incremental compilation for CFG generation to keep the
+unwind edge of `AtomicRef::new` reproducible. Install the four Rust targets for nightly-2026-11-25 as in [CI](../.github/workflows/ci.yml).
 
 ```sh
 ./verification/extract.sh
@@ -773,8 +951,10 @@ declaration whose transitive dependencies include axioms other than
 `propext`, `Classical.choice` and `Quot.sound`. The instruction interpreters
 use Std. The extraction retains its pinned translation libraries.
 
-The audit finds all 303 value functions in theorem statements and reaches all 303
-from `universal_non_destruction` through statement and proof dependencies. It counts extracted functions after filtering generated trait,
+The audit covers 14,073 declarations and 2,578 named theorems. It finds
+303/303 value functions in theorem statements and reaches 303/303 from
+`universal_non_destruction` through statement and proof dependencies.
+It counts extracted functions after filtering generated trait,
 match and loop helpers. It counts names in theorem types separately from
 functions reached from the master theorem through local declarations. It
 requires 100% direct references and complete transitive reach.

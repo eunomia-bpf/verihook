@@ -15,6 +15,15 @@ Newest first. Read before starting a change. A pull request that reverses an
 entry is a design problem until a maintainer decides again. Every entry
 quotes the maintainer verbatim; changing a decision means adding a new entry.
 
+- **2026-12-31: check interleaved control and Linux quiescence under #40**
+  > 另外操作系统多线程也得建模吧
+  > QUIESCE_LOCK 永久毒化（POISONED）确认 能不能形式化证明不存在类似的情况? 以后也不会出现任何可能死锁或者毒化的?
+  > 那为啥没做? 优先做这个
+
+  Check ownership, fork snapshots, cleanup and atomic operands against the
+  extracted functions. A draining gate permits retry. An active same-PID
+  gate still returns `EBUSY` after its owner exits without releasing it.
+
 - **2026-12-31: extract Linux quiescence and hook transactions, tighten unsafe boundaries, and keep readable ordinary Rust (#40)**
   > 那为啥没做? 优先做这个
   > 尽可能减少 unsafe, 不是说也不要区分engine 和别的吗? 目录也要改改?

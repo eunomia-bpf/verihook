@@ -2098,4 +2098,130 @@ def AssemblyChecked : Prop :=
   asmOperations os_restore_rt = [
     "storage_live(_0); naked_asm!(\"mov eax, 15\\nsyscall\") -> unwind: bb1;"]
 
+-- Bind both successor lists and operands at the selected MIR blocks.
+-- For a CAS this includes the success/failure argument positions.
+def atomicSite (body : Body) (pc : Nat) (name : String) (edges : List Nat)
+    (args : List (Nat × String)) : Bool :=
+  match body.code[pc]? with
+  | none => false
+  | some b => b.event == name && b.next == edges &&
+      args.all fun (offset,text) => operationAt body pc offset text
+
+def ControlOrders : Prop :=
+  atomicSite slots 0 "verihook::sys::atomic::lock" [1, 2]
+    [(54, "_2 = &CONTROL; _1 = &(*_2)"), (142, "(move _1, read CONTROL_TIMEOUT_NS)")] ∧
+  atomicSite atomic_lock_inner 0 "verihook::sync::lock_ops" [1, 9]
+    [(146, "_10 = &(*self).state"), (212, "_9 = (move _10, move _11)"), (733, "impl_MutexOs_for_tuple")] ∧
+  atomicSite atomic_drop_3 0 "verihook::sync::unlock_ops" [1, 2]
+    [(108, "_6 = &(*(*self)._0).state"), (587, "impl_MutexOs_for_tuple")] ∧
+  atomicSite atomic_load 0 "core::sync::atomic::load" [1, 2]
+    [(36, "_2 = &(*(*self)._0); storage_live(_3); _3 = core::sync::atomic::Ordering::Acquire {  }; _0 = core::sync::atomic::{Atomic<u64>[{built_in impl Sized for u64}, impl_AtomicPrimitive_for_u64]}::load<'27>(move _2, move _3)")] ∧
+  atomicSite sync_lock_ops 14 "verihook::sync::MutexOs::cas_u64" [15, 37]
+    [(62, "MutexStep::TryClaim"), (387, "move _36, const true)")] ∧
+  atomicSite sync_lock_ops 18 "verihook::sync::MutexOs::cas_u64" [19, 37]
+    [(62, "MutexStep::TryPoison"), (256, "read POISONED_U64, const false)")] ∧
+  atomicSite sync_lock_ops 22 "verihook::sync::MutexOs::cas_u64" [23, 37]
+    [(62, "MutexStep::MarkWaiters"), (393, "move _47, const false)")] ∧
+  atomicSite atomic_cas_u64 0 "Switch" [1, 2]
+    [(57, "_6 = copy claim; if move _6 -> bb1 else -> bb2")] ∧
+  atomicSite atomic_cas_u64 1 "Goto" [3]
+    [(0, "order = core::sync::atomic::Ordering::Acquire {  }; goto bb3")] ∧
+  atomicSite atomic_cas_u64 2 "Goto" [3]
+    [(0, "order = core::sync::atomic::Ordering::AcqRel {  }; goto bb3")] ∧
+  atomicSite atomic_cas_u64 3 "core::sync::atomic::compare_exchange" [4, 6]
+    [(90, "_9 = &(*(*self)._0); storage_live(_10); _10 = copy old; storage_live(_11); _11 = copy new; storage_live(_12); _12 = copy order; storage_live(_13); _13 = core::sync::atomic::Ordering::Relaxed {  }; _8 = core::sync::atomic::{Atomic<u64>[{built_in impl Sized for u64}, impl_AtomicPrimitive_for_u64]}::compare_exchange<'29>(move _9, move _10, move _11, move _12, move _13)")] ∧
+  atomicSite atomic_mark_dirty 0 "core::sync::atomic::fetch_or" [1, 2]
+    [(54, "_3 = &(*(*self)._0).state; storage_live(_4); _4 = cast<u64>(read DIRTY); storage_live(_5); _5 = core::sync::atomic::Ordering::AcqRel {  }; _2 = fetch_or<'13>(move _3, move _4, move _5)")] ∧
+  atomicSite atomic_mutate 0 "core::sync::atomic::fetch_or" [1, 10]
+    [(56, "_4 = &(*(*self)._0).state; storage_live(_5); _5 = cast<u64>(read DIRTY); storage_live(_6); _6 = core::sync::atomic::Ordering::AcqRel {  }; prev = fetch_or<'25>(move _4, move _5, move _6)")] ∧
+  atomicSite atomic_mutate 1 "core::cell::get" [2, 6]
+    [(226, "_12 = copy prev"), (262, "_13 = cast<u64>(read DIRTY); _11 = move _12 & move _13"), (356, "_10 = move _11 == const 0u64"), (414, "DirtyGuard { _0: move _8, _1: move _10 }")] ∧
+  atomicSite atomic_drop_2 0 "Switch" [1, 4]
+    [(36, "_2 = copy (*self)._1; if move _2 -> bb1 else -> bb4")] ∧
+  atomicSite atomic_drop_2 1 "core::sync::atomic::fetch_and" [2, 3]
+    [(36, "_4 = &(*(*self)._0); storage_live(_5); storage_live(_6); _6 = cast<u64>(read DIRTY); _5 = ~(move _6); storage_dead(_6); storage_live(_7); _7 = core::sync::atomic::Ordering::Release {  }; _3 = fetch_and<'13>(move _4, move _5, move _7)")] ∧
+  atomicSite sync_unlock_ops 0 "verihook::sync::MutexOs::swap" [1, 7]
+    [(144, "(move _5, const 0u64)")] ∧
+  atomicSite atomic_swap 0 "core::sync::atomic::swap" [1, 2]
+    [(36, "_3 = &(*(*self)._0); storage_live(_4); _4 = copy word; storage_live(_5); _5 = core::sync::atomic::Ordering::Release {  }; _0 = core::sync::atomic::{Atomic<u64>[{built_in impl Sized for u64}, impl_AtomicPrimitive_for_u64]}::swap<'27>(move _3, move _4, move _5)")]
+
+def GateOrders : Prop :=
+  atomicSite os_busy 0 "verihook::sys::atomic::load" [1, 2]
+    [(113, "&QUIESCE_LOCK"), (187, "impl_GateOs_for_ref")] ∧
+  atomicSite os_acquire 0 "verihook::sync::gate_acquire_ops" [1, 2]
+    [(95, "&QUIESCE_LOCK"), (408, "impl_GateOs_for_ref")] ∧
+  atomicSite os_finish 0 "verihook::sync::gate_finish_ops" [1, 2]
+    [(95, "&QUIESCE_LOCK"), (480, "impl_GateOs_for_ref")] ∧
+  atomicSite atomic_load_2 0 "core::sync::atomic::load" [1, 2]
+    [(36, "_2 = &(*(*self)); storage_live(_3); _3 = core::sync::atomic::Ordering::Acquire {  }; _0 = core::sync::atomic::{Atomic<u32>[{built_in impl Sized for u32}, impl_AtomicPrimitive_for_u32]}::load<'10>(move _2, move _3)")] ∧
+  atomicSite atomic_cas_u32 0 "core::sync::atomic::compare_exchange" [1, 3]
+    [(72, "_6 = &(*(*self)); storage_live(_7); _7 = copy old; storage_live(_8); _8 = copy new; storage_live(_9); _9 = core::sync::atomic::Ordering::Acquire {  }; storage_live(_10); _10 = core::sync::atomic::Ordering::Relaxed {  }; _5 = core::sync::atomic::{Atomic<u32>[{built_in impl Sized for u32}, impl_AtomicPrimitive_for_u32]}::compare_exchange<'12>(move _6, move _7, move _8, move _9, move _10)")] ∧
+  atomicSite atomic_store 0 "core::sync::atomic::store" [1, 2]
+    [(36, "_3 = &(*(*self)); storage_live(_4); _4 = copy word; storage_live(_5); _5 = core::sync::atomic::Ordering::Release {  }; _0 = core::sync::atomic::{Atomic<u32>[{built_in impl Sized for u32}, impl_AtomicPrimitive_for_u32]}::store<'10>(move _3, move _4, move _5)")]
+
+def WakeOrders : Prop :=
+  atomicSite os_reset 0 "verihook::sys::atomic::reset" [1, 2]
+    [(59, "&WAKE")] ∧
+  atomicSite os_wait 0 "verihook::sys::atomic::wait_bounded" [1, 2]
+    [(59, "&WAKE"), (256, "read PARK_SLICE_NS, read PARK_MAX_WAITS")] ∧
+  atomicSite os_wake 0 "verihook::sys::atomic::signal_all" [1, 2]
+    [(59, "&WAKE")] ∧
+  atomicSite atomic_wait_bounded 0 "Drop" [1, 5]
+    [(108, "_9 = &(*self)._0"), (163, "_8 = (move _9, move _10)")] ∧
+  atomicSite atomic_wait_bounded 1 "verihook::sync::event_wait_ops" [2, 5]
+    [(374, "impl_EventOs_for_tuple_ref")] ∧
+  atomicSite atomic_signaled 0 "core::sync::atomic::load" [1, 2]
+    [(36, "_2 = &(*(*self)._0); storage_live(_3); _3 = core::sync::atomic::Ordering::Acquire {  }; _0 = core::sync::atomic::{Atomic<u32>[{built_in impl Sized for u32}, impl_AtomicPrimitive_for_u32]}::load<'27>(move _2, move _3)")] ∧
+  atomicSite atomic_reset 0 "core::sync::atomic::store" [1, 2]
+    [(54, "_3 = &(*self)._0; storage_live(_4); _4 = core::sync::atomic::Ordering::Release {  }; _2 = core::sync::atomic::{Atomic<u32>[{built_in impl Sized for u32}, impl_AtomicPrimitive_for_u32]}::store<'7>(move _3, const 0u32, move _4)")] ∧
+  atomicSite atomic_signal_all 0 "core::sync::atomic::store" [1, 4]
+    [(54, "_3 = &(*self)._0; storage_live(_4); _4 = core::sync::atomic::Ordering::Release {  }; _2 = core::sync::atomic::{Atomic<u32>[{built_in impl Sized for u32}, impl_AtomicPrimitive_for_u32]}::store<'8>(move _3, const 1u32, move _4)")]
+
+def SlotOrders : Prop :=
+  atomicSite atomic_load_acquire 0 "core::sync::atomic::load" [1, 2]
+    [(36, "_2 = &(*self)._0; storage_live(_3); _3 = core::sync::atomic::Ordering::Acquire {  }; _0 = core::sync::atomic::{Atomic<usize>[{built_in impl Sized for usize}, impl_AtomicPrimitive_for_usize]}::load<'7>(move _2, move _3)")] ∧
+  atomicSite atomic_store_release 0 "core::sync::atomic::store" [1, 2]
+    [(54, "_4 = &(*self)._0; storage_live(_5); _5 = copy value; storage_live(_6); _6 = core::sync::atomic::Ordering::Release {  }; _3 = core::sync::atomic::{Atomic<usize>[{built_in impl Sized for usize}, impl_AtomicPrimitive_for_usize]}::store<'7>(move _4, move _5, move _6)")] ∧
+  atomicSite os_writer_alive 0 "verihook::sys::atomic::load_acquire" [1, 10]
+    [(78, "&WRITER_PID"), (133, "{AtomicWord}::load_acquire")] ∧
+  atomicSite os_writer_alive 1 "verihook::sys::atomic::load_acquire" [2, 10]
+    [(112, "&WRITER_TID"), (167, "{AtomicWord}::load_acquire")] ∧
+  atomicSite os_writer_pid 0 "verihook::sys::atomic::store_release" [1, 2]
+    [(59, "&WRITER_PID"), (146, "{AtomicWord}::store_release")] ∧
+  atomicSite os_writer_tid 0 "verihook::sys::atomic::store_release" [1, 2]
+    [(59, "&WRITER_TID"), (146, "{AtomicWord}::store_release")] ∧
+  atomicSite os_pending 0 "verihook::sys::atomic::load_acquire" [1, 2]
+    [(59, "&PENDING_SIG"), (114, "{AtomicWord}::load_acquire")] ∧
+  atomicSite os_save_signal 0 "verihook::sys::atomic::store_release" [1, 2]
+    [(59, "&PENDING_SIG"), (147, "{AtomicWord}::store_release")] ∧
+  atomicSite os_used 0 "verihook::sys::atomic::load_acquire" [1, 2]
+    [(54, "_3 = &PENDING_USED; _2 = &(*_3)"), (145, "(move _2)")] ∧
+  atomicSite os_save_used 0 "verihook::sys::atomic::store_release" [1, 2]
+    [(54, "_4 = &PENDING_USED; _3 = &(*_4)"), (177, "(move _3, move _5)")] ∧
+  atomicSite os_previous 0 "core::array::each_ref" [1, 3]
+    [(72, "_4 = &PENDING_OLD; _3 = &(*_4); _2 = each_ref"), (180, "(move _3)")] ∧
+  atomicSite os_previous 1 "core::array::map" [2, 3]
+    [(612, "(move _2, const verihook::sys::atomic::{AtomicWord}::load_acquire")] ∧
+  atomicSite os_save_old 0 "Assert" [1, 3]
+    [(72, "_5 = &PENDING_OLD"), (109, "_6 = copy i")] ∧
+  atomicSite os_save_old 1 "verihook::sys::atomic::store_release" [2, 3]
+    [(0, "_4 = &(*_5)[copy _6]"), (116, "(move _4, move _8)")] ∧
+  atomicSite os_load 0 "core::slice::get" [1, 3]
+    [(95, "&SLOTS"), (219, "_8 = copy i"), (478, "(move _5, move _8)")] ∧
+  atomicSite os_load 1 "core::option::map_or" [2, 3]
+    [(85, "load::{closure} { _0: move field }")] ∧
+  atomicSite os_load_call_once 0 "Assert" [1, 3]
+    [(164, "_6 = move _1._0; _7 = @discriminant(_6); _5 = cast<usize>(move _7)")] ∧
+  atomicSite os_load_call_once 1 "verihook::sys::atomic::load_acquire" [2, 3]
+    [(0, "_4 = &(*slot)[copy _5]"), (82, "(move _4)")] ∧
+  atomicSite os_store 0 "Assert" [1, 4]
+    [(110, "_6 = &SLOTS"), (141, "_7 = copy i")] ∧
+  atomicSite os_store 1 "Assert" [2, 4]
+    [(37, "_10 = move field; _11 = @discriminant(_10); _9 = cast<usize>(move _11)")] ∧
+  atomicSite os_store 2 "verihook::sys::atomic::store_release" [3, 4]
+    [(0, "_5 = &(*_6)[copy _7][copy _9]"), (50, "_13 = copy value"), (128, "(move _5, move _13)")] ∧
+  atomicSite quiesce_check 2 "verihook::quiesce::QuiesceOs::load" [3, 40]
+    [(19, "i_4 = copy ((*self) as variant Wait::Pc)._0"), (231, "_9 = copy i_4"),
+     (265, "_10 = Field::SavedPc"), (320, "(move _8, move _9, move _10)")]
+
 end Flow.Runtime

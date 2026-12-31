@@ -160,11 +160,12 @@ fn safe_signal_reentry_and_fork_do_not_deadlock() {
             self.stop.store(true, Release);
             let joined = self.sender.take().map(thread::JoinHandle::join);
             SIG_HOOK.store(ptr::null_mut(), Release);
-            // Discard pending signals before restoring the disposition and mask.
+            // Discard pending signals and keep ignoring them until the old mask is back.
             let rc = unsafe {
                 signal(SIGUSR2, SIG_IGN);
+                let rc = pthread_sigmask(SIG_SETMASK, &self.mask, ptr::null_mut());
                 signal(SIGUSR2, self.previous);
-                pthread_sigmask(SIG_SETMASK, &self.mask, ptr::null_mut())
+                rc
             };
             if !thread::panicking() {
                 assert_eq!(rc, 0);
@@ -176,12 +177,15 @@ fn safe_signal_reentry_and_fork_do_not_deadlock() {
     let mut usr2 = SigSet::default();
     usr2[0] = 1 << (SIGUSR2 - 1);
     let mut mask = SigSet::default();
-    assert_eq!(unsafe { pthread_sigmask(SIG_UNBLOCK, &usr2, &mut mask) }, 0);
     let stop = Arc::new(AtomicBool::new(false));
     let stop_w = Arc::clone(&stop);
+    // Unblocking can immediately deliver an inherited pending SIGUSR2.
+    let previous = unsafe { signal(SIGUSR2, reentry_handler as *const () as usize) };
+    assert_ne!(previous, usize::MAX, "signal failed");
+    assert_eq!(unsafe { pthread_sigmask(SIG_UNBLOCK, &usr2, &mut mask) }, 0);
     let mut guard = SignalGuard {
         mask,
-        previous: unsafe { signal(SIGUSR2, reentry_handler as *const () as usize) },
+        previous,
         stop,
         sender: None,
     };

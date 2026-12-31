@@ -28,8 +28,9 @@ if [[ $suite == all ]]; then
             status=FAIL
             failed=1
         fi
-        elapsed=$(($(date +%s%3N) - start))
-        results+=("$(printf '%-24s %-5s %7d ms' "$group" "$status" "$elapsed")")
+        end=$(date +%s%3N)
+        printf -v result '%-24s %-5s %7d ms' "$group" "$status" "$((end - start))"
+        results+=("$result")
     done
     printf '\n%-24s %-5s %10s\n' 'Suite (c includes chaos)' Result Time
     printf '%s\n' "${results[@]}"
@@ -56,6 +57,7 @@ esac
 cc=cc
 cxx=g++
 root=$(realpath -m "${CARGO_TARGET_DIR:-target}")
+export CARGO_TARGET_DIR="$root"
 dir="$root/release"
 out="$root/suite/$arch"
 if [[ $suite == sanitize ]]; then out="$root/suite/san"; fi
@@ -156,7 +158,9 @@ if [[ $suite == langs ]]; then
         cc "${flags[@]}" -shared -fPIC "$src/native.c" "${link[@]}" -linline_hook "$@"
     }
     shared -o "$out/libfixture.so"
-    (cd "$src/go_goroutines" && CGO_LDFLAGS="-L$dir -Wl,-rpath,$dir -L$out -lfixture -Wl,-rpath,$out" run go run .)
+    (cd "$src/go_goroutines" && CGO_LDFLAGS="-L$dir -Wl,-rpath,$dir -L$out -lfixture -Wl,-rpath,$out" \
+        go build -o "$out/go" .)
+    run "$out/go"
     shared -DNODE -I/usr/include/node -o "$out/probe.node"
     export PYTHONPATH=bindings/python
     # Stop only after a real hooked call, then reap and rerun the same workload.
@@ -202,7 +206,8 @@ if [[ $machine == x86_64-* ]]; then
     entry=(-fcf-protection=none)
     short=(tests/c/hotpatch.S)
 elif [[ $arch == aarch64 ]]; then
-    # QEMU exposes host helper TIDs. Publish a single NOP without RT rendezvous.
+    # QEMU exposes host helper TIDs. Pad the live C targets for atomic
+    # publication. The Arm assembly entries bypass this padding.
     short=(-fpatchable-function-entry=1)
 fi
 

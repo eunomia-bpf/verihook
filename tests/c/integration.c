@@ -621,15 +621,15 @@ IH_TEST(inline_lifecycle)
 		_exit(0);
 	}
 	IH_CHECK_EQ(ih_reap(pid), 0);
+	struct sigaction sa = { 0 };
+	sa.sa_handler = signal_handler;
+	sigemptyset(&sa.sa_mask);
+	IH_CHECK(sigaction(SIGUSR1, &sa, 0) == 0);
 	ih_unblock(SIGUSR1);
 	pthread_t threads[8];
 	for (uintptr_t i = 0; i < 8; i++)
 		IH_CHECK_EQ(pthread_create(&threads[i], 0, worker, (void *)i),
 			    0);
-	struct sigaction sa = { 0 };
-	sa.sa_handler = signal_handler;
-	sigemptyset(&sa.sa_mask);
-	IH_CHECK(sigaction(SIGUSR1, &sa, 0) == 0);
 	for (unsigned i = 0; i < 20000; i++) {
 		IH_CHECK_EQ(ih_detach(s), 0);
 		IH_CHECK_EQ(ih_enable(s), 0);

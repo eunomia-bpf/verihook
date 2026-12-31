@@ -86,11 +86,14 @@ static void *worker(void *unused)
 		IH_CHECK_EQ(live_fixture(7), 8);
 		IH_CHECK_EQ(constant(7), 42);
 		IH_CHECK_EQ(call(-7), 7);
+		/* Count each observed transition once. A delayed call from a
+		 * previous cycle cannot acknowledge the next replacement. */
+		unsigned seen = atomic_load(&swaps);
 		function invoke = __atomic_load_n(&slot, __ATOMIC_ACQUIRE);
 		uint64_t value = invoke(7);
 		IH_CHECK(value == 8 || value == 9);
-		if (value == 9)
-			atomic_fetch_add(&swaps, 1);
+		if ((value == 9) != (seen & 1))
+			atomic_compare_exchange_strong(&swaps, &seen, seen + 1);
 
 		const unsigned depths[] = { 2, 21, 32 };
 		unsigned depth = depths[round++ % 3];
@@ -145,9 +148,9 @@ static void *control(void *arg)
 
 IH_TEST(concurrent_hooks)
 {
-	ih_unblock(SIGUSR1);
 	struct sigaction sa = { .sa_handler = interrupt }, old;
 	IH_CHECK_EQ(sigaction(SIGUSR1, &sa, &old), 0);
+	ih_unblock(SIGUSR1);
 	ih_options recursive = { .leave = count_return,
 				 .flags = IH_QUIESCENT | IH_STACK_FRAME };
 	ih_options got = { .entry = count,
@@ -183,6 +186,7 @@ IH_TEST(concurrent_hooks)
 		IH_WAIT_UNTIL(atomic_load(&swaps) > before);
 		IH_CHECK_EQ(ih_pointer_replace(&slot, replacement, original),
 			    0);
+		IH_WAIT_UNTIL(atomic_load(&swaps) == before + 2);
 	}
 	IH_WAIT_UNTIL(atomic_load(&signals));
 	atomic_fetch_add(&finished, 1);

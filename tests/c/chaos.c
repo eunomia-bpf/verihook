@@ -220,14 +220,14 @@ static void transaction(int snapshot)
 	release(site);
 }
 
-static void fork_exec(void)
+static void fork_exec(int concurrent)
 {
 	pid_t pid = fork();
 	IH_CHECK(pid >= 0);
 	if (!pid) {
 		alarm(5);
 		dispatch();
-		transaction(1);
+		transaction(concurrent);
 		char *args[] = { "/bin/true", NULL };
 		execve(args[0], args, environ);
 		_exit(127);
@@ -250,7 +250,7 @@ IH_TEST(fork_storm)
 	IH_CHECK_EQ(pthread_create(&control, NULL, controller, NULL), 0);
 	IH_WAIT_UNTIL(phase->attach_ops);
 	for (unsigned i = 0; i < 24; ++i) {
-		fork_exec();
+		fork_exec(1);
 		char *args[] = { "/bin/true", NULL };
 		pid_t pid = vfork();
 		if (!pid)
@@ -324,7 +324,7 @@ IH_TEST(active_kills)
 				    0);
 			IH_WHILE(1)
 			{
-				fork_exec();
+				fork_exec(1);
 				++phase->fork_ops;
 			}
 			_exit(1);
@@ -369,6 +369,7 @@ static void *hammer(void *unused)
 
 static void quiesce_loop(void)
 {
+	ih_unblock(SIGRTMAX);
 	pthread_t threads[2];
 	for (int i = 0; i < 2; ++i)
 		IH_CHECK_EQ(pthread_create(&threads[i], NULL, hammer, NULL), 0);
@@ -460,7 +461,7 @@ int main(int argc, char **argv)
 	IH_RUN_SUITE(fork_storm, startup_kills, active_kills, quiescence_kills);
 	dispatch();
 	transaction(0);
-	fork_exec();
+	fork_exec(0);
 	IH_CHECK_EQ(waitpid(-1, NULL, WNOHANG), -1);
 	IH_CHECK_EQ(errno, ECHILD);
 	IH_CHECK_EQ(munmap(phase, sizeof *phase), 0);

@@ -512,18 +512,42 @@ theorem lock_before_find :
   exact ⟨by decide +kernel, fun _ path => precedes _ _ _
     [0] (by decide +kernel) path⟩
 
+private abbrev guardDrop := "Drop(verihook::sys::atomic::MutexGuard::DropGlue)"
+
+-- Block 2 moves the Ok payload into slots. Its conditional drop targets the
+-- moved-from temporary, so check cleanup from the normal successor (3).
 theorem lock_before_set_leave :
-    (slots.code[0]?).map Block.event = some "verihook::sys::atomic::lock" ∧
-    operationAt slots 0 54 "_2 = &CONTROL" = true ∧
-    operationAt ih_set_leave 2 79 "slots = move guard" = true ∧
+    atomicSite slots 0 "verihook::sys::atomic::lock" [1, 2]
+      [(54, "_2 = &CONTROL; _1 = &(*_2)"), (142, "(move _1, read CONTROL_TIMEOUT_NS)")] ∧
+    atomicSite ih_set_leave 0 "verihook::sys::slots" [1, 29]
+      [(132, "_4 = slots() -> bb1 (unwind: bb29);")] ∧
+    ih_set_leave.code[1]? = some ⟨"Switch", [2, 24, 28],
+      "_5 = @discriminant(_4); switch move _5 -> 0isize: bb2, 1isize: bb24, otherwise: bb28;"⟩ ∧
+    ih_set_leave.code[2]? = some ⟨guardDrop, [3, 22],
+      "storage_live(guard); guard = move (_4 as variant core::result::Result::Ok)._0; slots = move guard; conditional_drop[impl_Destruct_for_MutexGuard::drop_glue<'90, '91, Registry>[{built_in impl Sized for Registry}]] guard -> bb3 (unwind: bb22);"⟩ ∧
+    atomicSite ih_set_leave 24 "Drop(core::result::Result::DropGlue)" [25, 29]
+      [(21, "err_7 = copy (_4 as variant core::result::Result::Err)._0; _0 = copy err_7")] ∧
+    operationAt ih_set_leave 4 74 "_11 = &mut slots" = true ∧
+    atomicSite ih_set_leave 10 "verihook::sys::callback_ptr" [11, 20]
+      [(135, "_30 = &(*site).leave")] ∧
+    atomicSite ih_set_leave 11 "verihook::sys::atomic::store_release" [12, 20]
+      [(132, "move _30, move _31")] ∧
+    atomicSite ih_set_leave 12 guardDrop [13, 29] [(252, "slots -> bb13")] ∧
+    atomicSite ih_set_leave 19 guardDrop [26, 29] [(116, "slots -> bb26")] ∧
+    atomicSite ih_set_leave 20 guardDrop [29, 21] [(116, "slots -> bb29")] ∧
     Requires ih_set_leave 4 "verihook::sys::lookup" "verihook::sys::slots" ∧
     Requires ih_set_leave 6 "verihook::ops::check_leave" "verihook::sys::lookup" ∧
     Requires ih_set_leave 11 "verihook::sys::atomic::store_release" "verihook::ops::check_leave" ∧
     Requires ih_set_leave 11 "verihook::sys::atomic::store_release" "verihook::sys::pinned" ∧
-    Guarded ih_set_leave 11 "verihook::sys::atomic::store_release" 3 "Drop(core::result::Result::DropGlue)" "Drop(verihook::sys::atomic::MutexGuard::DropGlue)" := by
-  exact ⟨by decide +kernel,
-    by decide +kernel,
-    by decide +kernel,
+    Guarded ih_set_leave 4 "verihook::sys::lookup" 2 guardDrop guardDrop ∧
+    Guarded ih_set_leave 6 "verihook::ops::check_leave" 2 guardDrop guardDrop ∧
+    Guarded ih_set_leave 8 "verihook::sys::pinned" 2 guardDrop guardDrop ∧
+    Guarded ih_set_leave 11 "verihook::sys::atomic::store_release" 2 guardDrop guardDrop ∧
+    MustReachBefore ih_set_leave 3 guardDrop "Return" ∧
+    MustReachBefore ih_set_leave 3 guardDrop "UnwindResume" := by
+  refine ⟨by decide +kernel, by decide +kernel, rfl, rfl,
+    by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    by decide +kernel, by decide +kernel, by decide +kernel,
     ⟨by decide +kernel, fun _ path => precedes _ _ _
       [0] (by decide +kernel) path⟩,
     ⟨by decide +kernel, fun _ path => precedes _ _ _
@@ -532,8 +556,16 @@ theorem lock_before_set_leave :
       [0, 1, 2, 3, 4, 5, 6, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29] (by decide +kernel) path⟩,
     ⟨by decide +kernel, fun _ path => precedes _ _ _
       [0, 1, 2, 3, 4, 5, 6, 7, 8, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29] (by decide +kernel) path⟩,
-    ⟨by decide +kernel, by decide +kernel, fun _ path => guarded_by _ _ _ _
-      [0, 1, 2, 3, 13, 21, 22, 23, 24, 25, 26, 27, 28, 29] [4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20] (by decide +kernel) path⟩⟩
+    ?_, ?_, ?_, ?_, ?_, ?_⟩
+  all_goals
+    first
+    | exact ⟨by decide +kernel, by decide +kernel, fun _ path => guarded_by _ _ _ _
+        [0, 1, 2, 13, 21, 24, 25, 26, 27, 28, 29]
+        [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 22, 23, 29]
+        (by decide +kernel) path⟩
+    | exact fun _ _ path stop => must_reach_before _ _ _ _
+        [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20]
+        (by decide +kernel) path stop
 
 theorem lock_before_pointer_replace :
     Requires ih_pointer_replace 1 "core::result::and_then" "verihook::sys::slots" := by

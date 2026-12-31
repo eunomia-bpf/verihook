@@ -60,6 +60,7 @@ pub trait HookOs {
     fn change(&mut self, site: usize, restore: bool) -> Result<i32>;
     fn release(&mut self, site: usize);
     fn check_leave(&mut self, leave: &Self::Leave) -> Result<()>;
+    fn set_leave(&mut self, site: usize, leave: Self::Leave);
 }
 
 pub fn attach_ops<O: HookOs>(
@@ -121,6 +122,12 @@ pub fn toggle_ops<O: HookOs>(
 pub fn check_leave<O: HookOs>(os: &mut O, leave: O::Leave) -> Result<O::Leave> {
     os.check_leave(&leave)?;
     Ok(leave)
+}
+
+pub fn set_leave_ops<O: HookOs>(os: &mut O, site: usize, leave: O::Leave) -> Result<i32> {
+    let leave = check_leave(os, leave)?;
+    os.set_leave(site, leave);
+    Ok(0)
 }
 
 pub fn checked(rc: i32) -> Result<()> {

@@ -843,6 +843,7 @@ def RuntimeGuarantees : Prop :=
   (type_of% @inline_hook_core.HookOps.toggle_data) ∧
   (type_of% @inline_hook_core.HookOps.reclaim_data) ∧
   (type_of% @inline_hook_core.HookOps.leave_data) ∧
+  (type_of% @inline_hook_core.HookOps.set_leave_data) ∧
   (type_of% @inline_hook_core.HookOps.protection_data) ∧
   (type_of% @inline_hook_core.HookOps.replace_data) ∧
   (type_of% @inline_hook_core.HookOps.patch_data) ∧
@@ -1060,6 +1061,7 @@ theorem runtime_guarantees : RuntimeGuarantees :=
    @inline_hook_core.HookOps.toggle_data,
    @inline_hook_core.HookOps.reclaim_data,
    @inline_hook_core.HookOps.leave_data,
+   @inline_hook_core.HookOps.set_leave_data,
    @inline_hook_core.HookOps.protection_data,
    @inline_hook_core.HookOps.replace_data,
    @inline_hook_core.HookOps.patch_data,

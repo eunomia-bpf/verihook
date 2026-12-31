@@ -444,5 +444,5 @@ run_cmd do
   let missing := functions.toArray.filter fun n => !reachable.contains n
   logInfo m!"RuntimeOrder contains {cfgTheorems} named CFG theorems."
   logInfo m!"Audited {count} declarations, {theorems} named theorems. Extraction: {functions.size - indirect.size}/{functions.size} named in theorem statements, {functions.size - missing.size}/{functions.size} reachable. Missing: {missing}. No direct reference: {indirect}"
-  unless functions.size ≥ 317 && missing.isEmpty && indirect.isEmpty do
+  unless functions.size ≥ 318 && missing.isEmpty && indirect.isEmpty do
     throwError "Extracted function coverage decreased"

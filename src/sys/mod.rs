@@ -418,6 +418,12 @@ impl HookOs for HookTx<'_> {
         }
         Ok(())
     }
+
+    fn set_leave(&mut self, site: usize, leave: Self::Leave) {
+        if let Ok(active) = self.pinned(site) {
+            active.leave.store_release(callback_ptr(leave));
+        }
+    }
 }
 
 #[no_mangle]

@@ -1144,6 +1144,14 @@ def leaveEvents : EventTable :=
     ["Drop", "Return", "Switch", "UndefinedBehavior", "UnwindResume", "UnwindTerminate",
       "core::result::branch", "core::result::from_residual",
       "verihook::ops::HookOs::check_leave"] ++
+  same [«ops_set_leave_ops»]
+    ["Drop", "Drop(core::ops::control_flow::ControlFlow::DropGlue)",
+      "Drop(core::result::Result::DropGlue)", "Return", "Switch", "UndefinedBehavior",
+      "UnwindResume", "UnwindTerminate", "core::result::branch", "core::result::from_residual",
+      "verihook::ops::HookOs::set_leave", "verihook::ops::check_leave"] ++
+  same [«set_leave_2»]
+    ["Goto", "Return", "Switch", "UnwindResume", "verihook::sys::atomic::store_release",
+      "verihook::sys::callback_ptr", "verihook::sys::pinned"] ++
   same [«set_leave»]
     ["Return", "UnwindResume", "core::bool::then_some", "core::num::nonzero::get",
       "verihook::ops::checked", "verihook::sys::ih_set_leave"]

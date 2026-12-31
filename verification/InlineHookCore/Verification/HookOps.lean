@@ -129,6 +129,18 @@ theorem leave_data (s t : S) (cb : L) (result : core.result.Result Unit I32)
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
     core.convert.From.Blanket.from]
 
+theorem set_leave_data (s t : S) (site : Usize) (cb : L) (result : core.result.Result Unit I32)
+    (check : o.check_leave s cb = ok (result,t)) :
+    ops.set_leave_ops o s site cb = match result with
+      | .Ok _ => do
+        let published ← o.set_leave t site cb
+        ok (.Ok 0#i32, published)
+      | .Err e => ok (.Err e, t) := by
+  cases result <;> simp! [ops.set_leave_ops, leave_data o s t cb _ check,
+    core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+    core.convert.From.Blanket.from]
+
 theorem protection_data (os : os_ops.Protect S) (s : S) (x n flags lo hi page : Usize)
     (prot : abi.VerifiedProtect) (valid : abi.VerifiedProtect.new x n flags lo hi page = ok (some prot)) :
     ops.protection (lo,hi) x n flags page = ok (.Ok (x,n,flags,lo,hi,page)) ∧

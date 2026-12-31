@@ -331,16 +331,20 @@ On a 20-core Armv9 Cortex-X925 (`paca pacg bti atomics`, pinned CPU 0, 64 sites,
 
 ### Run the Linux tests and benchmarks
 
+Use `./tests/suite.sh` for the same checks as Linux CI. The format group uses
+default rustfmt and bpftime’s [`.clang-format`](.clang-format) with clang-format 18.
+
 ```sh
-./tests/run.sh native
-./tests/run.sh aarch64          # cross-build and run under QEMU
-./benchmarks/run.sh --smoke     # short Markdown report, no Gum dependency
+./tests/suite.sh all             # native and cross groups with a timed summary
+./tests/suite.sh c native        # shared and static, including chaos and late TLS
+./tests/suite.sh chaos aarch64   # portable cases under QEMU
+./tests/suite.sh langs           # C, C++, Rust, Go, Python, Node.js, Java JNI
+./benchmarks/run.sh --smoke      # short Markdown report, no Gum dependency
 ./benchmarks/run.sh --all --json
 ```
 
-Both test commands exercise shared and static linking, optimized short
-functions and eight concurrent callers. See [reproducibility](docs/reproducibility.md#benchmarks)
-for suite selection, sampling and the optional Frida Gum comparison.
+See [reproducibility](docs/reproducibility.md#tests) for prerequisites,
+individual checks, process stress coverage and benchmark options.
 The tables above use earlier benchmark settings.
 
 ---

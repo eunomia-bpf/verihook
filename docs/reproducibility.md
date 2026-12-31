@@ -62,17 +62,47 @@ tools at the same paths. For proof commands see [verification](verification.md).
 
 ## Tests
 
-Run `./tests/run.sh native` and `./tests/run.sh aarch64` to exercise both
-`.so` and `.a`, then run `./tests/check_abi.sh` for each target. The cross run
-needs `qemu-aarch64` and the sysroot at `/usr/aarch64-linux-gnu`. QEMU exposes
-host helper threads, so the short-function matrix uses a compiler NOP for
-atomic live publication there. Native Arm CI also runs the unpadded cases.
+Run `./tests/suite.sh all` on Linux x86-64 to get a timed result for each
+group. It finishes the remaining groups after a failure and exits nonzero if
+any group failed. The C group includes chaos. The older `tests/run.sh` and
+`tests/langs/run_all.sh` commands forward to `c` and `langs`.
 
-The C harness reports each case and its elapsed time. The short-function
-matrix checks callbacks, overrides, dynamic leave changes and byte restoration.
-The stress test runs eight callers and two concurrent controllers with separate
-handles. A barrier drains callers before serialized reclamation. This contention
-test does not change the public requirement to serialize cold operations.
+| Group after `./tests/suite.sh` | Coverage |
+| --- | --- |
+| `format` | Default rustfmt, Rust AST style, C diagnostics, clang-format, production budgets and decision quotes |
+| `unit` | Locked workspace tests in debug and release |
+| `c [native\|aarch64]` | Shared and static C harness, short functions, eight callers with two controllers, chaos and late loading after 1,000 bytes of static TLS |
+| `chaos [native\|aarch64]` | Return-stack overflow, nonlocal returns, thread exit, weak and IFUNC targets, GOT and loader cycles |
+| `langs` | Seven native languages, including SIGKILL and clean restarts of C++, Python and Node.js under three preloads |
+| `langs aarch64` | Concurrent C++ exception unwinding under QEMU |
+| `abi [native\|aarch64]` | ELF imports, ten visible functions, C and Rust layouts, reproducible release builds |
+| `sanitize` | ASan and UBSan on C callers, preload fixtures, short functions, concurrent control, chaos and benchmark smoke. Unwind-sensitive cases use UBSan alone. |
+| `bench-smoke` | `./benchmarks/run.sh --smoke`, with optional `--json` |
+
+Install clang-format 18 and the Python packages `markdown-it-py==3.0.0`,
+`tree-sitter==0.23.2` and `tree-sitter-rust==0.23.2` for the format group.
+CI requires clang-format. Use `clang-format-18 -i <file>` to apply the repository
+[`.clang-format`](../.clang-format) to C/C++ sources and headers. Tests and
+benchmarks have no line-count limits.
+
+The language group uses GCC/G++, libunwind.so.8, Rust, Go with cgo, Python 3,
+Node.js with matching development headers and JDK 21. Cross groups need
+`aarch64-linux-gnu-gcc`, `aarch64-linux-gnu-g++`, `qemu-aarch64` and the sysroot
+at `/usr/aarch64-linux-gnu`. QEMU exposes host helper threads, so the short
+functions use an atomic NOP there. Native Arm CI also tests unpadded entries.
+
+Native chaos checks both preload orders, byte-exact pipeline output, silent
+stderr and statuses 0, 1 and 42. Each executable reports a successful hook
+on a separate descriptor. Eight callers race control changes across 24
+fork/exec and vfork rounds. Each of 32 kill victims starts workers, reaps
+its own child and completes a live transaction before the parent sends
+SIGKILL. The parent checks the signal, exercises its own hooks and verifies
+that no children remain. These host process tests run outside QEMU.
+
+A thread that calls `pthread_exit` inside a return probe leaves a pending
+reference. The test checks that reclamation reports `-EBUSY` in the isolated
+child. Normal reclamation runs after callers drain. The contention tests
+leave the public requirement to serialize cold operations unchanged.
 
 Run `./fuzz/run.sh` for deterministic parser and relocation coverage.
 For coverage-guided testing with a local Clang installation including

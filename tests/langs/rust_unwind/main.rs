@@ -1,6 +1,6 @@
 use std::panic::catch_unwind;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
-use std::{ffi::c_void, ptr, thread};
+use std::{ffi::c_void, ptr, sync::Barrier, thread};
 
 type Target = extern "C-unwind" fn(bool) -> usize;
 type Callback = extern "C" fn(*mut c_void, *mut c_void);
@@ -43,7 +43,7 @@ fn run() {
 
 fn main() {
     std::panic::set_hook(Box::new(|_| {}));
-    for mode in [0, 8, 16] {
+    for mode in [0, 8, 16, 32] {
         for pending in [false, true] {
             ENTER.store(0, Relaxed);
             LEAVE.store(0, Relaxed);
@@ -57,9 +57,13 @@ fn main() {
             let mut site = ptr::null_mut();
             unsafe { assert_eq!(ih_got_attach(&raw mut SLOT, &options, &mut site), 0) };
             run();
+            let start = Barrier::new(8);
             thread::scope(|scope| {
                 for _ in 0..8 {
-                    scope.spawn(run);
+                    scope.spawn(|| {
+                        start.wait();
+                        run();
+                    });
                 }
             });
             assert_eq!(ENTER.load(Relaxed), 1800);

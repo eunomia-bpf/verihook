@@ -1,6 +1,9 @@
 import ctypes
 import gc
+import os
+import signal
 import sys
+import threading
 from concurrent.futures import ThreadPoolExecutor
 import verihook
 
@@ -19,6 +22,8 @@ def callback():
 
 
 def worker(i):
+    if i < 8:
+        start.wait(timeout=10)
     try:
         if i % 25 == 0:
             gc.collect()
@@ -27,8 +32,20 @@ def worker(i):
         assert callback() == 1 and lib.observe() == 1
 
 
-for mode in (0, 8, 16):
+for mode in (0, 8, 16, 32):
     lib.start_mode(mode)
+    if os.getenv("IH_STOP_ACTIVE"):
+        assert lib.observe() == 1
+        signal.raise_signal(signal.SIGSTOP)
+    # Fork before starting the pool. Both processes must drain their own slot.
+    pid = os.fork()
+    if not pid:
+        if lib.observe() != 1:
+            os._exit(1)
+        lib.finish_mode(1)
+        os._exit(0)
+    assert os.waitpid(pid, 0) == (pid, 0)
+    start = threading.Barrier(8)
     with ThreadPoolExecutor(max_workers=8) as pool:
         list(pool.map(worker, range(400)))
     lib.finish_mode(800)

@@ -22,7 +22,10 @@ jobs:
       - run: |
           sudo apt-get update
           sudo apt-get install -y g++ libunwind8 golang-go openjdk-21-jdk-headless nodejs libnode-dev python3
-      - run: ./tests/langs/run_all.sh
+      - name: Exercise all seven languages with the packaged Node and JDK headers
+        run: |
+          export PATH="/usr/lib/jvm/java-21-openjdk-amd64/bin:/usr/bin:$PATH"
+          ./tests/suite.sh langs
 
   miri:
     runs-on: ubuntu-24.04
@@ -39,10 +42,15 @@ jobs:
       - uses: actions/checkout@v6
       - run: rustup toolchain install 1.98.1 --profile minimal --component rustfmt,clippy --target x86_64-apple-darwin
       - run: python3 tests/checks/check_asm_proof_sync.py x86_64
-      - name: Check formatting and C warnings
-        run: ./tests/check_format.sh
-      - run: cargo fmt --all -- --check
-      - run: rustfmt --edition 2021 --check fuzz/input.rs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Check formatting, AST style, production budgets and decisions
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-format-18
+          python3 -m pip install markdown-it-py==3.0.0 tree-sitter==0.23.2 tree-sitter-rust==0.23.2
+          ./tests/suite.sh format
       - name: Check Rust crate boundaries
         run: |
           python3 - <<'PY'
@@ -66,47 +74,16 @@ jobs:
           PY
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo clippy --workspace --release --locked -- -D warnings
-      - name: Production physical lines, SLOC and safe core shares
-        run: python3 tests/checks/check_lines.py
-      - run: cargo test --workspace -- --nocapture
+      - run: ./tests/suite.sh unit
       - name: Package and test verihook outside the checkout
         run: ./tests/package.sh
-      - run: ./tests/run.sh
+      - run: ./tests/suite.sh c native
       - name: Smoke test benchmark suites
-        run: ./benchmarks/run.sh --smoke --json | python3 -m json.tool
-      - run: ./tests/artifacts.sh
-      - run: ./tests/check_abi.sh
-      - run: ./tests/repro.sh
+        run: ./tests/suite.sh bench-smoke --json | python3 -m json.tool
+      - run: ./tests/suite.sh abi native
       - run: ./fuzz/run.sh
-      - name: C integration suite under ASan and UBSan
-        run: |
-          for pair in \
-            "leave:tests/c/leave.c" \
-            "fast:tests/c/fast.c" \
-            "negative_security:tests/c/negative_security.c tests/c/fixture.S" \
-            "got:tests/c/got.c tests/c/got_call.S" \
-            "boundary_safety:tests/c/boundary_safety.c"
-          do
-            name=${pair%%:*}
-            srcs=${pair#*:}
-            cc -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -Wall -Wextra -Iinclude \
-              -fPIE -pie -Wl,-z,now,-z,relro $srcs -Ltarget/release -l:libinline_hook.so \
-              -Wl,-rpath,"$PWD/target/release" -pthread -ldl -o "target/asan_$name"
-            ASAN_OPTIONS=detect_leaks=0 "target/asan_$name"
-          done
-          for pair in \
-            "integration:tests/c/integration.c tests/c/fixture.S" \
-            "stack_frame_unwind:tests/c/stack_frame_unwind.c" \
-            "hotpatch:tests/c/hotpatch.c tests/c/hotpatch.S" \
-            "live:tests/c/live.c"
-          do
-            name=${pair%%:*}
-            srcs=${pair#*:}
-            cc -O2 -g -fsanitize=undefined -fno-sanitize-recover=all -Wall -Wextra -Iinclude \
-              -fPIE -pie -Wl,-z,now,-z,relro $srcs -Ltarget/release -l:libinline_hook.so \
-              -Wl,-rpath,"$PWD/target/release" -pthread -ldl -o "target/ubsan_$name"
-            "target/ubsan_$name"
-          done
+      - name: ASan + UBSan including short_functions, mt_stress, chaos and benchmarks/compare.c --smoke
+        run: ./tests/suite.sh sanitize
       - name: Embed the shared library
         run: |
           cmake -S . -B target/cmake -DINLINE_HOOK_EXAMPLE=ON
@@ -122,7 +99,7 @@ jobs:
       - uses: actions/checkout@v6
       - run: rustup toolchain install 1.98.1 --profile minimal
       - run: cargo test --workspace --target aarch64-unknown-linux-gnu
-      - run: ./tests/run.sh native
+      - run: ./tests/suite.sh c native
 
   aarch64:
     runs-on: ubuntu-24.04
@@ -131,12 +108,10 @@ jobs:
       - run: rustup toolchain install 1.98.1 --profile minimal --target aarch64-unknown-linux-gnu,aarch64-apple-darwin
       - run: sudo apt-get update && sudo apt-get install -y g++-aarch64-linux-gnu qemu-user
       - run: python3 tests/checks/check_asm_proof_sync.py aarch64
-      - run: ./tests/run.sh aarch64
+      - run: ./tests/suite.sh c aarch64
       - run: aarch64-linux-gnu-gcc -std=c11 -O2 -Wall -Wextra -Werror -pthread -c benchmarks/compare.c -o target/compare.o
-      - run: ./tests/langs/run_all.sh aarch64
-      - run: ./tests/artifacts.sh aarch64
-      - run: ./tests/check_abi.sh aarch64
-      - run: ./tests/repro.sh aarch64
+      - run: ./tests/suite.sh langs aarch64
+      - run: ./tests/suite.sh abi aarch64
 
   macos:
     runs-on: macos-latest

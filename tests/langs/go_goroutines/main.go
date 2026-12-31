@@ -37,16 +37,19 @@ func main() {
 	if s, rc := verihook.Attach(nil, verihook.Options{Flags: verihook.Live}); rc != -22 || s.Valid() {
 		panic("null attach")
 	}
-	for _, mode := range []int{0, 8, 16} {
+	for _, mode := range []int{0, verihook.FastABI, verihook.IntOnly, verihook.StackFrame} {
 		C.start_mode(C.int(mode))
 		var workers sync.WaitGroup
+		start := make(chan struct{})
 		workers.Add(256)
 		for i := 0; i < 256; i++ {
 			go func() {
 				defer workers.Done()
+				<-start
 				grow(64)
 			}()
 		}
+		close(start)
 		for i := 0; i < 8; i++ {
 			runtime.GC()
 			if err := syscall.Kill(os.Getpid(), syscall.SIGURG); err != nil {

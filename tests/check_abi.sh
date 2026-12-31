@@ -9,11 +9,14 @@ esac
 export LC_ALL=C
 lib=$path/libinline_hook
 symbols='ih_attach ih_detach ih_enable ih_got_attach ih_got_find ih_pointer_replace ih_reclaim_quiescent ih_resolve_return_pc ih_saved_return_pc ih_set_leave'
-test "$(nm -D --defined-only -j "$lib.so" | sort)" = "$(printf '%s\n' $symbols)"
-for symbol in $symbols; do
-    readelf -Ws "$lib.a" | awk -v name="$symbol" '
-        $5=="GLOBAL" && $7!="UND" && $8==name {found++}
-        END {exit found!=1}'
+# Both formats must expose exactly the ten public functions. Check binding
+# and visibility too, including archive members that a consumer might pull in.
+for file in "$lib.so" "$lib.a"; do
+    visible=$(readelf -Ws "$file" | awk '
+        $5!="LOCAL" && ($6=="DEFAULT" || $6=="PROTECTED") && $7!="UND" {
+            print $4, $5, $6, $8
+        }' | sort)
+    test "$visible" = "$(printf 'FUNC GLOBAL DEFAULT %s\n' $symbols)"
 done
 "$cc" -std=c11 -Wall -Werror -Iinclude -fsyntax-only -x c - <<'C'
 #define _GNU_SOURCE

@@ -15,6 +15,19 @@ Newest first. Read before starting a change. A pull request that reverses an
 entry is a design problem until a maintainer decides again. Every entry
 quotes the maintainer verbatim; changing a decision means adding a new entry.
 
+- **2026-12-31: exempt tests and benchmarks from line limits and align C/C++ format and security gates with bpftime**
+  > test 和 benchmark 没有行数要求。另外接入 bpftime 同样的格式和安全限制
+
+  Keep the production budget unchanged. Use the bpftime clang-format file
+  and check release imports, visibility, TLS and ABI on both Linux targets.
+
+- **2026-12-31: unify cross-language and process stress tests (#83)**
+  > 各种不同语言也需要测试，混合一大堆 ld prealod，fork，强行kill 也要测试，越极端的完整场景越好。
+  > 测试款家也不能散乱
+
+  Use `tests/suite.sh` for local runs and CI, including preload chains,
+  concurrent fork and forced termination under active hooks.
+
 - **2026-12-31: expand short-function coverage and benchmark reporting (#83)**
   > verihook 功能测试是不是要更完整？代码质量？避免改来改去？工程质量做好一些？代码 unsafe 和混乱的压缩？更多的短函数多线程啥的要不要支持？
   > 包括 bench 和测试款家？

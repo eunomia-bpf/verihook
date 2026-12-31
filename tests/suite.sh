@@ -5,11 +5,11 @@ cd "$(dirname "$0")/.."
 suite=${1:-all}
 arch=${2:-native}
 usage() {
-    echo "usage: $0 {format|unit|san|sanitize|all} | {c|chaos|langs|abi} [native|aarch64]" >&2
+    echo "usage: $0 {format|unit|bench-smoke|san|sanitize|all} | {c|chaos|langs|abi} [native|aarch64]" >&2
     exit 2
 }
 case $suite in
-    all|format|unit|sanitize) (( $# <= 1 )) || usage ;;
+    all|format|unit|bench-smoke|sanitize) (( $# <= 1 )) || usage ;;
     san) (( $# == 1 )) || usage; suite=sanitize ;;
     c|chaos|abi|langs) [[ $# -le 2 && ( $arch == native || $arch == aarch64 ) ]] || usage ;;
     *) usage ;;
@@ -19,7 +19,7 @@ esac
 if [[ $suite == all ]]; then
     results=()
     failed=0
-    for group in format unit c langs abi sanitize 'c aarch64' 'langs aarch64' 'abi aarch64'; do
+    for group in format unit c langs abi bench-smoke sanitize 'c aarch64' 'langs aarch64' 'abi aarch64'; do
         echo "=== $group ==="
         start=$(date +%s%3N)
         if timeout -k 5 1800 tests/suite.sh $group; then
@@ -41,6 +41,8 @@ fi
 run() { timeout -k 5 180 "$@"; }
 
 case $suite in
+    bench-smoke)
+        exec timeout -k 5 180 ./benchmarks/run.sh --smoke --json ;;
     format)
         run tests/check_format.sh
         run cargo fmt --all -- --check
@@ -247,6 +249,8 @@ for ext in so a; do
     run_case short_functions "${entry[@]}" "${short[@]}"
     chaos
     if [[ $suite == sanitize ]]; then
+        build compare benchmarks/compare.c -lm
+        run "$out/compare" --smoke --json | python3 -m json.tool >/dev/null
         extra=(-g -fsanitize=undefined -fno-sanitize-recover=all)
     else
         run_case capacity

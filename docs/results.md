@@ -6,6 +6,19 @@ optimization, one codegen unit, LTO and symbol stripping. See the
 [earlier measurements](results-2026-12-19.md) and
 [proof scope](verification.md).
 
+## Benchmark runner revision
+
+The earlier Gum measurements in the
+[December 19 record](results-2026-12-19.md#frida-gum-17276-ab) came from
+[`benchmarks/run.sh` at `6bcfdfd`](https://github.com/eunomia-bpf/verihook/blob/6bcfdfd88547013de41a06b9a008b783e78077cf/benchmarks/run.sh).
+The December 21 Round 8 comparisons below used the revised five-sample,
+1,000,000-call runner introduced in
+[`e005899`](https://github.com/eunomia-bpf/verihook/blob/e005899c40e9f038f84065c949b20f5822d244a2/benchmarks/run.sh)
+and kept unchanged as the pre-PR #84 reproduction reference at
+[`7441590`](https://github.com/eunomia-bpf/verihook/blob/744159081c70ee76b87b8219439a8a0fbdc99f8b/benchmarks/run.sh).
+The [current runner](reproducibility.md#benchmarks) runs four suites by
+default with 101 measured rounds and requires `--gum` for Frida Gum.
+
 ## macOS on Apple Silicon
 
 [GitHub Actions on macOS 26.7.3](https://github.com/eunomia-bpf/verihook/actions/runs/50787870241/job/156730394882)
@@ -111,8 +124,9 @@ The Lean differential tests matched 29 native and 31 emulated steps.
 
 ## Round 8 calling conventions
 
-`./benchmarks/run.sh` pins each measurement process to CPU 0. The callback
-benchmarks use 64 installed sites, 10,000 warmup calls and five samples of
+The [historical runner](#benchmark-runner-revision) pinned each measurement
+process to CPU 0. The callback benchmarks use 64 installed sites,
+10,000 warmup calls and five samples of
 one million calls to a single target. Each cell reports median elapsed ns per
 call, including the call itself. Drop is the difference from the full path
 in ns. The GOT benchmark calls through a writable slot. The release shared
@@ -196,7 +210,8 @@ latency.
 
 The following latency and RSS figures predate the decoder refactor.
 
-Run `taskset -c 0 ./benchmarks/run.sh`. The script checks the SHA256 of
+Under the December 20 runner introduced in [`0b97df6`](https://github.com/eunomia-bpf/verihook/blob/0b97df64a129a061958649786b2f5a7b42a17dcf/benchmarks/run.sh)
+(published in `e349957`), the command was `taskset -c 0 ./benchmarks/run.sh`. The script checks the SHA256 of
 the Frida Gum 17.27.6 Linux x86_64 devkit. Each row is a fresh process
 with 64 generated functions. Latency measures one indirect call target
 after 10,000 warmup checks, taking the median of five samples of one

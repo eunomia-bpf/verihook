@@ -74,3 +74,106 @@ slices and exports LLVMFuzzerTestOneInput.
 CLANG=clang-19 ./fuzz/run.sh libfuzzer
 target/fuzz/fuzz -runs=5000
 ```
+
+## Benchmarks
+
+Run on native Linux with GCC, glibc with `pthread_clockjoin_np` and a
+readable `/proc/self/smaps_rollup` for scale. The runner builds the locked
+release library and puts benchmark executables in
+`${CARGO_TARGET_DIR:-target}/bench/native/`. The test suite keeps its
+sanitized executable in the separate `suite/san/` directory.
+
+```sh
+./tests/suite.sh bench-smoke | python3 -m json.tool
+./benchmarks/run.sh --smoke
+./benchmarks/run.sh --all --json > results.json
+taskset -c 0 ./benchmarks/run.sh --hot --rounds 201 --markdown
+./benchmarks/run.sh --mt --control --scale
+./benchmarks/run.sh --gum --hot --json
+```
+
+The default runs all four suites as Markdown. Use any combination of suite
+flags to select a subset. Only `--gum` (first argument, Linux x86-64, hot
+cases only) needs the Frida Gum 17.27.6 devkit. Place it in
+`benchmarks/vendor/` or let the runner fetch and checksum the pinned archive.
+
+The [historical Gum records](results.md#benchmark-runner-revision) distinguish
+the December 19 runner (`6bcfdfd`) from the December 21 five-sample,
+one-million-call runner (`e005899`, preserved as the pre-PR #84 reference at
+`7441590`). The current four-suite runner defaults to 101 rounds and requires
+`--gum` to run Frida Gum.
+
+Record the commit, compiler versions, CPU, kernel, power settings and CPU
+affinity alongside the report. Choose an available CPU for pinned single-caller
+comparisons. Leave enough CPUs available for concurrent callers. Repeat full
+runs on an otherwise idle machine to assess run-to-run variability.
+
+### What a sample measures
+
+All timings use `CLOCK_MONOTONIC`. Each row discards one warmup. The default
+is 101 measured rounds, configurable with `--rounds N` (2 to 10,000).
+`--smoke` always uses three rounds and marks every row with `smoke=true`.
+Use smoke for correctness only. It retains all worker and site counts.
+
+- `--hot` times 32,768 indirect calls per round (1,000 in smoke). It compares
+  the raw leaf, full, fast ABI and integer-only entry callbacks, TLS and stack
+  return frames, override, GOT dispatch through a writable slot and direct
+  pointer replacement. Gum uses the same worker for raw, entry, entry plus
+  leave and replacement.
+- `--mt` runs each hot scenario with 1, 2, 4 and 8 synchronized workers.
+  The sample is wall time from the first start to the last finish divided
+  by the combined call count. It measures aggregate throughput.
+- `--scale` cycles through 1, 16, 64 and 256 active inline entry sites with
+  one caller. Each round makes complete sweeps, rounding the call count up
+  to a multiple of the site count. `rss_delta_kib` is the process RSS change
+  from before to immediately after attaching that batch.
+- `--control` times individual attach, detach, enable, set-leave and reclaim
+  operations. Each row has one sample per round. Idle runs have no concurrent
+  caller. Live runs keep a caller active during publication and verify the
+  new callback state between operations. The worker acknowledges its first
+  raw calls before live attach. Reclaim waits for the worker to exit and its
+  task to disappear from `/proc/self/task`.
+
+Live attach allows up to 64 attempts for a busy cooperative rendezvous
+(`-EBUSY` with no published handle), yielding between attempts. Each sample
+times only the successful attempt. The JSON and Markdown `busy_retries`
+column totals all busy attempts for that row, including warmup. Exhausting
+the budget or encountering any other error fails the run.
+
+Before warmup, each hot, mt and Gum worker and each scale site runs eight
+calls tagged by worker or site and sequence number. The harness checks each
+call's callback counts and result separately. Entry and replacement callbacks
+check the argument. A paired leave checks that exactly one entry has already
+run and that the return value matches that invocation. Control uses the same
+untimed sequence to check the requested state.
+
+During timing, callbacks test the thread-local verification flag and increment
+thread-local counters. After warmup and every measured throughput round, each
+worker checks exact aggregate entry, leave and replacement counts and the sum
+of return values. Scale checks each site's exact entry count and the round's
+return-value sum. These totals cannot distinguish a missed callback from a
+duplicate that offsets it. Only the untimed sequence checks individual calls.
+
+Synchronization waits have 30-second monotonic deadlines.
+A failed check, timeout or output error makes the run fail. Discard partial
+reports from failed commands.
+
+### Reading the statistics
+
+JSON contains one object per row. `metric_kind` is `round_mean_ns_per_call`
+for hot, mt, scale and Gum. The sampling unit is a round average, so even
+p99 describes variation **between rounds**. For control, `per_op_ns` gives
+the latency distribution of individual API calls. `ops_per_round` is the
+number of calls in the denominator. Mops/s is 1,000 divided by `mean_ns`.
+
+For `n = rounds`, `min_ns` and `max_ns` are the observed extremes.
+`p50_ns`, `p95_ns` and `p99_ns` select sorted observations at one-based
+ranks `ceil(p × n / 100)`. With 101 samples those ranks are 51, 96 and 100,
+and max has rank 101. Values can tie, and below 100 samples p99 and max
+share a rank.
+
+`mean_ns` is the arithmetic mean. `stdev_ns` is the sample standard deviation
+(divisor `n − 1`). `ci95_ns` is the half-width of the approximate 95% confidence
+interval for the mean, `1.96 × stdev_ns / √n`. This normal approximation
+assumes independent samples. Scheduling and thermal effects can correlate
+successive rounds. The interval does not describe uncertainty in a percentile.

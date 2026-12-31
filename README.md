@@ -339,9 +339,38 @@ default rustfmt and bpftime’s [`.clang-format`](.clang-format) with clang-form
 ./tests/suite.sh c native        # shared and static, including chaos and late TLS
 ./tests/suite.sh chaos aarch64   # portable cases under QEMU
 ./tests/suite.sh langs           # C, C++, Rust, Go, Python, Node.js, Java JNI
-./tests/suite.sh san             # native sanitizer fixtures
-taskset -c 0 ./benchmarks/run.sh
+./tests/suite.sh san             # native sanitizers, including benchmark smoke
+./tests/suite.sh bench-smoke     # all four suites, JSON, three rounds
+./benchmarks/run.sh              # full Markdown report
+./benchmarks/run.sh --json       # same measurements in JSON
+./benchmarks/run.sh --gum --hot  # optional Frida Gum comparison
 ```
+
+The [benchmark guide](docs/reproducibility.md#benchmarks) covers CPU affinity,
+workloads and output fields. Each row excludes one warmup and summarizes 101
+samples by default. Use `--rounds N` to change the count. `--smoke` marks
+each row with `smoke=true` and uses three rounds for correctness checks.
+
+| Suite | Sample represented by each percentile |
+| --- | --- |
+| `--hot` | Round-average ns/call for one caller, including a raw baseline |
+| `--mt` | Round wall time divided by total calls across 1, 2, 4 or 8 workers |
+| `--scale` | Round-average ns/call across 1, 16, 64 or 256 active sites |
+| `--control` | Latency in ns of one attach, detach, enable, set-leave or reclaim operation |
+
+Before timing, each worker and scale site runs eight tagged calls. The harness
+checks each invocation's arguments, callback counts, entry-before-leave order
+where applicable, and return value. Every timed throughput round checks exact
+aggregate callback counts per worker and per site, plus return-value sums.
+For live attach, only the successful attempt contributes to latency. JSON and
+Markdown report all busy attempts in `busy_retries`, including warmup.
+
+JSON identifies the first three as `round_mean_ns_per_call` and control
+as `per_op_ns`. Only control percentiles describe individual operation
+latencies. With 101 samples, nearest-rank p99 selects the 100th sorted value
+and max selects the 101st. Ties are possible. `ci95_ns` is the approximate
+95% confidence interval half-width for the mean, computed as
+`1.96 × stdev_ns / √rounds` assuming independent samples.
 
 On native x86-64 Linux, the C suite includes x86 hotpatch and live signal
 tests. On native Arm Linux, run `c native` for AArch64 live publication

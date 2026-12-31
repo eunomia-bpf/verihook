@@ -78,6 +78,11 @@ jobs:
       - name: Package and test verihook outside the checkout
         run: ./tests/package.sh
       - run: ./tests/suite.sh c native
+      - name: Validate benchmark smoke JSON
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./tests/suite.sh bench-smoke | python3 -m json.tool >/dev/null
       - run: ./tests/suite.sh abi native
       - run: ./fuzz/run.sh
       - name: ASan + UBSan including short_functions, mt_stress and chaos

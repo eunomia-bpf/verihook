@@ -128,7 +128,7 @@ static inline void ih_barrier(pthread_barrier_t *barrier)
 #endif
 
 /* pthread_join can return before the kernel unlinks the exiting TID. */
-static inline void ih_wait_single_threaded(uint64_t timeout_ms)
+static inline void ih_wait_task_count(unsigned expected, uint64_t timeout_ms)
 {
 #ifdef __linux__
 	uint64_t start = ih_now_ns();
@@ -145,17 +145,22 @@ static inline void ih_wait_single_threaded(uint64_t timeout_ms)
 		int error = errno;
 		IH_CHECK_EQ(closedir(tasks), 0);
 		IH_CHECK_EQ(error, 0);
-		if (count == 1)
+		if (count == expected)
 			return;
 		if ((ih_now_ns() - start) / 1000000 >= timeout_ms)
-			ih_fail(__FILE__, __LINE__,
-				"single-threaded task count", count, 1,
-				ETIMEDOUT);
+			ih_fail(__FILE__, __LINE__, "task count", count,
+				expected, ETIMEDOUT);
 		nanosleep(&(struct timespec){ .tv_nsec = 1000000 }, NULL);
 	}
 #else
+	(void)expected;
 	(void)timeout_ms;
 #endif
+}
+
+static inline void ih_wait_single_threaded(uint64_t timeout_ms)
+{
+	ih_wait_task_count(1, timeout_ms);
 }
 
 struct ih_test_case {

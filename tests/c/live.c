@@ -22,8 +22,23 @@ static atomic_int running;
 static void *worker(void *p)
 {
 	(void)p;
+	atomic_store(&running, 1);
 	IH_WAIT_UNTIL(!atomic_load(&running));
 	return NULL;
+}
+
+static void start_worker(pthread_t *thread)
+{
+	IH_CHECK_EQ(pthread_create(thread, NULL, worker, NULL), 0);
+	/* Wait until the new thread has left pthread startup's signal mask. */
+	IH_WAIT_UNTIL(atomic_load(&running));
+}
+
+static void join_temporary(pthread_t thread)
+{
+	IH_CHECK_EQ(pthread_join(thread, NULL), 0);
+	/* Only main and the long-lived worker should participate next. */
+	ih_wait_task_count(2, 5000);
 }
 
 static void exercise(unsigned char *at, int rc, int call)
@@ -58,10 +73,8 @@ static void deny_publication_syscall(unsigned char *at, int deny_wait)
 	}
 
 	pthread_t sibling;
-	if (deny_wait) {
-		atomic_store(&running, 1);
-		IH_CHECK_EQ(pthread_create(&sibling, NULL, worker, NULL), 0);
-	}
+	if (deny_wait)
+		start_worker(&sibling);
 	unsigned nr = deny_wait ? SYS_futex : SYS_rt_sigprocmask;
 	unsigned arg = deny_wait ? offsetof(struct seccomp_data, args[1]) :
 				   offsetof(struct seccomp_data, args[0]);
@@ -145,7 +158,7 @@ static void signal_cases(unsigned char *code)
 	IH_CHECK(!sigaction(SIGRTMAX - 1, NULL, &current) &&
 		 current.sa_handler == SIG_DFL);
 	atomic_store(&state, 2);
-	IH_CHECK_EQ(pthread_join(t, NULL), 0);
+	join_temporary(t);
 
 	/* Masking all candidate RT signals returns -EBUSY with zero queued
 	 * signals. */
@@ -157,7 +170,7 @@ static void signal_cases(unsigned char *code)
 		IH_CHECK(!sigaction(sig, NULL, &current) &&
 			 current.sa_handler == SIG_DFL);
 	atomic_store(&state, 2);
-	IH_CHECK_EQ(pthread_join(t, NULL), 0);
+	join_temporary(t);
 
 	IH_CHECK(!sigaction(SIGRTMAX, &handler, &old[SIGRTMAX]));
 	exercise(code, 0, 1);
@@ -262,8 +275,7 @@ IH_TEST(live_quiescence)
 	exercise(code, 0, 1);
 	IH_CHECK_EQ(pthread_sigmask(SIG_SETMASK, &old, NULL), 0);
 	pthread_t thread;
-	atomic_store(&running, 1);
-	IH_CHECK_EQ(pthread_create(&thread, NULL, worker, NULL), 0);
+	start_worker(&thread);
 	exercise(code, 0, 1);
 	exercise(code + 64, 0, 1);
 	for (unsigned i = 0; i < 4; ++i)
@@ -283,7 +295,7 @@ IH_TEST(live_quiescence)
 	IH_WAIT_UNTIL(atomic_load(&entered));
 	exercise(code + 403, -16, 0);
 	atomic_store(&done, 1);
-	IH_CHECK_EQ(pthread_join(spinner, NULL), 0);
+	join_temporary(spinner);
 	IH_CHECK_EQ(timer_delete(deadline), 0);
 	exercise(code + 403, 0, 0);
 	real_entries(thread);

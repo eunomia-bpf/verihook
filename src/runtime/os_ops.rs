@@ -267,32 +267,36 @@ pub fn darwin_candidates_ops(
     Ok((out, count, rx))
 }
 
+pub trait AllocOs {
+    fn map(&mut self, hint: usize, len: usize, exact: bool) -> Result<usize>;
+    fn unmap(&mut self, addr: usize, len: usize);
+}
+
 /// Never replace a racing allocation. Reject a different hint even on older
 /// kernels that ignore MAP_FIXED_NOREPLACE. Release any partial allocation.
 pub fn alloc_site_pages(
     (gaps, count, rx): Cands,
     page: usize,
-    mut map: impl FnMut(usize, usize, bool) -> Result<usize>,
-    mut unmap: impl FnMut(usize, usize),
+    os: &mut impl AllocOs,
 ) -> Result<(usize, usize, (usize, usize))> {
     for i in 0..count {
         let hint = *gaps.get(i).ok_or(abi::ENOMEM)?;
-        let Ok(code) = map(hint, page, true) else {
+        let Ok(code) = os.map(hint, page, true) else {
             continue;
         };
         if !abi::accepted_address(code, hint, true) {
-            unmap(code, page);
+            os.unmap(code, page);
             continue;
         }
-        let err = match map(0, page, false) {
+        let err = match os.map(0, page, false) {
             Ok(data) if data != 0 => return Ok((code, data, rx)),
             Ok(data) => {
-                unmap(data, page);
+                os.unmap(data, page);
                 abi::ENOMEM
             }
             Err(e) => e,
         };
-        unmap(code, page);
+        os.unmap(code, page);
         return Err(err);
     }
     Err(abi::ENOMEM)

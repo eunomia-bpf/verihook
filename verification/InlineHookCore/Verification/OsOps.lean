@@ -18,20 +18,20 @@ inductive Reaches {A B : Type} (f : A → RustM (ControlFlow A B)) (x : A) : A �
   | begin : Reaches f x x
   | next {u v} : Reaches f x u → f u = ok (.cont v) → Reaches f x v
 
-private theorem finish {A B : Type} (f : Iter × A → RustM (ControlFlow (Iter × A) B))
-    (move : ∀ x y, f x = ok (.cont y) → remaining y.1 < remaining x.1)
-    (initial : Iter × A) (total : ∀ x, Reaches f initial x → Total (f x))
-    (x : Iter × A) (reach : Reaches f initial x) :
-    Bounded f x (remaining x.1) (loop f x) := by
+theorem bounded_reachable {A B : Type} (f : A → RustM (ControlFlow A B)) (rank : A → Nat)
+    (move : ∀ x y, f x = ok (.cont y) → rank y < rank x)
+    (initial : A) (total : ∀ x, Reaches f initial x → Total (f x))
+    (x : A) (reach : Reaches f initial x) :
+    Bounded f x (rank x) (loop f x) := by
   obtain ⟨step,h⟩ := total x reach
   rw [loop,h,bind_ok]
   cases step with
   | done v => exact ⟨v,rfl,.stop h⟩
   | cont y =>
     have lt := move x y h
-    obtain ⟨v,hv,run⟩ := finish f move initial total y (.next reach h)
+    obtain ⟨v,hv,run⟩ := bounded_reachable f rank move initial total y (.next reach h)
     exact ⟨v,hv,.more h lt run⟩
-termination_by remaining x.1
+termination_by rank x
 
 private theorem final_step {A B : Type} (f : Iter × A → RustM (ControlFlow (Iter × A) B))
     (move : ∀ x y, f x = ok (.cont y) → remaining y.1 < remaining x.1)
@@ -62,7 +62,7 @@ theorem counted {A B : Type} (f : Iter × A → RustM (ControlFlow (Iter × A) B
     Counted f s cap (loop f (first cap,s)) :=
   by
     have lt : ∀ x y, f x = ok (.cont y) → remaining y.1 < remaining x.1 := fun (r,t) => move r t
-    exact ⟨lt,final_step f lt _ _ .begin,fun ht => finish f lt _ ht _ .begin⟩
+    exact ⟨lt,final_step f lt _ _ .begin,fun ht => bounded_reachable f (fun x => remaining x.1) lt _ ht _ .begin⟩
 
 -- Eliminate successful monadic binds until the extracted continuation is visible.
 local macro "consume " h:ident " into " y:ident " using " dec:ident : tactic =>
@@ -831,15 +831,14 @@ theorem action_step (a : core.ops.function.FnMut S Unit Isize) (s t : S) (rc : I
     next,call]
 
 section
-variable (m : core.ops.function.FnMut S (Usize × Usize × Bool) (core.result.Result Usize I32))
-  (u : core.ops.function.FnMut V (Usize × Usize) Unit) (s : S) (v : V)
+variable (os : os_ops.AllocOs S) (s : S)
   (gaps : Array Usize 64#usize) (rx : Usize × Usize) (page : Usize)
 
 theorem allocation_bound (count : Usize) :
-    Counted (fun (r,t,w) => os_ops.alloc_site_pages_loop.body m u page gaps rx r t w)
-      (s,v) count (os_ops.alloc_site_pages m u (gaps,count,rx) page s v) := by
+    Counted (fun (r,t) => os_ops.alloc_site_pages_loop.body os page gaps rx r t)
+      s count (os_ops.alloc_site_pages os (gaps,count,rx) page s) := by
   apply counted
-  rintro r ⟨t,w⟩ y h
+  intro r t y h
   rcases advance_cases r with ⟨j,lt,eq,hn⟩ | ⟨_,hn⟩ <;> unfold advance at hn <;>
     simp! only [os_ops.alloc_site_pages_loop.body,
       core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next,hn,bind_ok] at h
@@ -853,18 +852,18 @@ theorem allocation_step (r j : Iter) (xs : Slice Usize) (hint code : Usize) (t :
     (next : advance r = ok (some r.start,j)) (view : core.array.Array.as_slice gaps = ok xs)
     (get : core.slice.Slice.get (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Usize)
       xs r.start = ok (some hint))
-    (alloc : m.call_mut s (hint,page,true) = ok (.Ok code,t)) :
-    let step := os_ops.alloc_site_pages_loop.body m u page gaps rx r s v
+    (alloc : os.map s hint page true = ok (.Ok code,t)) :
+    let step := os_ops.alloc_site_pages_loop.body os page gaps rx r s
     (∀ w, abi.accepted_address code hint true = ok false →
-      u.call_mut v (code,page) = ok ((),w) → step = ok (.cont (j,t,w))) ∧
+      os.unmap t code page = ok w → step = ok (.cont (j,w))) ∧
     (abi.accepted_address code hint true = ok true →
-      (∀ e z w, m.call_mut t (0#usize,page,false) = ok (.Err e,z) →
-        u.call_mut v (code,page) = ok ((),w) → step = ok (.done (.Err e))) ∧
-      (∀ data z, m.call_mut t (0#usize,page,false) = ok (.Ok data,z) → data ≠ 0#usize →
-        step = ok (.done (.Ok (code,data,rx)))) ∧
-      (∀ z w w', m.call_mut t (0#usize,page,false) = ok (.Ok 0#usize,z) →
-        u.call_mut v (0#usize,page) = ok ((),w) → u.call_mut w (code,page) = ok ((),w') →
-        step = ok (.done (.Err abi.ENOMEM)))) := by
+      (∀ e z w, os.map t 0#usize page false = ok (.Err e,z) →
+        os.unmap z code page = ok w → step = ok (.done (.Err e,w))) ∧
+      (∀ data z, os.map t 0#usize page false = ok (.Ok data,z) → data ≠ 0#usize →
+        step = ok (.done (.Ok (code,data,rx),z))) ∧
+      (∀ z w w', os.map t 0#usize page false = ok (.Ok 0#usize,z) →
+        os.unmap z 0#usize page = ok w → os.unmap w code page = ok w' →
+        step = ok (.done (.Err abi.ENOMEM,w')))) := by
   unfold advance at next
   simp! only [os_ops.alloc_site_pages_loop.body,core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next,
     next,view,get,core.option.Option.ok_or,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,

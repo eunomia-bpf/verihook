@@ -136,6 +136,8 @@ run_cmd do
       ``inline_hook_core.HookOps.authentication,
       ``inline_hook_core.HookOps.routing,
       ``inline_hook_core.HookOps.synthesis_bound,
+      ``inline_hook_core.HookOps.synthesis_suffix,
+      ``inline_hook_core.HookOps.synthesis_exhausted,
       ``inline_hook_core.HookOps.synthesis_error,
       ``inline_hook_core.HookOps.synthesis_step,
       ``inline_hook_core.HookOps.drain_bound,

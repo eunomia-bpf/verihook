@@ -829,6 +829,8 @@ def RuntimeGuarantees : Prop :=
   (type_of% @inline_hook_core.HookOps.authentication) ∧
   (type_of% @inline_hook_core.HookOps.routing) ∧
   (type_of% @inline_hook_core.HookOps.synthesis_bound) ∧
+  (type_of% @inline_hook_core.HookOps.synthesis_suffix) ∧
+  (type_of% @inline_hook_core.HookOps.synthesis_exhausted) ∧
   (type_of% @inline_hook_core.HookOps.synthesis_error) ∧
   (type_of% @inline_hook_core.HookOps.synthesis_step) ∧
   (type_of% @inline_hook_core.HookOps.drain_bound) ∧
@@ -1044,6 +1046,8 @@ theorem runtime_guarantees : RuntimeGuarantees :=
    @inline_hook_core.HookOps.authentication,
    @inline_hook_core.HookOps.routing,
    @inline_hook_core.HookOps.synthesis_bound,
+   @inline_hook_core.HookOps.synthesis_suffix,
+   @inline_hook_core.HookOps.synthesis_exhausted,
    @inline_hook_core.HookOps.synthesis_error,
    @inline_hook_core.HookOps.synthesis_step,
    @inline_hook_core.HookOps.drain_bound,
@@ -1525,7 +1529,7 @@ def BoundaryGuarantees : Prop :=
   (type_of% Flow.Runtime.linux_quiesced_change) ∧
   Flow.Guarded Flow.Runtime.atomic_mutate 2 "core::ops::function::FnOnce::call_once" 0 "core::sync::atomic::fetch_or" "Drop(verihook::sys::atomic::DirtyGuard::DropGlue)" ∧
   Flow.Guarded Flow.Runtime.route 11 "verihook::sys::pop" 2 "verihook::sys::atomic::enter" "Drop(verihook::sys::atomic::ReentrantLease::DropGlue)" ∧
-  Flow.Guarded Flow.Runtime.route 16 "verihook::ops::route_ops" 2 "verihook::sys::atomic::enter" "Drop(verihook::sys::atomic::ReentrantLease::DropGlue)" ∧
+  Flow.Guarded Flow.Runtime.route 18 "verihook::sys::reserve_leave" 2 "verihook::sys::atomic::enter" "Drop(verihook::sys::atomic::ReentrantLease::DropGlue)" ∧
   (Flow.Guarded Flow.Runtime.route 14 "verihook::sys::invoke" 2 "verihook::sys::atomic::enter" "Drop(verihook::sys::atomic::ReentrantLease::DropGlue)" ∧
     Flow.Guarded Flow.Runtime.route 15 "verihook::sys::invoke" 2 "verihook::sys::atomic::enter" "Drop(verihook::sys::atomic::ReentrantLease::DropGlue)") ∧
   Flow.MustReachBefore Flow.Runtime.attach_2 21 "Drop(verihook::sys::atomic::MutexGuard::DropGlue)" "Return" ∧

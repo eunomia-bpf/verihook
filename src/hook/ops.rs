@@ -60,7 +60,6 @@ pub trait HookOs {
     fn change(&mut self, site: usize, restore: bool) -> Result<i32>;
     fn release(&mut self, site: usize);
     fn check_leave(&mut self, leave: &Self::Leave) -> Result<()>;
-    fn set_leave(&mut self, site: usize, leave: Self::Leave);
 }
 
 pub fn attach_ops<O: HookOs>(
@@ -118,10 +117,10 @@ pub fn toggle_ops<O: HookOs>(
     Ok(0)
 }
 
-pub fn set_leave_ops<O: HookOs>(os: &mut O, site: usize, leave: O::Leave) -> Result<i32> {
+/// Return the callback for publication only after the platform accepts it.
+pub fn check_leave<O: HookOs>(os: &mut O, leave: O::Leave) -> Result<O::Leave> {
     os.check_leave(&leave)?;
-    os.set_leave(site, leave);
-    Ok(0)
+    Ok(leave)
 }
 
 pub fn checked(rc: i32) -> Result<()> {
@@ -391,8 +390,8 @@ pub fn synthesize_ops(
 }
 
 /// A pending frame pins its site until finish, even when a newer entry is bypassed.
-pub trait PopOs {
-    fn pending(&mut self, index: u16) -> (Option<bool>, Option<usize>, usize);
+pub trait PopOs: Sized {
+    fn pending(&self, index: u16) -> (Self, Option<bool>, Option<usize>, usize);
     fn finish(&mut self, ctx: &mut abi::Context, resume: Option<usize>);
 }
 
@@ -409,8 +408,10 @@ pub fn drain_ops(
     let sp = ctx.sp as usize;
     while let Some((idx, saved)) = frames.peek_top(*depth) {
         let owns = carrier_address(base, *depth - 1) == *carrier as usize;
-        let (mode, offset, fallback) = os.pending(idx);
+        let (pending, mode, offset, fallback) = os.pending(idx);
         let (frame, resume, stack) = pop_ops(frames, *depth, sp, saved, owns, mode, ret)?;
+        // Keep leaves the current adapter untouched.
+        *os = pending;
         if resume {
             ctx.sp = frame.sp as u64;
             if !stack {
@@ -464,18 +465,13 @@ pub fn needs_auth(dest: Option<usize>, stack: usize, site: usize) -> bool {
     !abi::is_return(site) && (dest.is_none() || stack != 0)
 }
 
-/// Only successful reservation transfers the active reference to a return frame.
+/// Overrides skip the leave query and never reserve a return frame.
 #[inline(always)]
-pub fn route_ops(
+pub fn route_decision(
     overridden: u64,
     original: usize,
     leave: impl FnOnce() -> bool,
-    reserve: impl FnOnce() -> bool,
-    release: impl FnOnce() -> usize,
-) -> Option<usize> {
+) -> (Option<usize>, bool) {
     let dest = abi::original(overridden, original);
-    if dest.is_none() || !leave() || !reserve() {
-        release();
-    }
-    dest
+    (dest, dest.is_some() && leave())
 }

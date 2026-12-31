@@ -114,7 +114,10 @@ pub trait Handler<T: Sync + 'static = ()>: 'static {
 pub use crate::ops::HookConfig;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct GotSlot(NonZeroUsize);
-pub struct Hook<H: Handler<T>, T: Sync + 'static = ()>(NonZeroUsize, PhantomData<fn(H, T)>);
+pub struct Hook<H: Handler<T>, T: Sync + 'static = ()> {
+    id: NonZeroUsize,
+    handler: PhantomData<fn(H, T)>,
+}
 pub type AttachResult<H, T = ()> = core::result::Result<Hook<H, T>, (Option<Hook<H, T>>, i32)>;
 
 #[allow(unused_mut)]
@@ -142,7 +145,10 @@ impl<H: Handler<T>, T: Sync + 'static> Hook<H, T> {
         let mut handle = ptr::null_mut();
         // SAFETY: The caller supplies a live entry or GOT slot and open owns both references.
         let rc = unsafe { attach(at, got, &opts, &mut handle) }.unwrap_or_else(|err| err);
-        let hook = NonZeroUsize::new(handle as usize).map(|id| Self(id, PhantomData));
+        let hook = NonZeroUsize::new(handle as usize).map(|id| Self {
+            id,
+            handler: PhantomData,
+        });
         match rc {
             0 => hook.ok_or((None, abi::EINVAL)),
             _ => Err((hook, rc)),
@@ -181,10 +187,10 @@ impl<H: Handler<T>, T: Sync + 'static> Hook<H, T> {
         unsafe { Self::open(slot.0.get(), true, state, cfg) }
     }
     pub fn detach(&self) -> Result<()> {
-        checked(toggle(self.0.get() as Handle, Some(Event::Disable))?)
+        checked(toggle(self.id.get() as Handle, Some(Event::Disable))?)
     }
     pub fn enable(&self) -> Result<()> {
-        checked(toggle(self.0.get() as Handle, Some(Event::Enable))?)
+        checked(toggle(self.id.get() as Handle, Some(Event::Enable))?)
     }
     /// Toggle the return callback.
     ///
@@ -193,7 +199,7 @@ impl<H: Handler<T>, T: Sync + 'static> Hook<H, T> {
     /// return-frame invariants (no `setjmp`/`vfork` targets) while leave is on.
     pub unsafe fn set_leave(&self, on: bool) -> Result<()> {
         let leave_cb = on.then_some(Self::callback::<1> as Callback);
-        checked(unsafe { ih_set_leave(self.0.get() as Handle, leave_cb) })
+        checked(unsafe { ih_set_leave(self.id.get() as Handle, leave_cb) })
     }
     /// Restore original code and unmap trampoline pages, returning ownership on error.
     ///
@@ -202,7 +208,7 @@ impl<H: Handler<T>, T: Sync + 'static> Hook<H, T> {
     /// pending return frame through this hook, and the calling thread must not already
     /// hold the non-reentrant control lock.
     pub unsafe fn reclaim_quiescent(self) -> core::result::Result<(), (Self, i32)> {
-        checked(unsafe { ih_reclaim_quiescent(self.0.get() as Handle) }).map_err(|err| (self, err))
+        checked(unsafe { ih_reclaim_quiescent(self.id.get() as Handle) }).map_err(|err| (self, err))
     }
 }
 /// Resolve an eagerly bound GOT slot for `symbol` in `module` (Linux ELF only).
@@ -249,7 +255,11 @@ unsafe fn attach(at: usize, indirect: bool, opts: *const Options, out: *mut Hand
 
     let mut slots = slots()?;
     let (index, _) = slots.read().plan(target, got)?;
-    let mut tx = HookTx(&mut slots, ptr::null_mut(), None);
+    let mut tx = HookTx {
+        slots: &mut slots,
+        active: ptr::null_mut(),
+        id: None,
+    };
     let (id, rc) = attach_ops(&mut tx, opts_ref, target, got, index, plan)?;
     out.write(id as Handle);
     Ok(rc)
@@ -259,7 +269,7 @@ fn toggle(handle: Handle, event: Option<Event>) -> Result<i32> {
     let mut slots = slots()?;
     let id = handle as usize;
     let mut tx = HookTx::lookup(&mut slots, id)?;
-    let addr = tx.1 as usize;
+    let addr = tx.active as usize;
     let site = tx.pinned(addr)?;
     let state = (site.enabled.load_acquire(), site.active.load_acquire());
     let index = site.index as usize;
@@ -268,18 +278,27 @@ fn toggle(handle: Handle, event: Option<Event>) -> Result<i32> {
 
 // Only lookup and fresh allocation can bind a site. The guard pins it until
 // the transaction ends or release consumes the unregistered mapping.
-struct HookTx<'a>(&'a mut SlotGuard, Handle, Option<usize>);
+struct HookTx<'a> {
+    slots: &'a mut SlotGuard,
+    active: Handle,
+    id: Option<usize>,
+}
 
 impl<'a> HookTx<'a> {
     fn lookup(slots: &'a mut SlotGuard, id: usize) -> Result<Self> {
         let (_, entry) = slots.read().find(id)?;
-        Ok(Self(slots, entry.site as Handle, Some(id)))
+        let active = entry.site as Handle;
+        Ok(Self {
+            slots,
+            active,
+            id: Some(id),
+        })
     }
 
     fn pinned(&self, addr: usize) -> Result<&Site> {
-        ensure!(self.1 as usize == addr, abi::EINVAL);
+        ensure!(self.active as usize == addr, abi::EINVAL);
         // SAFETY: Only the transaction's own live mapping is borrowed.
-        unsafe { self.1.as_ref() }.ok_or(abi::EINVAL)
+        unsafe { self.active.as_ref() }.ok_or(abi::EINVAL)
     }
 }
 
@@ -287,12 +306,25 @@ fn callback_ptr(cb: Option<Callback>) -> *mut () {
     cb.map_or(ptr::null_mut(), |f| f as *mut ())
 }
 
+struct SitePages;
+
+impl os_ops::AllocOs for SitePages {
+    fn map(&mut self, hint: usize, len: usize, exact: bool) -> Result<usize> {
+        os::map(hint, len, exact)
+    }
+
+    fn unmap(&mut self, addr: usize, len: usize) {
+        // SAFETY: alloc_site_pages rolls back only its own fresh mappings.
+        unsafe { os::unmap(addr, len) }
+    }
+}
+
 impl HookOs for HookTx<'_> {
     type Options = Options;
     type Leave = Option<Callback>;
 
     fn prepare(&mut self, at: Bounds, index: u16, mut plan: Plan, opts: &Options) -> Result<usize> {
-        ensure!(self.1.is_null(), abi::EINVAL);
+        ensure!(self.active.is_null(), abi::EINVAL);
         let (target, got_slot) = at;
         #[cfg(target_arch = "x86_64")]
         atomic::publish_xsave();
@@ -300,9 +332,7 @@ impl HookOs for HookTx<'_> {
         let (relro, page) = preflight_ops(at, bounds(), os::perms, os::page_size)?;
         let vm = os::vm()?;
         let gaps = os::candidates(plan.start, plan.window, page)?;
-        // SAFETY: Rollback consumes exactly the mapping returned by map.
-        let undo = |addr, len| unsafe { os::unmap(addr, len) };
-        let (code, data, rx) = os_ops::alloc_site_pages(gaps, page, os::map, undo)?;
+        let (code, data, rx) = os_ops::alloc_site_pages(gaps, page, &mut SitePages)?;
 
         // Run even with no initial leave so later updates inherit the safe mode.
         if let Some((lo, hi)) = frame_window(target, rx, &plan, got_slot) {
@@ -321,7 +351,7 @@ impl HookOs for HookTx<'_> {
         let initial = prepare_ops(pages, got, ret, index, plan, words, (*opts, leave));
         // SAFETY: Both fresh pages are exclusively owned until publication or cleanup.
         let fresh = unsafe { &mut *(data as *mut MaybeUninit<Site>) }.write(initial);
-        self.1 = fresh;
+        self.active = fresh;
         synthesize(fresh)
             .and_then(|_| {
                 let rx = protection(bounds(), code, page, abi::RX, page)?;
@@ -333,22 +363,22 @@ impl HookOs for HookTx<'_> {
     }
 
     fn dirty(&mut self) {
-        self.0.mark_dirty();
+        self.slots.mark_dirty();
     }
 
     fn reserve(&mut self, site: usize, target: usize, slot: usize) -> Result<usize> {
         let pinned = self.pinned(site)?;
-        ensure!(self.2.is_none(), abi::EINVAL);
+        ensure!(self.id.is_none(), abi::EINVAL);
         ensure!((pinned.target, pinned.got.0) == (target, slot), abi::EINVAL);
-        let id = self.0.mutate(|r| r.reserve(site, target, slot))?;
-        self.2 = Some(id);
+        let id = self.slots.mutate(|r| r.reserve(site, target, slot))?;
+        self.id = Some(id);
         Ok(id)
     }
 
     fn take(&mut self, id: usize) -> Result<usize> {
-        ensure!(self.2 == Some(id), abi::EINVAL);
-        let site = self.0.mutate(|r| r.take(id))?;
-        self.2 = None;
+        ensure!(self.id == Some(id), abi::EINVAL);
+        let site = self.slots.mutate(|r| r.take(id))?;
+        self.id = None;
         Ok(site)
     }
 
@@ -363,8 +393,8 @@ impl HookOs for HookTx<'_> {
     }
 
     fn release(&mut self, addr: usize) {
-        if let (None, Ok(&Site { code, page, .. })) = (self.2, self.pinned(addr)) {
-            self.1 = ptr::null_mut();
+        if let (None, Ok(&Site { code, page, .. })) = (self.id, self.pinned(addr)) {
+            self.active = ptr::null_mut();
             // SAFETY: The pinned, unregistered site owns both mappings.
             unsafe { os::unmap(code, page) };
             unsafe { os::unmap(addr, page) };
@@ -372,8 +402,9 @@ impl HookOs for HookTx<'_> {
     }
 
     fn set_return(&mut self, index: usize, addr: usize) {
-        let value = self.2.map_or(ptr::null_mut(), |_| self.1);
-        if let (Ok(site), Some(slot)) = (self.pinned(self.1 as usize), RETURN_SITES.get(index)) {
+        let value = self.id.map_or(ptr::null_mut(), |_| self.active);
+        if let (Ok(site), Some(slot)) = (self.pinned(self.active as usize), RETURN_SITES.get(index))
+        {
             if index == site.index as usize && addr == value as usize {
                 slot.store_release(value);
             }
@@ -386,12 +417,6 @@ impl HookOs for HookTx<'_> {
             return os::check_leave();
         }
         Ok(())
-    }
-
-    fn set_leave(&mut self, site: usize, leave: Option<Callback>) {
-        if let Ok(active) = self.pinned(site) {
-            active.leave.store_release(callback_ptr(leave));
-        }
     }
 }
 
@@ -522,12 +547,22 @@ pub unsafe extern "C" fn ih_resolve_return_pc(pc: usize, min: usize, cursor: *mu
 
 #[no_mangle]
 pub unsafe extern "C" fn ih_set_leave(handle: Handle, leave: Option<Callback>) -> i32 {
-    let update = slots().and_then(|mut slots| {
-        let mut tx = HookTx::lookup(&mut slots, handle as usize)?;
-        let site = tx.1 as usize;
-        set_leave_ops(&mut tx, site, leave)
-    });
-    update.unwrap_or_else(|err| err)
+    let mut slots = match slots() {
+        Ok(guard) => guard,
+        Err(err) => return err,
+    };
+    let Ok(mut tx) = HookTx::lookup(&mut slots, handle as usize) else {
+        return abi::EINVAL;
+    };
+    let leave = match check_leave(&mut tx, leave) {
+        Ok(cb) => cb,
+        Err(err) => return err,
+    };
+    let Ok(site) = tx.pinned(tx.active as usize) else {
+        return abi::EINVAL;
+    };
+    site.leave.store_release(callback_ptr(leave));
+    0
 }
 
 fn tls_offset() -> usize {
@@ -559,12 +594,14 @@ fn synthesize(site: &mut Site) -> Result<()> {
     Ok(())
 }
 
+/// # Safety
+/// The assembly stub lends exclusive access to its saved register frame
+/// for this call and supplies a live entry site or a return sentinel.
 #[cfg(target_arch = "x86_64")]
 #[cfg_attr(target_os = "linux", no_mangle)]
 unsafe extern "C" fn ih_dispatch(site: *mut Site, regs: &mut [u64; 16]) -> usize {
     let sp = ptr::from_mut(regs) as usize + abi::FRAME_X86;
     let (mut storage, mut sf) = (MaybeUninit::uninit(), [0; 2]);
-    // SAFETY: The entry stub lends its saved register frame for this dispatch.
     let ctx = context(&mut storage);
     // TLS-carrier ih_return enters with rsp = entry_sp + 8; ih_stack_return pops rbp to entry_sp.
     abi::intel_context(ctx, *regs, sp as u64, site.is_null());
@@ -675,30 +712,37 @@ fn pop(
     // SAFETY: `tls.guard` is held exclusively on the current thread during `pop`.
     let frames = unsafe { &*tls.frames.get() };
     let base = frames.returns.as_ptr() as usize;
-    let mut pending = (tls, None);
+    let mut pending = PendingFrame { tls, site: None };
     drain_ops(&mut pending, frames, base, ctx, carrier, depth, ret_mode)
 }
 
-impl<'a> PopOs for (&'a Tls, Option<&'a Site>) {
-    fn pending(&mut self, index: u16) -> (Option<bool>, Option<usize>, usize) {
-        self.1 = return_site(self.0, index);
-        match self.1 {
-            Some(s) => (Some(s.plan.stack_frame), Some(s.ret.1), 0),
-            None => (None, None, tls_offset()),
+struct PendingFrame<'a> {
+    tls: &'a Tls,
+    site: Option<&'a Site>,
+}
+
+impl PopOs for PendingFrame<'_> {
+    fn pending(&self, index: u16) -> (Self, Option<bool>, Option<usize>, usize) {
+        let tls = self.tls;
+        let site = return_site(tls, index);
+        let pending = Self { tls, site };
+        match site {
+            Some(s) => (pending, Some(s.plan.stack_frame), Some(s.ret.1), 0),
+            None => (pending, None, None, tls_offset()),
         }
     }
 
     #[inline(always)]
     fn finish(&mut self, ctx: &mut Context, resume: Option<usize>) {
-        if let (Some(site), Some(pc)) = (self.1, resume) {
+        if let (Some(site), Some(pc)) = (self.site, resume) {
             ctx.ip = site.target as u64;
             let leave = site.leave.load_acquire();
             // SAFETY: Only null or a live Callback is stored while the frame pins its site.
             let cb = unsafe { function_ptr!(leave, Option<Callback>) };
-            invoke(self.0, site, ctx, cb, pc.max(1));
+            invoke(self.tls, site, ctx, cb, pc.max(1));
         }
-        self.0.depth.decrement_bounded();
-        if let Some(site) = self.1.take() {
+        self.tls.depth.decrement_bounded();
+        if let Some(site) = self.site.take() {
             site.active.fetch_sub_release(1);
         }
     }
@@ -708,12 +752,13 @@ impl<'a> PopOs for (&'a Tls, Option<&'a Site>) {
 fn reserve_leave(tls: &Tls, site: &Site, depth: usize, sp: usize, out: LeaveOut<'_>) -> Option<()> {
     let (ret_slot, carrier, sf) = out;
     let stub = signed_link(site, sp);
-    #[allow(unused_mut)]
-    let mut caller = *ret_slot;
+    let caller = *ret_slot;
     #[cfg(target_arch = "aarch64")]
-    if site.arm.0 {
-        caller = authenticate(caller, sp);
-    }
+    let caller = if site.arm.0 {
+        authenticate(caller, sp)
+    } else {
+        caller
+    };
     // SAFETY: The dispatch guard excludes nested saves. End the borrow before publishing depth.
     let frames = unsafe { &mut *tls.frames.get() };
     let saved = (*carrier as usize, site.ret.1);
@@ -757,25 +802,31 @@ unsafe fn route(
     ctx.ip = site.target as u64;
     invoke(tls, site, ctx, site.opts.entry, ENTRY_GUARD);
     invoke(tls, site, ctx, site.opts.replace, ENTRY_GUARD);
-    // SAFETY: Only an entry with leave enabled borrows the stub's saved link.
-    let reserve = || {
-        let out = (unsafe { &mut *ret_slot }, carrier, sf);
-        reserve_leave(tls, site, depth, entry_sp, out).is_some()
-    };
-    let release = || site.active.fetch_sub_release(1);
     let leave = || !site.leave.load_acquire().is_null();
-    route_ops(ctx.overridden, site.original, leave, reserve, release)
+    let (dest, reserve) = route_decision(ctx.overridden, site.original, leave);
+    if reserve {
+        // SAFETY: Only an entry with leave enabled borrows the stub's saved link.
+        let out = (unsafe { &mut *ret_slot }, carrier, sf);
+        if reserve_leave(tls, site, depth, entry_sp, out).is_some() {
+            // The pending frame now owns the active reference.
+            return dest;
+        }
+    }
+    site.active.fetch_sub_release(1);
+    dest
 }
 
+/// # Safety
+/// The assembly stub lends exclusive access to its saved register frame
+/// for this call and supplies a live entry site or a return sentinel.
 #[cfg(target_arch = "aarch64")]
 #[cfg_attr(target_os = "linux", no_mangle)]
 unsafe extern "C" fn ih_dispatch(site: *mut Site, regs: &mut abi::Registers) -> abi::Transfer {
     let sp = ptr::from_mut(regs) as usize + abi::FRAME_ARM;
     let (mut storage, mut sf) = (MaybeUninit::uninit(), [0; 2]);
-    // SAFETY: The entry stub lends its saved register frame for this dispatch.
     let ctx = context(&mut storage);
     // Keep snapshots independent of host memcpy, which may itself be hooked.
-    // SAFETY: Both register prefixes fit their respective context arrays.
+    // Both register prefixes fit their respective context arrays.
     (0..31).for_each(|idx| snapshot(&mut ctx.gpr[idx], regs.x[idx]));
     (0..8).for_each(|idx| snapshot(&mut ctx.args[idx], regs.x[idx]));
     let sp_words = sp as *const u64;
@@ -832,31 +883,44 @@ pub unsafe extern "C" fn ih_got_attach(slot: Slot, opts: *const Options, out: *m
 /// Replacement and original functions are owned by the embedding application.
 #[no_mangle]
 pub unsafe extern "C" fn ih_pointer_replace(slot: Slot, from: Ptr, to: Ptr) -> i32 {
-    // SAFETY: The caller retains the slot and both callees through the checked exchange.
     let pair = (from as usize, to as usize);
-    let go = |ro| replace(unsafe { &*slot.cast() }, pair, ro, false);
-    let res = slots().and_then(|_guard| pointer_perms(slot as usize, os::perms).and_then(go));
+    let exchange = |ro| {
+        // SAFETY: pointer_perms verified alignment and a readable mapping
+        // before this closure runs. The caller keeps the slot live.
+        let word = unsafe { &*slot.cast() };
+        replace(word, pair, ro, false)
+    };
+    let res = slots().and_then(|_guard| pointer_perms(slot as usize, os::perms).and_then(exchange));
     res.unwrap_or_else(|err| err)
 }
 
 fn replace(slot: &AtomicWord, pair: Bounds, ro: bool, retry: bool) -> Result<i32> {
-    let (page, vm) = (os_ops::page_size(os::page_size()?)?, os::vm()?);
+    let page = os_ops::page_size(os::page_size()?)?;
+    let mut mapped = MappedSlot {
+        slot,
+        vm: os::vm()?,
+    };
     let at = ptr::from_ref(slot) as usize;
-    replace_ops(&mut (slot, vm), bounds(), at, page, pair, ro, retry)
+    replace_ops(&mut mapped, bounds(), at, page, pair, ro, retry)
 }
 
-impl SlotOs for (&AtomicWord, os::Vm) {
+struct MappedSlot<'a> {
+    slot: &'a AtomicWord,
+    vm: os::Vm,
+}
+
+impl SlotOs for MappedSlot<'_> {
     fn load(&mut self) -> usize {
-        self.0.load_acquire()
+        self.slot.load_acquire()
     }
 
     fn exchange(&mut self, from: usize, to: usize) -> bool {
-        self.0.exchange(from, to)
+        self.slot.exchange(from, to)
     }
 
     fn protect(&mut self, req: Request) -> i32 {
         // SAFETY: Both requests cover only the caller's validated slot.
-        unsafe { self.1.protect(req, abi::READ) }
+        unsafe { self.vm.protect(req, abi::READ) }
     }
 }
 

@@ -15,6 +15,20 @@ Newest first. Read before starting a change. A pull request that reverses an
 entry is a design problem until a maintainer decides again. Every entry
 quotes the maintainer verbatim; changing a decision means adding a new entry.
 
+- **2026-12-30: organize source by function and reduce the unsafe boundary**
+  > 尽可能减少 unsafe, 不是说也不要区分engine 和别的吗? 目录也要改改?
+
+  This layout change supersedes the earlier directory freeze for this refactor.
+  The runtime and extraction share one module tree. Raw operations live in `src/sys/`.
+  At this revision the 7,188 production SLOC include 4,405 in the extraction
+  scope (61.28%). The five boundary files contain 41 unsafe function
+  signatures and 132 explicit blocks with 143 inner SLOC. Maximum FFI
+  complexity is 13. These counts supersede the limits in the previous entry.
+  The 261 extracted functions have direct and transitive theorem references.
+  Exact event sets cover 860 runtime bodies. The new loop proofs count
+  iterations under explicit return assumptions. Kernel scheduling, pointer
+  validity and wall-clock time remain outside those results.
+
 - **2026-12-29: keep reducing `unsafe` and extending proofs across every production layer (#40)**
   > verihook 我们是不是原话说过好多次所有东西都必须证明? 为啥原话没有加进去?
   > unsafe 现在占据多少? 是不是也要大幅度压缩?
@@ -38,7 +52,7 @@ quotes the maintainer verbatim; changing a decision means adding a new entry.
   > 里面有 agent.md 和 decision 说清楚边界吗
 
   For #60, `CLAUDE.md` (`AGENTS.md`), `docs/verification.md`,
-  `docs/bpftime-integration.md`, `README.md`, and `src/engine/sync.rs` state
+  `docs/bpftime-integration.md`, `README.md`, and `src/runtime/sync.rs` state
   strictly what Lean 4 checks (extracted pure single-step decision functions
   and intraprocedural CFG call-name dominance / guard liveness) versus what
   stays outside Lean (multi-thread OS interleaving, operand/dataflow binding,

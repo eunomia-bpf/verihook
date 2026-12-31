@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! ELF64 relocation bounds and reversible pointer exchanges.
 use super::{Error, Result};
 
@@ -65,9 +66,7 @@ pub fn valid_slot(addr: usize) -> bool {
 }
 
 pub fn header_address(base: usize, offset: usize, count: u16) -> Option<usize> {
-    if count == 0 || count > 32 || offset < HEADER_SIZE || offset & 7 != 0 {
-        return None;
-    }
+    reject_if!(count == 0 || count > 32 || offset < HEADER_SIZE || offset & 7 != 0);
     let at = base.checked_add(offset)?;
     at.checked_add(count as usize * 56)?;
     Some(at)

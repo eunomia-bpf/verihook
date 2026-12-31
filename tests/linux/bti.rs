@@ -1,7 +1,13 @@
+impl<F: FnMut(&mut [u8]) -> isize> crate::os_ops::LinuxOs<u8> for F {
+    fn read(&mut self, buf: &mut [u8]) -> isize {
+        self(buf)
+    }
+}
+
 fn check_smaps(maps: &[u8], at: usize) -> super::Result<bool> {
     let (mut target, mut found) = (false, None);
     for line in maps.split(|&c| c == b'\n') {
-        found = super::guarded(line, at, &mut target, false)?;
+        found = super::guarded_ops(line, at, &mut target, false)?;
         if found.is_some() {
             break;
         }
@@ -11,6 +17,12 @@ fn check_smaps(maps: &[u8], at: usize) -> super::Result<bool> {
 
 #[test]
 fn bti_is_local_to_the_target_vma() {
+    for byte in 0..=u8::MAX {
+        assert_eq!(
+            super::bti_ops(&[b'b', b't', byte]),
+            byte.is_ascii_whitespace()
+        );
+    }
     let maps = b"1000-2000 r-xp 0 00:00 0\nVmFlags: rd ex bt me\n\
                  2000-3000 r-xp 0 00:00 0 bt\nVmFlags: rd ex bti me\n";
     assert_eq!(check_smaps(maps, 0x1ffc), Ok(true));
@@ -20,7 +32,7 @@ fn bti_is_local_to_the_target_vma() {
     assert!(check_smaps(missing, 0x1000).is_err());
     let mut target = true;
     assert_eq!(
-        super::guarded(b"VmFlags: rd ex bt", 0x1000, &mut target, true),
+        super::guarded_ops(b"VmFlags: rd ex bt", 0x1000, &mut target, true),
         Err(super::abi::ENOSPC)
     );
 }
@@ -35,8 +47,8 @@ fn each_line_handles_eintr_splits_and_long_paths() {
     stream.extend_from_slice(b"\nlast-line");
     let (mut pos, mut step) = (0usize, 0usize);
     let mut seen = std::vec::Vec::new();
-    super::each_line_read(
-        |buf| {
+    super::each_line_read_ops(
+        &mut |buf: &mut [u8]| {
             step += 1;
             if step == 2 {
                 return super::abi::EINTR;
@@ -46,7 +58,7 @@ fn each_line_handles_eintr_splits_and_long_paths() {
             pos += n;
             n as isize
         },
-        |line, truncated| {
+        &mut |line: &[u8], truncated| {
             seen.push((line.to_vec(), truncated));
             Ok(false)
         },
@@ -55,7 +67,7 @@ fn each_line_handles_eintr_splits_and_long_paths() {
     assert_eq!(seen.len(), 2);
     assert!(seen[0].1 && seen[0].0.len() == 512);
     assert_eq!(
-        super::maps::parse_line(&seen[0].0),
+        crate::maps::parse_line(&seen[0].0),
         Some((0x1000, 0x2000, 5))
     );
     assert_eq!(seen[1], (b"last-line".to_vec(), false));
@@ -65,7 +77,7 @@ fn each_line_handles_eintr_splits_and_long_paths() {
 #[test]
 fn retain_bti_on_attach_and_reclaim() {
     extern crate std;
-    use crate::{abi, os, Options, IH_LIVE, IH_QUIESCENT};
+    use crate::{abi, sys::os, Options, IH_LIVE, IH_QUIESCENT};
     use core::ptr;
     unsafe {
         if os::aux_value(abi::AT_HWCAP2).unwrap() & abi::HWCAP2_BTI == 0 {
@@ -76,8 +88,8 @@ fn retain_bti_on_attach_and_reclaim() {
         let at = os::map(0, page, false).unwrap();
         // BTI c, NOP, RET
         (at as *mut [u32; 3]).write([0xd503245f, 0xd503201f, 0xd65f03c0]);
-        let rx = crate::protection(at, page, abi::RX, page).unwrap();
-        assert_eq!(os::Vm(true).protect(rx), 0);
+        let rx = crate::sys::protection(at, page, abi::RX, page).unwrap();
+        assert_eq!(os::Vm(true).protect(rx, abi::RW), 0);
         assert!(os::bti(at).unwrap());
         for flags in [IH_LIVE, IH_QUIESCENT] {
             let opts = Options {
@@ -102,7 +114,7 @@ fn retain_bti_on_attach_and_reclaim() {
 #[test]
 fn attach_across_cow_split_rx_vmas() {
     extern crate std;
-    use crate::{abi, os, Options, IH_QUIESCENT};
+    use crate::{abi, sys::os, Options, IH_QUIESCENT};
     use core::ptr;
     use std::io::Write;
     use std::os::fd::AsRawFd;
@@ -151,17 +163,17 @@ fn attach_across_cow_split_rx_vmas() {
         let base = base as usize;
 
         // Trigger a Linux COW split on page 0 via RWX + write + RX.
-        let rw0 = crate::protection(base, page, abi::RWX, page).unwrap();
-        let rx0 = crate::protection(base, page, abi::RX, page).unwrap();
+        let rw0 = crate::sys::protection(base, page, abi::RWX, page).unwrap();
+        let rx0 = crate::sys::protection(base, page, abi::RX, page).unwrap();
         let vm = os::Vm(false);
-        assert_eq!(vm.protect(rw0), 0);
+        assert_eq!(vm.protect(rw0, abi::RX), 0);
         *(base as *mut u8) = 0x00;
-        assert_eq!(vm.protect(rx0), 0);
+        assert_eq!(vm.protect(rx0, abi::RX), 0);
 
         // Confirm Linux split the mapping into two adjacent r-xp VMAs.
         let mut vmas = 0usize;
         os::each_line(c"/proc/self/maps", |line, _| {
-            if let Some((a, z, p)) = os::maps::parse_line(line) {
+            if let Some((a, z, p)) = crate::maps::parse_line(line) {
                 if a < base + page * 2 && z > base && p == abi::RX {
                     vmas += 1;
                 }
@@ -188,8 +200,8 @@ fn attach_across_cow_split_rx_vmas() {
         assert_eq!(call(41), 42);
 
         // Downgrading page 1 to RO must still fail closed with -EOPNOTSUPP.
-        let ro1 = crate::protection(base + page, page, abi::READ, page).unwrap();
-        assert_eq!(vm.protect(ro1), 0);
+        let ro1 = crate::sys::protection(base + page, page, abi::READ, page).unwrap();
+        assert_eq!(vm.protect(ro1, abi::RX), 0);
         assert_eq!(
             os::candidates(target, 32, page).unwrap_err(),
             abi::EOPNOTSUPP

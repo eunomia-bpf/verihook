@@ -1,12 +1,12 @@
-use verihook::engine::{
+use verihook::{
     elf::{Image, Segment},
     lifecycle::{transition, Event, State},
     x86, Error,
 };
 #[test]
 fn total_boundaries() {
-    assert_eq!(verihook::engine::delta(0, 0, 0), Err(Error::Invalid));
-    assert_eq!(verihook::engine::delta(0, 0, 129), Err(Error::Invalid));
+    assert_eq!(verihook::delta(0, 0, 0), Err(Error::Invalid));
+    assert_eq!(verihook::delta(0, 0, 129), Err(Error::Invalid));
     let i = x86::Instruction {
         len: usize::MAX,
         displacement: usize::MAX,

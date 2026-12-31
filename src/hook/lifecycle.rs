@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! Retention is deliberate: a callback count never authorizes unmapping.
 use super::{Error, Result};
 

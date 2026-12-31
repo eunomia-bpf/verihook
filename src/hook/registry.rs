@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! Serialized control plane. Public handles are generations, never mapping addresses.
 use super::{Error, Result};
 pub const CAPACITY: usize = 1024;

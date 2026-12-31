@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! Each site owns a private W^X page. The front slot holds the entry and
 //! continuation, the back slot holds relocated code or a GOT tail.
 use super::{Error, Result};
@@ -16,6 +17,7 @@ pub fn slot(page: usize, index: usize) -> Result<(usize, usize)> {
 
 /// Return the page-aligned start and byte length covering the write.
 /// Reject empty ranges and overflow when rounding up the exclusive end.
+#[inline(always)]
 pub fn pages(at: usize, len: usize, page: usize) -> Result<(usize, usize)> {
     if !valid_page(page) || len == 0 {
         return Err(Error::Invalid);
@@ -43,15 +45,11 @@ pub fn reachable(pc: u64, to: u64, arm: bool) -> bool {
 /// Check the page nearest the branch address in `[low, high)` for reachability.
 /// The OS adapter must still claim the address without replacing a mapping.
 pub fn hole(low: usize, high: usize, pc: usize, page: usize, arm: bool) -> Option<usize> {
-    if !valid_page(page) {
-        return None;
-    }
+    reject_if!(!valid_page(page));
     let mask = page - 1;
     let first = larger(low, page).checked_add(mask)? & !mask;
     let last = high.checked_sub(page)? & !mask;
-    if first > last {
-        return None;
-    }
+    reject_if!(first > last);
     let at = smaller(larger(pc & !mask, first), last);
     if reachable(pc as u64, at as u64, arm) {
         Some(at)

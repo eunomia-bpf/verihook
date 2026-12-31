@@ -2,7 +2,7 @@ use std::sync::atomic::{
     AtomicUsize,
     Ordering::{AcqRel, Acquire, Relaxed},
 };
-use verihook::engine::{
+use verihook::{
     aarch64,
     elf::{self, Image, Segment},
     registry::{Registry, INITIAL},
@@ -18,7 +18,7 @@ fn invalid_windows_and_displacements() {
         rejected += 2;
     }
     for len in 0..4 {
-        assert!(verihook::engine::window(&[0; 4][..len], 0, 4).is_err());
+        assert!(verihook::window(&[0; 4][..len], 0, 4).is_err());
         rejected += 1;
     }
     for code in [
@@ -132,16 +132,13 @@ fn invalid_loaded_tables() {
 #[test]
 fn reuse_and_rollback() {
     let mut slots: Registry = INITIAL;
-    let mut ids = [0; verihook::engine::registry::CAPACITY];
+    let mut ids = [0; verihook::registry::CAPACITY];
     for (i, id) in ids.iter_mut().enumerate() {
         *id = slots.reserve(1 + i, 1 + i, 0).unwrap();
         assert!(slots.reserve(100, 1 + i, 0).is_err());
     }
-    let next = verihook::engine::registry::CAPACITY + 1;
-    assert_eq!(
-        slots.reserve(next, next, 0),
-        Err(verihook::engine::Error::Capacity)
-    );
+    let next = verihook::registry::CAPACITY + 1;
+    assert_eq!(slots.reserve(next, next, 0), Err(verihook::Error::Capacity));
     for (i, id) in ids.into_iter().enumerate() {
         let address = slots.take(id).unwrap();
         let new = slots.reserve(address, 1 + i, 0).unwrap();
@@ -181,7 +178,7 @@ fn reuse_and_rollback() {
 
 #[test]
 fn indirect_calls_do_not_relocate() {
-    use verihook::engine::{x86, Error};
+    use verihook::{x86, Error};
     for code in [
         &[0xff, 0xd0][..],
         &[0x90, 0x90, 0x90, 0xff, 0xd0],
@@ -220,7 +217,7 @@ fn unsupported_x86_windows() {
         &[0x66; 16],
     ] {
         assert!(
-            matches!(x86::decode(code), Err(verihook::engine::Error::Unsupported)),
+            matches!(x86::decode(code), Err(verihook::Error::Unsupported)),
             "{code:x?}"
         );
         assert!(x86::relocate(code, 0x1000, 0x2000, 1).is_err());
@@ -235,7 +232,7 @@ fn unsupported_x86_windows() {
 
 #[test]
 fn live_qword_and_status() {
-    use verihook::engine::{lifecycle::live_quiescent, maps::single_threaded, patch::atomic_qword};
+    use verihook::{lifecycle::live_quiescent, maps::single_threaded, patch::atomic_qword};
     for orig in [0, u64::MAX, 0x8877665544332211] {
         for rel in [0, u32::MAX, 0x44332211] {
             for len in 5..=8 {
@@ -293,7 +290,7 @@ fn live_qword_and_status() {
 
 #[test]
 fn ibt_status_tokens() {
-    use verihook::engine::maps::{ibt_active, ibt_line};
+    use verihook::maps::{ibt_active, ibt_line};
     for line in [
         &b"x86_Thread_features:\tibt\n"[..],
         b"x86_Thread_features:\tshstk ibt wrss\n",
@@ -319,7 +316,7 @@ fn ibt_status_tokens() {
 
 #[test]
 fn endbr64_requires_quiescence_without_padding() {
-    use verihook::engine::{patch, Error};
+    use verihook::{patch, Error};
     let mut src = [0xcc; 32];
     src[..5].copy_from_slice(&[0xf3, 0x0f, 0x1e, 0xfa, 0xc3]);
     for (live, pad) in [(true, &[][..]), (false, &[0x90; 5])] {

@@ -4,16 +4,17 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
 
 * [Runtime](../verification/InlineHookCore/Runtime.lean) contains Charon control
   flow for the entire Rust library on Linux and macOS, x86-64 and AArch64.
-  All 23 Rust source files contribute. Each of the 856 distinct bodies carries
+  All 24 Rust source files contribute. Each of the 860 distinct bodies carries
   a kernel-checked proof that its entry exists and all successor indices are
   in bounds. Identical bodies share a definition across targets.
   [Flow](../verification/InlineHookCore/Verification/Flow.lean) permits every
-  branch and unwind edge, and tags concrete `Drop` terminators with their exact
-  Charon drop-glue symbol (e.g. `Drop(verihook::sync::MutexGuard::DropGlue)`,
-  `Drop(verihook::sync::DirtyGuard::DropGlue)`,
-  `Drop(verihook::sync::ReentrantLease::DropGlue)`).
+  branch and unwind edge. Trait calls carry the declared trait and method
+  name. Dynamic function pointers remain `Indirect`. Flow tags concrete `Drop` terminators with their exact
+  Charon drop-glue symbol (e.g. `Drop(verihook::sys::atomic::MutexGuard::DropGlue)`,
+  `Drop(verihook::sys::atomic::DirtyGuard::DropGlue)`,
+  `Drop(verihook::sys::atomic::ReentrantLease::DropGlue)`).
   [RuntimeOrder](../verification/InlineHookCore/Verification/RuntimeOrder.lean)
-  contains 164 named CFG theorems covering all 856 distinct bodies. Walks
+  contains 175 named CFG theorems covering all 860 distinct bodies. Walks
   can include loops. `Flow.Requires` proves call-order dominance, `Flow.Guarded` proves
   via two-state abstract interpretation that `MutexGuard`, `DirtyGuard`,
   `ReentrantLease`, signal masks, and `/proc` descriptors remain actively held
@@ -31,7 +32,9 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   validity, kernel behavior, atomic memory effects or compiler/linker
   binary refinement.
 * Aeneas gives executable Rust value semantics to the safe functions in
-  `src/engine/`. The extraction manifest points at the production module.
+  `src/arch/`, `src/hook/` and `src/runtime/` through the production crate root.
+  The flat Rust API exposes these modules directly. The extraction omits
+  `src/sys/` and the Linux quiescence adapter in `src/runtime/quiesce.rs`.
   [Quiesce](../verification/InlineHookCore/Verification/Quiesce.lean) derives
   snapshot completeness from distinct live acknowledgements and the kernel
   count, checks slot ownership and drain histories, and proves the cleanup
@@ -74,22 +77,67 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   and release values (`gate_acquire_spec`, `gate_release_spec`), the
   `BoundedEvent` wait predicate (`event_should_wait_spec`) and poll predicate
   (`poll_should_continue_spec`).
-  Each of these specifications describes one pure call. The 3.2 s fallback
-  and 2 s default timeout are arithmetic on constants. Lean does not prove
-  elapsed time or termination of the runtime loops. Finite Rust ranges
-  bound the iterations in `lock_inner`, `wait_bounded`, `wait_until`,
-  `read_proc_once`, `each_line_read`, `aux_value`, `scan` and Mach VM walks.
-  CI also rejects unbounded `loop {` constructs.
+  The 3.2 s fallback and 2 s default timeout are arithmetic on constants.
+  With returning adapter calls, `Runs` bounds the continuations of the
+  extracted lock, gate, event, poll and depth loops by the remaining iterator
+  length. Exhaustion performs no further attempt. The lock limit is
+  1,000,000 attempts and the gate limit is eight. Event and poll limits
+  come from the caller. `lock_data` binds the decision to CAS operands,
+  the wait word and the sleep slice. `lock_poisoned` proves that a poisoned
+  low word on the first load returns `EBUSY`. Same-thread re-entry on a held
+  trace returns `EBUSY` before CAS. Unlock swaps zero and applies the wake predicate to
+  the previous low word. The gate stores the release result. The event
+  skips the writer check on its first wait. A signal ends the wait and a
+  successful poll or an error ends polling.
 
-  The synchronization primitives live in `src/sync.rs`. The `RuntimeOrder`
-  proofs check that `os::pid` and `os::tid` precede `lock_inner`, that
-  `mutex_step` dominates all three `compare_exchange` sites, `futex_wait` and
-  both yield sites in `lock_inner`, and that `darwin_wait_micros` precedes
-  `__ulock_wait`. They also check `event_should_wait` before `futex_wait` or
-  yield in `wait_bounded`, `poll_should_continue` before yield in `wait_until`,
-  and `mark_dirty` before `change` in `attach` and `toggle`. `Flow.Requires`
-  checks call-name dominance within one function. It does not check whether
-  the subsequent call uses the decision's return value.
+  `decrement_bound` allows any initial depth and assumes each `cas_depth`
+  returns. At most 32 attempts are available. `decrement_data` follows
+  `release_step` on each attempt. An invalid depth stops without a CAS.
+  A valid depth requests its predecessor, stopping on success and retrying
+  with the observed depth on failure. Exhaustion does not imply success.
+
+  [OsOps](../verification/InlineHookCore/Verification/OsOps.lean) checks
+  a strictly decreasing rank for every continuation of the read, line,
+  token and Mach region loops. `Counted` derives finite completion when
+  each reachable iteration returns, including its nested calls. The proof
+  does not supply a return guarantee for arbitrary callbacks or syscalls.
+  Both stat and auxv have a 64-read cap, including interrupted reads.
+  `stat_success` and `aux_match` retain a `Reaches` witness from the zeroed
+  buffer to the terminal iteration and identify the final `LinuxOs::read`
+  result and adapter state. For stat, the returned suffix is written back
+  into the reachable buffer. `parse_stat_starttime` receives exactly the
+  nonempty prefix ending at the previous count plus the final read count,
+  at most 512 bytes. For auxv, `read_step` supplies the byte endpoint.
+  `layout.aux` parses the prefix of the returned buffer ending at that
+  endpoint divided by eight and finds the key and value at adjacent indices.
+  The line reader bounds reads by `MAX_PROC_READS`. Separate step equations
+  bind read chunks to `feed`, and completed newline records to the visitor.
+  These checks do not prove correct segmentation of every byte stream.
+
+  The protection constructor terminates on all inputs. Both paths validate
+  the request before applying it. A page overlap with active code during execute
+  removal returns `EACCES` with the abstract state unchanged. On Darwin, after
+  the callee guard passes when required and the first apply or writable
+  copy retry succeeds, a permission mismatch triggers rollback. A failed
+  query counts as zero. `restore_plan` proves that revalidation accepts
+  RX, RW or READ on the same aligned span, assuming the span is disjoint
+  from active code when the restore mask drops execute permission.
+  `darwin_rollback` then reduces the extracted operation to an apply with
+  that mask and copy disabled. For both zero and nonzero rollback status
+  it returns `EACCES` with exactly the state returned by that apply. Actual
+  restoration requires the OS to apply the requested permissions on success.
+  `restore_arguments` checks the printed operands for RX on executable text,
+  READ on read-only GOT slots and RW on fresh code.
+  `RuntimeGuarantees` collects the value and loop results under
+  `BoundaryGuarantees`. `RuntimeOrder` separately checks that `os_ops::validate`
+  precedes the return from `protection`, the Linux apply and all three
+  Darwin apply sites (initial, copy retry and rollback). It also checks
+  `mutex_step` before `MutexOs::cas_u64`, `MutexOs::futex_wait`
+  and `MutexOs::yield_now`. It checks the event and poll predicates before
+  `EventOs::wait` and `PollOs::yield_now`, and `gate_release` before
+  `GateOs::store`. The CFG does not prove which implementation runs
+  or that it supplies the abstract operands.
+  Neither extraction proves elapsed time or OS scheduling behavior.
 
   `attach` and `toggle` (`State::Reclaimed`) call `MutexGuard::mark_dirty()`
   before `reserve`/`change` and keep `DIRTY` set across nested `mutate()` calls
@@ -106,13 +154,13 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   iteration, `writer_alive` requires nonzero PID and TID and treats
   `-ESRCH` from `tgkill(pid, tid, 0)` as writer death.
 
-  `park_only_events` and `park_excludes_proc` check the six bodies shared
+  `park_only_events` and `park_excludes_proc` check ten bodies shared
   by Linux x86-64 and AArch64. On every walk, including its endpoint,
   `park_trampoline`, `on_park`, its `call_mut` and `call_once` wrappers,
-  `writer_alive` and `wait_bounded` have no direct call to `os::with_proc`,
+  `writer_alive`, `wait_bounded`, the event loop and its adapters have no direct call to `os::with_proc`,
   `os::read_proc_once`, `os::each_line` or `os::sys`. The event lists include
   the trampoline's pointer operations, the slot search and atomic accesses,
-  the writer's `tgkill` probe and the wait loop's indirect call, futex wait
+  the writer's `tgkill` probe, the wait loop's `EventOs` calls, futex wait
   and yield. The no-descriptor conclusion also relies on the callback being
   `writer_alive` and on the behavior of the callees. The CFG checks neither
   resolve indirect calls nor interpret syscall arguments. In particular,
@@ -126,16 +174,15 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   failures can exhaust it sooner, even with a live writer.
 
   The master boundary guarantee includes the wait and yield ordering proofs.
-  In the `read_proc_once` closure, `stat_read_before_slice` proves that
-  `os::sys` precedes `from_raw_parts`. Rust accumulates short reads in a
-  512-byte uninitialized buffer until EOF or capacity. It passes only the
-  nonempty initialized prefix to the parser. The 64-call cap includes
-  interrupted reads. Syscall arguments, byte counts and initialization
-  of the prefix are outside the CFG proof.
+  In `read_proc_once_ops`, `stat_read_before_slice` places
+  `LinuxOs::read` before the prefix slice. Rust starts with a zeroed 512-byte buffer.
+  The separate `stat_success` value proof checks the slice endpoint and
+  parser result. The syscall's actual byte count and contents remain
+  outside both proofs.
 
   Seven further CFG theorems cover publication and cleanup. In `settle`,
   both writer stores precede `park_all`, which precedes `Result::and_then`.
-  In `commit_if_parked`, `all_still_parked` precedes the indirect commit and
+  In `commit_if_parked`, `all_still_parked` precedes `FnOnce::call_once` and
   runs again on every normal return from it. In `finish`, both writer clears
   follow `release`. The clears and both `lifecycle::finish` calls precede gate
   completion.
@@ -186,27 +233,27 @@ body. An event may occur only on an infeasible branch. `Restricted` derives
 `Excludes` for every OS name outside the indicated subset and for explicitly
 forbidden names. The sets include control flow, cleanup and unwind events.
 
-The 164 named CFG theorems in `RuntimeOrder` include exact event checks
-for all 856 distinct bodies, up from 391. This count excludes basic graph
+The 175 named CFG theorems in `RuntimeOrder` include exact event checks
+for all 860 distinct bodies, up from 391. This count excludes basic graph
 validity proofs and generated equations. The audit evaluates the tables in
 reachable `ExactEvents` statements and counts distinct body constants in
 their rows. Any missing body fails the build, even if an ordering proof
-mentions it. The 182 OS bodies and ten C exports are included in the totals.
+mentions it. All ten C exports are included.
 
-| Source | Previous coverage | Current coverage |
-| --- | ---: | ---: |
-| `lib.rs` | 144/168 | 168/168 |
-| `sync.rs` | 50/51 | 51/51 |
-| `quiesce.rs` | 77/77 | 77/77 |
-| `got.rs` | 4/4 | 4/4 |
-| `linux.rs` | 67/67 | 67/67 |
-| `darwin.rs` | 38/38 | 38/38 |
-| Non-engine subtotal | 380/405 | 405/405 |
-| `engine/` | 11/451 | 451/451 |
+| Source | Distinct bodies with exact event sets |
+| --- | ---: |
+| `sys/mod.rs` | 160 |
+| `sys/atomic.rs` | 60 |
+| `sys/linux.rs` | 58 |
+| `sys/darwin.rs` | 34 |
+| `sys/got.rs` | 4 |
+| `runtime/quiesce.rs` | 77 |
+| Remaining Rust sources | 467 |
+| Total | 860 |
 
-`Restricted` excludes direct `verihook::os::` events and every name in
-`hostCalls` from the 25 additional support bodies and all 451 engine bodies.
-The engine restriction also excludes `InlineAsm` and `Indirect`. Other paths
+`Restricted` excludes direct `verihook::sys::os::` events and every name in
+`hostCalls` from the 27 support bodies and the 444 bodies in `pureEvents`.
+The latter also exclude `InlineAsm` and `Indirect`. Other paths
 have their own permissions below. Exact sets constrain direct event names.
 They do not characterize transitive effects, external callbacks, kernel
 behavior or the compiled binary.
@@ -240,13 +287,15 @@ prove that a retry loop terminates.
    The checked park chain constructs no protection, file, mapping, action,
    mask, task enumeration, shadow stack, clock or PID request. The signal
    restorer is separate. The wait site names `writer_alive` in its operations.
-   The conclusion assumes that the indirect call invokes that function.
+   The conclusion assumes that `FnMut::call_mut` invokes that function.
 3. **Lightweight control.** Slot locking and unlocking allow only PID, TID,
    time, futex wait/wake and yield. `ih_set_leave` and its helpers take the
    slot lock, validate the handle and callback and publish the pointer.
    Only Linux x86-64 uses `check_leave` to select `Sys::Shadow`. There is no
    direct procfs, mapping, signal, quiescence or patch call on these paths.
    `ih_detach` and `ih_enable` pass `Some(Disable)` and `Some(Enable)`.
+   `hook_toggle_arguments` checks the corresponding `Hook::detach` and
+   `Hook::enable` operands and the handle read before `toggle`.
    The extracted lifecycle decision cannot return `Reclaimed` for either
    request, for any input state or active count. Both shared `toggle` graphs
    still list `change` and `release`. Each requires the dirty mark on the
@@ -263,9 +312,14 @@ prove that a retry loop terminates.
 5. **Installation, reclamation and adapters.** `ih_attach`, `ih_got_attach`
    and `ih_reclaim_quiescent` have exact lists along with preparation,
    synthesis, patching, commit, release and cooperative quiescence.
+   Both `commit_text` graphs check `sys::protection` before `os::protect`
+   and `os::protect` before every 64-, 32- and 16-bit atomic store and
+   `write_volatile`. `publication_sites` enumerates these blocks and checks
+   the atomic widths in the printed operations. Flush precedes the final
+   RX request. These ordering checks do not establish OS success.
    [AdapterFacts](../verification/InlineHookCore/AdapterFacts.lean) preserves
    typed aggregate assignments, syscall discriminants and promoted C strings
-   from the same four extractions. The checks compare all 21 Linux
+   from the same four extractions. The checks compare all 20 Linux
    `Sys`/`Call` construction sites with a fixed list, check each constructor
    in `Block.operations`, check dispatch PCs and pin both syscall number
    tables for `Sys` and the raw assembly blocks. Construction and dispatch may occupy
@@ -293,14 +347,14 @@ The fuzz driver is compiled directly with rustc, so it needs its own format chec
 
 | Tracked production files | Physical lines | SLOC |
 | --- | ---: | ---: |
-| Safe core (`src/engine/*.rs`, `#![forbid(unsafe_code)]`) | 4,679 | 4,131 |
-| Safe Linux quiesce (`src/quiesce.rs`, `#![forbid(unsafe_code)]`) | 465 | 411 |
-| Fixed unsafe boundary (`src/{lib,sync,linux,darwin,got}.rs`) | 2,431 | 1,985 |
-| Assembly and macros (`src/*.S`, `src/dispatch.h`) | 658 | 598 |
-| Build script (`build.rs`) | 36 | 34 |
+| Extraction scope (crate root, architecture, hook and runtime Rust except quiescence) | 4,989 | 4,405 |
+| Safe Linux quiesce (`src/runtime/quiesce.rs`) | 465 | 411 |
+| Unsafe boundary (`src/sys/*.rs`) | 2,109 | 1,705 |
+| Assembly and macros (`src/arch/*.S`, `src/arch/dispatch.h`) | 660 | 598 |
+| Build script (`build.rs`) | 38 | 36 |
 | Public header (`bindings/c/inline_hook.h`) | 86 | 33 |
-| Total | 8,355 | 7,192 |
-| Safe core share (`src/engine/*.rs`) | 56.00% | 57.44% |
+| Total | 8,347 | 7,188 |
+| Extraction share | 59.77% | 61.28% |
 
 Under #40, keep shrinking `unsafe` and extending source-bound proofs across
 every production layer while reporting the current proof boundaries accurately.
@@ -308,16 +362,17 @@ Each change must reduce production SLOC or keep it flat. Comments, tests and
 proofs are exempt from reduction targets.
 
 CI reports the per-file totals and enforces
-`#![forbid(unsafe_code)]` in both `src/engine/` and `src/quiesce.rs`,
-a fixed 5-file `unsafe` allowlist (`src/{lib,sync,linux,darwin,got}.rs`),
-single-source concurrency primitives in `src/sync.rs` (forbidding raw atomics
-elsewhere in `src/`), zero unbounded `loop {` outside the verified engine,
+`#![forbid(unsafe_code)]` on domain modules and the extraction root,
+a fixed 5-file `unsafe` allowlist (`src/sys/{mod,atomic,linux,darwin,got}.rs`),
+single-source concurrency primitives in `src/sys/atomic.rs` (forbidding raw atomics
+elsewhere in `src/`), zero `loop {` blocks outside the extracted modules
+(eight inside), no `unsafe` or `loop {` in `build.rs`,
 zero `spin_loop` / `pthread_atfork` / `print` / stdio / `Mutex` / `RwLock`,
 `#![deny(unsafe_op_in_unsafe_fn)]` in `src/lib.rs`, at most 1 `transmute`,
-`unsafe fn <= 48`, `unsafe {} <= 155`, at most 166 SLOC inside those blocks,
-maximum FFI function cyclomatic complexity `<= 15` (15 in `each_line_read`),
-and safe-core share `>= 57%` of production SLOC. The theorem audit requires
-at least 239 extracted value functions and direct references to every one.
+`unsafe fn <= 41`, `unsafe {} <= 132`, at most 143 SLOC inside those blocks,
+maximum FFI function cyclomatic complexity `<= 13` (13 in `commit_text`),
+at most 7,192 production SLOC and extraction share `>= 61%`. The theorem audit requires
+at least 261 extracted value functions and direct references to every one.
 The strength and hypotheses of each theorem vary.
 
 Physical lines include blank lines and comments. SLOC excludes blank and
@@ -632,7 +687,7 @@ declaration whose transitive dependencies include axioms other than
 `propext`, `Classical.choice` and `Quot.sound`. The instruction interpreters
 use Std. The extraction retains its pinned translation libraries.
 
-The audit finds all 239 value functions in theorem statements and reaches all 239
+The audit finds all 261 value functions in theorem statements and reaches all 261
 through dependencies. It counts extracted functions after filtering generated trait,
 match and loop helpers. It counts names in theorem types separately from
 functions reached through the extracted definitions they reference. It
@@ -643,7 +698,7 @@ does not establish a result for every input, termination or branch coverage.
 
 ### Behavioral specification review
 
-The review of all 239 functions added or revised **52 public behavioral
+The earlier review of 239 functions added or revised **52 public behavioral
 statements**. Each contributes to `BoundaryGuarantees` and is a required
 dependency of the main proof. The count includes three equivalent
 restatements of exhaustive Boolean cases and excludes unchanged classifiers,
@@ -766,10 +821,10 @@ an arbitrary callback and arbitrary multi-instruction prologue.
 
 The synchronization test assembles the same source through Rust
 `global_asm!`, compares unresolved text byte for byte and checks RELA
-offsets, kinds, names and addends on ELF. The ELF objects contain 14 Intel and ten Arm
+offsets, kinds, names and addends on ELF. The ELF objects contain 20 Intel and 15 Arm
 functions, including the bridge that passes the callee-saved carrier to fast
-dispatch. The ELF tables cover 649 Intel bytes and 186 Arm words. The
-Mach-O comparison covers 599 Intel bytes and 185 Arm words. It reads
+dispatch. The ELF tables cover 889 Intel bytes and 258 Arm words. The
+Mach-O comparison covers 839 Intel bytes and 257 Arm words. It reads
 the text and thread-local storage sections directly on Linux and macOS. The kernel checks the
 decoded schedules, including both x86 save paths. The linker and its
 choice of final addresses remain trusted.
@@ -839,15 +894,16 @@ recovers the modifier for authenticating the caller link.
 ## Live return probes
 
 [Retention](../verification/InlineHookCore/Verification/Retention.lean)
-proves that an accepted extracted `reserve_step` increments only below 23
+proves that an accepted extracted `reserve_step` increments only below 22
 and `release_step` recovers the previous depth. A full stack leaves the
 original link in place. The extracted frame save and owning top read
 recover the same site, SP, carrier and caller PC after wrapping bias
 correction. The saved lane is represented by a snapshot. Preservation
 of that lane by raw TLS and assembly accesses remains an ABI obligation.
 
-The FFI uses AcqRel CAS with Acquire retry for both steps, AcqRel guard
-exchange and Release reset. The active increment is AcqRel. A Release
+The FFI publishes the reserved depth with a Release store. Decrement
+uses AcqRel CAS with Acquire retry. The guard uses AcqRel exchange and
+Release reset. The active increment is AcqRel. A Release
 decrement pairs with the Acquire reclaim observation under external
 quiescence. The graph tracks successful RMWs at their linearization
 points. Each pin retains the published owner through callback changes.
@@ -921,7 +977,7 @@ not establish hardware refinement or instantaneous global visibility.
 import the [generated definitions](../verification/InlineHookCore/Extraction/Funs.lean).
 The theorems quantify over arbitrary inputs of the extracted types, with
 no test corpus or loop unwinding limit. Most are implications from success.
-They do not assert termination, acceptance of every valid encoding or
+Those implications alone do not assert termination, acceptance of every valid encoding or
 equivalence to an ISA specification.
 
 - `delta_sound` proves signed fit and exact integer reconstruction for every
@@ -941,7 +997,7 @@ equivalence to an ISA specification.
 - An accepted ELF segment read starts at the address minus the segment
   base and returns exactly the requested length inside the slice. Accepted
   thunk validation requires at least 38 bytes on x86 or 80 on Arm.
-- Every depth below 23 reserves the next depth and checked subtraction
+- Every depth below 22 reserves the next depth and checked subtraction
   recovers the original depth. All greater or equal depths are rejected.
   Reclamation succeeds exactly for a disabled site, asserted quiescence
   and zero active calls.
@@ -961,7 +1017,7 @@ atomic retries and supplies raw loader slices. Debug formatting is excluded. The
 - [Registry](../verification/InlineHookCore/Verification/Registry.lean)
   covers arbitrary serialized histories of successful mutations and
   lookups from an empty generation array. A removed generation cannot
-  be found or removed again. Occupancy is bounded by 64 and conflicting
+  be found or removed again. Occupancy is bounded by 1,024 and conflicting
   reservations cannot succeed. The conflict key is a target for inline
   requests and a slot address for GOT requests.
 - [StackArgs](../verification/InlineHookCore/Verification/StackArgs.lean) checks
@@ -1030,7 +1086,7 @@ the intended operation and target remains open.
 ## Release linkage and trusted boundary
 
 Both ABI packages compile the same `no_std` sources in `src/` with no
-external runtime dependencies. The engine module forbids unsafe code. Direct Rust
+external runtime dependencies. Unsafe Rust is confined to `src/sys/`. Direct Rust
 consumers supply the panic handler and control final link settings. The
 following checks cover the standalone C libraries. Their panic handler references the
 deliberately undefined `ih_unreachable_panic`. Release LTO must eliminate
@@ -1057,8 +1113,13 @@ a guard and depth at offsets 0 and 8. A common 592-byte layout on both
 architectures places 22 return PCs at 16, `u16` site indices at 192, the save
 guard at 236, predecessor registers at 240 (`+224` from the return base) and
 saved SPs at 416, supporting up to 1,024 retained sites.
-Rust checks these layout relationships at compile time.
-CI caps ELF `PT_TLS.p_memsz` and Mach-O `__thread_bss` at 600 bytes.
+The compile-time assertions in `src/sys/mod.rs` check the 592-byte TLS size,
+the absolute save guard offset (236) and the distance from `returns` to
+`previous` (224). The other field offsets follow from the declared layout.
+`check_asm_proof_sync.py` compares assembled text with the proof tables and
+checks unwind metadata and TLS storage, including exactly 592 bytes for
+ELF `PT_TLS.p_memsz` and Mach-O `__thread_bss`. It does not compare individual
+assembly constants with Rust field offsets.
 With `GLIBC_TUNABLES` unset, the late-load test loads a separate DSO
 requiring 1,000 bytes of initial-exec TLS before loading the hook library
 and exercising all six mode and hook combinations.
@@ -1081,7 +1142,7 @@ requires ordinary CFI because it resumes a signal frame as a kernel
 signal context. If both weak exception symbols resolve to its provider,
 the dispatcher uses an unbiased PC and the adjacent ordinary FDE.
 This selection adds no required shared library. The assembly check
-inspects all 24 FDE ranges and compares initial rules on all three
+inspects all 35 ELF FDE ranges and compares initial rules on all three
 return stubs and their Intel alternatives against the Lean rows. Mach-O checks cover text, TLS, `__TEXT,__eh_frame` DWARF CIE/FDE unwind rows, and
 `__LD,__compact_unwind` DWARF mode flags on both `x86_64-apple-darwin` and
 `aarch64-apple-darwin`, synced against `darwinUnwindRow` and `darwinCompactUnwindMode`
@@ -1112,8 +1173,7 @@ section. Static clients should place hook targets in a separate executable
 section on isolated pages. Rounding the target outwards includes every
 page it shares with the execution range. Darwin resolves the three VM
 and cache routines before changing permissions and checks their containing
-regions before removing execute. Both backends require a sealed request
-at the protection boundary. Tests check for refusal before decoding,
+regions before removing execute. Both backends pass a validated request to the raw protection operation. Tests check for refusal before decoding,
 a cleared output handle, unchanged bytes, and subsequent normal operation.
 
 `OS.boundary_trace` preserves executable critical PCs, readable and
@@ -1142,9 +1202,11 @@ The object checks reject imports of heap allocation and errno accessors.
 The raw syscall proof assumes kernel writes stay within supplied ranges
 disjoint from host allocator state and errno. Linux procfs reads use
 O_CLOEXEC and stack buffers without temporary mappings. The line reader
-uses a 512-byte read chunk and a 512-byte line prefix. Task start time uses one raw read into 512 bytes of uninitialized storage,
-with at most 64 attempts on interruption. Only the prefix written by the
-kernel reaches the parser, preserving embedded newlines in the task name.
+uses a 512-byte read chunk and a 512-byte line prefix. Only `with_proc`
+constructs a private `ProcFd`, after rejecting descriptors below three.
+Task start time uses a zeroed 512-byte buffer and at most 64 reads,
+including interruptions and short reads. Parsing at EOF or a full buffer
+preserves embedded newlines in the task name.
 Kernel behavior, loader pointer validity and system-library internals remain trusted.
 Quiescent text writes and fresh code use RW then RX. Live installation and
 its restoration explicitly require transient RWX. On x86-64, aligned 5–8 byte single-instruction

@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 use super::{delta, Error, Result};
 
 /// Number of words skipped before patching and whether LR has been signed.

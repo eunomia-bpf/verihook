@@ -1,7 +1,8 @@
-"""Report production size, safe-core share, unsafe boundary hygiene, and unified bounded sync rules."""
+"""Report production size, extracted share, unsafe boundary hygiene, and unified bounded sync rules."""
 
 import re
 import subprocess
+import tomllib
 from pathlib import Path
 
 
@@ -12,14 +13,14 @@ block_tokens = re.compile(tokens.pattern + r"|'[{}]'|\bunsafe\s*\{|[{}]", re.DOT
 
 # Fixed allowlist of production Rust files permitted to contain `unsafe`.
 ALLOWED_UNSAFE_FILES = {
-    "src/lib.rs",
-    "src/sync.rs",
-    "src/linux.rs",
-    "src/darwin.rs",
-    "src/got.rs",
+    "src/sys/mod.rs",
+    "src/sys/atomic.rs",
+    "src/sys/linux.rs",
+    "src/sys/darwin.rs",
+    "src/sys/got.rs",
 }
 
-# Only `src/sync.rs` may import `core::sync::atomic` or construct raw atomics / spin loops.
+# Only `src/sys/atomic.rs` may import `core::sync::atomic` or construct raw atomics / spin loops.
 FORBIDDEN_OUTSIDE_SYNC = re.compile(
     r"\b(?:core::sync::atomic|std::sync::atomic|AtomicBool|AtomicI8|AtomicI16|AtomicI32|"
     r"AtomicI64|AtomicIsize|AtomicU8|AtomicU16|AtomicU32|AtomicU64|AtomicUsize|AtomicPtr|"
@@ -28,7 +29,9 @@ FORBIDDEN_OUTSIDE_SYNC = re.compile(
 UNBOUNDED_LOOP = re.compile(r"\bloop\s*\{")
 FORBIDDEN_PRELOAD_SYMBOLS = re.compile(
     r"\b(?:println|eprintln|print|eprint|dbg)!|"
-    r"\b(?:printf|fprintf|puts|fputs|fwrite|stdout|stderr|Mutex|RwLock|spin_loop|pthread_atfork)\b"
+    # A captured Output.stdout field is not a standard stream accessor.
+    r"\b(?:stdout|stderr)\b(?=\s*\()|(?<!\.)\b(?:stdout|stderr)\b|"
+    r"\b(?:printf|fprintf|puts|fputs|fwrite|Mutex|RwLock|spin_loop|pthread_atfork)\b"
 )
 
 
@@ -78,18 +81,17 @@ def unsafe_block_stats(code):
 
 def check_unsafe_limits(functions, blocks, inner):
     for metric, count, limit in (
-        ("unsafe fn", functions, 48),
-        ("explicit unsafe blocks", blocks, 155),
-        ("SLOC inside unsafe blocks", inner, 166),
+        ("unsafe fn", functions, 41),
+        ("explicit unsafe blocks", blocks, 132),
+        ("SLOC inside unsafe blocks", inner, 143),
     ):
         if count > limit:
             raise SystemExit(f"Exceeded limit for {metric}: {count} > {limit}")
 
 
 def audit_unsafe_and_complexity():
-    for safe_root in ("src/engine/mod.rs", "src/quiesce.rs"):
-        if "#![forbid(unsafe_code)]" not in Path(safe_root).read_text():
-            raise SystemExit(f"{safe_root} must declare #![forbid(unsafe_code)]")
+    if "/src/**" not in tomllib.loads(Path("Cargo.toml").read_text())["package"]["include"]:
+        raise SystemExit("Package must include /src/**")
     ffi_lib = Path("src/lib.rs").read_text()
     if "#![deny(unsafe_op_in_unsafe_fn)]" not in ffi_lib:
         raise SystemExit("src/lib.rs must declare #![deny(unsafe_op_in_unsafe_fn)]")
@@ -101,21 +103,30 @@ def audit_unsafe_and_complexity():
         r'^[ \t]*(?:pub(?:\([^)]*\))?\s+)?(?:unsafe\s+)?(?:extern\s+"C"\s+)?fn\s+(\w+)',
         re.M,
     )
-    for path in sorted(Path("src").rglob("*.rs")):
+    extracted_loops = 0
+    for path in [Path("build.rs"), *sorted(Path("src").rglob("*.rs"))]:
         rel = path.as_posix()
         raw = path.read_text()
         code = tokens.sub(strip_comment, raw)
-        if m := FORBIDDEN_PRELOAD_SYMBOLS.search(code):
+        checked = re.sub(r'\bprintln!(?=\("cargo:)', "", code) if rel == "build.rs" else code
+        if m := FORBIDDEN_PRELOAD_SYMBOLS.search(checked):
             raise SystemExit(f"Forbidden LD_PRELOAD token in production {rel}: {m.group(0)}")
-        if not rel.startswith("src/engine/") and UNBOUNDED_LOOP.search(code):
-            raise SystemExit(f"Unbounded `loop {{` is forbidden in runtime/FFI source: {rel}")
-        if rel != "src/sync.rs":
+        loops = len(UNBOUNDED_LOOP.findall(code))
+        if loops and rel not in verified:
+            raise SystemExit(f"`loop {{` is forbidden outside extracted Rust: {rel}")
+        extracted_loops += loops
+        if rel != "src/sys/atomic.rs":
             hit = FORBIDDEN_OUTSIDE_SYNC.search(code)
             if hit:
                 raise SystemExit(
-                    f"Raw atomic/lock primitive `{hit.group(0)}` forbidden outside src/sync.rs: {rel}"
+                    f"Raw atomic/lock primitive `{hit.group(0)}` forbidden outside src/sys/atomic.rs: {rel}"
                 )
+        total_xmute += len(re.findall(r"\btransmute\b", code))
         if rel not in ALLOWED_UNSAFE_FILES:
+            attr = ("#![cfg_attr(not(ih_runtime), forbid(unsafe_code))]" if rel == "src/lib.rs"
+                    else "#![forbid(unsafe_code)]")
+            if rel != "build.rs" and attr not in code:
+                raise SystemExit(f"{rel} must declare {attr}")
             if re.search(r"\bunsafe\b", code):
                 raise SystemExit(f"`unsafe` is forbidden outside fixed allowlist {sorted(ALLOWED_UNSAFE_FILES)}: {rel}")
             continue
@@ -124,7 +135,6 @@ def audit_unsafe_and_complexity():
         blocks, inner = unsafe_block_stats(code)
         total_ublk += blocks
         total_inner += inner
-        total_xmute += len(re.findall(r"\btransmute\b", code))
         matches = list(fn_re.finditer(raw))
         for idx, m in enumerate(matches):
             end = matches[idx + 1].start() if idx + 1 < len(matches) else len(raw)
@@ -135,30 +145,36 @@ def audit_unsafe_and_complexity():
                 max_fn = f"{rel}:{m.group(1)}"
 
     print(
-        f"Unsafe boundary audit: forbid(unsafe_code) in core+quiesce, "
+        f"Unsafe boundary audit: forbid(unsafe_code) in domain modules, "
         f"fixed unsafe allowlist={len(ALLOWED_UNSAFE_FILES)} files, "
-        f"unified sync.rs, 0 unbounded loops; "
+        f"isolated atomics, {extracted_loops} loop blocks in extracted Rust, 0 elsewhere; "
         f"{total_ufn} unsafe fn, {total_ublk} explicit unsafe blocks ({total_inner} inner SLOC), "
         f"{total_xmute} transmute, max ffi fn CC={max_cc} ({max_fn})"
     )
     check_unsafe_limits(total_ufn, total_ublk, total_inner)
     if total_xmute > 1:
-        raise SystemExit(f"Unexpected transmute growth in ffi: {total_xmute}")
-    if max_cc > 15:
-        raise SystemExit(f"FFI function complexity too high: {max_fn} CC={max_cc} > 15")
+        raise SystemExit(f"Unexpected transmute growth in production: {total_xmute}")
+    if max_cc > 13:
+        raise SystemExit(f"FFI function complexity too high: {max_fn} CC={max_cc} > 13")
 
 
 print("Physical  SLOC  File")
-core_lines, core_sloc = measure("src/engine/*.rs")
-ffi_lines, ffi_sloc = measure(":(glob)src/*", "build.rs")
+verified = {"src/lib.rs"} | {
+    p.as_posix() for folder in ("arch", "hook", "runtime")
+    for p in Path("src", folder).glob("*.rs") if p.name != "quiesce.rs"
+}
+core_lines, core_sloc = measure(*sorted(verified))
+ffi_lines, ffi_sloc = measure("src", "build.rs", *(":!" + p for p in verified))
 header_lines, header_sloc = measure("bindings/c/inline_hook.h")
 abi_lines, abi_sloc = ffi_lines + header_lines, ffi_sloc + header_sloc
 lines = core_lines + abi_lines
 sloc = core_sloc + abi_sloc
 print(f"{lines:8} {sloc:5}  Total")
-print(f"{core_lines:8} {core_sloc:5}  Safe core "
+print(f"{core_lines:8} {core_sloc:5}  Extracted Rust "
       f"({core_lines / lines:.2%} physical, {core_sloc / sloc:.2%} SLOC)")
 print(f"{ffi_lines:8} {ffi_sloc:5}  Platform boundary (including assembly and build script)")
 audit_unsafe_and_complexity()
-if 100 * core_sloc < 57 * sloc:
-    raise SystemExit("Safe core is below 57% of production SLOC")
+if sloc > 7192:
+    raise SystemExit("Production SLOC exceeds 7192")
+if 100 * core_sloc < 61 * sloc:
+    raise SystemExit("Extracted Rust is below 61% of production SLOC")

@@ -1,8 +1,8 @@
 //! Cold-plane loaded-image enumeration and callback GOT slot resolution.
 use super::*;
+use crate::elf::{self, Debug, Image, Link, Phdr};
+use crate::got::*;
 use core::ffi::CStr;
-use engine::elf::{self, Debug, Image, Link, Phdr};
-use engine::got::*;
 
 unsafe extern "C" {
     static _r_debug: Debug;
@@ -35,8 +35,8 @@ unsafe fn visit(base: usize, headers: &[Phdr], symbol: &[u8]) -> Option<usize> {
 
 pub unsafe fn find(module: *const c_char, symbol: *const c_char, out: *mut Slot) -> i32 {
     // SAFETY: Caller guarantees non-null NUL-terminated `module` and `symbol` strings.
-    let module = unsafe { CStr::from_ptr(module) }.to_bytes();
-    let symbol = unsafe { CStr::from_ptr(symbol) }.to_bytes();
+    let (module, symbol) = unsafe { (CStr::from_ptr(module), CStr::from_ptr(symbol)) };
+    let (module, symbol) = (module.to_bytes(), symbol.to_bytes());
     // Caller serializes dlopen/dlclose. A stable loader list needs no loader lock.
     if unsafe { ptr::read_volatile(&_r_debug.state) != 0 } {
         return abi::EBUSY;

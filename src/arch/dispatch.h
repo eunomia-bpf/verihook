@@ -1,13 +1,15 @@
 // Shared assembly dispatcher definitions for Linux ELF (x86_64/aarch64)
-// and Darwin Mach-O (x86_64/arm64). Every constant below is machine-checked
-// against `src/engine/abi.rs`, `src/lib.rs`, and the Lean 4 proofs
-// by `tests/checks/check_asm_proof_sync.py`.
+// and Darwin Mach-O (x86_64/arm64). check_asm_proof_sync.py checks emitted
+// text, unwind metadata and TLS storage. Rust asserts the TLS size, saving
+// offset and previous-to-returns distance separately in src/sys/mod.rs.
 //
 // TLS block layout (`Tls`, 592 bytes, initial-exec / Mach-O TLV):
-//   [  0 .. 223] : Frames.returns[0..28]    (28 * 8 B saved return PCs)
-//   [224 .. 231] : Frames.previous[0]       (carrier predecessor chain, +224)
-//   [236]        : Tls.saving               (u8 reentrancy guard during XSAVE)
-//   [240 .. 591] : remaining Tls frame state (verified <= 600 B PT_TLS)
+//   [  0 ..  15] : Tls.guard and Tls.depth (8 bytes each)
+//   [ 16 .. 191] : Frames.returns (22 saved return PCs)
+//   [192 .. 235] : Frames.indices (22 packed site indices)
+//   [236 .. 239] : Frames.saving (one byte) and padding
+//   [240 .. 415] : Frames.previous (224 bytes after Frames.returns)
+//   [416 .. 591] : Frames.stack (22 saved stack pointers)
 
 #define TLS_SIZE 592
 #define TLS_SAVE_GUARD_OFF 236

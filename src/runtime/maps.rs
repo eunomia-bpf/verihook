@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! Linux mapping boundaries and shared near-page selection.
 use super::{layout, Error, Result};
 
@@ -228,13 +229,9 @@ pub fn unique_field(first: Option<&[u8]>, duplicate: bool) -> core::result::Resu
 /// Parse one Linux `linux_dirent64` record from `data`, returning `(d_name, tail)`.
 /// Layout: `d_reclen: u16` at bytes 16..18, `d_type: u8` at byte 18, NUL-terminated `d_name` from 19.
 pub fn parse_dirent64(data: &[u8]) -> Option<(&[u8], &[u8])> {
-    if data.len() < 20 {
-        return None;
-    }
+    reject_if!(data.len() < 20);
     let rec_len = (data[16] as usize) | ((data[17] as usize) << 8);
-    if rec_len < 20 || rec_len > data.len() {
-        return None;
-    }
+    reject_if!(rec_len < 20 || rec_len > data.len());
     let name_area = data.get(19..rec_len)?;
     let mut end = 0usize;
     while end < name_area.len() {
@@ -311,15 +308,11 @@ pub fn signal_is_blocked(mask: usize, sig: usize) -> bool {
 /// Field 3 starts after the final ')' because comm can contain spaces and parentheses.
 fn stat_field(line: &[u8], mut skip: usize) -> Option<&[u8]> {
     let mut pos = line.len();
-    if pos == 0 || line[pos - 1] != b'\n' {
-        return None;
-    }
+    reject_if!(pos == 0 || line[pos - 1] != b'\n');
     while pos > 0 && line[pos - 1] != b')' {
         pos -= 1;
     }
-    if pos == 0 {
-        return None;
-    }
+    reject_if!(pos == 0);
     let mut start = pos;
     while pos < line.len() {
         if matches!(line[pos], b' ' | b'\t'..=b'\r') {
@@ -333,9 +326,7 @@ fn stat_field(line: &[u8], mut skip: usize) -> Option<&[u8]> {
         }
         pos += 1;
     }
-    if skip != 0 {
-        return None;
-    }
+    reject_if!(skip != 0);
     line.get(start..pos)
 }
 

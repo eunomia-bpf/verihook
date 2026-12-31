@@ -24,7 +24,7 @@ fn pop_reclaimed_tls_carrier_resumes_saved_pc_and_restores_carrier() {
 
     let frames = unsafe { &mut *tls.frames.get() };
     assert!(frames.save(0, idx, sp, caller_pc, prev_carrier, b));
-    tls.depth.publish(1);
+    tls.depth.store_release(1);
 
     let mut ctx = blank_context(sp);
     let mut carrier = frames.returns.as_ptr() as u64;
@@ -49,7 +49,7 @@ fn pop_reclaimed_stack_frame_resumes_saved_pc_without_clobbering_carrier() {
 
     let frames = unsafe { &mut *tls.frames.get() };
     assert!(frames.save(0, idx, sp, caller_pc, 0, 0));
-    tls.depth.publish(1);
+    tls.depth.store_release(1);
 
     let mut ctx = blank_context(sp);
     let mut carrier = unrelated_carrier;
@@ -70,7 +70,7 @@ fn pop_reclaimed_oob_site_index_is_safe_and_resumes() {
         let caller_pc = 0x4033_1100usize;
         let frames = unsafe { &mut *tls.frames.get() };
         assert!(frames.save(0, idx, sp, caller_pc, 0, 0));
-        tls.depth.publish(1);
+        tls.depth.store_release(1);
 
         let mut ctx = blank_context(sp);
         let mut carrier = 0u64;
@@ -91,7 +91,7 @@ fn pop_reclaimed_return_mode_mismatch_does_not_confuse_stubs() {
     let caller_pc = 0x4044_2200usize;
     let frames = unsafe { &mut *tls.frames.get() };
     assert!(frames.save(0, idx, sp, caller_pc, 0x1234, bias(tls_offset())));
-    tls.depth.publish(1);
+    tls.depth.store_release(1);
 
     let mut ctx = blank_context(sp);
     let mut carrier = 0x9999u64; // != &frames.returns[0] => tls_owns == false
@@ -109,7 +109,7 @@ fn pop_reclaimed_return_mode_mismatch_does_not_confuse_stubs() {
     let tls2 = blank_tls();
     let frames2 = unsafe { &mut *tls2.frames.get() };
     assert!(frames2.save(0, idx, sp, caller_pc, 0xaaaa, 0));
-    tls2.depth.publish(1);
+    tls2.depth.store_release(1);
 
     let mut ctx2 = blank_context(sp);
     let orig_carrier = frames2.returns.as_ptr() as u64;
@@ -135,7 +135,7 @@ fn pop_reclaimed_multiframe_prunes_bypassed_inner_and_resumes_outer() {
     let frames = unsafe { &mut *tls.frames.get() };
     assert!(frames.save(0, idx, outer_sp, outer_pc, prev_carrier, b));
     assert!(frames.save(1, idx, inner_sp, inner_pc, 0, 0));
-    tls.depth.publish(2);
+    tls.depth.store_release(2);
 
     // Return for outer TLS-carrier frame (carrier points at slot 0, sp == outer_sp):
     // must prune inner bypassed frame (slot 1) and resume outer frame (slot 0).
@@ -160,7 +160,7 @@ fn pop_reclaimed_entry_preserves_active_and_tail_call_prunes_bypassed() {
     let tls = blank_tls();
     let frames = unsafe { &mut *tls.frames.get() };
     assert!(frames.save(0, idx, outer_sp, 0x4000_1000, 0, 0));
-    tls.depth.publish(1);
+    tls.depth.store_release(1);
 
     let mut ctx = blank_context(inner_sp);
     let mut carrier = 0u64;
@@ -177,7 +177,7 @@ fn pop_reclaimed_entry_preserves_active_and_tail_call_prunes_bypassed() {
     let tls2 = blank_tls();
     let frames2 = unsafe { &mut *tls2.frames.get() };
     assert!(frames2.save(0, idx, outer_sp, 0x4000_2000, 0x5555, bias(tls_offset())));
-    tls2.depth.publish(1);
+    tls2.depth.store_release(1);
 
     let mut ctx2 = blank_context(inner_sp);
     let mut carrier2 = frames2.returns.as_ptr() as u64;

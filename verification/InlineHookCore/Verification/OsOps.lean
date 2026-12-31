@@ -227,7 +227,7 @@ theorem read_data (o : os_ops.LinuxOs S U8) (v : os_ops.Lines V) (s z : S) (t w 
       if finish then ok (.done (.Ok (),z,w)) else ok (.cont (j,z,w,back bytes,b',u',tr')) := by
   unfold advance at hn
   simp! only [os_ops.each_line_read_ops_loop.body,core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next,
-    hn,bind_ok,hc,read,intr,not_lt.mpr pos.le,pos.ne',not_lt.mpr fits,ite_false,lift,feed,
+    hn,bind_ok,hc,read,intr,GE.ge,pos.le,pos.ne',fits,ite_true,ite_false,lift,feed,
     core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch]
 
 theorem aux_data (o : os_ops.LinuxOs S Usize) (s z : S) (k stop count answer : Usize)
@@ -686,8 +686,9 @@ theorem darwin_rollback (o : os_ops.DarwinOs S) (s t u v : S) (p : abi.VerifiedP
 theorem darwin_perms (o : os_ops.DarwinOs S) (s : S) (x n stop : Usize)
     (sum : core.num.Usize.checked_add x n = ok (some stop)) (ne : x ≠ stop) :
     os_ops.darwin_perms_ops o s x n = os_ops.darwin_walk o s x stop := by
-  simp! [os_ops.darwin_perms_ops,sum,ne,core.option.Option.ok_or,
+  simp! [os_ops.darwin_perms_ops,sum,core.option.Option.ok_or,
     core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch]
+  exact fun eq => (ne (UScalar.eq_of_val_eq eq)).elim
 
 theorem perms_data (line : Slice U8) (x n f : Usize) (h : maps.lookup line x n = ok (.Ok f)) :
     os_ops.perms_ops line x n = ok (some f) := by
@@ -711,7 +712,7 @@ theorem darwin_candidates_denied (o : os_ops.DarwinOs S) (s v : S) (pc n page f 
     (h : os_ops.darwin_perms_ops o s pc n = ok (.Ok f,v)) (bad : f ≠ abi.RX) :
     os_ops.darwin_candidates_ops o s pc n page arm = ok (.Err abi.EOPNOTSUPP,v) := by
   simp! only [os_ops.darwin_candidates_ops,h,bind_ok,bne_iff_ne,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch]
-  exact ite_eq_left bad
+  exact ite_eq_right bad
 
 theorem candidate_step (o : os_ops.DarwinOs S) (s v : S) (pc page a b x stop hi next f : Usize)
     (arm : Bool) (out out' : Array Usize 64#usize) (n n' : Usize) (r j : Iter)
@@ -723,6 +724,7 @@ theorem candidate_step (o : os_ops.DarwinOs S) (s v : S) (pc page a b x stop hi 
   unfold advance at hn
   simp! [os_ops.darwin_candidates_ops_loop.body,core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next,
     hn,not_le.mpr inside,region,cand,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch]
+  split_ifs <;> first | rfl | omega
 
 def header (line : Slice U8) (bytes : Array U8 8#usize) := do
   let s ← core.array.Array.as_slice bytes
@@ -776,5 +778,110 @@ theorem permission_miss (line : Slice U8) (x n : Usize) (e : inline_hook_core.Er
     (h : maps.lookup line x n = ok (.Err e)) : os_ops.perms_ops line x n = ok none := by
   rw [os_ops.perms_ops,h,bind_ok]
   rfl
+
+theorem page_admission (p : Usize) (valid : Bool) (h : layout.valid_page p = ok valid) :
+    os_ops.page_size p = if valid then ok (.Ok p) else ok (.Err abi.EOPNOTSUPP) := by
+  cases valid <;> simp! [os_ops.page_size,h]
+
+theorem id_admission (id : Isize) (limit : U32) :
+    os_ops.thread_id id limit =
+      if id > 0#isize ∧ id ≤ UScalar.hcast .Isize limit then
+        ok (.Ok (IScalar.hcast .U32 id)) else ok (.Err abi.EOPNOTSUPP) := by
+  simp! [os_ops.thread_id,lift]
+  split_ifs <;> grind
+
+theorem monotonic_read (rc : Isize) (ts : Array Usize 2#usize) (sec ns value : Usize)
+    (a : Array.index_usize ts 0#usize = ok sec) (b : Array.index_usize ts 1#usize = ok ns)
+    (convert : abi.clock_ns sec ns = ok value) :
+    os_ops.clock_ops rc ts =
+      if rc = 0#isize then ok (.Ok value) else ok (.Err abi.EOPNOTSUPP) := by
+  simp! [os_ops.clock_ops,a,b,convert]
+
+theorem wait_status (rc : Isize) (darwin : Bool) :
+    os_ops.wait_result rc darwin = ok (if darwin then
+      decide (rc ≥ 0#isize ∨ rc.val = -35 ∨ rc.val = -60) else
+      decide (rc.val = 0 ∨ rc.val = -11 ∨ rc.val = -110)) := by
+  cases darwin <;> simp! [os_ops.wait_result] <;> split <;> grind
+
+theorem read_admission (read : core.ops.function.FnOnce S Usize (core.result.Result V I32))
+    (s : S) (fd : Isize) :
+    os_ops.read_fd read fd s =
+      if fd ≥ abi.STDIO_FD_END then read.call_once s (IScalar.hcast .Usize fd)
+      else ok (.Err abi.EBADF) := by
+  simp! [os_ops.read_fd,lift]
+
+theorem action_bound (a : core.ops.function.FnMut S Unit Isize) (s : S) :
+    Counted (fun (r,t) => os_ops.action_ops_loop.body a r t) s 3#usize
+      (os_ops.action_ops a s) := by
+  apply counted
+  intro r t y h
+  rcases advance_cases r with ⟨j,lt,eq,hn⟩ | ⟨_,hn⟩ <;> unfold advance at hn <;>
+    simp! only [os_ops.action_ops_loop.body,
+      core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next,hn,bind_ok] at h
+  · have dec : remaining ⟨j,r.end⟩ < remaining r := by unfold remaining; dsimp; omega
+    consume h into y using dec
+  · simp at h
+
+theorem action_step (a : core.ops.function.FnMut S Unit Isize) (s t : S) (rc : Isize)
+    (r j : Iter) (next : advance r = ok (some r.start,j)) (call : a.call_mut s () = ok (rc,t)) :
+    os_ops.action_ops_loop.body a r s =
+      if rc = 0#isize then ok (.done (.Ok ())) else ok (.cont (j,t)) := by
+  unfold advance at next
+  simp! [os_ops.action_ops_loop.body,core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next,
+    next,call]
+
+section
+variable (m : core.ops.function.FnMut S (Usize × Usize × Bool) (core.result.Result Usize I32))
+  (u : core.ops.function.FnMut V (Usize × Usize) Unit) (s : S) (v : V)
+  (gaps : Array Usize 64#usize) (rx : Usize × Usize) (page : Usize)
+
+theorem allocation_bound (count : Usize) :
+    Counted (fun (r,t,w) => os_ops.alloc_site_pages_loop.body m u page gaps rx r t w)
+      (s,v) count (os_ops.alloc_site_pages m u (gaps,count,rx) page s v) := by
+  apply counted
+  rintro r ⟨t,w⟩ y h
+  rcases advance_cases r with ⟨j,lt,eq,hn⟩ | ⟨_,hn⟩ <;> unfold advance at hn <;>
+    simp! only [os_ops.alloc_site_pages_loop.body,
+      core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next,hn,bind_ok] at h
+  · have dec : remaining ⟨j,r.end⟩ < remaining r := by unfold remaining; dsimp; omega
+    consume h into y using dec
+  · simp at h
+
+-- A mismatched hint is released before the next attempt. After an exact
+-- placement, propagate the data error only after releasing the code page.
+theorem allocation_step (r j : Iter) (xs : Slice Usize) (hint code : Usize) (t : S)
+    (next : advance r = ok (some r.start,j)) (view : core.array.Array.as_slice gaps = ok xs)
+    (get : core.slice.Slice.get (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Usize)
+      xs r.start = ok (some hint))
+    (alloc : m.call_mut s (hint,page,true) = ok (.Ok code,t)) :
+    let step := os_ops.alloc_site_pages_loop.body m u page gaps rx r s v
+    (∀ w, abi.accepted_address code hint true = ok false →
+      u.call_mut v (code,page) = ok ((),w) → step = ok (.cont (j,t,w))) ∧
+    (abi.accepted_address code hint true = ok true →
+      (∀ e z w, m.call_mut t (0#usize,page,false) = ok (.Err e,z) →
+        u.call_mut v (code,page) = ok ((),w) → step = ok (.done (.Err e))) ∧
+      (∀ data z, m.call_mut t (0#usize,page,false) = ok (.Ok data,z) → data ≠ 0#usize →
+        step = ok (.done (.Ok (code,data,rx)))) ∧
+      (∀ z w w', m.call_mut t (0#usize,page,false) = ok (.Ok 0#usize,z) →
+        u.call_mut v (0#usize,page) = ok ((),w) → u.call_mut w (code,page) = ok ((),w') →
+        step = ok (.done (.Err abi.ENOMEM)))) := by
+  unfold advance at next
+  simp! only [os_ops.alloc_site_pages_loop.body,core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next,
+    next,view,get,core.option.Option.ok_or,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+    alloc,bind_ok]
+  constructor
+  · intro w bad undo
+    simp [bad,undo]
+  · intro exactAddress
+    refine ⟨?_,?_,?_⟩
+    · intro e z w fail undo
+      simp [exactAddress,fail,undo]
+    · intro data z got nonzero
+      simp [exactAddress,got]
+      intro zero
+      exact (nonzero (UScalar.eq_of_val_eq zero)).elim
+    · intro z w w' zero firstUndo secondUndo
+      simp [exactAddress,zero,firstUndo,secondUndo]
+end
 
 end inline_hook_core.OsOps

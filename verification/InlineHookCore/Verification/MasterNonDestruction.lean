@@ -488,7 +488,7 @@ def ShortTargetGuarantees : Prop :=
     let off := if overwrite = true ∧ live = false then 0 else 4
     p.at.val = target.val + off ∧ p.saved.val.take p.len.val = (src.val.drop off).take p.len.val) ∧
   (∀ s, maps.ibt_active s = ok true → s.val.take 20 = ThreadStatus.features.val ∧ ThreadStatus.Token s) ∧
-  (Flow.Runtime.LandingRetry Flow.Runtime.synthesize ∧ Flow.Runtime.LandingRetry Flow.Runtime.synthesize_2) ∧
+  Flow.Runtime.LandingRetry Flow.Runtime.ops_synthesize_ops ∧
   Flow.Runtime.IbtScan
 
 theorem Installation.short_target_guarantees : ShortTargetGuarantees :=
@@ -821,6 +821,19 @@ def RuntimeGuarantees : Prop :=
   (type_of% @inline_hook_core.HookOps.callbacks_data) ∧
   (type_of% @inline_hook_core.HookOps.emission_data) ∧
   (type_of% @inline_hook_core.HookOps.frame_window_data) ∧
+  (type_of% @inline_hook_core.HookOps.error_codes) ∧
+  (type_of% @inline_hook_core.HookOps.slot_admission) ∧
+  (type_of% @inline_hook_core.HookOps.invalid_slot) ∧
+  (type_of% @inline_hook_core.HookOps.target_selection) ∧
+  (type_of% @inline_hook_core.HookOps.preflight_data) ∧
+  (type_of% @inline_hook_core.HookOps.authentication) ∧
+  (type_of% @inline_hook_core.HookOps.routing) ∧
+  (type_of% @inline_hook_core.HookOps.synthesis_bound) ∧
+  (type_of% @inline_hook_core.HookOps.synthesis_error) ∧
+  (type_of% @inline_hook_core.HookOps.synthesis_step) ∧
+  (type_of% @inline_hook_core.HookOps.drain_bound) ∧
+  (type_of% @inline_hook_core.HookOps.drain_empty) ∧
+  (type_of% @inline_hook_core.HookOps.drain_step) ∧
   (type_of% @inline_hook_core.HookOps.prepare_data) ∧
   (type_of% @inline_hook_core.HookOps.attach_inline) ∧
   (type_of% @inline_hook_core.HookOps.attach_reserve_fail) ∧
@@ -912,6 +925,9 @@ def RuntimeGuarantees : Prop :=
   (type_of% @Flow.Runtime.futex_probe_before_recovery) ∧
   (type_of% @Flow.Runtime.lock_before_install) ∧
   (type_of% @Flow.Runtime.finish_before_fallback) ∧
+  (type_of% @Flow.Runtime.admission_order) ∧
+  (type_of% @Flow.Runtime.drain_order) ∧
+  (type_of% @Flow.Runtime.route_order) ∧
   (type_of% @Flow.Runtime.lock_before_reserve) ∧
   (type_of% @Flow.Runtime.lock_before_find) ∧
   (type_of% @Flow.Runtime.lock_before_set_leave) ∧
@@ -964,6 +980,15 @@ def RuntimeGuarantees : Prop :=
   (type_of% @inline_hook_core.OsOps.newline_data) ∧
   (type_of% @inline_hook_core.OsOps.read_data) ∧
   (type_of% @inline_hook_core.OsOps.aux_data) ∧
+  (type_of% @inline_hook_core.OsOps.page_admission) ∧
+  (type_of% @inline_hook_core.OsOps.id_admission) ∧
+  (type_of% @inline_hook_core.OsOps.monotonic_read) ∧
+  (type_of% @inline_hook_core.OsOps.wait_status) ∧
+  (type_of% @inline_hook_core.OsOps.read_admission) ∧
+  (type_of% @inline_hook_core.OsOps.action_bound) ∧
+  (type_of% @inline_hook_core.OsOps.action_step) ∧
+  (type_of% @inline_hook_core.OsOps.allocation_bound) ∧
+  (type_of% @inline_hook_core.OsOps.allocation_step) ∧
   (type_of% @inline_hook_core.OsOps.stat_error) ∧
   (type_of% @inline_hook_core.OsOps.stat_empty) ∧
   (type_of% @inline_hook_core.OsOps.stat_prefix) ∧
@@ -1011,6 +1036,19 @@ theorem runtime_guarantees : RuntimeGuarantees :=
    @inline_hook_core.HookOps.callbacks_data,
    @inline_hook_core.HookOps.emission_data,
    @inline_hook_core.HookOps.frame_window_data,
+   @inline_hook_core.HookOps.error_codes,
+   @inline_hook_core.HookOps.slot_admission,
+   @inline_hook_core.HookOps.invalid_slot,
+   @inline_hook_core.HookOps.target_selection,
+   @inline_hook_core.HookOps.preflight_data,
+   @inline_hook_core.HookOps.authentication,
+   @inline_hook_core.HookOps.routing,
+   @inline_hook_core.HookOps.synthesis_bound,
+   @inline_hook_core.HookOps.synthesis_error,
+   @inline_hook_core.HookOps.synthesis_step,
+   @inline_hook_core.HookOps.drain_bound,
+   @inline_hook_core.HookOps.drain_empty,
+   @inline_hook_core.HookOps.drain_step,
    @inline_hook_core.HookOps.prepare_data,
    @inline_hook_core.HookOps.attach_inline,
    @inline_hook_core.HookOps.attach_reserve_fail,
@@ -1102,6 +1140,9 @@ theorem runtime_guarantees : RuntimeGuarantees :=
    @Flow.Runtime.futex_probe_before_recovery,
    @Flow.Runtime.lock_before_install,
    @Flow.Runtime.finish_before_fallback,
+   @Flow.Runtime.admission_order,
+   @Flow.Runtime.drain_order,
+   @Flow.Runtime.route_order,
    @Flow.Runtime.lock_before_reserve,
    @Flow.Runtime.lock_before_find,
    @Flow.Runtime.lock_before_set_leave,
@@ -1154,6 +1195,15 @@ theorem runtime_guarantees : RuntimeGuarantees :=
    @inline_hook_core.OsOps.newline_data,
    @inline_hook_core.OsOps.read_data,
    @inline_hook_core.OsOps.aux_data,
+   @inline_hook_core.OsOps.page_admission,
+   @inline_hook_core.OsOps.id_admission,
+   @inline_hook_core.OsOps.monotonic_read,
+   @inline_hook_core.OsOps.wait_status,
+   @inline_hook_core.OsOps.read_admission,
+   @inline_hook_core.OsOps.action_bound,
+   @inline_hook_core.OsOps.action_step,
+   @inline_hook_core.OsOps.allocation_bound,
+   @inline_hook_core.OsOps.allocation_step,
    @inline_hook_core.OsOps.stat_error,
    @inline_hook_core.OsOps.stat_empty,
    @inline_hook_core.OsOps.stat_prefix,
@@ -1475,11 +1525,11 @@ def BoundaryGuarantees : Prop :=
   (type_of% Flow.Runtime.linux_quiesced_change) ∧
   Flow.Guarded Flow.Runtime.atomic_mutate 2 "core::ops::function::FnOnce::call_once" 0 "core::sync::atomic::fetch_or" "Drop(verihook::sys::atomic::DirtyGuard::DropGlue)" ∧
   Flow.Guarded Flow.Runtime.route 11 "verihook::sys::pop" 2 "verihook::sys::atomic::enter" "Drop(verihook::sys::atomic::ReentrantLease::DropGlue)" ∧
-  Flow.Guarded Flow.Runtime.route 24 "verihook::sys::reserve_leave" 2 "verihook::sys::atomic::enter" "Drop(verihook::sys::atomic::ReentrantLease::DropGlue)" ∧
+  Flow.Guarded Flow.Runtime.route 16 "verihook::ops::route_ops" 2 "verihook::sys::atomic::enter" "Drop(verihook::sys::atomic::ReentrantLease::DropGlue)" ∧
   (Flow.Guarded Flow.Runtime.route 14 "verihook::sys::invoke" 2 "verihook::sys::atomic::enter" "Drop(verihook::sys::atomic::ReentrantLease::DropGlue)" ∧
     Flow.Guarded Flow.Runtime.route 15 "verihook::sys::invoke" 2 "verihook::sys::atomic::enter" "Drop(verihook::sys::atomic::ReentrantLease::DropGlue)") ∧
-  Flow.MustReachBefore Flow.Runtime.attach_2 35 "Drop(verihook::sys::atomic::MutexGuard::DropGlue)" "Return" ∧
-  Flow.MustReachBefore Flow.Runtime.attach_2 35 "Drop(verihook::sys::atomic::MutexGuard::DropGlue)" "UnwindResume" ∧
+  Flow.MustReachBefore Flow.Runtime.attach_2 21 "Drop(verihook::sys::atomic::MutexGuard::DropGlue)" "Return" ∧
+  Flow.MustReachBefore Flow.Runtime.attach_2 21 "Drop(verihook::sys::atomic::MutexGuard::DropGlue)" "UnwindResume" ∧
   Flow.MustReachBefore Flow.Runtime.toggle 4 "Drop(verihook::sys::atomic::MutexGuard::DropGlue)" "Return" ∧
   Flow.MustReachBefore Flow.Runtime.toggle 4 "Drop(verihook::sys::atomic::MutexGuard::DropGlue)" "UnwindResume" ∧
   Flow.MustReachBefore Flow.Runtime.atomic_mutate 1 "Drop(verihook::sys::atomic::DirtyGuard::DropGlue)" "Return" ∧

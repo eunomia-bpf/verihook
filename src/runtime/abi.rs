@@ -376,11 +376,7 @@ pub fn clock_ns(seconds: usize, nanos: usize) -> usize {
 }
 
 pub fn owner_pid(pid: isize) -> core::result::Result<u32, i32> {
-    if pid > 0 && pid <= super::sync::MAX_PID as isize {
-        Ok(pid as u32)
-    } else {
-        Err(EOPNOTSUPP)
-    }
+    super::os_ops::thread_id(pid, super::sync::MAX_PID)
 }
 
 pub fn sign_sp(stack: bool, sp: usize) -> usize {

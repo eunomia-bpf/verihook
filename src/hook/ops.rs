@@ -9,6 +9,12 @@ use crate::{
     return_stack::*,
 };
 
+impl From<crate::Error> for i32 {
+    fn from(err: crate::Error) -> Self {
+        err as i32
+    }
+}
+
 pub type Bounds = (usize, usize);
 
 #[derive(Clone, Copy)]
@@ -348,4 +354,128 @@ pub fn frame_window(
     let hi = crate::layout::smaller(target.saturating_add(65536), end);
     reject_if!(lo == 0 || lo >= hi);
     Some((lo, hi))
+}
+
+/// Validate the slot before querying its mapping or borrowing the atomic word.
+pub fn pointer_perms(
+    addr: usize,
+    perms: impl FnOnce(usize, usize) -> Result<usize>,
+) -> Result<bool> {
+    ensure!(got::valid_slot(addr), abi::EINVAL);
+    abi::slot_write(perms(addr, 8)?).map_err(|e| e as i32)
+}
+
+/// The initial encoding may retry with quiescence, then once more without
+/// the landing pad. Never query the host for IBT on other retry paths.
+pub fn synthesize_ops(
+    page: &mut patch::Page,
+    bytes: &mut [u8],
+    source: &[u8],
+    linux: bool,
+    mut ibt: impl FnMut() -> bool,
+) -> Result<Option<Patch>> {
+    for _ in 0usize..3 {
+        let result = patch::synthesize(page, bytes, source);
+        if !matches!(result, Err(crate::Error::Unsupported)) {
+            return result.map_err(|e| e as i32);
+        }
+        match retry(&page.plan, page.machine, page.got, linux) {
+            Retry::Quiesce => page.plan.quiescent_live = true,
+            Retry::CheckLanding if patch::has_endbr64(source) && !ibt() => {
+                page.plan.overwrite_landing = true;
+            }
+            _ => break,
+        }
+    }
+    Err(abi::EOPNOTSUPP)
+}
+
+/// A pending frame pins its site until finish, even when a newer entry is bypassed.
+pub trait PopOs {
+    fn pending(&mut self, index: u16) -> (Option<bool>, Option<usize>, usize);
+    fn finish(&mut self, ctx: &mut abi::Context, resume: Option<usize>);
+}
+
+#[inline(always)]
+pub fn drain_ops(
+    os: &mut impl PopOs,
+    frames: &Frames,
+    base: usize,
+    ctx: &mut abi::Context,
+    carrier: &mut u64,
+    depth: &mut usize,
+    ret: Option<bool>,
+) -> Option<usize> {
+    let sp = ctx.sp as usize;
+    while let Some((idx, saved)) = frames.peek_top(*depth) {
+        let owns = carrier_address(base, *depth - 1) == *carrier as usize;
+        let (mode, offset, fallback) = os.pending(idx);
+        let (frame, resume, stack) = pop_ops(frames, *depth, sp, saved, owns, mode, ret)?;
+        if resume {
+            ctx.sp = frame.sp as u64;
+            if !stack {
+                *carrier = frame.carrier as u64;
+            }
+            // A reclaimed site has no stored bias. Recover it from the stub mode.
+            let bias = if stack { 0 } else { bias(fallback) };
+            let dest = pop_destination(frame.pc, offset, bias);
+            os.finish(ctx, Some(dest));
+            return Some(dest);
+        }
+        os.finish(ctx, None);
+        *depth -= 1;
+    }
+    None
+}
+
+pub fn target_ops(
+    at: usize,
+    indirect: bool,
+    flags: u64,
+    arm: bool,
+    perms: impl FnOnce(usize, usize) -> Result<usize>,
+    load: impl FnOnce() -> usize,
+) -> Result<(usize, usize, Plan)> {
+    let (target, slot) = if indirect {
+        pointer_perms(at, perms)?;
+        (load(), at)
+    } else {
+        (at, 0)
+    };
+    ensure!(target != 0, abi::EINVAL);
+    Ok((target, slot, lifecycle::plan(target, flags, indirect, arm)?))
+}
+
+pub fn preflight_ops(
+    (target, slot): Bounds,
+    bounds: Bounds,
+    perms: impl FnOnce(usize, usize) -> Result<usize>,
+    size: impl FnOnce() -> Result<usize>,
+) -> Result<(bool, usize)> {
+    let relro = slot != 0 && pointer_perms(slot, perms)?;
+    let page = os_ops::page_size(size()?)?;
+    if slot == 0 {
+        protection(bounds, target, 1, abi::RW, page)?;
+    }
+    Ok((relro, page))
+}
+
+pub fn needs_auth(dest: Option<usize>, stack: usize, site: usize) -> bool {
+    !abi::is_return(site) && (dest.is_none() || stack != 0)
+}
+
+/// Only successful reservation transfers the active reference to a return frame.
+#[inline(always)]
+pub fn route_ops(
+    overridden: u64,
+    original: usize,
+    leave: impl FnOnce() -> bool,
+    reserve: impl FnOnce() -> bool,
+    release: impl FnOnce() -> usize,
+) -> Option<usize> {
+    let dest = abi::original(overridden, original);
+    if dest.is_none() || !leave() || !reserve() {
+        release();
+    }
+    dest
 }

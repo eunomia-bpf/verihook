@@ -131,7 +131,6 @@ pub fn candidates(pc: usize, len: usize, page: usize) -> Result<Cands> {
     os_ops::darwin_candidates_ops(&mut &vm()?, pc, len, page, ARM)
 }
 
-#[cfg(target_arch = "x86_64")]
 pub fn ibt() -> bool {
     false
 }
@@ -151,9 +150,7 @@ pub fn yield_now() {
 pub fn now() -> Result<usize> {
     const CLOCK_MONOTONIC: i32 = 6;
     let mut ts = [0usize; 2];
-    let rc = clock_gettime(CLOCK_MONOTONIC, &mut ts);
-    ensure!(rc == 0, abi::EOPNOTSUPP);
-    Ok(abi::clock_ns(ts[0], ts[1]))
+    os_ops::clock_ops(clock_gettime(CLOCK_MONOTONIC, &mut ts) as isize, ts)
 }
 
 pub fn pid() -> Result<u32> {
@@ -161,9 +158,9 @@ pub fn pid() -> Result<u32> {
 }
 
 pub fn tid() -> Result<u32> {
+    // SAFETY: The current pthread remains valid throughout this call.
     let port = unsafe { pthread_mach_thread_np(pthread_self()) };
-    ensure!(port != 0, abi::EOPNOTSUPP);
-    Ok(port)
+    os_ops::thread_id(port as isize, u32::MAX)
 }
 
 /// Wait on a 32-bit word via XNU `__ulock_wait` (`ULF_NO_ERRNO` preserves caller `errno`).
@@ -171,11 +168,9 @@ pub fn tid() -> Result<u32> {
 /// and `false` on immediate failure/interruption.
 pub fn futex_wait(word: *const u32, expected: u32, timeout_ns: usize) -> bool {
     const ULOCK_WAIT_NO_ERRNO: u32 = 0x0100_0001;
-    const EAGAIN: i32 = -35;
-    const ETIMEDOUT: i32 = -60;
     let timeout_us = sync::darwin_wait_micros(timeout_ns);
     let rc = unsafe { __ulock_wait(ULOCK_WAIT_NO_ERRNO, word, expected as u64, timeout_us) };
-    rc >= 0 || rc == EAGAIN || rc == ETIMEDOUT
+    os_ops::wait_result(rc as isize, true)
 }
 
 pub fn futex_wake(word: *const u32) {

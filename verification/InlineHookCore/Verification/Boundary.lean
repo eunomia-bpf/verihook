@@ -420,7 +420,7 @@ theorem owner_pid_spec (pid : Isize) :
     simp only [sync.MAX_PID, IScalar.ofInt_val_eq]
     cases System.Platform.numBits_eq with
     | inl h | inr h => rw [h]; decide
-  simp only [abi.owner_pid, lift, bind_ok, cap, abi.EOPNOTSUPP]
+  simp only [abi.owner_pid, os_ops.thread_id, lift, bind_ok, cap, abi.EOPNOTSUPP]
   split_ifs <;> first | rfl | scalar_tac
 
 theorem sign_sp_spec (stack : Bool) (sp : Usize) :

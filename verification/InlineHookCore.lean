@@ -128,6 +128,19 @@ run_cmd do
       ``Installation.maintenance,``Installation.footprint,``Installation.atomic_safe,
       ``AtomicQword.atomic_qword_result,``inline_hook_core.intel_summary,``Installation.shadow_gate,``inline_hook_core.loaded_find,
       ``PublicIsa.Intel.stream,``PublicIsa.Arm.stream,``inline_hook_core.plan_sound,
+      ``inline_hook_core.HookOps.error_codes,
+      ``inline_hook_core.HookOps.slot_admission,
+      ``inline_hook_core.HookOps.invalid_slot,
+      ``inline_hook_core.HookOps.target_selection,
+      ``inline_hook_core.HookOps.preflight_data,
+      ``inline_hook_core.HookOps.authentication,
+      ``inline_hook_core.HookOps.routing,
+      ``inline_hook_core.HookOps.synthesis_bound,
+      ``inline_hook_core.HookOps.synthesis_error,
+      ``inline_hook_core.HookOps.synthesis_step,
+      ``inline_hook_core.HookOps.drain_bound,
+      ``inline_hook_core.HookOps.drain_empty,
+      ``inline_hook_core.HookOps.drain_step,
       ``inline_hook_core.HookOps.site_index,
       ``inline_hook_core.StackArgs.register_only_execution,
       ``inline_hook_core.StackArgs.push_rbp_step,``inline_hook_core.StackArgs.arm_frame_run,
@@ -280,6 +293,15 @@ run_cmd do
       ``inline_hook_core.OsOps.newline_data,
       ``inline_hook_core.OsOps.read_data,
       ``inline_hook_core.OsOps.aux_data,
+      ``inline_hook_core.OsOps.page_admission,
+      ``inline_hook_core.OsOps.id_admission,
+      ``inline_hook_core.OsOps.monotonic_read,
+      ``inline_hook_core.OsOps.wait_status,
+      ``inline_hook_core.OsOps.read_admission,
+      ``inline_hook_core.OsOps.action_bound,
+      ``inline_hook_core.OsOps.action_step,
+      ``inline_hook_core.OsOps.allocation_bound,
+      ``inline_hook_core.OsOps.allocation_step,
       ``inline_hook_core.OsOps.stat_error,
       ``inline_hook_core.OsOps.stat_empty,
       ``inline_hook_core.OsOps.stat_prefix,
@@ -303,6 +325,9 @@ run_cmd do
       ``inline_hook_core.OsOps.darwin_search,
       ``inline_hook_core.OsOps.token_match,
       ``inline_hook_core.OsOps.permission_miss,
+      ``Flow.Runtime.admission_order,
+      ``Flow.Runtime.drain_order,
+      ``Flow.Runtime.route_order,
       ``Flow.Runtime.publication_order, ``Flow.Runtime.route_reserve_leave_guarded,
       ``Flow.Runtime.route_callback_guarded,
       ``inline_hook_core.Live.slot_parked_outside_spec,``inline_hook_core.Live.slot_invite_action_spec,
@@ -417,5 +442,5 @@ run_cmd do
   let missing := functions.toArray.filter fun n => !reachable.contains n
   logInfo m!"RuntimeOrder contains {cfgTheorems} named CFG theorems."
   logInfo m!"Audited {count} declarations, {theorems} named theorems. Extraction: {functions.size - indirect.size}/{functions.size} named in theorem statements, {functions.size - missing.size}/{functions.size} reachable. Missing: {missing}. No direct reference: {indirect}"
-  unless functions.size ≥ 295 && missing.isEmpty && indirect.isEmpty do
+  unless functions.size ≥ 317 && missing.isEmpty && indirect.isEmpty do
     throwError "Extracted function coverage decreased"

@@ -81,9 +81,9 @@ def unsafe_block_stats(code):
 
 def check_unsafe_limits(functions, blocks, inner):
     for metric, count, limit in (
-        ("unsafe fn", functions, 39),
-        ("explicit unsafe blocks", blocks, 120),
-        ("SLOC inside unsafe blocks", inner, 131),
+        ("unsafe fn", functions, 36),
+        ("explicit unsafe blocks", blocks, 115),
+        ("SLOC inside unsafe blocks", inner, 124),
     ):
         if count > limit:
             raise SystemExit(f"Exceeded limit for {metric}: {count} > {limit}")
@@ -166,8 +166,8 @@ def audit_unsafe_and_complexity():
     check_unsafe_limits(total_ufn, total_ublk, total_inner)
     if total_xmute > 1:
         raise SystemExit(f"Unexpected transmute growth in production: {total_xmute}")
-    if max_cc > 13:
-        raise SystemExit(f"FFI function complexity too high: {max_fn} CC={max_cc} > 13")
+    if max_cc > 10:
+        raise SystemExit(f"FFI function complexity too high: {max_fn} CC={max_cc} > 10")
 
 
 print("Physical  SLOC  File")
@@ -187,9 +187,9 @@ print(f"{core_lines:8} {core_sloc:5}  Extracted Rust "
 print(f"{ffi_lines:8} {ffi_sloc:5}  Platform boundary (including assembly and build script)")
 audit_unsafe_and_complexity()
 violations = []
-if sloc > 7551:
-    violations.append(f"Production SLOC exceeds 7551 by {sloc - 7551}")
-if 100 * core_sloc < 69 * sloc:
-    violations.append(f"Extracted Rust is below 69% of production SLOC ({core_sloc / sloc:.2%})")
+if sloc > 7549:
+    violations.append(f"Production SLOC exceeds 7549 by {sloc - 7549}")
+if 10_000 * core_sloc < 7067 * sloc:
+    violations.append(f"Extracted Rust is below 70.67% of production SLOC ({core_sloc / sloc:.2%})")
 if violations:
     raise SystemExit("\n".join(violations))

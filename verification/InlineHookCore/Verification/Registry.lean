@@ -41,6 +41,7 @@ theorem find_index (r : Registry) (id i : Usize) (e : Entry)
       ∃ f, Array.index_usize r.slots i = ok f ∧ f.generation = id := by
   unfold Registry.find at h
   split at h
+  rotate_left
   · simp at h
   rename_i nz
   obtain ⟨⟨other,j⟩,hj,rest⟩ := unbind h
@@ -57,7 +58,7 @@ theorem find_index (r : Registry) (id i : Usize) (e : Entry)
       core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch] at rest
     obtain ⟨rfl,rfl⟩ := rest
     have lt : j.val < registry.CAPACITY.val := by unfold registry.CAPACITY; scalar_tac
-    exact ⟨nz,lt,good lt⟩
+    exact ⟨by simpa using nz,lt,good lt⟩
   · simp [core.option.Option.ok_or,
       core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
@@ -81,6 +82,7 @@ theorem reserve_update (r r' : Registry) (site t g id : Usize)
     ∃ i : Usize, r'.slots.val = r.slots.val.set i.val ⟨site,t,g,id⟩ := by
   unfold Registry.reserve at h
   split at h
+  rotate_left
   · simp at h
   obtain ⟨v,hv,h⟩ := unbind h
   cases v with

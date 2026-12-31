@@ -9,6 +9,16 @@ set_option maxHeartbeats 2000000
 
 variable {S O L : Type} (o : ops.HookOs S O L)
 
+theorem error_codes (e : inline_hook_core.Error) :
+    inline_hook_core.I32.Insts.CoreConvertFromError.from e = ok (match e with
+      | .Invalid => (-22)#i32
+      | .Duplicate => (-17)#i32
+      | .Unsupported => (-95)#i32
+      | .Range => (-34)#i32
+      | .Capacity => (-28)#i32
+      | .Validation => (-74)#i32) := by
+  cases e <;> rfl
+
 theorem callbacks_data (cfg : ops.HookConfig) (a b c : S) (user : O) :
     ops.HookConfig.callbacks cfg a b c user = ok
       ⟨if cfg.entry then some a else none, if cfg.leave then some b else none,
@@ -342,5 +352,240 @@ theorem return_transfer (f g : Frames) (d n sp pc carrier bias : Usize) (site : 
     · simp at owns
     · rfl
   · exact (Retention.owns_frame_spec sp sp tls).2.2.1
+
+section
+variable (perms : core.ops.function.FnOnce S (Usize × Usize) (core.result.Result Usize I32))
+  (s : S) (x : Usize)
+
+theorem slot_admission :
+    (got.valid_slot x = ok false → ops.pointer_perms perms x s = ok (.Err abi.EINVAL)) ∧
+    (∀ mask ro, got.valid_slot x = ok true → perms.call_once s (x,8#usize) = ok (.Ok mask) →
+      abi.slot_write mask = ok (.Ok ro) → ops.pointer_perms perms x s = ok (.Ok ro)) := by
+  constructor
+  · intro bad
+    simp! [ops.pointer_perms,bad]
+  · intro mask ro valid query write
+    simp! [ops.pointer_perms,valid,query,write,core.result.Result.map_err,
+      core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch]
+
+-- Neither the permissions query nor the slot load needs to return to
+-- reject an invalid slot.
+theorem invalid_slot (load : core.ops.function.FnOnce O Unit Usize) (t : O)
+    (flags : U64) (arm : Bool) (bad : got.valid_slot x = ok false) :
+    ops.target_ops perms load x true flags arm s t = ok (.Err abi.EINVAL) := by
+  simp! [ops.target_ops,(slot_admission perms s x).1 bad,
+    core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+    core.convert.From.Blanket.from]
+
+theorem target_selection (load : core.ops.function.FnOnce O Unit Usize) (t : O)
+    (flags : U64) (arm : Bool) :
+    (∀ plan, x ≠ 0#usize → lifecycle.plan x flags false arm = ok (.Ok plan) →
+      ops.target_ops perms load x false flags arm s t = ok (.Ok (x,0#usize,plan))) ∧
+    (∀ ro pc, ops.pointer_perms perms x s = ok (.Ok ro) → load.call_once t () = ok pc →
+      (pc = 0#usize → ops.target_ops perms load x true flags arm s t = ok (.Err abi.EINVAL)) ∧
+      (∀ plan, pc ≠ 0#usize → lifecycle.plan pc flags true arm = ok (.Ok plan) →
+        ops.target_ops perms load x true flags arm s t = ok (.Ok (pc,x,plan)))) := by
+  constructor
+  · intro plan live planned
+    simp! [ops.target_ops,live,planned,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch]
+  · intro ro pc valid read
+    constructor
+    · intro zero
+      subst pc
+      simp! [ops.target_ops,valid,read,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch]
+    · intro plan live planned
+      simp! [ops.target_ops,valid,read,live,planned,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch]
+      exact fun eq => live (UScalar.eq_of_val_eq eq)
+
+theorem preflight_data (size : core.ops.function.FnOnce O Unit (core.result.Result Usize I32))
+    (t : O) (bounds : Usize × Usize) (p : Usize)
+    (query : size.call_once t () = ok (.Ok p)) (valid : os_ops.page_size p = ok (.Ok p)) :
+    (∀ req, ops.protection bounds x 1#usize abi.RW p = ok (.Ok req) →
+      ops.preflight_ops perms size (x,0#usize) bounds s t = ok (.Ok (false,p))) ∧
+    (∀ slot ro, slot ≠ 0#usize → ops.pointer_perms perms slot s = ok (.Ok ro) →
+      ops.preflight_ops perms size (x,slot) bounds s t = ok (.Ok (ro,p))) := by
+  constructor
+  · intro req protect
+    simp! [ops.preflight_ops,query,valid,protect,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch]
+  · intro slot ro nz check
+    simp! [ops.preflight_ops,nz,check,query,valid,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch]
+end
+
+theorem authentication (dest : Option Usize) (stack site : Usize) (ret : Bool)
+    (h : abi.is_return site = ok ret) :
+    ops.needs_auth dest stack site =
+      ok (!ret && (dest.isNone || stack != 0#usize)) := by
+  cases dest <;> cases ret <;> simp! [ops.needs_auth,h,core.option.Option.is_none]
+
+-- On override the leave and reserve operations need not return. A successful
+-- reservation transfers ownership even if the release operation would fail.
+theorem routing (leave : core.ops.function.FnOnce S Unit Bool)
+    (reserve : core.ops.function.FnOnce O Unit Bool) (release : core.ops.function.FnOnce L Unit Usize)
+    (s : S) (t : O) (u : L) (flag : U64) (pc : Usize) :
+    let route := ops.route_ops leave reserve release flag pc s t u
+    (flag ≠ 0#u64 → route = (do let _ ← release.call_once u (); ok none)) ∧
+    (flag = 0#u64 →
+      ((leave.call_once s () = ok false ∨
+        (leave.call_once s () = ok true ∧ reserve.call_once t () = ok false)) →
+        route = (do let _ ← release.call_once u (); ok (some pc))) ∧
+      (leave.call_once s () = ok true → reserve.call_once t () = ok true → route = ok (some pc))) := by
+  dsimp only
+  constructor
+  · intro override
+    simp! [ops.route_ops,original_spec,override,core.option.Option.is_none]
+  · intro normal
+    subst flag
+    constructor
+    · rintro (off | ⟨on,full⟩)
+      · simp! [ops.route_ops,original_spec,off,core.option.Option.is_none]
+      · simp! [ops.route_ops,original_spec,on,full,core.option.Option.is_none]
+    · intro on saved
+      simp! [ops.route_ops,original_spec,on,saved,core.option.Option.is_none]
+
+open Sync
+section
+variable (ibt : core.ops.function.FnMut S Unit Bool) (s : S) (page : patch.Page)
+  (bytes source : Slice U8) (linux : Bool)
+
+theorem synthesis_bound :
+    Counted (fun (r,p,b,t) => ops.synthesize_ops_loop.body ibt source linux r p b t)
+      (page,bytes,s) 3#usize (ops.synthesize_ops ibt page bytes source linux s) := by
+  apply counted
+  rintro r ⟨p,b,t⟩ y h
+  rcases advance_cases r with ⟨j,lt,eq,hn⟩ | ⟨_,hn⟩ <;> unfold advance at hn <;>
+    simp! only [ops.synthesize_ops_loop.body,
+      core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next,hn,bind_ok] at h
+  · have dec : remaining ⟨j,r.end⟩ < remaining r := by unfold remaining; dsimp; omega
+    obtain ⟨⟨result,out⟩,_,h⟩ := unbind h
+    cases result with
+    | Ok => simp! at h
+    | Err e =>
+      cases e <;> simp! [ops.synthesize_ops.closure.Insts.CoreOpsFunctionFnOnceTupleErrorI32.call_once] at h
+      obtain ⟨retry,_,h⟩ := unbind h
+      cases retry <;> simp! at h
+      · subst y; exact dec
+      · obtain ⟨landing,_,h⟩ := unbind h
+        cases landing <;> simp! at h
+        obtain ⟨⟨enabled,_⟩,_,h⟩ := unbind h
+        cases enabled <;> simp! at h
+        subst y; exact dec
+  · simp at h
+
+-- A hard error is terminal on the first attempt. Propagate its errno
+-- and the bytes returned by the encoder without consulting IBT.
+theorem synthesis_error (e : inline_hook_core.Error) (rc : I32) (out : Slice U8)
+    (failure : patch.synthesize page bytes source = ok (.Err e,out))
+    (hard : e ≠ .Unsupported) (code : inline_hook_core.I32.Insts.CoreConvertFromError.from e = ok rc) :
+    ops.synthesize_ops ibt page bytes source linux s = ok (.Err rc,page,out) := by
+  obtain ⟨_,next⟩ := first_next 3#usize (by decide)
+  unfold advance first at next
+  rw [ops.synthesize_ops,ops.synthesize_ops_loop,loop]
+  simp! only [ops.synthesize_ops_loop.body,core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next,
+    next,bind_ok,failure]
+  rw [error_codes] at code
+  cases e <;> simp at code hard <;> subst rc <;>
+    simp! [ops.synthesize_ops.closure.Insts.CoreOpsFunctionFnOnceTupleErrorI32.call_once] <;> rfl
+
+theorem synthesis_step (r j : Iter) (out : Slice U8) (next : advance r = ok (some r.start,j)) :
+    let step := ops.synthesize_ops_loop.body ibt source linux r page bytes s
+    (∀ result, patch.synthesize page bytes source = ok (.Ok result,out) →
+      step = ok (.done (.Ok result,page,out))) ∧
+    (patch.synthesize page bytes source = ok (.Err .Unsupported,out) →
+      (lifecycle.retry page.plan page.machine page.got linux = ok .Quiesce →
+        step = ok (.cont (j,{page with plan := {page.plan with quiescent_live := true}},out,s))) ∧
+      (lifecycle.retry page.plan page.machine page.got linux = ok .CheckLanding →
+        (patch.has_endbr64 source = ok false → step = ok (.done (.Err abi.EOPNOTSUPP,page,out))) ∧
+        (∀ enabled t, patch.has_endbr64 source = ok true → ibt.call_mut s () = ok (enabled,t) →
+          step = if enabled then ok (.done (.Err abi.EOPNOTSUPP,page,out)) else
+            ok (.cont (j,{page with plan := {page.plan with overwrite_landing := true}},out,t))))) := by
+  unfold advance at next
+  simp! only [ops.synthesize_ops_loop.body,core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next,next,bind_ok]
+  constructor
+  · intro result success
+    simp! [success,core.result.Result.map_err]
+  · intro unsupported
+    constructor
+    · intro quiet
+      simp! [unsupported,quiet]
+    · intro check
+      constructor
+      · intro absent
+        simp! [unsupported,check,absent]
+      · intro enabled t landing query
+        cases enabled <;> simp! [unsupported,check,landing,query]
+end
+
+section
+variable (os : ops.PopOs S) (s : S) (frames : Frames) (base : Usize) (ctx : abi.Context)
+  (carrier : U64) (depth : Usize) (ret : Option Bool)
+
+abbrev drainBody (os : ops.PopOs S) (frames : Frames) (base : Usize) (carrier : U64)
+    (ret : Option Bool) (sp : Usize) :=
+  fun (d,t,c) => ops.drain_ops_loop.body os frames base carrier ret sp d t c
+
+-- Only pruning can repeat. A returning iteration always consumes one
+-- frame on this edge, independently of callback state and carrier values.
+theorem drain_bound
+    (total : ∀ x, Total (drainBody os frames base carrier ret (UScalar.cast .Usize ctx.sp) x)) :
+    Bounded (drainBody os frames base carrier ret (UScalar.cast .Usize ctx.sp))
+      (depth,s,ctx) depth.val (ops.drain_ops os s frames base ctx carrier depth ret) := by
+  rw [ops.drain_ops,lift,bind_ok,ops.drain_ops_loop]
+  refine bounded (f := drainBody os frames base carrier ret (UScalar.cast .Usize ctx.sp))
+    (fun x => x.1.val) ?_ (depth,s,ctx)
+  rintro ⟨d,t,c⟩
+  obtain ⟨step,h⟩ := total (d,t,c)
+  refine ⟨step,h,?_⟩
+  rintro y rfl
+  unfold drainBody ops.drain_ops_loop.body at h
+  obtain ⟨top,_,h⟩ := unbind h
+  cases top with
+  | none => simp at h
+  | some p =>
+    rcases p with ⟨idx,saved⟩
+    dsimp! only at h
+    obtain ⟨prev,dec,h⟩ := unbind h
+    have smaller := value Usize.sub_spec dec
+    repeat' first
+      | solve | simp at h
+      | solve | simp at h; subst y; dsimp; scalar_tac
+      | obtain ⟨_,_,h⟩ := unbind h
+      | dsimp! only at h
+      | split at h
+
+theorem drain_empty (empty : Frames.peek_top frames depth = ok none) :
+    ops.drain_ops os s frames base ctx carrier depth ret = ok (none,s,ctx,carrier,depth) := by
+  rw [ops.drain_ops,lift,bind_ok,ops.drain_ops_loop,loop]
+  simp! [ops.drain_ops_loop.body,empty]
+
+theorem drain_step (prev saved addr fallback : Usize) (idx : U16) (t : S)
+    (mode : Option Bool) (offset : Option Usize) (frame : Record) (stack : Bool)
+    (peek : Frames.peek_top frames depth = ok (some (idx,saved))) (dec : depth - 1#usize = ok prev)
+    (address : carrier_address base prev = ok addr)
+    (pending : os.pending s idx = ok ((mode,offset,fallback),t)) :
+    let step := ops.drain_ops_loop.body os frames base carrier ret (UScalar.cast .Usize ctx.sp) depth s ctx
+    let pop := ops.pop_ops frames depth (UScalar.cast .Usize ctx.sp) saved
+      (decide (addr = UScalar.cast .Usize carrier)) mode ret
+    (∀ u c, pop = ok (some (frame,false,stack)) → os.finish t ctx none = ok (u,c) →
+      step = ok (.cont (prev,u,c))) ∧
+    (∀ bias dest u c, pop = ok (some (frame,true,stack)) →
+      (if stack then ok 0#usize else return_stack.bias fallback) = ok bias →
+      pop_destination frame.pc offset bias = ok dest →
+      os.finish t {ctx with sp := UScalar.cast .U64 frame.sp} (some dest) = ok (u,c) →
+      step = ok (.done (some dest,u,c,if stack then carrier else UScalar.cast .U64 frame.carrier,depth))) := by
+  dsimp only
+  constructor
+  · intro u c prune finish
+    simp! [ops.drain_ops_loop.body,peek,dec,address,lift,pending,prune,finish,
+      core.option.Option.Insts.CoreOpsTry_traitTryTOptionInfallible.branch]
+  · intro bias dest u c resume offsetEq destination finish
+    simp! only [ops.drain_ops_loop.body,peek,dec,address,lift,pending,resume,bind_ok,
+      core.option.Option.Insts.CoreOpsTry_traitTryTOptionInfallible.branch]
+    cases stack <;> simp! only [Bool.false_eq_true,ite_false,ite_true] at offsetEq ⊢
+    · simp! [offsetEq,destination,finish]
+    · simp at offsetEq
+      subst bias
+      simp! [destination,finish]
+end
 
 end inline_hook_core.HookOps

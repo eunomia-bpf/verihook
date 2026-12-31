@@ -56,7 +56,7 @@ def flags (f a b v : Addr) (bits : Nat) (sub logic : Bool) : Addr :=
   flag (flag (flag f 6 (v == 0)) 7 (v.getLsbD sign)) 11 ofl
 
 inductive Op where
-  | nop | cld | pushf | popf | invalid
+  | nop | endbr | cld | pushf | popf | invalid
   | push (r : Reg) | pop (r : Reg)
   | imm (r : Reg) (v : Addr)
   | mov (d r : Reg)
@@ -70,6 +70,9 @@ inductive Op where
   | ret (extra : Addr)
   | tls (r : Reg)
   | save (restore : Bool)
+  | fx (restore : Bool)
+  | frame (opcode : Nat) (r base : Reg) (disp : Addr)
+  | leave
   | guardTest | guardSet (locked : Bool)
   | allocate | header | clearAX | stosq | alignSP | testMask | testSite | clearDX
   | movaps (load : Bool) (r : Reg) (offset : Addr) | jump11
@@ -94,7 +97,7 @@ def decode (b : Bytes) : Nat × Op :=
   let wide := rex && a >= 0x48
   if a == 0x90 then (1,.nop)
   else if a == 0x66 && c == 0x90 then (2,.nop)
-  else if a == 0xf3 && c == 15 && d == 30 && b 3 == 250 then (4,.nop)
+  else if a == 0xf3 && c == 15 && d == 30 && b 3 == 250 then (4,.endbr)
   else if a == 15 && c == 31 && d == 64 && b 3 == 0 then (4,.nop)
   else if a == 15 && c == 31 && d == 68 && b 3 == 36 then (5,.nop)
   else if a == 0xe8 || a == 0xe9 then (5,.jump (a == 0xe8) false (dword b 1))
@@ -132,7 +135,7 @@ def decode (b : Bytes) : Nat × Op :=
   else if a == 77 && c == 133 && d == 237 then (3,.testSite)
   else if a == 49 && c == 210 then (2,.clearDX)
   else if a == 73 && c == 15 && d == 174 && b 4 == 36 && [4,12,36,44].contains (b 3).toNat then
-    (5,.save ((b 3).getLsbD 3))
+    (5,if (b 3).getLsbD 5 then .save ((b 3).getLsbD 3) else .fx ((b 3).getLsbD 3))
   else if a == 72 && c == 137 && d == 69 && b 3 == 248 then (4,.destination)
   else if a == 73 && c == 139 && d == 67 && b 3 == 40 then (4,.original)
   else if a == 76 && c == 139 && d == 28 && b 3 == 36 then (4,.reload)
@@ -150,6 +153,12 @@ def decode (b : Bytes) : Nat × Op :=
   else if op == 0xff && m >= 192 && (m / 8 % 8 == 2 || m / 8 % 8 == 4) then
     (i+2,.indirectReg (m / 8 % 8 == 2) rm)
   else if wide && op == 0x8b && m >= 192 then (3,.mov r rm)
+  else if a == 0xc9 then (1,.leave)
+  else if wide && [0x89,0x8b,0x8d].contains op && m < 192 &&
+      (rm == 5 && m >= 64 || rm == 4 && b 3 == 36 && a &&& 2 == 0) then
+    let j := if rm == 4 then 4 else 3
+    let n := if m < 64 then 0 else if m < 128 then 1 else 4
+    (j+n,.frame op r rm (if n == 0 then 0 else if n == 1 then (b j).signExtend 64 else dword b j))
   else (0,.invalid)
 
 -- Standard XSAVE layout for XMM0..15, YMM_Hi128 and ZMM_Hi256.
@@ -165,7 +174,7 @@ def execute (s : State) (op : Op) (next : Addr) : State :=
   let base := s.gpr 12
   let data := fun (p : Addr) => read s.mem p 8
   match op with
-  | .nop => t
+  | .nop | .endbr => t
   | .cld => {t with rflags := flag s.rflags 10 false}
   | .push r => push t (s.gpr r)
   | .pop r => put (put t 4 (sp+8)) r (data sp)
@@ -205,6 +214,14 @@ def execute (s : State) (op : Op) (next : Addr) : State :=
       let out := {t with rflags := flags s.rflags a b x (if wide then 64 else 32) sub false}
       if sub then out else put out r x
   | .tls r => put t r (data s.fs_base)
+  | .leave => put (put t 4 (s.gpr 5 + 8)) 5 (data (s.gpr 5))
+  | .frame opcode r b d =>
+    let p := s.gpr b + d
+    if opcode == 0x89 then {t with mem := write s.mem p 8 (s.gpr r)}
+    else put t r (if opcode == 0x8d then p else data p)
+  | .fx restore =>
+    if restore then {t with xsave_state := s.xsave_state.extractLsb' 4096 17408 ++ read s.mem base 512}
+    else {t with mem := write s.mem base 512 (s.xsave_state.setWidth 4096)}
   | .save restore =>
     if restore then {t with xsave_state := read s.mem base 2688}
     else {t with mem := write s.mem base 2688 s.xsave_state}
@@ -245,6 +262,21 @@ def execute (s : State) (op : Op) (next : Addr) : State :=
 def step (s : State) (b : Bytes) : State :=
   let (n,op) := decode b
   if s.halted || s.fault then s else execute s op (s.rip + BitVec.ofNat 64 n)
+
+-- Pending IBT is supplied by the incoming edge. Direct and NOTRACK
+-- transfers enter with the tracker idle.
+def land (pending : Bool) (s : State) (b : Bytes) : State :=
+  if pending && decide ((decode b).2 ≠ .endbr) then {s with fault := true}
+  else step s b
+
+theorem endbr_landing (s : State) (b : Bytes) (ready : s.fault = false) (live : s.halted = false)
+    (h : b 0 = 243 ∧ b 1 = 15 ∧ b 2 = 30 ∧ b 3 = 250) :
+    decode b = (4,.endbr) ∧ land true s b = {s with rip := s.rip+4} := by
+  have d : decode b = (4,.endbr) := by simp [decode,h.1,h.2.1,h.2.2.1,h.2.2.2]
+  exact ⟨d, by simp [land,step,d,ready,live,execute]⟩
+
+theorem ibt_fault (s : State) (b : Bytes) (bad : (decode b).2 ≠ .endbr) :
+    (land true s b).fault = true := by simp [land,bad]
 
 def steps (s : State) : Nat → State
   | 0 => s

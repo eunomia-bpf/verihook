@@ -1,5 +1,6 @@
 import InlineHookCore.Isa.X86Relocation
 import InlineHookCore.Isa.ArmRelocation
+import InlineHookCore.Verification.HookOps
 
 namespace inline_hook_core
 open CoreModels Aeneas
@@ -266,7 +267,7 @@ def alignedTrace (sp : Addr) : Trace → Prop
     alignedAt sp op ∧ alignedTrace (sp + deltaSP op) rest
 
 def quickOp (after : Bool) : Op → Bool
-  | .nop | .adjust _ | .movaps .. | .push _ => true
+  | .nop | .endbr | .adjust _ | .movaps .. | .push _ => true
   | .mov d _ | .imm d _ | .pop d => d != 4 && (!after || d != 11)
   | _ => false
 
@@ -472,7 +473,7 @@ theorem full_shape (fx : Bool) :
 
 def stableOp : Op → Bool
   | .rip op r _ wide => op == 139 && r == 0 && !wide
-  | .testMask | .jcc .. | .clearDX | .save true | .jump false false _ => true
+  | .testMask | .jcc .. | .clearDX | .save true | .fx true | .jump false false _ => true
   | _ => false
 
 private theorem stable_one (s : State) (op : Op) (next : Addr)
@@ -484,7 +485,7 @@ private theorem stable_one (s : State) (op : Op) (next : Addr)
   case rip opcode r off wide =>
     obtain ⟨rfl,rfl,rfl⟩ := ok
     exact ⟨rfl,rfl,rfl,rfl,rfl⟩
-  case save b => cases b <;> first | contradiction | exact ⟨rfl,rfl,rfl,rfl,rfl⟩
+  case save b | fx b => cases b <;> first | contradiction | exact ⟨rfl,rfl,rfl,rfl,rfl⟩
   case jump c i d =>
     cases c <;> cases i <;> first | contradiction | exact ⟨rfl,rfl,rfl,rfl,rfl⟩
   case jcc => simp only [execute]; split <;> exact ⟨rfl,rfl,rfl,rfl,rfl⟩
@@ -712,7 +713,7 @@ theorem intel_return_stub (s : State) (disp : Addr)
   simp [tick,execute,put,push,ready,live,BitVec.add_assoc,BitVec.sub_eq_add_neg]
 
 def intelTail (full : Bool) : Trace :=
-  if full then [(4,.nop),(8,.adjust 136),(4,.nop)] else [(4,.nop)]
+  if full then [(4,.endbr),(8,.adjust 136),(4,.endbr)] else [(4,.endbr)]
 
 theorem intel_tail_steps (s : State) (full : Bool)
     (ready : s.fault = false) (live : s.halted = false) (load : fetched s (intelTail full)) :
@@ -1040,7 +1041,7 @@ private theorem plain_arm_effect (u : State) (a b c d : Addr) (op : Op)
     (ok : armSequential op) :
     ArmEffect u (execute u op a b) (execute (withPC u (d-4)) op c d) b d := by
   cases op
-  case branch | cc | cb | tb | address | literal | indirect | invalid => cases ok
+  case branch | cc | cb | tb | address | literal | indirect | indexed | frameAdd | aut | invalid => cases ok
   case pair l v a b o => cases l <;> cases v <;> exact ⟨rfl,rfl,rfl⟩
   case single l w a o => cases l <;> cases w <;> exact ⟨rfl,rfl,rfl⟩
   case sys l code r =>
@@ -1241,3 +1242,320 @@ theorem intel_transfer_path
 
 end Intel
 end inline_hook_core
+
+namespace inline_hook_core
+open CoreModels Aeneas Isa
+open Aeneas.Std hiding namespace core alloc
+open RustM
+set_option maxHeartbeats 3000000
+set_option maxRecDepth 8192
+
+def pointer (u : Usize) : Addr := BitVec.ofNat 64 u.val
+
+-- The external call returns a pointer in RAX or X0. The result of
+-- abi.original is an option. The adapter supplies the two stub addresses.
+def DispatchResult (flag : U64) (original override enter : Usize) (stack : Bool) (reg : Addr) :=
+  ∃ out, HookOps.destination flag original override enter stack = ok out ∧ reg = pointer out
+
+theorem DispatchResult.select {flag original override enter stack reg}
+    (result : DispatchResult flag original override enter stack reg) :
+    reg = pointer (if flag = 0#u64 then if stack then enter else original else override) := by
+  obtain ⟨out,h,rfl⟩ := result
+  rw [HookOps.destination_spec,ok.injEq] at h
+  rw [h]
+
+section Intel
+open X86_64 X86Dispatcher
+
+variable {s t : State} {full intOnly : Bool} {k : Nat}
+    {base site dispatcher dst : U64} {bytes : Array U8 80#usize}
+
+theorem intel_landing_path (h : IntelPath s t full intOnly k base site dispatcher dst bytes) :
+    let a := steps s 1
+    let u := steps s (intelStart full)
+    (land true a (fetch a.mem a.rip)).fault = false ∧
+    (land true u (fetch u.mem u.rip)).fault = false := by
+  have head : decode (fetch s.mem base.bv) = (4,.endbr) := by
+    cases full
+    · obtain ⟨b,hb,hv⟩ := fast_validated 62#u16 base site dispatcher dst bytes (by simpa only [Bool.false_eq_true,ite_false,ite_true] using h.built)
+      change ok bytes.to_slice = ok b at hb
+      simp only [ok.injEq] at hb
+      subst b
+      obtain ⟨_,_,_,_,m,_⟩ := fast_intel_layout _ _ _ _ _ hv
+      have f := built_fetch h.image (by decide) m 0
+      simp at f
+      have first : fetch s.mem base.bv 0 = 243 := (f 0 (by decide)).trans (by decide +kernel)
+      have second : fetch s.mem base.bv 1 = 15 := (f 1 (by decide)).trans (by decide +kernel)
+      have third : fetch s.mem base.bv 2 = 30 := (f 2 (by decide)).trans (by decide +kernel)
+      have last : fetch s.mem base.bv 3 = 250 := (f 3 (by decide)).trans (by decide +kernel)
+      simp [decode,first,second,third,last]
+    · obtain ⟨b,hb,hv⟩ := built_validated 62#u16 base site dispatcher dst bytes (by simpa only [Bool.false_eq_true,ite_false,ite_true] using h.built)
+      change ok bytes.to_slice = ok b at hb
+      simp only [ok.injEq] at hb
+      subst b
+      obtain ⟨_,_,_,_,m,_⟩ := intel_layout _ _ _ _ _ hv
+      exact (intel_decode_head h.image m).1
+  have patched : steps s 1 = {s with rip := base.bv} :=
+    intel_patch_step _ _ h.ready h.live h.opcode h.rel
+  constructor
+  · rw [patched]
+    simp [land,step,head,h.ready,h.live,execute]
+  · have call := h.call
+    have ready : (steps s (intelStart full)).fault = false := by
+      cases full
+      · exact (intel_fast_entry _ _ _ _ _ _ h.ready h.live h.opcode h.rel h.built h.image).2.2.2.2.2
+      · exact (intel_full_entry _ _ _ _ _ _ h.ready h.live h.opcode h.rel h.built h.image
+          (h.spill rfl)).2.2.2.2.2
+    generalize steps s (intelStart full) = u at call ready ⊢
+    have pad : decode (fetch u.mem u.rip) = (4,.endbr) := by
+      cases call with
+      | quick _ pre => cases intOnly <;> exact pre.1
+      | full pre => exact pre.1
+    cases run : u.halted <;> simp [land,step,pad,ready,run,execute]
+
+theorem intel_rust_dispatch (h : IntelPath s t full intOnly k base site dispatcher dst bytes)
+    {flag original override enter stack}
+    (abi : DispatchResult flag original override enter stack (t.gpr 0)) :
+    let u := steps s (intelStart full)
+    let b := steps t k
+    u.gpr 11 = site.bv ∧ u.rip = dispatcher.bv ∧
+    (land true u (fetch u.mem u.rip)).fault = false ∧
+    b.rip = pointer (if flag = 0#u64 then if stack then enter else original else override) ∧
+    b.gpr 4 = s.gpr 4 - (if full then 136 else 0) ∧ b.fault = false := by
+  obtain ⟨pc,x,dest,sp,f⟩ := intel_dispatch_path h
+  exact ⟨x,pc,(intel_landing_path h).2,dest.trans abi.select,sp,f⟩
+
+end Intel
+
+section Arm
+open AArch64 AArch64Dispatcher
+
+variable {s t : State} {full intOnly : Bool} {pc base site dispatcher dst : U64}
+    {w : U32} {bytes : Array U8 80#usize} {bl : Word}
+
+theorem arm_landing_path (h : ArmPath s t full intOnly pc base site dispatcher dst w bytes bl) :
+    let a := steps s 1
+    let u := steps s (armStart full)
+    (land .veneer a (read a.mem a.pc 4)).fault = false ∧
+    (land .veneer u (read u.mem u.pc 4)).fault = false := by
+  have head : read s.mem base.bv 4 = 0xd50324df := by
+    cases full
+    · obtain ⟨b,hb,hv⟩ := fast_validated 183#u16 base site dispatcher dst bytes (by simpa only [Bool.false_eq_true,ite_false,ite_true] using h.built)
+      change ok bytes.to_slice = ok b at hb
+      simp only [ok.injEq] at hb
+      subst b
+      obtain ⟨_,_,_,_,m,_⟩ := fast_arm_layout _ _ _ _ _ hv
+      simpa using (fast_arm_fetch h.image m 0 (by decide)).trans
+        (show wordsAt thunk.FAST_A 0 = 0xd50324df by decide +kernel)
+    · obtain ⟨b,hb,hv⟩ := built_validated 183#u16 base site dispatcher dst bytes (by simpa only [Bool.false_eq_true,ite_false,ite_true] using h.built)
+      change ok bytes.to_slice = ok b at hb
+      simp only [ok.injEq] at hb
+      subst b
+      obtain ⟨_,_,_,_,m,_⟩ := arm_layout _ _ _ _ _ hv
+      simpa using (arm_fetch h.image m 0 (by decide)).trans
+        (show wordsAt thunk.ARM 0 = 0xd50324df by decide +kernel)
+  have patched : steps s 1 = {s with pc := base.bv} :=
+    arm_patch_step _ _ _ _ h.ready h.start h.patch h.text
+  have ready : (steps s (armStart full)).fault = false := by
+    cases full
+    · exact (arm_fast_entry _ _ _ _ _ _ _ _ h.ready h.start h.patch h.text h.built h.image).2.2.2.2.2
+    · exact (arm_full_entry _ _ _ _ _ _ _ _ h.ready h.start h.patch h.text h.built h.image
+        (h.spills rfl).1 (h.spills rfl).2).2.2.2.2.2
+  let u := steps s (armStart full)
+  have first : read u.mem u.pc 4 = 0xd50324df := by
+    cases full <;> cases intOnly <;> exact h.pre.1
+  constructor
+  · rw [patched]
+    simp only [head]
+    rw [bti_landing _ {s with pc := base.bv} h.ready]
+    exact h.ready
+  · rw [first,bti_landing _ _ ready]
+    exact ready
+
+theorem arm_rust_dispatch (h : ArmPath s t full intOnly pc base site dispatcher dst w bytes bl)
+    {flag original override enter stack}
+    (abi : DispatchResult flag original override enter stack (t.x 0)) :
+    let u := steps s (armStart full)
+    let b := armAfter t full intOnly
+    u.x 16 = site.bv ∧ u.pc = dispatcher.bv ∧
+    (land .veneer u (read u.mem u.pc 4)).fault = false ∧
+    b.pc = pointer (if flag = 0#u64 then if stack then enter else original else override) ∧
+    b.sp = s.sp - (if full then 32 else 0) ∧ b.fault = false := by
+  obtain ⟨ip,x,_,_,dest,sp,_,f⟩ := arm_dispatch_path h
+  exact ⟨x,ip,(arm_landing_path h).2,dest.trans abi.select,sp,f⟩
+
+end Arm
+end inline_hook_core
+
+namespace inline_hook_core
+open CoreModels Aeneas Isa return_stack
+open Aeneas.Std hiding namespace core alloc
+open RustM
+
+section IntelReturn
+open X86_64 X86Dispatcher
+set_option maxHeartbeats 500000
+set_option maxRecDepth 8192
+
+-- The stack stub enters at +4, after the CFI padding. TLS may start at
+-- ENDBR or immediately after it. Follow the linked JMP into ih_entry.
+def returnEntry (stack skip : Bool) (disp : Addr) : X86Dispatcher.Trace :=
+  let stub := if stack then ((scan stack_returnCode 8).drop 1).take 5
+    else ((scan returnCode 6).take 4).drop (if skip then 1 else 0)
+  stub ++ [(5,.jump false false disp)] ++ prologue.take 18
+
+theorem return_entry (u : State) (stack skip : Bool) (disp sp : Addr)
+    (ready : u.fault = false) (live : u.halted = false)
+    (start : u.gpr 4 = sp + (if stack then -8 else 8))
+    (fetch : fetched u (returnEntry stack skip disp)) :
+    let a := steps u (returnEntry stack skip disp).length
+    a.gpr 11 = (if stack then 1 else 0) ∧ a.gpr 13 = a.gpr 11 ∧
+    a.gpr 5 + 256 = sp + (if stack then 0 else 8) := by
+  dsimp only
+  rw [replay _ _ fetch]
+  unfold returnEntry
+  rw [stack_frame_stubs_decoded.1,return_bytes]
+  cases stack <;> cases skip <;>
+    simp [prologue,order,tick,execute,put,push,ready,live,start,BitVec.add_assoc,BitVec.sub_eq_add_neg]
+
+-- TEST R13 precedes its POP. The intervening POPs preserve ZF up to JZ.
+theorem return_branch (s : State) (stack : Bool) (ready : s.fault = false)
+    (live : s.halted = false) (tag : s.gpr 13 = if stack then 1 else 0)
+    (fetch : fetched s (exitOps (!stack))) :
+    let j := steps s 16
+    condition j.rflags 4 = !stack ∧
+    (steps s 17).rip = j.rip + 2 + (if stack then 0 else 10) := by
+  dsimp only
+  let pops := epilogue.take 16
+  have shape : exitOps (!stack) = pops ++ (2,.jcc 4 10) :: (exitOps (!stack)).drop 17 := by
+    cases stack <;> unfold pops <;> decide +kernel
+  rw [shape] at fetch
+  obtain ⟨pre,branch⟩ := split_fetch _ _ _ fetch
+  have len : pops.length = 16 := by unfold pops; decide
+  rw [len] at branch
+  have zf : condition (steps s 16).rflags 4 = !stack ∧
+      (steps s 16).fault = false ∧ (steps s 16).halted = false := by
+    rw [← len,replay _ _ pre]
+    simp [pops,epilogue,order,tick,execute,put,ready,live]
+    cases stack <;> simp [tag,flags,condition,flag]
+  refine ⟨zf.1,?_⟩
+  have one (v : State) (f : v.fault = false) (l : v.halted = false)
+      (op : decode (fun i => v.mem (v.rip + BitVec.ofNat 64 i)) = (2,.jcc 4 10))
+      (z : condition v.rflags 4 = !stack) :
+      (steps v 1).rip = v.rip + 2 + (if stack then 0 else 10) := by
+    cases stack <;> simp [steps,step,op,f,l,execute,z]
+  exact (congrArg State.rip (append_steps s 16 1)).trans (one _ zf.2.1 zf.2.2 branch.1 zf.1)
+
+-- The callback and reload segment must preserve RBP/R13 and supply the
+-- destination spill. In stack mode it leaves the caller PC at entry SP.
+def IntelResume (stack : Bool) (sp dst pc : Addr) :=
+  ∀ (u s : State) (skip : Bool) (disp override : Addr),
+    let a := steps u (returnEntry stack skip disp).length
+    let t := steps s (exitOps (!stack)).length
+    u.fault = false → u.halted = false → u.gpr 4 = sp + (if stack then -8 else 8) →
+    fetched u (returnEntry stack skip disp) →
+    s.fault = false → s.halted = false → s.gpr 5 = a.gpr 5 → s.gpr 13 = a.gpr 13 →
+    fetched s (exitOps (!stack)) →
+    Isa.read s.mem (s.gpr 5 - 8) 8 = (if stack then override else dst) →
+    (stack → Isa.read s.mem sp 8 = dst ∧ imageAt {s with rip := override} overrideCode) →
+    a.gpr 11 = (if stack then 1 else 0) ∧ a.gpr 13 = a.gpr 11 ∧
+    condition (steps s 16).rflags 4 = !stack ∧
+    (steps s 17).rip = (steps s 16).rip + 2 + (if stack then 0 else 10) ∧
+    (stack → t.rip = override) ∧
+    let final := steps t (if stack then 3 else 0)
+    final.rip = pc ∧ final.gpr 4 = sp + 8
+
+private theorem return_tail (s t : State) (stack : Bool) (bp sp pc override : Addr)
+    (base : bp + 256 = sp + (if stack then 0 else 8))
+    (ip : t.rip = if stack then override else pc)
+    (rsp : t.gpr 4 = bp + (if !stack then 256 else 120))
+    (mem : t.mem = s.mem) (ready : t.fault = false) (live : t.halted = false)
+    (frame : stack → Isa.read s.mem sp 8 = pc ∧ imageAt {s with rip := override} overrideCode) :
+    let final := steps t (if stack then 3 else 0)
+    final.rip = pc ∧ final.gpr 4 = sp + 8 := by
+  cases stack
+  · exact ⟨ip,rsp.trans base⟩
+  · obtain ⟨caller,image⟩ := frame rfl
+    have stub : imageAt t overrideCode := by
+      intro i hi
+      rw [mem,ip]
+      exact image i hi
+    have addr : t.gpr 4 + 136 = sp := by
+      rw [rsp,BitVec.add_assoc]
+      exact base.trans (BitVec.add_zero _)
+    obtain ⟨dest,out,_⟩ := override_steps t false ready live stub
+    change (steps t 3).rip = Isa.read t.mem (t.gpr 4 + 136) 8 at dest
+    change (steps t 3).gpr 4 = t.gpr 4 + 136 + 8 at out
+    rw [addr,mem,caller] at dest
+    rw [addr] at out
+    exact ⟨dest,out⟩
+
+theorem intel_resume_return (stack : Bool) (sp pc : Addr) : IntelResume stack sp pc pc := by
+  intro u s skip disp override a t uf ul start pre sf sl bp tag post slot frame
+  obtain ⟨sentinel,copy,base⟩ := return_entry u stack skip disp sp uf ul start pre
+  obtain ⟨zf,jump⟩ := return_branch s stack sf sl (tag.trans (copy.trans sentinel)) post
+  obtain ⟨ip,rsp,_,mem,ready,live⟩ := exit_steps s (!stack) sf sl post
+  rw [slot] at ip
+  rw [bp] at rsp
+  exact ⟨sentinel,copy,zf,jump,fun h => ip.trans (ite_eq_left h),
+    return_tail s t stack (a.gpr 5) sp pc override base ip rsp mem ready live frame⟩
+
+end IntelReturn
+
+def Resume (stack : Bool) (sp stored bias pc : Usize) :=
+  abi.return_mode (if stack then 1#usize else 0#usize) = ok (some stack) ∧
+  ∀ dst, pop_destination stored (some bias) 0#usize = ok dst →
+    IntelResume stack (pointer sp) (pointer dst) (pointer pc) ∧
+    (∀ s : AArch64.State, s.fault = false →
+      AArch64Dispatcher.fetched s AArch64Dispatcher.overrideCode → s.x 30 = pointer dst →
+      (AArch64.steps s 4).pc = pointer pc)
+
+theorem rust_return (f g : Frames) (d n sp pc carrier bias : Usize) (site : U16)
+    (push : reserve_step d = ok (some n)) (save : f.save d site sp pc carrier bias = ok (true,g)) :
+    ops.reserve_leave_ops f d site sp pc (carrier,bias) = ok (some n,g) ∧
+    ∃ stored, pop_destination stored (some bias) 0#usize = ok pc ∧
+    ∀ stack tls, (stack = true ∨ tls = true) →
+      ops.pop_ops g n sp sp tls (some stack) (some stack) =
+        ok (some (⟨site,sp,stored,carrier⟩,true,stack)) ∧ Resume stack sp stored bias pc := by
+  obtain ⟨reserve,stored,pop,addr⟩ := HookOps.return_transfer _ _ _ _ _ _ _ _ _ push save
+  refine ⟨reserve,stored,addr,fun stack tls owns => ⟨pop stack tls owns,?_,?_⟩⟩
+  · cases stack <;> simp [abi.return_mode,abi.is_return,abi.is_stack_return,abi.STACK_RETURN]
+  intro dst resolve
+  rw [addr,ok.injEq] at resolve
+  subst dst
+  constructor
+  · exact intel_resume_return _ _ _
+  · intro s ready fetch lr
+    exact (AArch64Dispatcher.override_steps s false ready fetch).1.trans lr
+
+end inline_hook_core
+
+namespace X86Dispatcher
+open Isa X86_64
+
+-- At the concrete XSAVE and XRSTOR sites, memory between the two may
+-- change arbitrarily outside the buffer. Include the dispatcher's own
+-- destination store in the disjointness argument.
+theorem vector_steps (s t : State) (saveReady : s.fault = false) (saveLive : s.halted = false)
+    (ready : t.fault = false) (live : t.halted = false)
+    (save : fetched s [(5,.save false)]) (restore : fetched t [(5,.save true)])
+    (base : t.gpr 12 = s.gpr 12) (callback : Memory) (dest : Addr)
+    (frame : ∀ i : Nat, i < 2688 → callback (s.gpr 12 + BitVec.ofNat 64 i) =
+      (steps s 1).mem (s.gpr 12 + BitVec.ofNat 64 i))
+    (slot : t.mem = write callback (t.gpr 5 - 8) 8 dest)
+    (apart : ∀ i : Nat, i < 2688 → 8 ≤ (s.gpr 12 + BitVec.ofNat 64 i - (t.gpr 5 - 8)).toNat) :
+    (steps t 1).xsave_state = s.xsave_state := by
+  have a : steps s 1 = execute s (.save false) (s.rip+5) := by
+    simp only [steps,step,save.1,saveReady,saveLive,Bool.or_self,Bool.false_eq_true,ite_false]
+    rfl
+  have b : steps t 1 = execute t (.save true) (t.rip+5) := by
+    simp only [steps,step,restore.1,ready,live,Bool.or_self,Bool.false_eq_true,ite_false]
+    rfl
+  rw [b]
+  change read t.mem (t.gpr 12) 2688 = s.xsave_state
+  change (execute t (.save true) (s.rip+5)).xsave_state = _
+  apply extended_roundtrip s t _ base
+  intro i hi
+  rw [slot,unchanged _ _ _ _ _ (apart i hi),frame i hi,a]
+
+end X86Dispatcher

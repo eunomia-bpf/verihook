@@ -199,7 +199,7 @@ def order : List Reg := [0,1,2,3,5,6,7,8,9,10,12,13,14,15]
 def width (r : Reg) := if r.val < 8 then 1 else 2
 
 def prologue : List (Nat × Op) :=
-  [(4,.nop),(1,.pushf)] ++ order.map (fun r => (width r,.push r)) ++
+  [(4,.endbr),(1,.pushf)] ++ order.map (fun r => (width r,.push r)) ++
   [(3,.mov 13 11),(3,.mov 5 4),(9,.tls 12),(7,.rip 3 12 0 true),
    (9,.guardTest),(2,.jcc 5 118)]
 
@@ -207,9 +207,9 @@ def dispatch : List (Nat × Op) := [
   (9,.guardSet true),(3,.mov 14 12),(7,.allocate),(4,.alignSP),(3,.mov 12 4),
   (8,.header),(2,.clearAX),(5,.imm 1 8),(1,.cld),(3,.stosq),(6,.rip 139 0 0 false),
   (2,.testMask),(2,.jcc 4 9),(2,.clearDX),(5,.save false),(2,.jump false false 5),
-  (5,.save false),(3,.mov 7 11),(3,.mov 6 5),(5,.jump true false 0),
+  (5,.fx false),(3,.mov 7 11),(3,.mov 6 5),(5,.jump true false 0),
   (4,.destination),(6,.rip 139 0 0 false),(2,.testMask),(2,.jcc 4 9),
-  (2,.clearDX),(5,.save true),(2,.jump false false 5),(5,.save true),
+  (2,.clearDX),(5,.save true),(2,.jump false false 5),(5,.fx true),
   (8,.guardSet false),(2,.jump false false 8)]
 
 def nested : List (Nat × Op) := [(4,.original),(4,.destination)]
@@ -224,10 +224,10 @@ theorem entry_bytes :
     scan entryCode 96 = prologue ++ dispatch ++ nested ++ epilogue ∧
     ((scan entryCode 96).map Prod.fst).sum = entryCode.length := by decide +kernel
 
-theorem return_bytes : scan returnCode 6 = [(4,.nop),(5,.adjust (-128)),(2,.push 11),
+theorem return_bytes : scan returnCode 6 = [(4,.endbr),(5,.adjust (-128)),(2,.push 11),
     (7,.imm 11 0),(5,.jump false false 0)] := by decide +kernel
 
-theorem override_bytes : scan overrideCode 4 = [(4,.nop),(8,.adjust 136),(1,.ret 0)] := by
+theorem override_bytes : scan overrideCode 4 = [(4,.endbr),(8,.adjust 136),(1,.ret 0)] := by
   decide +kernel
 
 def saveBase (p : Addr) := (p - 2696) &&& ~~~(63 : Addr)
@@ -285,13 +285,14 @@ theorem return_sp (p : Addr) :
 
 -- Frame slots contain register provenance, independent of the saved values.
 inductive Cell where
-  | g (r : Reg) | flags | extended | other | replacement | destination | fallback | caller
+  | g (r : Reg) | flags | legacy | upper | other | replacement | destination | fallback | caller
   deriving DecidableEq
 
 structure Frame where
   live : Cell → Cell := id
   stack : CallFrame.Bytes Cell := fun _ => (.other,0)
-  savedState : Cell := .other
+  savedLegacy : Cell := .other
+  savedUpper : Cell := .other
   depth : Nat := 0
   writes : List Nat := []
   pc : Cell := .other
@@ -311,8 +312,10 @@ def trace (f : Frame) : Op → Frame
   | .pop r => load f (.g r)
   | .pushf => store f .flags
   | .popf => load f .flags
-  | .save false => {f with savedState := f.live .extended}
-  | .save true => changeReg f .extended f.savedState
+  | .save false => {f with savedLegacy := f.live .legacy, savedUpper := f.live .upper}
+  | .save true => changeReg (changeReg f .legacy f.savedLegacy) .upper f.savedUpper
+  | .fx false => {f with savedLegacy := f.live .legacy}
+  | .fx true => changeReg f .legacy f.savedLegacy
   | .jump true _ _ => {f with live := fun _ => .other, writes := (f.depth+8) :: f.writes}
   | .adjust d => {f with depth := (f.depth - d.toInt).toNat}
   | .destination => {f with writes := (f.depth+8) :: f.writes}
@@ -335,13 +338,16 @@ def route (busy fx resume : Bool) : List Op :=
   let exitOps := epilogue.take 17 ++ if resume then epilogue.drop 20 else (epilogue.drop 17).take 3
   ([Op.adjust (-128),.push 11,.imm 11 0] ++ (prologue ++ path ++ exitOps).map Prod.snd)
 
-def restored (f : Frame) : Bool :=
+-- A callback destroys all live provenance. Only XRSTOR recovers the
+-- upper component. The busy path skips the callback altogether.
+def restored (busy fx : Bool) (f : Frame) : Bool :=
   (List.range 16).all (fun i => i == 4 || decide (f.live (.g (Fin.ofNat 16 i)) = .g (Fin.ofNat 16 i))) &&
-  decide (f.live .flags = .flags) && decide (f.live .extended = .extended) &&
+  decide (f.live .flags = .flags) && decide (f.live .legacy = .legacy) &&
+  decide (f.live .upper = if busy || !fx then .upper else .other) &&
   f.writes.all (fun depth => 136 ≤ depth)
 
 theorem frame_round_trip (busy fx resume : Bool) :
-    restored ((route busy fx resume).foldl trace {}) = true := by
+    restored busy fx ((route busy fx resume).foldl trace {}) = true := by
   cases busy <;> cases fx <;> cases resume <;> decide +kernel
 
 theorem continuation_sp (p : Addr) : p - 136 + 136 = p := by
@@ -360,7 +366,7 @@ set_option maxHeartbeats 16000000
 
 theorem helpers :
     scan tls_addressCode 4 = [(9,.tls 0),(7,.rip 3 0 0 true),(1,.ret 0)] ∧
-    scan fast_overrideCode 3 = [(4,.nop),(1,.ret 0)] := by decide +kernel
+    scan fast_overrideCode 3 = [(4,.endbr),(1,.ret 0)] := by decide +kernel
 
 theorem tls_result (s : State) (slot : Addr) :
     let a := execute s (.tls 0) 0
@@ -384,7 +390,7 @@ def quick (leave intOnly : Bool) :=
   else (if intOnly then int_entryCode else fast_entryCode)
 
 def runOp (leave intOnly replace pending : Bool) (s : CallFrame.State) : Op → CallFrame.State
-  | .nop => s
+  | .nop | .endbr => s
   | .imm d n => {s with g := CallFrame.set s.g d.val (if n == 0 then .zero else .unknown)}
   | .adjust n => {s with sp := (s.sp + n.toInt).toNat}
   | .push r => CallFrame.access {s with sp := s.sp-8} false false r.val (s.sp-8)
@@ -443,7 +449,7 @@ theorem full_transfer (busy fx resume replace : Bool)
     f.pc = (if busy then .fallback else if resume then .caller else .destination) ∧
     f.depth = (if resume then 0 else 136) ∧
     f.live (.g 0) = (if replace then .replacement else .g 0) ∧
-    restored (changeReg f (.g 0) (.g 0)) = true := by
+    restored busy fx (changeReg f (.g 0) (.g 0)) = true := by
   cases busy <;> cases fx <;> cases resume <;> cases replace <;>
     first | contradiction | decide +kernel
 end X86Dispatcher
@@ -451,7 +457,7 @@ end X86Dispatcher
 namespace X86Dispatcher
 open Isa X86_64
 
--- The interpreter treats both extended-save encodings as a single region.
+-- Full fixed-layout XSAVE image, with all represented components selected.
 -- The callback can change all memory outside the saved slice.
 theorem extended_roundtrip (s t : State) (next : Addr)
     (base : t.gpr 12 = s.gpr 12)
@@ -487,7 +493,7 @@ theorem override_steps (s : State) (fast : Bool)
     t.rip = read s.mem sp 8 ∧ t.gpr 4 = sp + 8 ∧ t.gpr 0 = s.gpr 0 ∧
     t.mem = s.mem ∧ t.rflags = s.rflags ∧ t.xsave_state = s.xsave_state ∧ t.fault = false := by
   have b := at_offset s _ image
-  have head : decode (windowAt s 0) = (4,.nop) := by
+  have head : decode (windowAt s 0) = (4,.endbr) := by
     cases fast <;>
       simp [decode,b 0 0 (by decide),b 0 1 (by decide),b 0 2 (by decide),b 0 3 (by decide),
         overrideCode,fast_overrideCode]
@@ -528,7 +534,7 @@ def fetched (s : State) : List (Nat × Op) → Prop
     decode b = i ∧ fetched (step s b) rest
 
 def integerOps : List Op :=
-  [.nop,.jump11,.adjust (-8),.adjust 8,.imm 11 0,.imm 11 1,.mov 7 11,.mov 6 4,.mov 11 0,
+  [.endbr,.jump11,.adjust (-8),.adjust 8,.imm 11 0,.imm 11 1,.mov 7 11,.mov 6 4,.mov 11 0,
    .push 10,.push 0,.push 9,.push 8,.push 1,.push 2,.push 6,.push 7,
    .pop 10,.pop 0,.pop 9,.pop 8,.pop 1,.pop 2,.pop 6,.pop 7]
 
@@ -624,9 +630,9 @@ set_option maxRecDepth 8192
 
 -- Decode and verify every remaining Linux edge assembly stub so zero bytes in .text go unproved.
 theorem edge_stubs_decoded :
-    scan plain_returnCode 2 = [(4, .nop)] ∧
-    scan plain_fast_returnCode 2 = [(4, .nop)] ∧
-    scan plain_int_returnCode 2 = [(4, .nop)] ∧
+    scan plain_returnCode 2 = [(4, .endbr)] ∧
+    scan plain_fast_returnCode 2 = [(4, .endbr)] ∧
+    scan plain_int_returnCode 2 = [(4, .endbr)] ∧
     scan tls_addressCode 4 = [(9, .tls 0), (7, .rip 3 0 0 true), (1, .ret 0)] ∧
     scan bridgeCode 8 =
       [(4, .arith true 4 8), (3, .mov 2 15), (3, .mov 1 5), (5, .jump true false 0),
@@ -654,28 +660,28 @@ def darwinEntryCode : List (BitVec 8) := (darwinCode.drop 45).take 236
 -- dependence, exact 4-byte NOP+ENDBR64 prefix, and exact SP balance across all 3 ABI modes.
 theorem stack_frame_stubs_decoded :
     scan stack_returnCode 8 =
-      [(4, .nop), (4, .nop), (1, .pop 5), (5, .adjust (-128)),
+      [(4, .nop), (4, .endbr), (1, .pop 5), (5, .adjust (-128)),
        (2, .push 11), (7, .imm 11 1), (5, .jump false false 0)] ∧
     ((scan stack_returnCode 8).map Prod.fst).sum = stack_returnCode.length ∧
     scan stack_fast_returnCode 24 =
-      [(4, .nop), (4, .nop), (1, .pop 5), (5, .adjust (-8)), (1, .push 2), (1, .push 0),
+      [(4, .nop), (4, .endbr), (1, .pop 5), (5, .adjust (-8)), (1, .push 2), (1, .push 0),
        (7, .imm 11 1), (3, .mov 7 11), (3, .mov 6 4), (5, .adjust (-32)),
        (4, .movaps false 0 0), (5, .movaps false 1 16), (5, .jump true false 0),
        (4, .movaps true 0 0), (5, .movaps true 1 16), (5, .adjust 32),
        (1, .pop 0), (1, .pop 2), (5, .adjust 8), (1, .ret 0)] ∧
     ((scan stack_fast_returnCode 24).map Prod.fst).sum = stack_fast_returnCode.length ∧
     scan stack_int_returnCode 16 =
-      [(4, .nop), (4, .nop), (1, .pop 5), (5, .adjust (-8)), (1, .push 2), (1, .push 0),
+      [(4, .nop), (4, .endbr), (1, .pop 5), (5, .adjust (-8)), (1, .push 2), (1, .push 0),
        (7, .imm 11 1), (3, .mov 7 11), (3, .mov 6 4), (5, .jump true false 0),
        (1, .pop 0), (1, .pop 2), (5, .adjust 8), (1, .ret 0)] ∧
     ((scan stack_int_returnCode 16).map Prod.fst).sum = stack_int_returnCode.length ∧
     stack_enterCode.length = 17 ∧
-    scan (stack_enterCode.take 9) 4 = [(4, .nop), (5, .adjust (-16))] ∧
+    scan (stack_enterCode.take 9) 4 = [(4, .endbr), (5, .adjust (-16))] ∧
     stack_enterCode.drop 9 = [0x3e, 0xff, 0xa4, 0x24, 0x80, 0x00, 0x00, 0x00] ∧
     stack_fast_enterCode.length = 40 ∧
     stack_int_enterCode.length = 40 ∧
-    scan (stack_fast_enterCode.take 11) 4 = [(4, .nop), (7, .rip 0x8d 11 (-77) true)] ∧
-    scan (stack_int_enterCode.take 11) 4 = [(4, .nop), (7, .rip 0x8d 11 (-49) true)] ∧
+    scan (stack_fast_enterCode.take 11) 4 = [(4, .endbr), (7, .rip 0x8d 11 (-77) true)] ∧
+    scan (stack_int_enterCode.take 11) 4 = [(4, .endbr), (7, .rip 0x8d 11 (-49) true)] ∧
     stack_fast_enterCode.drop 11 = stack_int_enterCode.drop 11 ∧
     scan (stack_fast_enterCode.drop 31) 4 = [(5, .adjust (-16)), (4, .jump11)] ∧
     stackUnwindRow = [7, 16, 16, 6, 16, 8, 4] ∧
@@ -814,8 +820,46 @@ theorem stack_int_return_steps (s t : State)
 theorem darwin_frame_round_trip (busy fx resume : Bool) :
     darwinEntryCode.take 32 = entryCode.take 32 ∧
     darwinEntryCode.drop 47 = entryCode.drop 48 ∧
-    restored ((route busy fx resume).foldl trace {}) = true := by
+    restored busy fx ((route busy fx resume).foldl trace {}) = true := by
   exact ⟨darwin_structure.2.2.1, darwin_structure.2.2.2.2.1, frame_round_trip busy fx resume⟩
 
 end X86Dispatcher
 
+
+namespace X86Dispatcher
+open Isa X86_64
+
+theorem save_encodings :
+    dispatch[14]? = some (5,.save false) ∧ dispatch[25]? = some (5,.save true) ∧
+    dispatch[16]? = some (5,.fx false) ∧ dispatch[27]? = some (5,.fx true) ∧
+    (scan entryCode 96).filter (fun i => match i.2 with
+      | .save _ | .fx _ => true | _ => false) =
+      [(5,.save false),(5,.fx false),(5,.save true),(5,.fx true)] := by decide +kernel
+
+theorem fx_roundtrip (s t : State) (next : Addr)
+    (base : t.gpr 12 = s.gpr 12)
+    (frame : ∀ i : Nat, i < 512 → t.mem (s.gpr 12 + BitVec.ofNat 64 i) =
+      (execute s (.fx false) next).mem (s.gpr 12 + BitVec.ofNat 64 i)) :
+    (execute t (.fx true) next).xsave_state =
+      t.xsave_state.extractLsb' 4096 17408 ++ s.xsave_state.setWidth 4096 := by
+  change t.xsave_state.extractLsb' 4096 17408 ++ read t.mem (t.gpr 12) 512 = _
+  rw [base,saved_slice s.mem t.mem (s.gpr 12) 512 (s.xsave_state.setWidth 4096) (by decide) frame]
+
+-- Reads and writes other than the save may touch arbitrary disjoint bytes.
+theorem xsave_frame (s : State) (next a : Addr)
+    (outside : 2688 ≤ (a - s.gpr 12).toNat) :
+    (execute s (.save false) next).mem a = s.mem a :=
+  unchanged _ _ _ 2688 _ outside
+
+set_option maxRecDepth 8192 in
+theorem entry_landing (s : State) (code : List Byte)
+    (entry : code ∈ [entryCode,fast_entryCode,int_entryCode,returnCode,fast_returnCode,
+      int_returnCode,overrideCode,fast_overrideCode,stack_enterCode])
+    (image : imageAt s code) (ready : s.fault = false) (live : s.halted = false) :
+    land true s (fun i => s.mem (s.rip + BitVec.ofNat 64 i)) = {s with rip := s.rip + 4} := by
+  apply (endbr_landing _ _ ready live _).2
+  simp only [List.mem_cons,List.not_mem_nil,or_false] at entry
+  rcases entry with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;>
+    exact ⟨image 0 (by decide),image 1 (by decide),image 2 (by decide),image 3 (by decide)⟩
+
+end X86Dispatcher

@@ -2,7 +2,7 @@ import InlineHookCore.Verification.Multithread
 import InlineHookCore.Verification.HookOps
 import InlineHookCore.Verification.QuiesceOps
 import InlineHookCore.Verification.Probes
-import InlineHookCore.Verification.StackArgs
+import InlineHookCore.Isa.StackArgsRefinement
 import InlineHookCore.Verification.OsOps
 import InlineHookCore.Verification.Quiesce
 import InlineHookCore.Verification.Live
@@ -245,6 +245,12 @@ def SavedLink (pc : Usize) (q : Saved pc) :=
   return_stack.release_step q.d = ok (.Some q.n) ∧
   q.after.saving = q.before.saving ∧
   192 + 2*q.n.val < return_stack.SAVE_GUARD.val ∧ 416 + 8*q.n.val + 8 ≤ return_stack.TLS_SIZE.val ∧
+  ops.reserve_leave_ops q.before q.n q.site q.sp pc (q.carrier,q.bias) = ok (some q.d,q.after) ∧
+  (∃ stored, return_stack.pop_destination stored (some q.bias) 0#usize = ok pc ∧
+    ∀ stack tls, (stack = true ∨ tls = true) →
+      ops.pop_ops q.after q.d q.sp q.sp tls (some stack) (some stack) =
+        ok (some (⟨q.site,q.sp,stored,q.carrier⟩,true,stack)) ∧
+      Resume stack q.sp stored q.bias pc) ∧
   ∀ now, ∃ stored,
     q.after.top q.d now true true = ok (.Some (⟨q.site,q.sp,stored,q.carrier⟩,true)) ∧
     core.num.Usize.wrapping_add stored q.bias = ok pc
@@ -252,7 +258,8 @@ def SavedLink (pc : Usize) (q : Saved pc) :=
 theorem saved_link (pc : Usize) (q : Saved pc) : SavedLink pc q := by
   obtain ⟨small,inc,pop⟩ := Retention.drain _ _ q.push
   have bound := save_bounds _ _ _ _ _ _ _ _ q.saved
-  refine ⟨small,inc,pop,bound.2,?_,?_,fun now =>
+  obtain ⟨reserve,resume⟩ := rust_return _ _ _ _ _ _ _ _ _ q.push q.saved
+  refine ⟨small,inc,pop,bound.2,?_,?_,reserve,resume,fun now =>
     Retention.saved_return _ _ _ _ _ _ _ _ _ now q.push q.saved⟩
   all_goals simp [return_stack.SAVE_GUARD,return_stack.TLS_SIZE]; omega
 
@@ -260,7 +267,7 @@ open X86Dispatcher in
 def IntelFrame (sp : Addr) :=
   (2767 ≤ sp.toNat → saveBase sp &&& 15 = 0) ∧
   tlsLayout.1 = return_stack.TLS_SIZE.val ∧
-  (∀ busy fx resume, restored ((route busy fx resume).foldl trace {}) = true) ∧
+  (∀ busy fx resume, restored busy fx ((route busy fx resume).foldl trace {}) = true) ∧
   ∀ leave intOnly replace pending, (leave && (replace || pending)) = false →
     (pending && replace) = false →
     let ops := scan (quick leave intOnly) 64
@@ -332,8 +339,10 @@ def SafeStep (sys : SystemAssumptions) (s u : World) : Action → Prop
   | .fork a => u.pins = s.pins ∧ ∀ ops : List Interleaving.Action,
       ops.foldl Interleaving.step (Interleaving.ForkClone a) =
         Interleaving.ForkClone (ops.foldl Interleaving.step a)
-  | .intel x y n => x.mem = s.mem ∧ X86_64.steps x n = y ∧ IntelFrame (x.gpr 4)
-  | .arm x y n => x.mem = s.mem ∧ AArch64.steps x n = y ∧ ArmFrame x.sp
+  | .intel x y n => x.mem = s.mem ∧ X86_64.steps x n = y ∧ IntelFrame (x.gpr 4) ∧
+      StackArgs.Protection StackArgs.x86Machine StackArgs.intelBounds x y n
+  | .arm x y n => x.mem = s.mem ∧ AArch64.steps x n = y ∧ ArmFrame x.sp ∧
+      StackArgs.Protection StackArgs.armMachine StackArgs.armBounds x y n
   | .lookup m dynamic sought => u.mem = s.mem ∧ ∀ slot,
       (elf.loaded.Image.find m dynamic sought = ok (.Ok slot) → Found m dynamic sought slot) ∧
       (¬ Found m dynamic sought slot → elf.loaded.Image.find m dynamic sought ≠ ok (.Ok slot))
@@ -421,11 +430,27 @@ theorem safe_step {sys xs s a u} (run : Trace sys xs s) (op : Step sys s a u) :
   | async_signal _ a b _ _ signal => exact ⟨Interleaving.signal_safe signal,rfl⟩
   | fork_clone t a => exact ⟨rfl,Interleaving.clone_commutes a⟩
   | intel h t n x u _ _ sync mem exec =>
-    exact ⟨mem.trans (sys.cpu _ _ _ sync),PublicIsa.Intel.stream n x u exec,intel_frame _⟩
+    have steps := PublicIsa.Intel.stream n x u exec
+    exact ⟨mem.trans (sys.cpu _ _ _ sync),steps,intel_frame _,steps ▸ StackArgs.intel_protection x n⟩
   | arm h t n x u _ _ sync mem exec =>
-    exact ⟨mem.trans (sys.cpu _ _ _ sync),PublicIsa.Arm.stream n x u exec,arm_frame _⟩
+    have steps := PublicIsa.Arm.stream n x u exec
+    exact ⟨mem.trans (sys.cpu _ _ _ sync),steps,arm_frame _,steps ▸ StackArgs.arm_protection x n⟩
   | lookup m dynamic sought =>
     exact ⟨rfl,fun _ => ⟨loaded_find _ _ _ _,fun no yes => no (loaded_find _ _ _ _ yes)⟩⟩
+
+-- Supply the actual public run to the same Step.arm consumed by safe_step.
+theorem arm_frame_trace {sys xs w} (past : Trace sys xs w) (h : Hook) (t : ThreadId)
+    (x : AArch64.State) (live : w.live = some h) (arch : h.arm = true)
+    (sync : sys.synchronized t h.id.val) (mem : x.mem = sys.cpuFetch t h.id.val w.mem)
+    (e : StackArgs.Entry) (a b c d : Slice U8)
+    (old : StackArgs.RefinesArm e (StackArgs.init 0#usize) x) (ready : x.fault = false)
+    (aligned : PublicArm.CheckSPAlignment x) (code : StackArgs.ArmFrameCode x a b c d) :
+    let y := AArch64.steps x 4
+    let u := w.emit [⟨t,.fetch,.text,0⟩]
+    Trace sys ((w,.arm x y 4,u)::xs) u ∧ SafeStep sys w u (.arm x y 4) := by
+  have run := StackArgs.arm_frame_run e x a b c d old ready aligned code
+  have op := Step.arm h t 4 x (AArch64.steps x 4) live arch sync mem run.1
+  exact ⟨.next past op,safe_step past op⟩
 
 theorem Installation.endbr64_window (src pad : Slice U8) (target : Usize) (live overwrite : Bool)
     (p : patch.Patch) (empty : pad.length = 0) (present : patch.has_endbr64 src = ok true)
@@ -563,6 +588,18 @@ end Flow.Runtime
 
 -- Total value decisions are separate from call-order facts about their callers.
 def DispatchGuarantees : Prop :=
+  (type_of% @intel_rust_dispatch) ∧
+  (type_of% @arm_rust_dispatch) ∧
+  (type_of% @X86Dispatcher.vector_steps) ∧
+  (type_of% @X86Dispatcher.save_encodings) ∧
+  (type_of% @X86Dispatcher.fx_roundtrip) ∧
+  (type_of% @X86Dispatcher.xsave_frame) ∧
+  (type_of% @X86Dispatcher.entry_landing) ∧
+  (type_of% @AArch64Dispatcher.entry_landing) ∧
+  (type_of% @X86_64.ibt_fault) ∧
+  (type_of% @AArch64.bti_words) ∧
+  (type_of% @AArch64.bti_fault) ∧
+  (type_of% @AArch64.pac_roundtrip) ∧
   (∀ (p : lifecycle.Plan) (machine : U16) (got linux : Bool),
     lifecycle.retry p machine got linux =
       ok (if linux ∧ p.live ∧ !p.quiescent_live ∧ !p.hotpatch ∧ !got then .Quiesce
@@ -642,6 +679,39 @@ def EmissionGuarantees : Prop :=
   (type_of% arm_tail_branch)
 
 def StackGuarantees : Prop :=
+  (type_of% @StackArgs.register_only_execution) ∧
+  (type_of% @StackArgs.access_region) ∧
+  (type_of% @StackArgs.push_rbp_step) ∧
+  (type_of% @StackArgs.frame_pops) ∧
+  (type_of% @arm_frame_trace) ∧
+  (type_of% @StackArgs.intel_arith) ∧
+  (type_of% @StackArgs.lea_sp) ∧
+  (type_of% @StackArgs.pop_data) ∧
+  (type_of% @StackArgs.leave_frame) ∧
+  (type_of% @StackArgs.intel_slot) ∧
+  (type_of% @StackArgs.intel_reload) ∧
+  (type_of% @StackArgs.arm_adjust) ∧
+  (type_of% @StackArgs.arm_slot) ∧
+  (type_of% @StackArgs.arm_single_reload) ∧
+  (type_of% @StackArgs.arm_zero) ∧
+  (type_of% @StackArgs.arm_frame_run) ∧
+  (type_of% StackArgs.intel_bytes) ∧
+  (type_of% StackArgs.arm_word) ∧
+  (type_of% @StackArgs.range_region) ∧
+  (type_of% @StackArgs.push_reg) ∧
+  (type_of% @StackArgs.adjust_sp) ∧
+  (type_of% @StackArgs.mov_frame) ∧
+  (type_of% @StackArgs.pop_frame) ∧
+  (type_of% @StackArgs.intel_return) ∧
+  (type_of% @StackArgs.arm_frame) ∧
+  (type_of% @StackArgs.arm_spill) ∧
+  (type_of% @StackArgs.arm_reload) ∧
+  (type_of% @StackArgs.arm_sign) ∧
+  (type_of% @StackArgs.arm_auth) ∧
+  (type_of% @StackArgs.arm_hints) ∧
+  (type_of% @StackArgs.frame_decodes) ∧
+  (type_of% @StackArgs.intel_branch) ∧
+  (type_of% @StackArgs.arm_branch) ∧
   (type_of% StackArgs.read_u32_spec) ∧
   (type_of% StackArgs.x86_access_width_spec) ∧
   (type_of% StackArgs.x86_sib_spec) ∧
@@ -682,7 +752,39 @@ theorem inline_hook_core.emission_guarantees : EmissionGuarantees :=
       emitted_block, validated_entry, intel_tail_offset, arm_tail_branch⟩
 
 theorem inline_hook_core.stack_guarantees : StackGuarantees :=
-  ⟨StackArgs.read_u32_spec, StackArgs.x86_access_width_spec, StackArgs.x86_sib_spec,
+  ⟨@StackArgs.register_only_execution,
+      @StackArgs.access_region,
+      @StackArgs.push_rbp_step,
+      @StackArgs.frame_pops,
+      @arm_frame_trace,
+      @StackArgs.intel_arith,
+      @StackArgs.lea_sp,
+      @StackArgs.pop_data,
+      @StackArgs.leave_frame,
+      @StackArgs.intel_slot,
+      @StackArgs.intel_reload,
+      @StackArgs.arm_adjust,
+      @StackArgs.arm_slot,
+      @StackArgs.arm_single_reload,
+      @StackArgs.arm_zero,
+      @StackArgs.arm_frame_run,
+      StackArgs.intel_bytes, StackArgs.arm_word,
+      @StackArgs.range_region,
+      @StackArgs.push_reg,
+      @StackArgs.adjust_sp,
+      @StackArgs.mov_frame,
+      @StackArgs.pop_frame,
+      @StackArgs.intel_return,
+      @StackArgs.arm_frame,
+      @StackArgs.arm_spill,
+      @StackArgs.arm_reload,
+      @StackArgs.arm_sign,
+      @StackArgs.arm_auth,
+      @StackArgs.arm_hints,
+      @StackArgs.frame_decodes,
+      @StackArgs.intel_branch,
+      @StackArgs.arm_branch,
+      StackArgs.read_u32_spec, StackArgs.x86_access_width_spec, StackArgs.x86_sib_spec,
       StackArgs.x86_is_trap_spec, StackArgs.x86_min_off_spec, StackArgs.arm_single_info_spec,
       StackArgs.reject_stack_interval, StackArgs.reject_sp_in_sib_index,
       StackArgs.reject_saved_fp_leak, StackArgs.reject_sp_escape_mov,
@@ -1334,7 +1436,7 @@ def BoundaryGuarantees : Prop :=
   (∀ busy fx resume,
     X86Dispatcher.darwinEntryCode.take 32 = X86Dispatcher.entryCode.take 32 ∧
     X86Dispatcher.darwinEntryCode.drop 47 = X86Dispatcher.entryCode.drop 48 ∧
-    X86Dispatcher.restored ((X86Dispatcher.route busy fx resume).foldl X86Dispatcher.trace {}) = true) ∧
+    X86Dispatcher.restored busy fx ((X86Dispatcher.route busy fx resume).foldl X86Dispatcher.trace {}) = true) ∧
   (∀ s t, s.fault = false → s.halted = false → t.fault = false → t.halted = false →
     X86Dispatcher.fetched s (((X86Dispatcher.scan X86Dispatcher.stack_int_returnCode 16).drop 3).take 6) →
     X86Dispatcher.fetched t (((X86Dispatcher.scan X86Dispatcher.stack_int_returnCode 16).drop 10).take 3) →
@@ -1388,7 +1490,20 @@ def BoundaryGuarantees : Prop :=
   Flow.MustReachBefore Flow.Runtime.os_with_proc 4 "verihook::sys::os::sys" "Return"
 
 theorem boundary_guarantees : BoundaryGuarantees := by
-  refine ⟨runtime_guarantees, ⟨Live.retry_spec, Live.publication_spec, clock_ns_spec, owner_pid_spec, sign_sp_spec,
+  refine ⟨runtime_guarantees, ⟨
+      @intel_rust_dispatch,
+      @arm_rust_dispatch,
+      @X86Dispatcher.vector_steps,
+      @X86Dispatcher.save_encodings,
+      @X86Dispatcher.fx_roundtrip,
+      @X86Dispatcher.xsave_frame,
+      @X86Dispatcher.entry_landing,
+      @AArch64Dispatcher.entry_landing,
+      @X86_64.ibt_fault,
+      @AArch64.bti_words,
+      @AArch64.bti_fault,
+      @AArch64.pac_roundtrip,
+      Live.retry_spec, Live.publication_spec, clock_ns_spec, owner_pid_spec, sign_sp_spec,
       return_mode_spec, original_spec, saved_pc_spec, carrier_address_spec, stub_spec, resolve_spec,
       Flow.Runtime.publication_order⟩,
     operand_guarantees, adapter_guarantees, emission_guarantees, stack_guarantees,

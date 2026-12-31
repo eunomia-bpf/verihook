@@ -86,27 +86,32 @@ theorem reject_exchange (s : Slice U8) (first : s.val[0]? = some 145#u8) :
     core.convert.From.Blanket.from]
 
 def nopInst : x86.Instruction := ⟨1#usize,0#usize,0#usize,.None,false⟩
-theorem decode_nop (s : Slice U8) (first : s.val[0]? = some 144#u8) :
-    x86.decode s = ok (.Ok nopInst) := by
-  have b := readByte s 0#usize 1#usize 144#u8 (by simp) (by simp) (by simpa)
-  have px : x86.prefixes s 0#usize false = ok (.Ok (144#u8,0#u8,0#u8),1#usize) := by
-    unfold x86.prefixes x86.prefixes_loop loop
-    simp [x86.prefixes_loop.body,b,lift,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch]
-    split <;> first | contradiction | simp
-  have ops : x86.operands 144#u8 0#u8 4#usize false false false false =
+theorem decode_one_byte (s : Slice U8) (lock : Bool) (op : U8)
+    (kind : op = 144#u8 ∨ op = 85#u8) (first : s.val[0]? = some op) :
+    x86.decode_meta s lock = ok (.Ok ⟨nopInst,op,0#u8,0#u8,0#u8,0#u8,0#u8,none⟩) := by
+  have b := readByte s 0#usize 1#usize op (by simp) (by simp) (by simpa)
+  have px : x86.prefixes s 0#usize lock = ok (.Ok (op,0#u8,0#u8),1#usize) := by
+    rcases kind with rfl|rfl <;> unfold x86.prefixes x86.prefixes_loop loop
+    all_goals simp [x86.prefixes_loop.body,b,lift,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch]
+    all_goals split <;> first | contradiction | simp
+  have ops : x86.operands op 0#u8 4#usize false false false false =
       ok (.Ok (⟨0#usize,0#usize,0#usize,.None,false⟩,false,0#usize)) := by
-    delta x86.operands
-    simp
-    repeat' first | contradiction | split | simp [x86.plain]
+    rcases kind with rfl|rfl <;> delta x86.operands <;> simp
+    all_goals repeat' first | contradiction | split | simp [x86.plain]
   have add : (1#usize + 0#usize) = ok 1#usize := by
     change UScalar.add _ _ = _
     simp [UScalar.add,UScalar.tryMk,UScalar.tryMkOpt,RustM.ofOption, show 1 < 2^System.Platform.numBits by scalar_tac]
   obtain ⟨h,_⟩ := List.getElem?_eq_some_iff.mp first
-  simp [x86.decode,x86.decode_meta,px,lift,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch]
-  split <;> try contradiction
-  simp [ops,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+  rcases kind with rfl|rfl <;> simp [x86.decode_meta,px,lift,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch]
+  all_goals split <;> try contradiction
+  all_goals simp [ops,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
     core.slice.Slice.len,rust_primitives.slice.slice_length,x86.finish,
     nopInst,add,show 1 ≤ s.val.length by omega]
+
+theorem decode_nop (s : Slice U8) (first : s.val[0]? = some 144#u8) :
+    x86.decode s = ok (.Ok nopInst) := by
+  simp [x86.decode,decode_one_byte s false _ (.inl rfl) first,
+    core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch]
 
 private theorem input_suffix (s : Slice U8) (p : Usize) (bound : p.val ≤ s.val.length) :
     ∃ t, core.slice.Slice.get (core.ops.range.RangeFromUsize.Insts.CoreSliceIndexSliceIndexSliceSlice U8)
@@ -693,7 +698,10 @@ theorem sequential_effect (s : State) (old a z : Addr) (op : Op)
   cases op
   case indirectReg | jump | jcc | ret | jump11 | transfer | invalid | stosq | movaps => cases ok
   all_goals unfold SeqEffect
-  case save restore => cases restore <;> exact ⟨rfl,rfl,rfl,rfl⟩
+  case frame op r b d =>
+    simp only [rebaseOp,execute,withIP]
+    split <;> exact ⟨rfl,rfl,rfl,rfl⟩
+  case save restore | fx restore => cases restore <;> exact ⟨rfl,rfl,rfl,rfl⟩
   case rip oc r d w =>
     have add : z + (a+d-z) = a+d := by simp
     simp only [rebaseOp,execute,add,withIP]

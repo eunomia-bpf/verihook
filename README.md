@@ -183,7 +183,7 @@ For AArch64 cross-builds, pass `-DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc -DINLIN
   - `Full` *(default)*: Saves the documented register state (including 2,688-byte `XSAVE` on x86-64 and full NEON/FP state on AArch64) for nonstandard conventions or arbitrary instruction sites.
   - `IH_FAST_ABI`: Saves standard SysV / AAPCS64 integer + FP/SIMD argument/result registers (`XMM0–7`/`XMM0–1` or `Q0–7`/`Q0–3`); callbacks may use SIMD freely.
   - `IH_INT_ONLY`: Pure-integer fast path omitting vector saves (callbacks and callees must leave FP/SIMD untouched).
-- **`IH_STACK_FRAME` (eBPF DWARF Stack-Delta Unwinder Mode)**: Optional return-probe mode (`IH_STACK_FRAME = 32`, combinable with `Full`, `IH_FAST_ABI`, or `IH_INT_ONLY` on both x86-64 and AArch64, Linux ELF & Darwin Mach-O) that allocates a standard 16-byte ABI frame with plain `CFA = sp + 16, FP = CFA - 16, RA = CFA - 8` `.eh_frame` metadata — zero `.cfi_signal_frame`, zero `DW_CFA_expression`, and zero `r15`/`x28` carrier dependence — so CFA/FP/RA-only eBPF unwinders traverse nested active return probes without truncating stacks. When `IH_STACK_FRAME` is not explicitly set, `ih_attach` runs the conservative `stack_args::register_only` analyzer on the target prologue and body. It selects `IH_STACK_FRAME` for accepted register-only targets and falls back to the zero-delta TLS-carrier mode for direct `call`/`bl`, potential stack arguments, escaped `SP`/`FP` or an exhausted CFG budget. `AcceptedRun` proves worklist exhaustion on success. For continuing steps without a branch target, `SafeStep` carries interval checks for ordinary x86 memory operands and Arm pair and immediate transfers. Opcode correspondence remains in the [trusted boundary](docs/verification.md#extracted-core).
+- **`IH_STACK_FRAME` (eBPF DWARF Stack-Delta Unwinder Mode)**: Optional return-probe mode (`IH_STACK_FRAME = 32`, combinable with `Full`, `IH_FAST_ABI`, or `IH_INT_ONLY` on both x86-64 and AArch64, Linux ELF & Darwin Mach-O) that allocates a standard 16-byte ABI frame with plain `CFA = sp + 16, FP = CFA - 16, RA = CFA - 8` `.eh_frame` metadata — zero `.cfi_signal_frame`, zero `DW_CFA_expression`, and zero `r15`/`x28` carrier dependence — so CFA/FP/RA-only eBPF unwinders traverse nested active return probes without truncating stacks. When `IH_STACK_FRAME` is not explicitly set, `ih_attach` runs the conservative `stack_args::register_only` analyzer on the target prologue and body. It selects `IH_STACK_FRAME` for accepted register-only targets and falls back to the zero-delta TLS-carrier mode for direct `call`/`bl`, potential stack arguments, escaped `SP`/`FP` or an exhausted CFG budget. `AcceptedRun` proves worklist exhaustion on success. For continuing steps without a branch target, `SafeStep` carries interval checks for ordinary x86 memory operands and Arm pair and immediate transfers. [Instruction proofs](docs/verification.md#caller-stack-preservation) cover selected frame sequences. General opcode correspondence remains open.
 - **Tiny Embeddable Footprint**: Builds as `.so`, `.a`, `.dylib`, or a `no_std` Rust dependency with zero C++ compiler or runtime requirements, designed as the drop-in userspace hook backend for [bpftime](https://github.com/eunomia-bpf/bpftime/issues/1419) and production profilers.
 
 ### Choosing a Hook Primitive
@@ -273,7 +273,8 @@ Linux CI runs C, C++, Rust, Go, Python, Node and OpenJDK across all three ABI mo
 | Total | 8,784 | 7,551 |
 | Extraction share | 67.01% | 69.12% |
 
-The audit covers 14,077 declarations and 2,579 named theorems. All 303
+The audit covers 14,718 declarations and 2,776 named theorems, including
+163 CFG theorems over 861 distinct runtime bodies. All 303
 extracted functions appear in theorem statements and are reachable from
 `universal_non_destruction`.
 
@@ -287,8 +288,17 @@ ceiling within a 28-attempt budget. Installation errors release the gate
 to zero except for `EIO`, which leaves it in retryable `DRAINING`.
 Recovery requires a claimable gate and successful cleanup.
 An abandoned active gate stays busy in its own process.
-The kernel, compiler and linker remain trusted. Instruction-level refinement
-of `stack_args` remains open.
+The [stack proofs](docs/verification.md#caller-stack-preservation) show that
+every byte of the caller window survives each x86-64 or AArch64 step whose
+writes satisfy the checked bounds. Register refinement additionally requires
+a matching accepted path and value assumptions. Deriving all these conditions
+from `register_only` remains open. The aligned Arm STP, MOV, LDP, RET
+frame sequence runs under the public LNSym rules and instantiates the
+master `.arm` action with synchronized fetch. The Intel return proof
+covers both TLS RET 256 and the `IH_STACK_FRAME` jump to `ih_override`
+under explicit ABI and memory assumptions. The FX path restores only
+the legacy 512-byte state. Native adapters, kernel calls, compilation and linking remain
+trusted.
 
 ---
 

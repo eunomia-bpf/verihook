@@ -843,3 +843,18 @@ theorem bridge_frame_balance (s t : State)
 
 end AArch64Dispatcher
 
+
+namespace AArch64Dispatcher
+open Isa AArch64
+
+theorem entry_landing (s : State) (code : List Word) (edge : Incoming)
+    (entry : code ∈ [entryCode,fast_entryCode,int_entryCode,returnCode,fast_returnCode,
+      int_returnCode,overrideCode,fast_overrideCode,stack_enterCode])
+    (image : fetched s code) (ready : s.fault = false) :
+    land edge s (read s.mem s.pc 4) = {s with pc := s.pc + 4} := by
+  have head : read s.mem s.pc 4 = 0xd50324df := by
+    simp only [List.mem_cons,List.not_mem_nil,or_false] at entry
+    rcases entry with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> exact image.1
+  rw [head,bti_landing _ _ ready]
+
+end AArch64Dispatcher

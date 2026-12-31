@@ -62,7 +62,8 @@ C
     echo 'use core::{ffi::c_void,mem::{align_of,offset_of,size_of}};'
     sed -n '/^#\[repr(u32)\]/,/^}/p' src/lib.rs
     sed -n '/^.*Portable callback/,/^}/p' src/runtime/abi.rs
-    sed -n '/^pub type Callback/,/^}/p' src/sys/mod.rs
+    sed -n '/^#\[repr(C)\]/,/^}/{p; /^}/q;}' src/hook/ops.rs
+    sed -n '/^pub type Callback/,/^pub type Options/p' src/sys/mod.rs
     cat <<'RS'
 const _: () = {
     assert!(size_of::<Context>()==368 && align_of::<Context>()==8);

@@ -11,15 +11,44 @@ use crate::{
 
 pub type Bounds = (usize, usize);
 
+#[derive(Clone, Copy)]
+#[repr(C)]
+pub struct Callbacks<C, P> {
+    pub entry: Option<C>,
+    pub leave: Option<C>,
+    pub replace: Option<C>,
+    pub user: P,
+    pub flags: u64,
+}
+
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+#[cfg_attr(ih_runtime, derive(Debug))]
+pub struct HookConfig {
+    pub entry: bool,
+    pub leave: bool,
+    pub replace: bool,
+    pub flags: u64,
+}
+
+impl HookConfig {
+    pub fn callbacks<C, P>(self, entry: C, leave: C, replace: C, user: P) -> Callbacks<C, P> {
+        Callbacks {
+            entry: if self.entry { Some(entry) } else { None },
+            leave: if self.leave { Some(leave) } else { None },
+            replace: if self.replace { Some(replace) } else { None },
+            user,
+            flags: self.flags,
+        }
+    }
+}
+
 pub trait HookOs {
-    type Guard;
     type Options;
     type Leave;
-    fn prepare(&mut self, t: usize, g: usize, i: u16, p: Plan, o: &Self::Options) -> Result<usize>;
-    fn dirty(&mut self, g: &mut Self::Guard);
-    fn reserve(&mut self, g: &mut Self::Guard, site: usize, t: usize, slot: usize)
-        -> Result<usize>;
-    fn take(&mut self, g: &mut Self::Guard, id: usize) -> Result<usize>;
+    fn prepare(&mut self, at: Bounds, i: u16, p: Plan, o: &Self::Options) -> Result<usize>;
+    fn dirty(&mut self);
+    fn reserve(&mut self, site: usize, t: usize, slot: usize) -> Result<usize>;
+    fn take(&mut self, id: usize) -> Result<usize>;
     fn set_return(&mut self, i: usize, site: usize);
     fn enable(&mut self, site: usize, state: State);
     fn change(&mut self, site: usize, restore: bool) -> Result<i32>;
@@ -30,17 +59,16 @@ pub trait HookOs {
 
 pub fn attach_ops<O: HookOs>(
     os: &mut O,
-    guard: &mut O::Guard,
     opts: &O::Options,
     target: usize,
     got: usize,
     index: usize,
     plan: Plan,
 ) -> Result<(usize, i32)> {
-    let site = os.prepare(target, got, index as u16, plan, opts)?;
-    os.dirty(guard);
+    let site = os.prepare((target, got), index as u16, plan, opts)?;
+    os.dirty();
     // Serialized reserve repeats the same plan. A pending return pins this slot.
-    let id = match os.reserve(guard, site, target, got) {
+    let id = match os.reserve(site, target, got) {
         Ok(id) => id,
         Err(e) => {
             os.release(site);
@@ -56,18 +84,14 @@ pub fn attach_ops<O: HookOs>(
         os.enable(site, state);
         return Ok((id, result.unwrap_or(abi::EIO)));
     }
-    os.take(guard, id)?;
+    os.take(id)?;
     os.set_return(index, 0);
     os.release(site);
-    Err(match result {
-        Err(e) => e,
-        Ok(_) => abi::EIO,
-    })
+    Err(result.err().unwrap_or(abi::EIO))
 }
 
 pub fn toggle_ops<O: HookOs>(
     os: &mut O,
-    guard: &mut O::Guard,
     handle: usize,
     site: usize,
     index: usize,
@@ -76,9 +100,9 @@ pub fn toggle_ops<O: HookOs>(
 ) -> Result<i32> {
     let next = lifecycle::toggle(state.0, event, state.1)?;
     if next == State::Reclaimed {
-        os.dirty(guard);
+        os.dirty();
         checked(os.change(site, true)?)?;
-        let reclaimed = os.take(guard, handle)?;
+        let reclaimed = os.take(handle)?;
         os.enable(site, next);
         os.set_return(index, 0);
         os.release(reclaimed);
@@ -145,39 +169,37 @@ pub fn replace_ops(
 
 pub trait TextOs {
     fn load_word(&mut self, at: usize) -> u64;
-    fn commit_text(
-        &mut self,
-        patch: &Patch,
-        bytes: &[u8],
-        word: Option<u64>,
-        restore: bool,
-        masked: bool,
-    ) -> Result<i32>;
+    fn mask(&mut self) -> Result<u64>;
+    fn restore_mask(&mut self, old: u64);
+    fn commit_text(&mut self, bytes: &[u8], word: Option<u64>, masked: bool) -> Result<i32>;
 }
 
-pub fn patch_text_ops(
+pub fn patch_text_ops<W, O, L>(
     os: &mut impl TextOs,
     bounds: Bounds,
     p: &Patch,
-    page: usize,
-    plan: &Plan,
+    site: &SiteData<W, O, L>,
     restore: bool,
     arm: bool,
 ) -> Result<i32> {
-    protection(bounds, p.at, p.len, abi::RW, page)?;
-    let (len, atomic, masked) = patch::publication(p, plan, restore, arm);
+    protection(bounds, p.at, p.len, abi::RW, site.page)?;
+    let (len, atomic, masked) = patch::publication(p, &site.plan, restore, arm);
     let buf = patch::replacement(p, restore, arm);
     let bytes = buf.get(..len).ok_or(abi::EINVAL)?;
     let word = if atomic {
         let cur = os.load_word(p.at & !7);
-        match patch::qword(p, cur, restore) {
-            Ok(word) => Some(word),
-            Err(e) => return Err(e as i32),
-        }
+        Some(patch::qword(p, cur, restore).map_err(|e| e as i32)?)
     } else {
         None
     };
-    os.commit_text(p, bytes, word, restore, masked)
+    if !masked {
+        return os.commit_text(bytes, word, false);
+    }
+    // Restore the writer's mask even on failed publication or drain.
+    let old = os.mask()?;
+    let rc = os.commit_text(bytes, word, true);
+    os.restore_mask(old);
+    rc
 }
 
 pub trait ReturnOs {
@@ -263,6 +285,20 @@ pub struct SiteData<W, O, L> {
     pub(crate) patch: Option<patch::Patch>,
 }
 
+impl<W, O, L> SiteData<W, O, L> {
+    pub fn emission(&self, site: u64, entry: u64, machine: u16) -> patch::Page {
+        patch::Page {
+            base: self.code,
+            site,
+            target: self.target,
+            entry,
+            machine,
+            got: self.got.0 != 0,
+            plan: self.plan,
+        }
+    }
+}
+
 impl abi::Context {
     pub fn set_override(&mut self, value: u64) {
         (self.override_value, self.overridden) = (value, 1);
@@ -294,4 +330,18 @@ pub fn prepare_ops<W, O, L>(
         ret,
         plan,
     }
+}
+
+/// Clamp the code inspected for automatic frame selection to its verified RX mapping.
+pub fn frame_window(
+    target: usize,
+    (start, end): Bounds,
+    plan: &Plan,
+    got: usize,
+) -> Option<Bounds> {
+    reject_if!(got != 0 || plan.stack_frame || target < start || target >= end);
+    let lo = crate::layout::larger(target.saturating_sub(65536), start);
+    let hi = crate::layout::smaller(target.saturating_add(65536), end);
+    reject_if!(lo == 0 || lo >= hi);
+    Some((lo, hi))
 }

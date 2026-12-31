@@ -15,23 +15,24 @@ use core::{
 
 const _: () = assert!(cfg!(target_endian = "little"));
 
-/// Atomic word cell with explicit Acquire/Release/AcqRel operations.
-#[repr(transparent)]
-pub struct AtomicWord(AtomicUsize);
+// Keep word and pointer publication on the same acquire/release contract.
+macro_rules! cell {
+    ($name:ident $(<$t:ident>)?, $atom:ident, $value:ty) => {
+        #[repr(transparent)]
+        pub struct $name $(<$t>)? ($atom $(<$t>)?);
+
+        impl $(<$t>)? $name $(<$t>)? {
+            pub const fn new(value: $value) -> Self { Self($atom::new(value)) }
+            pub fn load_acquire(&self) -> $value { self.0.load(Acquire) }
+            pub fn store_release(&self, value: $value) { self.0.store(value, Release) }
+        }
+    };
+}
+
+cell!(AtomicWord, AtomicUsize, usize);
+cell!(AtomicRef<T>, AtomicPtr, *mut T);
 
 impl AtomicWord {
-    pub const fn new(value: usize) -> Self {
-        Self(AtomicUsize::new(value))
-    }
-
-    pub fn load_acquire(&self) -> usize {
-        self.0.load(Acquire)
-    }
-
-    pub fn store_release(&self, value: usize) {
-        self.0.store(value, Release);
-    }
-
     pub fn fetch_add_acq_rel(&self, delta: usize) -> usize {
         self.0.fetch_add(delta, AcqRel)
     }
@@ -64,24 +65,6 @@ pub fn publish_xsave(mask: u32) {
     IH_XSAVE_MASK.store(mask, Release)
 }
 
-/// Atomic pointer cell with Acquire/Release publication.
-#[repr(transparent)]
-pub struct AtomicRef<T>(AtomicPtr<T>);
-
-impl<T> AtomicRef<T> {
-    pub const fn new(ptr: *mut T) -> Self {
-        Self(AtomicPtr::new(ptr))
-    }
-
-    pub fn load_acquire(&self) -> *mut T {
-        self.0.load(Acquire)
-    }
-
-    pub fn store_release(&self, ptr: *mut T) {
-        self.0.store(ptr, Release);
-    }
-}
-
 /// Per-thread re-entrancy guard stored in TLS with RAII restoration.
 pub struct ReentrantLease<'a>(&'a AtomicWord, usize);
 
@@ -98,40 +81,35 @@ impl sync::DepthOs for &AtomicUsize {
 }
 
 // Only change() supplies this capability, with its target mapping pinned.
-pub(super) struct Text<'a>(pub &'a Site);
+pub(super) struct Text<'a>(pub &'a Site, pub &'a patch::Patch, pub bool);
 
 impl super::TextOs for Text<'_> {
     fn load_word(&mut self, at: usize) -> u64 {
         // SAFETY: The site retains readable target text at the aligned word.
         unsafe { (*(at as *const AtomicU64)).load(SeqCst) }
     }
-    fn commit_text(
-        &mut self,
-        patch: &patch::Patch,
-        bytes: &[u8],
-        word: Option<u64>,
-        restore: bool,
-        masked: bool,
-    ) -> Result<i32> {
-        let site = self.0;
-        let commit = || commit_text(site, patch, bytes, word, restore);
-        super::with_signal_guard(masked, || {
-            if !masked {
-                return commit();
-            }
+    delegate! { self;
+        mask() -> Result<u64> { os::mask_signals() }
+        restore_mask(old: u64) { os::restore_signals(old) }
+    }
+    fn commit_text(&mut self, bytes: &[u8], word: Option<u64>, masked: bool) -> Result<i32> {
+        let commit = || commit_text(self, bytes, word);
+        if !masked {
+            return commit();
+        }
+        #[cfg(target_os = "linux")]
+        {
+            use crate::quiesce::{recover_if_pending, with_quiesced_threads};
+            let Text(site, patch, _) = *self;
             if crate::lifecycle::live_quiescent(site.plan.live, os::single_threaded(), true) {
-                #[cfg(target_os = "linux")]
-                crate::quiesce::recover_if_pending(&mut os::Linux)?;
+                recover_if_pending(&mut os::Linux)?;
                 return commit();
             }
-            #[cfg(target_os = "linux")]
-            {
-                let (lo, hi) = (patch.at, patch.at + patch.len);
-                crate::quiesce::with_quiesced_threads(&mut os::Linux, lo, hi, &mut Some(commit))
-            }
-            #[cfg(not(target_os = "linux"))]
-            Err(abi::EOPNOTSUPP)
-        })
+            let (lo, hi) = (patch.at, patch.at + patch.len);
+            with_quiesced_threads(&mut os::Linux, lo, hi, &mut Some(commit))
+        }
+        #[cfg(not(target_os = "linux"))]
+        Err(abi::EOPNOTSUPP)
     }
 }
 
@@ -139,13 +117,8 @@ impl super::TextOs for Text<'_> {
 // Keep the entire writable interval inside the linker-bounded text section.
 #[inline(never)]
 #[cfg_attr(target_os = "linux", link_section = "vh_patch")]
-fn commit_text(
-    site: &Site,
-    patch: &patch::Patch,
-    bytes: &[u8],
-    word: Option<u64>,
-    restore: bool,
-) -> Result<i32> {
+fn commit_text(text: &Text<'_>, bytes: &[u8], word: Option<u64>) -> Result<i32> {
+    let Text(site, patch, restore) = *text;
     #[cfg(all(target_os = "linux", target_arch = "aarch64"))]
     let vm = os::Vm(site.arm.1);
     #[cfg(not(all(target_os = "linux", target_arch = "aarch64")))]
@@ -256,9 +229,6 @@ impl<T> BoundedMutex<T> {
 
 // The timestamp belongs to one acquisition. The low word is at offset zero.
 impl sync::MutexOs for (&AtomicU64, Option<usize>) {
-    fn load(&mut self) -> u64 {
-        self.0.load(Acquire)
-    }
     fn elapsed(&mut self) -> Option<usize> {
         let now = os::now().ok()?;
         Some(now.wrapping_sub(*self.1.get_or_insert(now)))
@@ -268,6 +238,7 @@ impl sync::MutexOs for (&AtomicU64, Option<usize>) {
         self.0.compare_exchange(old, new, order, Relaxed).is_ok()
     }
     delegate! { self;
+        load() -> u64 { self.0.load(Acquire) }
         yield_now() { os::yield_now() }
         futex_wait(expected: u32, ns: usize) -> bool { os::futex_wait(self.0.as_ptr().cast(), expected, ns) }
         swap(word: u64) -> u64 { self.0.swap(word, Release) }
@@ -276,20 +247,17 @@ impl sync::MutexOs for (&AtomicU64, Option<usize>) {
 }
 
 #[cfg(target_os = "linux")]
-impl sync::GateOs for &ProcessGate {
+impl sync::GateOs for &AtomicU32 {
     delegate! { self;
-        load() -> u32 { self.0.load(Acquire) }
-        cas_u32(old: u32, new: u32) -> bool { self.0.compare_exchange(old, new, Acquire, Relaxed).is_ok() }
-        store(word: u32) { self.0.store(word, Release) }
+        load() -> u32 { AtomicU32::load(self, Acquire) }
+        cas_u32(old: u32, new: u32) -> bool { self.compare_exchange(old, new, Acquire, Relaxed).is_ok() }
+        store(word: u32) { AtomicU32::store(self, word, Release) }
     }
 }
 
 /// PID-tagged gate with retryable cleanup for process-wide Linux quiescing.
 #[cfg(target_os = "linux")]
-pub struct ProcessGate(AtomicU32);
-
-#[cfg(target_os = "linux")]
-pub(super) static QUIESCE_LOCK: ProcessGate = ProcessGate(AtomicU32::new(0));
+pub(super) static QUIESCE_LOCK: AtomicU32 = AtomicU32::new(0);
 
 /// Strictly bounded futex-backed one-shot wake event (used by Linux `park()`/`release()`).
 #[cfg(target_os = "linux")]
@@ -318,13 +286,8 @@ impl BoundedEvent {
     /// Wait until signaled, writer death (`!writer_alive()`), or `max_waits` hard outer cap.
     /// Does not rely on wall-clock elapsed time, so whole-process stops (`SIGSTOP`, debugger,
     /// cgroup freezer) cannot prematurely release parked siblings during `commit`.
-    pub fn wait_bounded(
-        &self,
-        slice_ns: usize,
-        max_waits: usize,
-        writer_alive: impl FnMut() -> bool,
-    ) {
-        sync::event_wait_ops(&mut (&self.0, writer_alive), slice_ns, max_waits);
+    pub fn wait_bounded(&self, slice: usize, max: usize, alive: impl FnMut() -> bool) {
+        sync::event_wait_ops(&mut (&self.0, alive), slice, max);
     }
 }
 
@@ -339,22 +302,6 @@ impl<F: FnMut() -> bool> sync::EventOs for (&AtomicU32, F) {
             os::yield_now();
         }
     }
-}
-
-#[cfg(target_os = "linux")]
-impl<F: FnMut() -> Result<bool>> sync::PollOs for F {
-    delegate! { self;
-        check() -> Result<bool> { self() }
-        now() -> Result<usize> { os::now() }
-        yield_now() { os::yield_now() }
-    }
-}
-
-/// Strictly bounded deadline polling combinator: terminates on `check() == Ok(true)`,
-/// error, `now >= deadline`, or `iter >= max_iters`.
-#[cfg(target_os = "linux")]
-pub fn wait_until(end: usize, cap: usize, mut check: impl FnMut() -> Result<bool>) -> Result<()> {
-    sync::wait_until_ops(&mut check, end, cap)
 }
 
 #[cfg(all(test, not(miri)))]

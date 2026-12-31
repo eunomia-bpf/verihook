@@ -57,14 +57,8 @@ pub fn each_line_read_ops(os: &mut impl LinuxOs<u8>, visit: &mut impl Lines) -> 
             return Ok(());
         }
         reject_if!(rc > 512, Err(ENOSPC));
-        if feed(
-            visit,
-            &chunk,
-            rc as usize,
-            &mut line,
-            &mut used,
-            &mut truncated,
-        )? {
+        let count = rc as usize;
+        if feed(visit, &chunk, count, &mut line, &mut used, &mut truncated)? {
             return Ok(());
         }
     }
@@ -233,14 +227,11 @@ fn darwin_walk(os: &mut impl DarwinOs, mut at: usize, end: usize) -> Result<usiz
         let mask = want.unwrap_or(flags);
         want = Some(mask);
         let next = maps::cover(at, end, lo, hi, flags, mask);
-        if next > at {
-            if next == end {
-                return Ok(mask);
-            }
-            at = next;
-        } else {
-            return Err(EOPNOTSUPP);
+        ensure!(next > at, EOPNOTSUPP);
+        if next == end {
+            return Ok(mask);
         }
+        at = next;
     }
     Err(EOPNOTSUPP)
 }

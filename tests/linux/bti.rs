@@ -85,7 +85,7 @@ fn retain_bti_on_attach_and_reclaim() {
             return;
         }
         let page = os::page_size().unwrap();
-        let at = os::map(0, page, false).unwrap();
+        let at = crate::sys::map(0, page, false).unwrap();
         // BTI c, NOP, RET
         (at as *mut [u32; 3]).write([0xd503245f, 0xd503201f, 0xd65f03c0]);
         let rx = crate::ops::protection(crate::sys::bounds(), at, page, abi::RX, page).unwrap();

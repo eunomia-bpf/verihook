@@ -2,10 +2,10 @@
 //! Linux live text publication. The writer already masks signals. Only static
 //! storage, unified bounded sync primitives, and raw OS wrappers are reachable.
 use crate::{
-    abi::{EBUSY, EIO, EOPNOTSUPP},
+    abi::{EBUSY, EIO, EOPNOTSUPP, ESRCH},
     lifecycle, maps,
     os_ops::Result,
-    sync,
+    sync::{self, wait_until_ops, POLL_MAX_ITERS},
 };
 
 // Kernel sigaction layout (both LP64 ABIs): handler, flags, restorer, mask.
@@ -28,17 +28,12 @@ pub trait QuiesceOs {
     fn used(&mut self) -> usize;
     fn save_used(&mut self, n: usize);
     fn previous(&mut self) -> SigAction;
-    fn save_pending(&mut self, sig: usize, old: SigAction);
-    fn clear_pending(&mut self);
+    fn save_old(&mut self, i: usize, word: usize);
+    fn save_signal(&mut self, sig: usize);
     fn handler(&mut self) -> SigAction;
     fn action(&mut self, sig: usize, new: Option<&SigAction>) -> Result<SigAction>;
-    fn restore_disposition(&mut self, sig: usize, old: &SigAction) -> bool;
-    fn state(&mut self, i: usize) -> usize;
-    fn pc(&mut self, i: usize) -> usize;
-    fn save_pc(&mut self, i: usize, pc: usize);
-    fn publish(&mut self, i: usize, tid: usize);
-    fn bind(&mut self, i: usize, time: usize);
-    fn retire(&mut self, i: usize);
+    fn load(&mut self, i: usize, field: Field) -> usize;
+    fn store(&mut self, i: usize, field: Field, value: usize);
     fn signal(&mut self, pid: usize, tid: usize, sig: usize) -> isize;
     fn task_starttime(&mut self, tid: usize) -> Option<usize>;
     fn read_field(&mut self, path: &[u8], key: &[u8], buf: &mut [u8; 64]) -> Result<(usize, bool)>;
@@ -47,17 +42,72 @@ pub trait QuiesceOs {
     fn wake(&mut self);
     fn wait(&mut self);
     fn tasks(&mut self, r: &mut Round) -> Result<usize>;
-    fn pause(&mut self, deadline: usize);
-    fn await_pc(&mut self, i: usize, pid: usize, deadline: usize) -> Result<()>;
-    fn await_exit(
-        &mut self,
-        i: usize,
-        pid: usize,
-        me: usize,
-        sig: usize,
-        tid: usize,
-        drain_by: usize,
-    ) -> Result<()>;
+    fn yield_now(&mut self);
+}
+
+pub enum Field {
+    TidState,
+    SavedPc,
+    StartTime,
+}
+use Field::*;
+
+fn retire(os: &mut impl QuiesceOs, i: usize) {
+    os.store(i, StartTime, 0);
+    os.store(i, TidState, 0);
+}
+
+fn save_pending(os: &mut impl QuiesceOs, sig: usize, old: SigAction) {
+    // A fork during a correction must see flags and restorer before the new handler.
+    for offset in 0..4 {
+        let i = 3 - offset;
+        os.save_old(i, old[i]);
+    }
+    os.save_signal(sig);
+}
+
+fn clear_pending(os: &mut impl QuiesceOs) {
+    os.save_used(0);
+    os.save_signal(0);
+}
+
+fn restore_disposition(os: &mut impl QuiesceOs, sig: usize, old: &SigAction) -> bool {
+    let park = os.handler()[0];
+    match os.action(sig, None) {
+        Ok(current) => current[0] != park || os.action(sig, Some(old)).is_ok(),
+        Err(_) => false,
+    }
+}
+
+pub enum Wait {
+    Pause,
+    Pc(usize, usize),
+    Exit(usize, usize, usize, usize, usize, usize),
+}
+
+impl Wait {
+    pub fn check(&self, os: &mut impl QuiesceOs) -> Result<bool> {
+        match *self {
+            Wait::Pause => Ok(false),
+            Wait::Pc(i, pid) => {
+                reject_if!(os.load(i, SavedPc) != 0, Ok(true));
+                let tid = os.load(i, TidState);
+                ensure!(os.signal(pid, tid, 0) != ESRCH, EBUSY);
+                Ok(false)
+            }
+            Wait::Exit(i, pid, me, sig, tid, expected) => {
+                let dead = os.signal(pid, tid, 0) == ESRCH
+                    || (expected != 0
+                        && matches!(os.task_starttime(tid), Some(t) if t != expected));
+                let leaving = os.load(i, TidState) & LEAVING != 0;
+                // The handler masks all signals through sigreturn. Recovery on
+                // the same thread proves return even if signals are masked again.
+                let clear =
+                    !dead && leaving && (tid == me || matches!(blocked(os, tid, sig), Ok(false)));
+                Ok(lifecycle::drained(dead, leaving, clear))
+            }
+        }
+    }
 }
 
 fn drain_slots(
@@ -72,10 +122,11 @@ fn drain_slots(
     ensure!(used <= SLOTS_MAX, EBUSY);
     let mut status = Ok(());
     for i in 0..used {
-        let tid = os.state(i) & !LEAVING;
+        let tid = os.load(i, TidState) & !LEAVING;
         if tid != 0 {
-            match os.await_exit(i, pid, me, sig, tid, deadline) {
-                Ok(()) => os.retire(i),
+            let exit = Wait::Exit(i, pid, me, sig, tid, os.load(i, StartTime));
+            match wait_until_ops(os, deadline, POLL_MAX_ITERS, exit) {
+                Ok(()) => retire(os, i),
                 Err(e) => status = Err(e),
             }
         }
@@ -98,8 +149,8 @@ fn recover_pending(
         // The child inherited the disposition, but none of the parent's siblings.
         os.save_used(0);
         for i in 0..SLOTS_MAX {
-            os.retire(i);
-            os.save_pc(i, 0);
+            retire(os, i);
+            os.store(i, SavedPc, 0);
         }
         true
     } else {
@@ -109,22 +160,22 @@ fn recover_pending(
     if !drained
         || (sig != 0 && {
             let old = os.previous();
-            !os.restore_disposition(sig, &old)
+            !restore_disposition(os, sig, &old)
         })
     {
         os.finish(true, false, pid);
         return Err(EBUSY);
     }
-    os.clear_pending();
+    clear_pending(os);
     Ok(())
 }
 
 pub fn on_park(os: &mut impl QuiesceOs, tid: usize, pc: usize) {
     for i in 0..SLOTS_MAX {
-        if os.state(i) == tid {
-            os.save_pc(i, pc);
+        if os.load(i, TidState) == tid {
+            os.store(i, SavedPc, pc);
             os.wait();
-            os.publish(i, tid | LEAVING);
+            os.store(i, TidState, tid | LEAVING);
             return;
         }
     }
@@ -139,20 +190,20 @@ pub fn install(os: &mut impl QuiesceOs, top: usize) -> Result<(usize, SigAction)
             continue;
         }
         // Publish before installing so a concurrent fork can undo an active round.
-        os.save_pending(sig, observed);
+        save_pending(os, sig, observed);
         let old = match os.action(sig, Some(&handler)) {
             Ok(old) => old,
             Err(e) => {
-                os.clear_pending();
+                clear_pending(os);
                 return Err(e);
             }
         };
         if old != observed {
-            os.save_pending(sig, old);
+            save_pending(os, sig, old);
         }
         if old[0] != 0 {
-            ensure!(os.restore_disposition(sig, &old), EIO);
-            os.clear_pending();
+            ensure!(restore_disposition(os, sig, &old), EIO);
+            clear_pending(os);
             return Err(EBUSY);
         }
         return Ok((sig, old));
@@ -170,10 +221,8 @@ fn status_field(os: &mut impl QuiesceOs, path: &[u8], field: &[u8], radix: u32) 
 pub fn blocked(os: &mut impl QuiesceOs, tid: usize, sig: usize) -> Result<bool> {
     let (path, start) = maps::format_proc_status(tid);
     let name = path.get(start..).ok_or(EBUSY)?;
-    Ok(maps::signal_is_blocked(
-        status_field(os, name, b"SigBlk:", 16)?,
-        sig,
-    ))
+    let mask = status_field(os, name, b"SigBlk:", 16)?;
+    Ok(maps::signal_is_blocked(mask, sig))
 }
 pub struct Round {
     pub pid: usize,
@@ -189,10 +238,8 @@ impl Round {
     pub fn invite(&mut self, os: &mut impl QuiesceOs, tid: usize) -> Result<()> {
         ensure!(self.used <= SLOTS_MAX, EBUSY);
         for i in 0..self.used {
-            let action = lifecycle::slot_invite_action(os.state(i), tid);
-            if action == 1 {
-                return Ok(());
-            }
+            let action = lifecycle::slot_invite_action(os.load(i, TidState), tid);
+            reject_if!(action == 1, Ok(()));
             ensure!(action == 0, action);
         }
         let i = self.used;
@@ -204,19 +251,19 @@ impl Round {
             return Err(EBUSY);
         }
         let before = os.task_starttime(tid);
-        os.save_pc(i, 0);
-        os.bind(i, 0);
-        os.publish(i, tid);
+        os.store(i, SavedPc, 0);
+        os.store(i, StartTime, 0);
+        os.store(i, TidState, tid);
         if os.signal(self.pid, tid, self.sig) != 0 {
-            os.retire(i);
+            retire(os, i);
             return Err(EBUSY);
         }
         // A reused TID may have received the signal. Leave the slot unbound
         // unless both samples agree so drain_slots cannot retire it too early.
-        if let (Some(t0), Some(t1)) = (before, os.task_starttime(tid)) {
-            if t0 == t1 && t0 != 0 {
-                os.bind(i, t0);
-            }
+        let after = os.task_starttime(tid);
+        let time = before.unwrap_or(0);
+        if time != 0 && after == Some(time) {
+            os.store(i, StartTime, time);
         }
         self.used += 1;
         Ok(())
@@ -247,9 +294,7 @@ impl Round {
     ) -> Result<()> {
         let mut pos = 0;
         for _ in 0..data.len() {
-            if pos == data.len() {
-                return Ok(());
-            }
+            reject_if!(pos == data.len(), Ok(()));
             let (next, tid) = entry(data, pos)?;
             pos = next;
             if tid == 0 {
@@ -272,37 +317,31 @@ impl Round {
             ensure!(self.used <= SLOTS_MAX, EBUSY);
             // A directory cursor can skip a survivor during thread exit.
             // Only a fresh scan bracketed by matching kernel counts suffices.
-            if pass != 0
-                && lifecycle::snapshot(
-                    parked,
-                    self.used,
-                    seen,
-                    before,
-                    status_field(os, b"/proc/self/status\0", b"Threads:", 10)?,
-                )
-            {
-                ensure!(os.now()? < self.deadline, EBUSY);
-                return Ok(self.outside(os, start, end));
+            if pass != 0 {
+                let after = status_field(os, b"/proc/self/status\0", b"Threads:", 10)?;
+                if lifecycle::snapshot(parked, self.used, seen, before, after) {
+                    ensure!(os.now()? < self.deadline, EBUSY);
+                    return Ok(self.outside(os, start, end));
+                }
             }
             self.await_slots(os)?;
         }
         Err(EBUSY)
     }
 
-    #[inline(always)]
     fn outside(&self, os: &mut impl QuiesceOs, start: usize, end: usize) -> bool {
         for i in 0..self.used {
-            reject_if!(
-                !lifecycle::slot_parked_outside(os.state(i), os.pc(i), start, end),
-                false
-            );
+            let state = os.load(i, TidState);
+            let pc = os.load(i, SavedPc);
+            if !lifecycle::slot_parked_outside(state, pc, start, end) {
+                return false;
+            }
         }
         true
     }
-    #[inline(always)]
     fn await_slots(&self, os: &mut impl QuiesceOs) -> Result<()> {
         for i in 0..self.used {
-            os.await_pc(i, self.pid, self.deadline)?;
+            wait_until_ops(os, self.deadline, POLL_MAX_ITERS, Wait::Pc(i, self.pid))?;
         }
         Ok(())
     }
@@ -318,17 +357,17 @@ impl Round {
     fn all_still_parked(&self, os: &mut impl QuiesceOs) -> bool {
         reject_if!(self.used > SLOTS_MAX, false);
         for i in 0..self.used {
-            reject_if!(os.state(i) & LEAVING != 0, false);
+            reject_if!(os.load(i, TidState) & LEAVING != 0, false);
         }
         true
     }
     pub fn commit_if_parked(
         &mut self,
         os: &mut impl QuiesceOs,
-        commit: &mut impl Commit,
+        job: &mut impl Commit,
     ) -> Result<i32> {
         ensure!(self.all_still_parked(os), EBUSY);
-        let outcome = commit.commit();
+        let outcome = job.commit();
         self.escaped = !self.all_still_parked(os);
         outcome
     }
@@ -357,7 +396,7 @@ impl Round {
             if self.release(os).is_err() {
                 break;
             }
-            os.pause(self.deadline);
+            let _ = wait_until_ops(os, self.deadline, 1, Wait::Pause);
             if !matches!(os.now(), Ok(t) if t < self.deadline) {
                 break;
             }
@@ -367,10 +406,8 @@ impl Round {
     }
     fn lower_free(&self, os: &mut impl QuiesceOs) -> bool {
         for offset in 0..self.sig.saturating_sub(37) {
-            if let Ok(cur) = os.action(self.sig - 1 - offset, None) {
-                if cur[0] == 0 {
-                    return true;
-                }
+            if matches!(os.action(self.sig - 1 - offset, None), Ok(cur) if cur[0] == 0) {
+                return true;
             }
         }
         false
@@ -385,11 +422,11 @@ impl Round {
         // A host thread may install its own handler on the borrowed signal while
         // the window is open. Restore only the `park` handler we installed;
         // leave the host's own disposition alone.
-        let restored = self.release(os).is_ok() && os.restore_disposition(self.sig, &old);
+        let restored = self.release(os).is_ok() && restore_disposition(os, self.sig, &old);
         os.writer_tid(0);
         os.writer_pid(0);
         if restored {
-            os.clear_pending();
+            clear_pending(os);
         } else {
             os.save_used(self.used);
         }
@@ -451,9 +488,7 @@ pub fn with_quiesced_threads(
         let retry =
             round.masked && res.is_err() && sig > 37 && matches!(os.now(), Ok(t) if t < deadline);
         let status = round.finish(os, old, res, retry);
-        if !retry || matches!(status, Err(EIO)) {
-            return status;
-        }
+        reject_if!(!retry || matches!(status, Err(EIO)), status);
         top = sig - 1;
     }
     Err(EBUSY)

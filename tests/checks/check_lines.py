@@ -82,8 +82,8 @@ def unsafe_block_stats(code):
 def check_unsafe_limits(functions, blocks, inner):
     for metric, count, limit in (
         ("unsafe fn", functions, 39),
-        ("explicit unsafe blocks", blocks, 127),
-        ("SLOC inside unsafe blocks", inner, 138),
+        ("explicit unsafe blocks", blocks, 120),
+        ("SLOC inside unsafe blocks", inner, 131),
     ):
         if count > limit:
             raise SystemExit(f"Exceeded limit for {metric}: {count} > {limit}")

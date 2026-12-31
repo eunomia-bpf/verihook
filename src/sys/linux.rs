@@ -4,11 +4,10 @@
 //! and potentially hooked libc functions (`mmap`, `mprotect`, `openat`, `read`)
 //! are never disturbed.
 use super::{os_ops::*, ARM};
-use crate::abi;
 use core::{arch::asm, ffi::CStr};
 
-use super::atomic::{wait_until, AtomicWord, BoundedEvent, QUIESCE_LOCK};
-use crate::{lifecycle, maps, quiesce::*, sync};
+use super::atomic::{AtomicWord, BoundedEvent, QUIESCE_LOCK};
+use crate::{abi, maps, quiesce::*, sync};
 const NR: [usize; 6] = if ARM { abi::ARM_NR } else { abi::INTEL_NR };
 type Args = [usize; 6];
 #[repr(usize)]
@@ -43,10 +42,8 @@ unsafe fn syscall(call: Call) -> isize {
         Call::Sys(sys_nr, args) => (sys_nr as usize, args),
         Call::Protect(prot, guarded) => {
             let flags = abi::linux_flags(prot.flags(), guarded);
-            (
-                NR[abi::SYS_MPROTECT],
-                [prot.addr(), prot.size(), flags, 0, 0, 0],
-            )
+            let args = [prot.addr(), prot.size(), flags, 0, 0, 0];
+            (NR[abi::SYS_MPROTECT], args)
         }
     };
     let ret: isize;
@@ -76,18 +73,13 @@ unsafe extern "C" fn restore_rt() -> ! {
 }
 
 unsafe extern "C" fn park_trampoline(_: i32, _: *mut u8, context: *mut u8) {
-    let Ok(me) = tid() else {
-        return;
-    };
-    let offset = abi::SIGNAL_PC[ARM as usize];
-    // SAFETY: Linux passes a valid `ucontext_t` to `SA_SIGINFO` handlers; `SIGNAL_PC` holds
-    // the verified byte offset of the saved instruction pointer for the current architecture.
-    let pc = unsafe { context.add(offset).cast::<usize>().read() };
-    on_park(&mut Linux, me as usize, pc);
-}
-
-pub(crate) fn park_handler_addr() -> usize {
-    park_trampoline as *const () as usize
+    if let Ok(me) = tid() {
+        let offset = abi::SIGNAL_PC[ARM as usize];
+        // SAFETY: Linux passes a valid `ucontext_t` to `SA_SIGINFO` handlers; `SIGNAL_PC` holds
+        // the verified byte offset of the saved instruction pointer for the current architecture.
+        let pc = unsafe { context.add(offset).cast::<usize>().read() };
+        on_park(&mut Linux, me as usize, pc);
+    }
 }
 
 pub(crate) fn park_sigaction() -> SigAction {
@@ -97,7 +89,8 @@ pub(crate) fn park_sigaction() -> SigAction {
     #[cfg(target_arch = "aarch64")]
     let (flag, restorer) = (0, 0);
     let flags = abi::SA_SIGINFO | abi::SA_RESTART | flag;
-    [park_handler_addr(), flags, restorer, usize::MAX]
+    let handler = park_trampoline as *const () as usize;
+    [handler, flags, restorer, usize::MAX]
 }
 
 pub(crate) fn sigaction(sig: usize, new_action: Option<&SigAction>) -> Result<SigAction> {
@@ -123,11 +116,6 @@ pub(crate) fn tgkill(tgid: usize, thread_id: usize, sig: usize) -> isize {
     unsafe { sys(Sys::Signal, [tgid, thread_id, sig, 0, 0, 0]) }
 }
 
-pub(crate) fn getdents64(fd: usize, buffer: &mut [u8]) -> isize {
-    let args = [fd, buffer.as_mut_ptr() as usize, buffer.len(), 0, 0, 0];
-    unsafe { sys(Sys::Tasks, args) }
-}
-
 #[cfg(target_arch = "x86_64")]
 pub fn check_leave() -> Result<()> {
     let mut status = 0usize;
@@ -135,18 +123,12 @@ pub fn check_leave() -> Result<()> {
     abi::check_leave(unsafe { sys(Sys::Shadow, args) }, status)
 }
 
-/// Allocate a private anonymous RW mapping; roll back immediately if the kernel
-/// ignores `MAP_FIXED_NOREPLACE` and returns an unexpected address.
+/// Request a private anonymous RW mapping. The caller validates placement.
 pub fn map(hint: usize, size: usize, fixed: bool) -> Result<usize> {
     let args = [hint, size, abi::RW, abi::map_flags(fixed), usize::MAX, 0];
     let ret = unsafe { sys(Sys::Map, args) };
     ensure!(ret >= 0, ret as i32);
-    // Older kernels may ignore MAP_FIXED_NOREPLACE and honor only the hint.
-    if abi::accepted_address(ret as usize, hint, fixed) {
-        return Ok(ret as usize);
-    }
-    unsafe { unmap(ret as usize, size) };
-    Err(abi::ENOMEM)
+    Ok(ret as usize)
 }
 
 pub unsafe fn unmap(addr: usize, size: usize) {
@@ -239,22 +221,21 @@ pub fn each_line(path: &CStr, mut visit: impl FnMut(&[u8], bool) -> Result<bool>
 
 #[cfg(target_arch = "aarch64")]
 pub fn bti(at: usize) -> Result<bool> {
-    if aux_value(abi::AT_HWCAP2)? & abi::HWCAP2_BTI == 0 {
-        return Ok(false);
-    }
+    let caps = aux_value(abi::AT_HWCAP2)?;
+    reject_if!(caps & abi::HWCAP2_BTI == 0, Ok(false));
     let mut target = false;
-    let mut found = None;
-    each_line(c"/proc/self/smaps", |line, trunc| {
-        found = guarded_ops(line, at, &mut target, trunc)?;
-        Ok(found.is_some())
-    })?;
-    found.ok_or(abi::EOPNOTSUPP)
+    let scan = |line: &[u8], trunc| guarded_ops(line, at, &mut target, trunc);
+    find_line(c"/proc/self/smaps", scan)
 }
 
 pub fn perms(addr: usize, len: usize) -> Result<usize> {
+    find_line(c"/proc/self/maps", |line, _| Ok(perms_ops(line, addr, len)))
+}
+
+fn find_line<T>(path: &CStr, mut read: impl FnMut(&[u8], bool) -> Result<Option<T>>) -> Result<T> {
     let mut found = None;
-    each_line(c"/proc/self/maps", |line, _| {
-        found = perms_ops(line, addr, len);
+    each_line(path, |line, trunc| {
+        found = read(line, trunc)?;
         Ok(found.is_some())
     })?;
     found.ok_or(abi::EOPNOTSUPP)
@@ -292,18 +273,17 @@ pub fn ibt() -> bool {
 
 pub fn single_threaded() -> bool {
     let mut found = false;
-    each_line(c"/proc/self/status", |line, trunc| {
-        single_threaded_ops(line, trunc, &mut found)
-    })
-    .is_ok()
-        && found
+    let scan = |line: &[u8], trunc| single_threaded_ops(line, trunc, &mut found);
+    each_line(c"/proc/self/status", scan).is_ok() && found
 }
 
-pub fn mask_signals(old_mask: &mut u64) -> Result<()> {
+pub fn mask_signals() -> Result<u64> {
+    let mut old_mask = 0u64;
     let all = &abi::ALL_SIGNALS as *const u64 as usize;
-    let args = abi::signal_args(abi::SIG_BLOCK, all, old_mask as *mut u64 as usize);
+    let args = abi::signal_args(abi::SIG_BLOCK, all, &raw mut old_mask as usize);
     // SAFETY: Both masks are live kernel-sized words, with exclusive output.
-    super::checked(unsafe { sys(Sys::Mask, args) } as i32)
+    super::checked(unsafe { sys(Sys::Mask, args) } as i32)?;
+    Ok(old_mask)
 }
 
 pub fn restore_signals(old_mask: u64) {
@@ -354,19 +334,8 @@ static PENDING_SIG: AtomicWord = AtomicWord::new(0);
 static PENDING_USED: AtomicWord = AtomicWord::new(0);
 static PENDING_OLD: [AtomicWord; 4] = [const { AtomicWord::new(0) }; 4];
 
-struct Slot {
-    tid_state: AtomicWord,
-    saved_pc: AtomicWord,
-    start_time: AtomicWord,
-}
-
-static SLOTS: [Slot; SLOTS_MAX] = [const {
-    Slot {
-        tid_state: AtomicWord::new(0),
-        saved_pc: AtomicWord::new(0),
-        start_time: AtomicWord::new(0),
-    }
-}; SLOTS_MAX];
+static SLOTS: [[AtomicWord; 3]; SLOTS_MAX] =
+    [const { [const { AtomicWord::new(0) }; 3] }; SLOTS_MAX];
 
 fn writer_alive() -> bool {
     let pid = WRITER_PID.load_acquire();
@@ -399,36 +368,22 @@ impl QuiesceOs for Linux {
         previous() -> SigAction { PENDING_OLD.each_ref().map(AtomicWord::load_acquire) }
         handler() -> SigAction { park_sigaction() }
         action(sig:usize,new:Option<&SigAction>) -> Result<SigAction> { sigaction(sig,new) }
-        state(i:usize) -> usize { SLOTS[i].tid_state.load_acquire() }
-        pc(i:usize) -> usize { SLOTS[i].saved_pc.load_acquire() }
-        save_pc(i:usize,pc:usize) { SLOTS[i].saved_pc.store_release(pc) }
-        publish(i:usize,tid:usize) { SLOTS[i].tid_state.store_release(tid) }
-        bind(i:usize,time:usize) { SLOTS[i].start_time.store_release(time) }
+        save_old(i: usize, word: usize) { PENDING_OLD[i].store_release(word) }
+        save_signal(sig: usize) { PENDING_SIG.store_release(sig) }
+        load(i: usize, field: Field) -> usize {
+            SLOTS.get(i).map_or(0, |slot| slot[field as usize].load_acquire())
+        }
+        store(i: usize, field: Field, value: usize) { SLOTS[i][field as usize].store_release(value) }
+        yield_now() { yield_now() }
         signal(pid:usize,tid:usize,sig:usize) -> isize { tgkill(pid,tid,sig) }
-        getdents(fd:usize,buf:&mut [u8]) -> isize { getdents64(fd,buf) }
+        getdents(fd: usize, buf: &mut [u8]) -> isize {
+            let args = [fd, buf.as_mut_ptr() as usize, buf.len(), 0, 0, 0];
+            unsafe { sys(Sys::Tasks, args) }
+        }
         reset() { WAKE.reset() }
         wake() { WAKE.signal_all() }
         wait() { WAKE.wait_bounded(sync::PARK_SLICE_NS, sync::PARK_MAX_WAITS, writer_alive) }
     }
-    fn save_pending(&mut self, sig: usize, old: SigAction) {
-        // A fork during a correction must see flags and restorer before the new handler.
-        for i in (0..old.len()).rev() {
-            PENDING_OLD[i].store_release(old[i]);
-        }
-        PENDING_SIG.store_release(sig);
-    }
-
-    fn clear_pending(&mut self) {
-        PENDING_USED.store_release(0);
-        PENDING_SIG.store_release(0);
-    }
-
-    fn restore_disposition(&mut self, sig: usize, old: &SigAction) -> bool {
-        let park_addr = park_handler_addr();
-        sigaction(sig, None)
-            .is_ok_and(|current| current[0] != park_addr || sigaction(sig, Some(old)).is_ok())
-    }
-
     fn read_field(&mut self, path: &[u8], key: &[u8], buf: &mut [u8; 64]) -> Result<(usize, bool)> {
         let path = CStr::from_bytes_with_nul(path).map_err(|_| abi::EBUSY)?;
 
@@ -453,48 +408,6 @@ impl QuiesceOs for Linux {
         let name = CStr::from_bytes_with_nul(path.get(start..22)?).ok()?;
         // Keep comm intact even when it contains newlines or parentheses.
         with_proc(name, |mut fd| Ok(read_proc_once_ops(&mut fd))).ok()?
-    }
-
-    fn retire(&mut self, i: usize) {
-        self.bind(i, 0);
-        self.publish(i, 0);
-    }
-    fn pause(&mut self, deadline: usize) {
-        let _ = wait_until(deadline, 1, || Ok(false));
-    }
-    fn await_pc(&mut self, i: usize, pid: usize, deadline: usize) -> Result<()> {
-        let slot = &SLOTS[i];
-        wait_until(deadline, sync::POLL_MAX_ITERS, || {
-            if slot.saved_pc.load_acquire() != 0 {
-                return Ok(true);
-            }
-            let tid = slot.tid_state.load_acquire();
-            ensure!(tgkill(pid, tid, 0) != abi::ESRCH, abi::EBUSY);
-            Ok(false)
-        })
-    }
-    fn await_exit(
-        &mut self,
-        i: usize,
-        pid: usize,
-        me: usize,
-        sig: usize,
-        tid: usize,
-        end: usize,
-    ) -> Result<()> {
-        let slot = &SLOTS[i];
-        let expected = slot.start_time.load_acquire();
-        wait_until(end, sync::POLL_MAX_ITERS, || {
-            let dead = tgkill(pid, tid, 0) == abi::ESRCH
-                || (expected != 0 && self.task_starttime(tid).is_some_and(|cur| cur != expected));
-            let leaving = slot.tid_state.load_acquire() & LEAVING != 0;
-            // park_sigaction masks all signals and park_trampoline returns via
-            // rt_sigreturn immediately after LEAVING. Reaching recovery on that
-            // thread proves return even though the writer has masked signals again.
-            let clear =
-                !dead && leaving && (tid == me || matches!(blocked(self, tid, sig), Ok(false)));
-            Ok(lifecycle::drained(dead, leaving, clear))
-        })
     }
 }
 

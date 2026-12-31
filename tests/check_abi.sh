@@ -8,6 +8,8 @@ case ${1:-native} in
     *) exit 2 ;;
 esac
 export LC_ALL=C
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
 lib=$path/libinline_hook
 symbols='ih_attach ih_detach ih_enable ih_got_attach ih_got_find ih_pointer_replace ih_reclaim_quiescent ih_resolve_return_pc ih_saved_return_pc ih_set_leave'
 # Both formats must expose exactly the ten public functions. Check binding
@@ -83,7 +85,7 @@ const _: () = {
     assert!(Error::Capacity as i32 == -28 && Error::Validation as i32 == -74);
 };
 RS
-} | rustc -Dwarnings --edition=2021 --crate-type lib --emit metadata --target "$triple" -o /dev/null -
+} | rustc -Dwarnings --edition=2021 --crate-type lib --emit metadata --target "$triple" -o "$work/abi.rmeta" -
 # The C integration suite also exercises busy reclamation (-16).
 grep -q -- '-16 busy' bindings/c/inline_hook.h
 echo "$triple ABI verified"

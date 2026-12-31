@@ -3,10 +3,12 @@
 #include "harness.h"
 #include <dlfcn.h>
 #include <fcntl.h>
-#include <sched.h>
 #include <setjmp.h>
 #include <signal.h>
 #include <stdatomic.h>
+#include <string.h>
+#include <sys/mman.h>
+#include <sys/prctl.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -33,13 +35,6 @@ static void release(ih_site *site)
 {
 	IH_CHECK_EQ(ih_detach(site), 0);
 	IH_CHECK_EQ(ih_reclaim_quiescent(site), 0);
-}
-
-static int reap(pid_t pid)
-{
-	int status;
-	IH_CHECK_EQ(waitpid(pid, &status, 0), pid);
-	return status;
 }
 
 #define PROBE                                                                  \
@@ -102,7 +97,7 @@ IH_TEST(nonlocal_returns)
 			IH_CHECK_EQ(ih_reclaim_quiescent(site), -EBUSY);
 			_exit(0);
 		}
-		IH_CHECK_EQ(reap(pid), 0);
+		IH_CHECK_EQ(ih_reap(pid), 0);
 		release(site);
 
 		IH_CHECK_EQ(ih_attach(recursive_fixture, &opts, &site), 0);
@@ -145,7 +140,11 @@ IH_TEST(loader_cycles)
 }
 
 enum { WORKERS = 8 };
-static atomic_uint ready, cycles, stop;
+static atomic_uint ready, stop;
+struct activity {
+	atomic_uint dispatch_hits, attach_ops, fork_ops;
+};
+static struct activity *phase;
 static ih_site *toggle;
 
 static void dispatch(void)
@@ -165,8 +164,11 @@ static void *worker(void *unused)
 	(void)unused;
 	dispatch();
 	++ready;
-	while (!stop)
+	IH_WHILE(!stop)
+	{
 		dispatch();
+		++phase->dispatch_hits;
+	}
 	return NULL;
 }
 
@@ -175,7 +177,8 @@ static void *controller(void *unused)
 	(void)unused;
 	static long (*volatile slot)(long) = labs;
 	ih_options opts = { .entry = enter, .flags = IH_LIVE };
-	do {
+	IH_WHILE(!stop)
+	{
 		IH_CHECK_EQ(ih_set_leave(toggle, NULL), 0);
 		IH_CHECK_EQ(ih_detach(toggle), 0);
 		IH_CHECK_EQ(ih_enable(toggle), 0);
@@ -187,8 +190,8 @@ static void *controller(void *unused)
 			    0);
 		IH_CHECK_EQ(slot(-7), 7);
 		release(temporary);
-		++cycles;
-	} while (!stop);
+		++phase->attach_ops;
+	}
 	return NULL;
 }
 
@@ -229,7 +232,7 @@ static void fork_exec(void)
 		execve(args[0], args, environ);
 		_exit(127);
 	}
-	IH_CHECK_EQ(reap(pid), 0);
+	IH_CHECK_EQ(ih_reap(pid), 0);
 }
 
 static void start_workers(pthread_t *threads, unsigned count)
@@ -237,8 +240,7 @@ static void start_workers(pthread_t *threads, unsigned count)
 	ready = stop = 0;
 	for (unsigned i = 0; i < count; ++i)
 		IH_CHECK_EQ(pthread_create(&threads[i], NULL, worker, NULL), 0);
-	while (ready != count)
-		sched_yield();
+	IH_WAIT_UNTIL(ready == count);
 }
 
 IH_TEST(fork_storm)
@@ -246,15 +248,22 @@ IH_TEST(fork_storm)
 	pthread_t threads[WORKERS], control;
 	start_workers(threads, WORKERS);
 	IH_CHECK_EQ(pthread_create(&control, NULL, controller, NULL), 0);
-	while (!cycles)
-		sched_yield();
+	IH_WAIT_UNTIL(phase->attach_ops);
 	for (unsigned i = 0; i < 24; ++i) {
 		fork_exec();
+		char *args[] = { "/bin/true", NULL };
 		pid_t pid = vfork();
 		if (!pid)
 			_exit(0);
 		IH_CHECK(pid > 0);
-		IH_CHECK_EQ(reap(pid), 0);
+		IH_CHECK_EQ(ih_reap(pid), 0);
+		pid = vfork();
+		if (!pid) {
+			execve(args[0], args, environ);
+			_exit(127);
+		}
+		IH_CHECK(pid > 0);
+		IH_CHECK_EQ(ih_reap(pid), 0);
 	}
 	stop = 1;
 	IH_CHECK_EQ(pthread_join(control, NULL), 0);
@@ -263,45 +272,171 @@ IH_TEST(fork_storm)
 	dispatch();
 }
 
-IH_TEST(kill_storm)
+/* Reap the victim first. A fork_exec already in flight is adopted by
+ * this subreaper and must also finish cleanly before the next wave. */
+static void kill_victim(pid_t pid)
 {
-	for (int i = 0; i < 32; ++i) {
-		int ack[2];
-		IH_CHECK_EQ(pipe2(ack, O_CLOEXEC), 0);
+	IH_CHECK_EQ(kill(pid, SIGKILL), 0);
+	int status = ih_reap(pid);
+	IH_CHECK(WIFSIGNALED(status) && WTERMSIG(status) == SIGKILL);
+	pid_t child;
+	IH_WHILE((child = waitpid(-1, &status, WNOHANG)) >= 0 || errno == EINTR)
+	{
+		if (child > 0)
+			IH_CHECK_EQ(status, 0);
+		else
+			sched_yield();
+	}
+	IH_CHECK_EQ(errno, ECHILD);
+}
+
+/* Wave A races the inherited preload chain. vfork returns at exec, before
+ * any readiness handshake. Later kills can also land after initialization. */
+IH_TEST(startup_kills)
+{
+	char *args[] = { "/bin/sleep", "60", NULL };
+	for (volatile int i = 0; i < 16; ++i) {
+		pid_t pid = vfork();
+		if (!pid) {
+			execve(args[0], args, environ);
+			_exit(127);
+		}
+		IH_CHECK(pid > 0);
+		if (i)
+			IH_CHECK_EQ(usleep(i * 37), 0);
+		kill_victim(pid);
+	}
+}
+
+/* Wave B keeps dispatch, registry mutations and fork/exec running together.
+ * Require progress from each after the first successful exec. */
+IH_TEST(active_kills)
+{
+	for (int i = 0; i < 12; ++i) {
+		phase->dispatch_hits = phase->attach_ops = phase->fork_ops = 0;
 		pid_t pid = fork();
 		IH_CHECK(pid >= 0);
 		if (!pid) {
-			alarm(5);
-			close(ack[0]);
-			pthread_t threads[2];
+			pthread_t threads[2], control;
 			start_workers(threads, 2);
-			/* Reap the grandchild before notifying the killer. */
-			fork_exec();
-			transaction(0);
-			IH_CHECK_EQ(write(ack[1], "+", 1), 1);
-			for (;;)
-				transaction(0);
+			IH_CHECK_EQ(pthread_create(&control, NULL, controller,
+						   NULL),
+				    0);
+			IH_WHILE(1)
+			{
+				fork_exec();
+				++phase->fork_ops;
+			}
+			_exit(1);
 		}
-		close(ack[1]);
-		char byte;
-		IH_CHECK_EQ(read(ack[0], &byte, 1), 1);
-		close(ack[0]);
-		IH_CHECK_EQ(usleep((i * 719) % 5001), 0);
-		IH_CHECK_EQ(kill(pid, SIGKILL), 0);
-		int status = reap(pid);
-		IH_CHECK(WIFSIGNALED(status) && WTERMSIG(status) == SIGKILL);
-		dispatch();
-		transaction(0);
+		IH_WAIT_UNTIL(phase->fork_ops);
+		unsigned hits = phase->dispatch_hits, ops = phase->attach_ops;
+		IH_WAIT_UNTIL(phase->dispatch_hits > hits &&
+			      phase->attach_ops > ops && phase->fork_ops >= 2);
+		kill_victim(pid);
 	}
-	fork_exec();
-	IH_CHECK_EQ(waitpid(-1, NULL, WNOHANG), -1);
-	IH_CHECK_EQ(errno, ECHILD);
+}
+
+/* Wave C must borrow a signal: two short x86 instructions cross the
+ * five-byte patch, and the first Arm word is ADD, not a CMODX entry. */
+extern int unpadded(int);
+__asm__(".pushsection chaos_probes,\"ax\",%progbits\n"
+	".p2align 16\n.global unpadded\nunpadded:\n"
+#ifdef __x86_64__
+	"lea 1(%rdi),%eax\nadd $1,%eax\nret\n"
+#else
+	"add w0,w0,#1\nadd w0,w0,#1\nret\n"
+#endif
+	".space 32\n.popsection\n");
+
+static atomic_uint pause_calls, idle;
+
+static void *hammer(void *unused)
+{
+	(void)unused;
+	IH_WHILE(1)
+	{
+		IH_CHECK_EQ(unpadded(7), 9);
+		++phase->dispatch_hits;
+		if (pause_calls) {
+			++idle;
+			IH_WAIT_UNTIL(!pause_calls);
+			--idle;
+		}
+	}
+	return NULL;
+}
+
+static void quiesce_loop(void)
+{
+	pthread_t threads[2];
+	for (int i = 0; i < 2; ++i)
+		IH_CHECK_EQ(pthread_create(&threads[i], NULL, hammer, NULL), 0);
+	IH_WAIT_UNTIL(phase->dispatch_hits);
+	ih_options opts = { .entry = enter, .flags = IH_LIVE };
+	IH_WHILE(1)
+	{
+		ih_site *site = NULL;
+		int rc = ih_attach(unpadded, &opts, &site);
+		/* A sibling may still be inside the displaced instructions. */
+		if (rc == -EBUSY) {
+			IH_CHECK(!site);
+			continue;
+		}
+		IH_CHECK_EQ(rc, 0);
+		entered = 0;
+		IH_CHECK_EQ(unpadded(7), 9);
+		IH_CHECK_EQ(entered, 1);
+		IH_CHECK_EQ(ih_detach(site), 0);
+		/* Reclaim requires an idle target, even after logical detach.
+		 */
+		pause_calls = 1;
+		IH_WAIT_UNTIL(idle == 2);
+		IH_CHECK_EQ(ih_reclaim_quiescent(site), 0);
+		pause_calls = 0;
+		IH_WAIT_UNTIL(idle == 0);
+		++phase->attach_ops;
+	}
+}
+
+/* Sample the kernel's caught-signal mask while the next publication is
+ * underway. The exact instruction at delivery is scheduler-dependent. */
+static int borrowing_signal(int fd)
+{
+	char buf[4096];
+	ssize_t n = pread(fd, buf, sizeof buf - 1, 0);
+	IH_CHECK(n > 0);
+	buf[n] = 0;
+	char *line = strstr(buf, "SigCgt:");
+	unsigned long long caught;
+	IH_CHECK(line && sscanf(line, "SigCgt: %llx", &caught) == 1);
+	return (caught >> 36) != 0;
+}
+
+IH_TEST(quiescence_kills)
+{
+	for (int i = 0; i < 8; ++i) {
+		phase->dispatch_hits = phase->attach_ops = 0;
+		pid_t pid = fork();
+		IH_CHECK(pid >= 0);
+		if (!pid) {
+			quiesce_loop();
+			_exit(1);
+		}
+		char path[64];
+		snprintf(path, sizeof path, "/proc/%d/status", pid);
+		int fd = open(path, O_RDONLY | O_CLOEXEC);
+		IH_CHECK(fd >= 0);
+		IH_WAIT_UNTIL(phase->attach_ops >= 2 && borrowing_signal(fd));
+		kill_victim(pid);
+		IH_CHECK_EQ(close(fd), 0);
+	}
 }
 
 int main(int argc, char **argv)
 {
 	(void)argv;
-	alarm(30);
+	alarm(120);
 	unsigned (*hits)(void) = dlsym(RTLD_DEFAULT, "preload_hits");
 	IH_CHECK(hits && hits() == 1);
 	IH_RUN_SUITE(nonlocal_returns, loader_cycles);
@@ -318,7 +453,17 @@ int main(int argc, char **argv)
 	IH_CHECK_EQ(ih_got_find("", "abs", &slot), 0);
 	IH_CHECK_EQ(ih_got_attach(slot, &opts, &got), 0);
 	IH_CHECK_EQ(ih_attach(live_fixture, &opts, &toggle), 0);
-	IH_RUN_SUITE(fork_storm, kill_storm);
+	phase = mmap(NULL, sizeof *phase, PROT_READ | PROT_WRITE,
+		     MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+	IH_CHECK(phase != MAP_FAILED);
+	IH_CHECK_EQ(prctl(PR_SET_CHILD_SUBREAPER, 1), 0);
+	IH_RUN_SUITE(fork_storm, startup_kills, active_kills, quiescence_kills);
+	dispatch();
+	transaction(0);
+	fork_exec();
+	IH_CHECK_EQ(waitpid(-1, NULL, WNOHANG), -1);
+	IH_CHECK_EQ(errno, ECHILD);
+	IH_CHECK_EQ(munmap(phase, sizeof *phase), 0);
 	release(toggle);
 	release(got);
 	release(stack);

@@ -43,6 +43,48 @@ static inline uint64_t ih_now_ns(void)
 
 #ifdef __linux__
 #include <pthread.h>
+#include <sched.h>
+#include <signal.h>
+#include <sys/wait.h>
+
+/* Hot workers keep calling their targets. Only passive waits yield. */
+#define IH_WHILE(condition)                                                    \
+	for (uint64_t ih_start = ih_now_ns();                                  \
+	     (condition) && ih_in_time(ih_start, __FILE__, __LINE__,           \
+				       "timeout (ms): " #condition);)
+#define IH_WAIT_UNTIL(condition)                                               \
+	do {                                                                   \
+		IH_WHILE(!(condition)) sched_yield();                          \
+	} while (0)
+
+static inline int ih_in_time(uint64_t start, const char *file, int line,
+			     const char *condition)
+{
+	uint64_t elapsed = ih_now_ns() - start;
+	if (elapsed >= 30000000000ULL)
+		ih_fail(file, line, condition, elapsed / 1000000, 30000,
+			ETIMEDOUT);
+	return 1;
+}
+
+static inline void ih_unblock(int sig)
+{
+	sigset_t set;
+	IH_CHECK_EQ(sigemptyset(&set), 0);
+	IH_CHECK_EQ(sigaddset(&set, sig), 0);
+	IH_CHECK_EQ(pthread_sigmask(SIG_UNBLOCK, &set, NULL), 0);
+}
+
+static inline int ih_reap(pid_t pid)
+{
+	int status;
+	pid_t rc;
+	IH_WAIT_UNTIL((rc = waitpid(pid, &status, WNOHANG)) != 0 &&
+		      (rc > 0 || errno != EINTR));
+	IH_CHECK_EQ(rc, pid);
+	return status;
+}
+
 #ifdef PTHREAD_BARRIER_SERIAL_THREAD
 static inline void ih_barrier(pthread_barrier_t *barrier)
 {

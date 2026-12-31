@@ -117,6 +117,19 @@ static void check_target(function fn, uint64_t flags, int expected)
 #ifdef __x86_64__
 extern unsigned landing_zero(unsigned), split_instruction(unsigned),
 	bad_padding(unsigned), hot(unsigned);
+#else
+/* Exact two-instruction entries even with QEMU's global entry padding.
+ * The literal aliases the patch word. An exclusive load cannot be moved
+ * independently of its matching store. */
+extern unsigned unpadded(unsigned), self_literal(unsigned),
+	exclusive_load(unsigned);
+__asm__(".pushsection short_probes,\"ax\",%progbits\n"
+	".p2align 16\n"
+	".global unpadded, self_literal, exclusive_load\n"
+	"unpadded: add w0,w0,#5\nret\n"
+	"self_literal: ldr w0,.\nret\n"
+	"exclusive_load: ldxr w0,[x0]\nret\n"
+	".space 32\n.popsection\n");
 #endif
 
 IH_TEST(short_entries)
@@ -150,6 +163,16 @@ IH_TEST(short_entries)
 			check_target(split_instruction, flags | IH_LIVE,
 				     -EOPNOTSUPP);
 			check_target(bad_padding, flags | IH_LIVE | IH_HOTPATCH,
+				     -EOPNOTSUPP);
+#else
+			check_target(unpadded, flags | IH_QUIESCENT, 0);
+			check_target(self_literal, flags | IH_QUIESCENT,
+				     -EOPNOTSUPP);
+			check_target(self_literal, flags | IH_LIVE,
+				     -EOPNOTSUPP);
+			check_target(exclusive_load, flags | IH_QUIESCENT,
+				     -EOPNOTSUPP);
+			check_target(exclusive_load, flags | IH_LIVE,
 				     -EOPNOTSUPP);
 #endif
 		}

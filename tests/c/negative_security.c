@@ -3,7 +3,6 @@
 #include "harness.h"
 #include <errno.h>
 #include <pthread.h>
-#include <sched.h>
 #include <signal.h>
 #include <stdatomic.h>
 #include <stdio.h>
@@ -21,8 +20,7 @@ static void park(ih_context *ctx, void *user)
 	(void)user;
 	if (ctx->args[0] == 3) {
 		atomic_store(&entered, 1);
-		while (!atomic_load(&release_worker))
-			sched_yield();
+		IH_WAIT_UNTIL(atomic_load(&release_worker));
 	}
 }
 
@@ -52,7 +50,8 @@ static void interrupt(int sig)
 static void *storm(void *arg)
 {
 	pthread_t receiver = *(pthread_t *)arg;
-	while (atomic_load(&sending)) {
+	IH_WHILE(atomic_load(&sending))
+	{
 		IH_CHECK_EQ(pthread_kill(receiver, SIGUSR1), 0);
 		sched_yield();
 	}
@@ -112,22 +111,22 @@ IH_TEST(negative_security)
 	struct sigaction sa = { .sa_handler = interrupt };
 	sigemptyset(&sa.sa_mask);
 	IH_CHECK(!sigaction(SIGUSR1, &sa, NULL));
+	ih_unblock(SIGUSR1);
+	IH_CHECK_EQ(raise(SIGUSR1), 0);
+	IH_CHECK_EQ(atomic_load(&delivered), 1);
+	atomic_store(&delivered, 0);
 	pthread_t receiver, sender;
 	IH_CHECK_EQ(pthread_create(&receiver, NULL, worker, NULL), 0);
-	while (!atomic_load(&entered))
-		sched_yield();
+	IH_WAIT_UNTIL(atomic_load(&entered));
 	atomic_store(&sending, 1);
 	IH_CHECK_EQ(pthread_create(&sender, NULL, storm, &receiver), 0);
 	for (int i = 1; i <= 4; ++i) {
-		while (atomic_load(&delivered) < 256 * i)
-			sched_yield();
+		IH_WAIT_UNTIL(atomic_load(&delivered) >= 256 * i);
 		pid_t child = fork();
 		IH_CHECK(child >= 0);
 		if (!child)
 			_exit(recursive_fixture(2) == 2 ? 0 : 1);
-		int status;
-		IH_CHECK(waitpid(child, &status, 0) == child);
-		IH_CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+		IH_CHECK_EQ(ih_reap(child), 0);
 	}
 	atomic_store(&sending, 0);
 	IH_CHECK_EQ(pthread_join(sender, NULL), 0);

@@ -12,8 +12,6 @@
 #include <string.h>
 #include <unistd.h>
 
-/* Count currently open file descriptors in /proc/self/fd to prove zero fd
- * leaks. */
 static int sigset_equal(const sigset_t *a, const sigset_t *b)
 {
 	for (int s = 1; s < NSIG; ++s) {
@@ -185,19 +183,20 @@ IH_TEST(boundary_safety)
 	IH_CHECK(errno == sentinel && boundary_slot == boundary_target);
 
 	/* 4. Live single-threaded path must leave signal mask untouched. */
-#ifdef __x86_64__
 	ih_options live_opts = { .entry = on_enter, .flags = IH_LIVE };
+	site = NULL;
+	int before = atomic_load(&entry_hits);
 	errno = sentinel;
-	int live_rc = ih_attach((void *)boundary_target, &live_opts, &site);
+	IH_CHECK_EQ(ih_attach((void *)boundary_target, &live_opts, &site), 0);
+	IH_CHECK(site != NULL);
 	IH_CHECK_EQ(errno, sentinel);
 	IH_CHECK(sigprocmask(SIG_SETMASK, NULL, &mask_after) == 0);
 	IH_CHECK(sigset_equal(&mask_before, &mask_after));
-	if (live_rc == 0) {
-		IH_CHECK(boundary_target(2) == 7);
-		IH_CHECK_EQ(ih_detach(site), 0);
-		IH_CHECK_EQ(ih_reclaim_quiescent(site), 0);
-	}
-#endif
+	IH_CHECK_EQ(boundary_target(2), 7);
+	IH_CHECK_EQ(atomic_load(&entry_hits), before + 1);
+	IH_CHECK_EQ(ih_detach(site), 0);
+	IH_CHECK_EQ(ih_reclaim_quiescent(site), 0);
+	IH_CHECK_EQ(ih_enable(site), -EINVAL);
 
 	/* 5. Closing stdio fd 2 must trigger the fd < 3 safety guard (EBADF)
 	 * without leaking. */

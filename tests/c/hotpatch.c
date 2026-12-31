@@ -1,7 +1,6 @@
 #include "inline_hook.h"
 #include "harness.h"
 #include <pthread.h>
-#include <sched.h>
 #include <stdatomic.h>
 #include <stdio.h>
 extern int hot(int);
@@ -16,8 +15,10 @@ static void enter(ih_context *c, void *u)
 static void *worker(void *p)
 {
 	(void)p;
-	while (!atomic_load(&stop))
+	IH_WHILE(!atomic_load(&stop))
+	{
 		IH_CHECK(hot(7) == 8);
+	}
 	return 0;
 }
 
@@ -32,8 +33,7 @@ static void exercise(uint64_t mode)
 		IH_CHECK_EQ(pthread_create(t + i, 0, worker, 0), 0);
 	o.flags |= IH_HOTPATCH;
 	IH_CHECK_EQ(ih_attach((void *)hot, &o, &s), 0);
-	while (!atomic_load(&hits))
-		sched_yield();
+	IH_WAIT_UNTIL(atomic_load(&hits));
 	for (unsigned i = 0; i < 20000; i++) {
 		IH_CHECK_EQ(ih_detach(s), 0);
 		IH_CHECK_EQ(ih_enable(s), 0);

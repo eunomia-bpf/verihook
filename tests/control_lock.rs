@@ -6,7 +6,7 @@ use std::ptr;
 use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicUsize, Ordering::*};
 use std::sync::Arc;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use verihook::{Handler, Hook, HookConfig};
 
 #[cfg(target_os = "macos")]
@@ -142,7 +142,9 @@ fn safe_signal_reentry_and_fork_do_not_deadlock() {
     let stop_w = Arc::clone(&stop);
     let main_tid = unsafe { pthread_self() };
     let sender = thread::spawn(move || {
+        let deadline = Instant::now() + Duration::from_secs(30);
         while !stop_w.load(Acquire) {
+            assert!(Instant::now() < deadline, "worker timed out");
             unsafe {
                 pthread_kill(main_tid, SIGUSR2);
             }
@@ -196,7 +198,9 @@ fn safe_signal_reentry_and_fork_do_not_deadlock() {
             let stop_c = Arc::clone(&fork_stop_w);
             let hook_c = Arc::clone(&hook);
             thread::spawn(move || {
+                let deadline = Instant::now() + Duration::from_secs(30);
                 while !stop_c.load(Acquire) {
+                    assert!(Instant::now() < deadline, "worker timed out");
                     let _ = hook_c.detach();
                     let _ = hook_c.enable();
                     thread::yield_now();

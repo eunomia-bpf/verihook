@@ -1,7 +1,6 @@
 #define _GNU_SOURCE
 #include "inline_hook.h"
 #include "harness.h"
-#include <sched.h>
 #include <signal.h>
 #include <stdatomic.h>
 #include <string.h>
@@ -82,7 +81,8 @@ static void *worker(void *unused)
 	(void)unused;
 	ih_barrier(&start);
 	unsigned round = 0;
-	do {
+	IH_WHILE(round < 6 || atomic_load(&finished) != CONTROLLERS + 1)
+	{
 		IH_CHECK_EQ(live_fixture(7), 8);
 		IH_CHECK_EQ(constant(7), 42);
 		IH_CHECK_EQ(call(-7), 7);
@@ -97,7 +97,7 @@ static void *worker(void *unused)
 		returns = 0;
 		IH_CHECK_EQ(recursive_fixture(depth), depth);
 		IH_CHECK_EQ(returns, depth < 22 ? depth + 1 : 22);
-	} while (round < 6 || atomic_load(&finished) != CONTROLLERS + 1);
+	}
 	ih_barrier(&drained);
 	return NULL;
 }
@@ -115,8 +115,7 @@ static void *control(void *arg)
 	ih_barrier(&start);
 	ih_barrier(&writers_only);
 	IH_CHECK_EQ(ih_attach(ctrl->target, &opts, &site), 0);
-	while (!atomic_load(&ctrl->leaves))
-		sched_yield();
+	IH_WAIT_UNTIL(atomic_load(&ctrl->leaves));
 	for (unsigned i = 0; i < CYCLES; ++i) {
 		IH_CHECK_EQ(ih_set_leave(site, NULL), 0);
 		IH_CHECK_EQ(ih_detach(site), 0);
@@ -128,8 +127,7 @@ static void *control(void *arg)
 				    0);
 	}
 	unsigned before = atomic_load(&ctrl->leaves);
-	while (atomic_load(&ctrl->leaves) == before)
-		sched_yield();
+	IH_WAIT_UNTIL(atomic_load(&ctrl->leaves) != before);
 	IH_CHECK_EQ(ih_detach(site), 0);
 	atomic_fetch_add(&finished, 1);
 	ih_barrier(&drained);
@@ -147,7 +145,7 @@ static void *control(void *arg)
 
 IH_TEST(concurrent_hooks)
 {
-	alarm(15);
+	ih_unblock(SIGUSR1);
 	struct sigaction sa = { .sa_handler = interrupt }, old;
 	IH_CHECK_EQ(sigaction(SIGUSR1, &sa, &old), 0);
 	ih_options recursive = { .leave = count_return,
@@ -179,15 +177,14 @@ IH_TEST(concurrent_hooks)
 			    0);
 	ih_barrier(&start);
 	for (unsigned i = 0; i < 16; ++i) {
+		unsigned before = atomic_load(&swaps);
 		IH_CHECK_EQ(ih_pointer_replace(&slot, original, replacement),
 			    0);
-		while (!atomic_load(&swaps))
-			sched_yield();
+		IH_WAIT_UNTIL(atomic_load(&swaps) > before);
 		IH_CHECK_EQ(ih_pointer_replace(&slot, replacement, original),
 			    0);
 	}
-	while (!atomic_load(&signals))
-		sched_yield();
+	IH_WAIT_UNTIL(atomic_load(&signals));
 	atomic_fetch_add(&finished, 1);
 	for (unsigned i = 0; i < WORKERS; ++i)
 		IH_CHECK_EQ(pthread_join(workers[i], NULL), 0);
@@ -203,7 +200,6 @@ IH_TEST(concurrent_hooks)
 	IH_CHECK(*abs_slot == saved);
 	IH_CHECK_EQ(ih_detach(nested), 0);
 	IH_CHECK_EQ(ih_reclaim_quiescent(nested), 0);
-	alarm(0);
 }
 
 int main(void)

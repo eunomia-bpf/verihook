@@ -10,7 +10,6 @@
 #include <unistd.h>
 #include <string.h>
 #include <signal.h>
-#include <sched.h>
 #include <sys/mman.h>
 #include <dlfcn.h>
 extern uint64_t fixture(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
@@ -218,7 +217,8 @@ static void res_sig_handler(int sig)
 static void *res_sig_sender(void *arg)
 {
 	(void)arg;
-	while (!atomic_load(&res_sig_stop)) {
+	IH_WHILE(!atomic_load(&res_sig_stop))
+	{
 		IH_CHECK_EQ(pthread_kill(res_main_tid, SIGUSR2), 0);
 		for (int w = 0; w < 1024; ++w)
 			__asm__ volatile("");
@@ -264,11 +264,7 @@ static void stress_signal_resolution(ih_site *site, int phase)
 	atomic_store(&res_sig_hits, 0);
 	pthread_t sender;
 	IH_CHECK_EQ(pthread_create(&sender, 0, res_sig_sender, 0), 0);
-	uint64_t deadline = ih_now_ns() + 1000000000;
-	while (!atomic_load(&res_sig_hits)) {
-		IH_CHECK(ih_now_ns() < deadline);
-		sched_yield();
-	}
+	IH_WAIT_UNTIL(atomic_load(&res_sig_hits));
 	for (unsigned i = 0; i < 4000; i++) {
 		IH_CHECK(call_resolve_target_2() == 2);
 	}
@@ -308,6 +304,7 @@ IH_TEST(resolve_return_pc)
 	sa.sa_handler = res_sig_handler;
 	sigemptyset(&sa.sa_mask);
 	IH_CHECK(sigaction(SIGUSR2, &sa, &old_sa) == 0);
+	ih_unblock(SIGUSR2);
 	res_main_tid = pthread_self();
 
 	ih_options leave_only = { 0, resolve_sig_leave_only, 0, 0,
@@ -341,8 +338,7 @@ __attribute__((noinline, aligned(65536))) static uint64_t
 park_fixture(uint64_t x)
 {
 	atomic_store(&parked, 1);
-	while (!atomic_load(&unpark))
-		sched_yield();
+	IH_WAIT_UNTIL(atomic_load(&unpark));
 	return x + 1;
 }
 
@@ -400,7 +396,8 @@ static void replace(ih_context *c, void *user)
 static void *worker(void *arg)
 {
 	unsigned x = (uintptr_t)arg;
-	while (!atomic_load(&stop)) {
+	IH_WHILE(!atomic_load(&stop))
+	{
 		uint64_t v = call(x);
 		IH_CHECK(v == x + 27 || v == x + 100);
 	}
@@ -460,7 +457,8 @@ static void live_entry(ih_context *c, void *u)
 static void *live_worker(void *u)
 {
 	uint64_t x = (uintptr_t)u;
-	while (!atomic_load(&live_stop)) {
+	IH_WHILE(!atomic_load(&live_stop))
+	{
 		IH_CHECK(live_fixture(x) == x + 1);
 		atomic_fetch_add(&live_calls, 1);
 	}
@@ -475,15 +473,13 @@ static void live_test(uint64_t mode)
 	for (uintptr_t i = 0; i < 16; i++)
 		IH_CHECK_EQ(pthread_create(t + i, 0, live_worker, (void *)i),
 			    0);
-	while (atomic_load(&live_calls) < 10000)
-		sched_yield();
+	IH_WAIT_UNTIL(atomic_load(&live_calls) >= 10000);
 	int rc = ih_attach((void *)live_fixture, &o, &s);
 	if (rc)
 		fprintf(stderr, "live attach %p returned %d (%s)\n",
 			(void *)live_fixture, rc, strerror(-rc));
 	IH_CHECK_EQ(rc, 0);
-	while (atomic_load(&live_hits) < 10000)
-		sched_yield();
+	IH_WAIT_UNTIL(atomic_load(&live_hits) >= 10000);
 	for (unsigned i = 0; i < 20000; i++) {
 		IH_CHECK_EQ(ih_detach(s), 0);
 		IH_CHECK_EQ(ih_enable(s), 0);
@@ -570,9 +566,7 @@ IH_TEST(inline_lifecycle)
 		int rc = ih_attach((void *)fixture, &reentry, &s);
 		_exit(rc == -9 && !s && errno == EAGAIN ? 0 : 1);
 	}
-	int child_status;
-	IH_CHECK(waitpid(child, &child_status, 0) == child &&
-		 WIFEXITED(child_status) && WEXITSTATUS(child_status) == 0);
+	IH_CHECK_EQ(ih_reap(child), 0);
 	IH_CHECK_EQ(ih_attach((void *)fixture, &reentry, &s), 0);
 	IH_CHECK(call(2) == 29 && count == 1);
 	IH_CHECK_EQ(ih_detach(s), 0);
@@ -626,9 +620,8 @@ IH_TEST(inline_lifecycle)
 		IH_CHECK(call(5) == 32);
 		_exit(0);
 	}
-	int status;
-	IH_CHECK(waitpid(pid, &status, 0) == pid);
-	IH_CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+	IH_CHECK_EQ(ih_reap(pid), 0);
+	ih_unblock(SIGUSR1);
 	pthread_t threads[8];
 	for (uintptr_t i = 0; i < 8; i++)
 		IH_CHECK_EQ(pthread_create(&threads[i], 0, worker, (void *)i),
@@ -651,8 +644,7 @@ IH_TEST(inline_lifecycle)
 		IH_CHECK(call(5) == 32);
 		_exit(0);
 	}
-	IH_CHECK(waitpid(pid, &status, 0) == pid);
-	IH_CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+	IH_CHECK_EQ(ih_reap(pid), 0);
 	atomic_store(&stop, 1);
 	for (unsigned i = 0; i < 8; i++)
 		IH_CHECK_EQ(pthread_join(threads[i], 0), 0);
@@ -709,8 +701,7 @@ IH_TEST(nested_returns_and_relocation)
 	IH_CHECK_EQ(ih_attach((void *)park_fixture, &nested, &s), 0);
 	pthread_t waiting;
 	IH_CHECK_EQ(pthread_create(&waiting, 0, parker, 0), 0);
-	while (!atomic_load(&parked))
-		sched_yield();
+	IH_WAIT_UNTIL(atomic_load(&parked));
 	IH_CHECK_EQ(ih_detach(s), 0);
 	IH_CHECK_EQ(ih_reclaim_quiescent(s), -16);
 	atomic_store(&unpark, 1);

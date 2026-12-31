@@ -10,7 +10,6 @@
 #include <sys/prctl.h>
 #include <sys/syscall.h>
 #include <sys/wait.h>
-#include <sched.h>
 #include <signal.h>
 #include <stdatomic.h>
 #include <stdio.h>
@@ -23,8 +22,7 @@ static atomic_int running;
 static void *worker(void *p)
 {
 	(void)p;
-	while (atomic_load(&running))
-		sched_yield();
+	IH_WAIT_UNTIL(!atomic_load(&running));
 	return NULL;
 }
 
@@ -55,9 +53,7 @@ static void deny_publication_syscall(unsigned char *at, int deny_wait)
 	pid_t child = fork();
 	IH_CHECK(child >= 0);
 	if (child) {
-		int status;
-		IH_CHECK(waitpid(child, &status, 0) == child);
-		IH_CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+		IH_CHECK_EQ(ih_reap(child), 0);
 		return;
 	}
 
@@ -113,8 +109,7 @@ static void *blocked_one(void *arg)
 	IH_CHECK_EQ(pthread_sigmask(SIG_BLOCK, &set, NULL), 0);
 	atomic_int *state = arg;
 	atomic_store(state, 1);
-	while (atomic_load(state) == 1)
-		sched_yield();
+	IH_WAIT_UNTIL(atomic_load(state) != 1);
 	IH_CHECK_EQ(pthread_sigmask(SIG_UNBLOCK, &set, NULL), 0);
 	return NULL;
 }
@@ -128,8 +123,7 @@ static void *blocked_all(void *arg)
 	IH_CHECK_EQ(pthread_sigmask(SIG_BLOCK, &set, NULL), 0);
 	atomic_int *state = arg;
 	atomic_store(state, 1);
-	while (atomic_load(state) == 1)
-		sched_yield();
+	IH_WAIT_UNTIL(atomic_load(state) != 1);
 	/* A leftover queued signal would terminate us here. */
 	IH_CHECK_EQ(pthread_sigmask(SIG_UNBLOCK, &set, NULL), 0);
 	return NULL;
@@ -144,8 +138,7 @@ static void signal_cases(unsigned char *code)
 	/* Masking only SIGRTMAX falls back cleanly to a lower SIG_DFL RT
 	 * signal. */
 	IH_CHECK_EQ(pthread_create(&t, NULL, blocked_one, &state), 0);
-	while (!atomic_load(&state))
-		sched_yield();
+	IH_WAIT_UNTIL(atomic_load(&state));
 	exercise(code, 0, 1);
 	IH_CHECK(!sigaction(SIGRTMAX, NULL, &current) &&
 		 current.sa_handler == SIG_DFL);
@@ -158,8 +151,7 @@ static void signal_cases(unsigned char *code)
 	 * signals. */
 	state = 0;
 	IH_CHECK_EQ(pthread_create(&t, NULL, blocked_all, &state), 0);
-	while (!atomic_load(&state))
-		sched_yield();
+	IH_WAIT_UNTIL(atomic_load(&state));
 	exercise(code, -16, 0);
 	for (int sig = 37; sig <= SIGRTMAX; ++sig)
 		IH_CHECK(!sigaction(sig, NULL, &current) &&
@@ -280,8 +272,7 @@ IH_TEST(live_quiescence)
 	signal_cases(code);
 	pthread_t spinner;
 	IH_CHECK_EQ(pthread_create(&spinner, NULL, spin, code + 400), 0);
-	while (!atomic_load(&entered))
-		sched_yield();
+	IH_WAIT_UNTIL(atomic_load(&entered));
 	exercise(code + 403, -16, 0);
 	atomic_store(&done, 1);
 	IH_CHECK_EQ(pthread_join(spinner, NULL), 0);

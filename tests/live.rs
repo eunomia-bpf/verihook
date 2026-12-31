@@ -148,7 +148,9 @@ fn live_probes_under_load() {
             workers.push(thread::spawn(move || {
                 assert_eq!(unsafe { call(i) }, i + 1);
                 ready.fetch_add(1, Release);
+                let deadline = Instant::now() + Duration::from_secs(30);
                 while !stop.load(Acquire) {
+                    assert!(Instant::now() < deadline, "worker timed out");
                     assert_eq!(unsafe { call(i) }, i + 1);
                 }
             }));
@@ -285,7 +287,9 @@ fn short_targets() {
                     scope.spawn(|| {
                         call();
                         ready.store(true, Release);
+                        let deadline = Instant::now() + Duration::from_secs(30);
                         while !stop.load(Acquire) {
+                            assert!(Instant::now() < deadline, "worker timed out");
                             call();
                         }
                     });

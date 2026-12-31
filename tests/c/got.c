@@ -5,7 +5,6 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <pthread.h>
-#include <sched.h>
 #include <dlfcn.h>
 /* Calls go through an eagerly bound, full-RELRO JUMP_SLOT in this PIE. */
 static _Atomic unsigned hits, returns, stop;
@@ -40,8 +39,10 @@ extern int call(int);
 static void *worker(void *p)
 {
 	(void)p;
-	while (!atomic_load(&stop))
+	IH_WHILE(!atomic_load(&stop))
+	{
 		IH_CHECK(call(-7) == 7);
+	}
 	return 0;
 }
 
@@ -69,8 +70,7 @@ static void exercise(uint64_t mode)
 	ih_site *stale = s, *duplicate = 0;
 	IH_CHECK_EQ(ih_got_attach(slot, &o, &duplicate), -17);
 	IH_CHECK(!duplicate);
-	while (!atomic_load(&hits))
-		sched_yield();
+	IH_WAIT_UNTIL(atomic_load(&hits));
 	for (unsigned i = 0; i < 20000; i++) {
 		IH_CHECK_EQ(ih_detach(s), 0);
 		IH_CHECK_EQ(ih_enable(s), 0);
@@ -99,8 +99,10 @@ static void exercise(uint64_t mode)
 	o.replace = 0;
 	o.entry = entry;
 	IH_CHECK_EQ(ih_got_attach(slot, &o, &s), 0);
-	IH_CHECK(call(-7) == 7);
-	IH_CHECK_EQ(atomic_load(&hits), h + 1);
+	for (unsigned i = 0; i < 1000000; ++i)
+		IH_CHECK_EQ(call(-7), 7);
+	IH_CHECK_EQ(atomic_load(&hits), h + 1000000);
+	IH_CHECK_EQ(atomic_load(&returns), r);
 	IH_CHECK_EQ(ih_detach(s), 0);
 	IH_CHECK_EQ(ih_reclaim_quiescent(s), 0);
 }

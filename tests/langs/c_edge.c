@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 #include "inline_hook.h"
+#include "../c/harness.h"
 #include <assert.h>
 #include <dlfcn.h>
 #include <errno.h>
@@ -7,7 +8,6 @@
 #include <linux/filter.h>
 #include <linux/seccomp.h>
 #include <pthread.h>
-#include <sched.h>
 #include <setjmp.h>
 #include <signal.h>
 #include <stdatomic.h>
@@ -39,8 +39,7 @@ target(int action)
 		longjmp(escape, 1);
 	if (action == 2) {
 		atomic_store(&phase, 1);
-		while (atomic_load(&phase) == 1)
-			sched_yield();
+		IH_WAIT_UNTIL(atomic_load(&phase) != 1);
 	}
 	return 42;
 }
@@ -165,8 +164,10 @@ static void exercise(unsigned mode)
 	assert(entries == 261 && leaves == 131);
 	assert(!raise(SIGUSR1));
 	ualarm(1000, 0);
-	while (signals != 2)
+	IH_WHILE(signals != 2)
+	{
 		assert(target(0) == 42);
+	}
 	pid_t pid = fork();
 	assert(pid >= 0);
 	if (!pid) {
@@ -176,11 +177,9 @@ static void exercise(unsigned mode)
 			      0 :
 			      1);
 	}
-	int status;
-	assert(waitpid(pid, &status, 0) == pid && status == 0);
+	IH_CHECK_EQ(ih_reap(pid), 0);
 	assert(!pthread_create(&worker, NULL, park, NULL));
-	while (!phase)
-		sched_yield();
+	IH_WAIT_UNTIL(phase);
 	assert(!detach(site) && reclaim_quiescent(site) == -16);
 	phase = 2;
 	assert(!pthread_join(worker, NULL));
@@ -204,6 +203,8 @@ int main(int argc, char **argv)
 	malformed();
 	signal(SIGUSR1, handler);
 	signal(SIGALRM, handler);
+	ih_unblock(SIGUSR1);
+	ih_unblock(SIGALRM);
 	exercise(0);
 	exercise(IH_FAST_ABI);
 	exercise(IH_INT_ONLY);

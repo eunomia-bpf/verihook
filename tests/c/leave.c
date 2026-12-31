@@ -2,7 +2,6 @@
 #include "harness.h"
 #include <dlfcn.h>
 #include <pthread.h>
-#include <sched.h>
 #include <setjmp.h>
 #include <stdatomic.h>
 #include <stdio.h>
@@ -33,8 +32,7 @@ target(long action)
 		longjmp(escape, 1);
 	if (action == BLOCK) {
 		atomic_store(&phase, 1);
-		while (atomic_load(&phase) == 1)
-			sched_yield();
+		IH_WAIT_UNTIL(atomic_load(&phase) != 1);
 	}
 	return 42;
 }
@@ -73,8 +71,7 @@ static void jump_out(void)
 static void *downgrade(void *site)
 {
 	for (int i = 0; i < 65; i++) {
-		while (atomic_load(&phase) != 1)
-			sched_yield();
+		IH_WAIT_UNTIL(atomic_load(&phase) == 1);
 		IH_CHECK_EQ(set_leave(site, NULL), 0);
 		atomic_store(&phase, 0);
 	}

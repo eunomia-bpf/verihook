@@ -3,18 +3,14 @@
 use super::{Error, Result};
 
 pub fn symbol(base: u64, index: u64, limit: u64) -> Result<u64> {
-    if index >= limit {
-        return Err(Error::Invalid);
-    }
+    reject_if!(index >= limit, Err(Error::Invalid));
     let offset = index.checked_mul(24).ok_or(Error::Range)?;
     base.checked_add(offset).ok_or(Error::Range)
 }
 
 pub fn slot(base: u64, offset: u64) -> Result<u64> {
     let addr = base.checked_add(offset).ok_or(Error::Range)?;
-    if addr & 7 != 0 {
-        return Err(Error::Invalid);
-    }
+    reject_if!(addr & 7 != 0, Err(Error::Invalid));
     Ok(addr)
 }
 
@@ -45,9 +41,7 @@ pub fn matches(strings: &[u8], offset: usize, name: &[u8]) -> Result<bool> {
         }
         end += 1;
     }
-    if end >= strings.len() {
-        return Err(Error::Invalid);
-    }
+    reject_if!(end >= strings.len(), Err(Error::Invalid));
     let bytes = super::window(strings, offset, end - offset)?;
     Ok(bytes == name)
 }

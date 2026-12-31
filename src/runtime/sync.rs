@@ -269,9 +269,7 @@ pub fn lock_ops(os: &mut impl MutexOs, pid: u32, tid: u32, timeout: usize) -> Re
     use MutexStep::*;
     for attempt in 0..MAX_CONTROL_ATTEMPTS {
         let word = os.load();
-        if word as u32 == POISONED {
-            return Err(abi::EBUSY);
-        }
+        reject_if!(word as u32 == POISONED, Err(abi::EBUSY));
         let elapsed = if attempt < YIELD_LIMIT {
             None
         } else {

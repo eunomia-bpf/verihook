@@ -107,9 +107,7 @@ impl Frames {
         carrier: usize,
         bias: usize,
     ) -> bool {
-        if index >= CAPACITY {
-            return false;
-        }
+        reject_if!(index >= CAPACITY, false);
         self.returns[index] = pc.wrapping_sub(bias);
         self.previous[index] = carrier;
         self.indices[index] = site;

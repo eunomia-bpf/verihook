@@ -4,7 +4,7 @@
 //! synchronization primitives. Every lock, gate, event wait, and bounded polling loop
 //! delegates its state transitions and termination bounds to the verified pure state
 //! machines in `crate::sync`.
-use super::{abi, checked, os, patch, protection, ptr, sync, Result, Site, ARM};
+use super::{abi, bounds, checked, os, patch, protection, ptr, sync, Result, Site, ARM};
 use core::{
     cell::UnsafeCell,
     sync::atomic::{
@@ -28,18 +28,8 @@ impl AtomicWord {
         self.0.load(Acquire)
     }
 
-    #[cfg(target_os = "linux")]
-    pub fn load_relaxed(&self) -> usize {
-        self.0.load(Relaxed)
-    }
-
     pub fn store_release(&self, value: usize) {
         self.0.store(value, Release);
-    }
-
-    #[cfg(target_os = "linux")]
-    pub fn store_relaxed(&self, value: usize) {
-        self.0.store(value, Relaxed);
     }
 
     pub fn fetch_add_acq_rel(&self, delta: usize) -> usize {
@@ -107,16 +97,49 @@ impl sync::DepthOs for &AtomicUsize {
     }
 }
 
-/// The caller supplies an aligned, readable text word.
-pub unsafe fn load_u64_seq_cst(addr: usize) -> u64 {
-    unsafe { (*(addr as *const AtomicU64)).load(SeqCst) }
+// Only change() supplies this capability, with its target mapping pinned.
+pub(super) struct Text<'a>(pub &'a Site);
+
+impl super::TextOs for Text<'_> {
+    fn load_word(&mut self, at: usize) -> u64 {
+        // SAFETY: The site retains readable target text at the aligned word.
+        unsafe { (*(at as *const AtomicU64)).load(SeqCst) }
+    }
+    fn commit_text(
+        &mut self,
+        patch: &patch::Patch,
+        bytes: &[u8],
+        word: Option<u64>,
+        restore: bool,
+        masked: bool,
+    ) -> Result<i32> {
+        let site = self.0;
+        let commit = || commit_text(site, patch, bytes, word, restore);
+        super::with_signal_guard(masked, || {
+            if !masked {
+                return commit();
+            }
+            if crate::lifecycle::live_quiescent(site.plan.live, os::single_threaded(), true) {
+                #[cfg(target_os = "linux")]
+                crate::quiesce::recover_if_pending(&mut os::Linux)?;
+                return commit();
+            }
+            #[cfg(target_os = "linux")]
+            {
+                let (lo, hi) = (patch.at, patch.at + patch.len);
+                crate::quiesce::with_quiesced_threads(&mut os::Linux, lo, hi, &mut Some(commit))
+            }
+            #[cfg(not(target_os = "linux"))]
+            Err(abi::EOPNOTSUPP)
+        })
+    }
 }
 
 // Prepare both requests and all dynamic symbols before removing execute.
 // Keep the entire writable interval inside the linker-bounded text section.
 #[inline(never)]
 #[cfg_attr(target_os = "linux", link_section = "vh_patch")]
-pub(super) fn commit_text(
+fn commit_text(
     site: &Site,
     patch: &patch::Patch,
     bytes: &[u8],
@@ -128,8 +151,8 @@ pub(super) fn commit_text(
     #[cfg(not(all(target_os = "linux", target_arch = "aarch64")))]
     let vm = os::vm()?;
     let flags = abi::text_write(site.plan.live, restore);
-    let write = protection(patch.at, patch.len, flags, site.page)?;
-    let rx = protection(patch.at, patch.len, abi::RX, site.page)?;
+    let write = protection(bounds(), patch.at, patch.len, flags, site.page)?;
+    let rx = protection(bounds(), patch.at, patch.len, abi::RX, site.page)?;
     // SAFETY: The site retains its mapped patch window through flush and RX restore.
     checked(unsafe { vm.protect(write, abi::RX) })?;
     if let Some(word) = word {
@@ -171,52 +194,44 @@ pub struct BoundedMutex<T> {
 // if a child forks mid-mutation.
 unsafe impl<T: Send> Sync for BoundedMutex<T> {}
 
-struct DirtyGuard<'a> {
-    state: &'a AtomicU64,
-    clear_on_drop: bool,
-}
+struct DirtyGuard<'a>(&'a AtomicU64, bool);
 
 impl Drop for DirtyGuard<'_> {
     fn drop(&mut self) {
-        if self.clear_on_drop {
-            self.state.fetch_and(!(sync::DIRTY as u64), Release);
+        if self.1 {
+            self.0.fetch_and(!(sync::DIRTY as u64), Release);
         }
     }
 }
 
-pub struct MutexGuard<'a, T> {
-    mutex: &'a BoundedMutex<T>,
-}
+pub struct MutexGuard<'a, T>(&'a BoundedMutex<T>);
 
 impl<T> MutexGuard<'_, T> {
     /// Read-only access to the protected state (`DIRTY` remains clear).
     pub fn read(&self) -> &T {
-        // SAFETY: `MutexGuard` holds exclusive ownership of `self.mutex`.
-        unsafe { &*self.mutex.data.get() }
+        // SAFETY: `MutexGuard` holds exclusive ownership of `self.0`.
+        unsafe { &*self.0.data.get() }
     }
 
     /// Hold `DIRTY` until this `MutexGuard` drops so a concurrent `fork()` during
     /// multi-step `attach`/`toggle` (`change()`) fails closed instead of stealing
     /// a half-applied patch state.
     pub fn mark_dirty(&mut self) {
-        self.mutex.state.fetch_or(sync::DIRTY as u64, AcqRel);
+        self.0.state.fetch_or(sync::DIRTY as u64, AcqRel);
     }
 
     /// Bracket an in-place mutation with `DIRTY` so a concurrent `fork()` fails closed.
     pub fn mutate<R>(&mut self, operation: impl FnOnce(&mut T) -> R) -> R {
-        let prev = self.mutex.state.fetch_or(sync::DIRTY as u64, AcqRel);
-        let _dirty = DirtyGuard {
-            state: &self.mutex.state,
-            clear_on_drop: (prev & (sync::DIRTY as u64)) == 0,
-        };
+        let prev = self.0.state.fetch_or(sync::DIRTY as u64, AcqRel);
+        let _dirty = DirtyGuard(&self.0.state, prev & sync::DIRTY as u64 == 0);
         // SAFETY: `MutexGuard` holds exclusive ownership and marks `DIRTY` across mutation.
-        operation(unsafe { &mut *self.mutex.data.get() })
+        operation(unsafe { &mut *self.0.data.get() })
     }
 }
 
 impl<T> Drop for MutexGuard<'_, T> {
     fn drop(&mut self) {
-        sync::unlock_ops(&mut (&self.mutex.state, None));
+        sync::unlock_ops(&mut (&self.0.state, None));
     }
 }
 
@@ -233,30 +248,9 @@ impl<T> BoundedMutex<T> {
         self.lock_inner(os::pid()?, os::tid()?, timeout_ns)
     }
 
-    /// Test-only injection of synthetic IDs must exclude concurrent ownership.
-    #[cfg(test)]
-    pub unsafe fn lock_with(
-        &self,
-        pid: u32,
-        tid: u32,
-        timeout: usize,
-    ) -> Result<MutexGuard<'_, T>> {
-        self.lock_inner(pid, tid, timeout)
-    }
-
     fn lock_inner(&self, pid: u32, tid: u32, timeout: usize) -> Result<MutexGuard<'_, T>> {
         sync::lock_ops(&mut (&self.state, None), pid, tid, timeout)?;
-        Ok(MutexGuard { mutex: self })
-    }
-
-    #[cfg(test)]
-    pub fn raw_state(&self) -> u64 {
-        self.state.load(Acquire)
-    }
-
-    #[cfg(test)]
-    pub fn raw_set_for_test(&self, state: u64) {
-        self.state.store(state, Release);
+        Ok(MutexGuard(self))
     }
 }
 
@@ -273,30 +267,20 @@ impl sync::MutexOs for (&AtomicU64, Option<usize>) {
         let order = if claim { Acquire } else { AcqRel };
         self.0.compare_exchange(old, new, order, Relaxed).is_ok()
     }
-    fn yield_now(&mut self) {
-        os::yield_now()
-    }
-    fn futex_wait(&mut self, expected: u32, ns: usize) -> bool {
-        os::futex_wait(self.0.as_ptr().cast(), expected, ns)
-    }
-    fn swap(&mut self, word: u64) -> u64 {
-        self.0.swap(word, Release)
-    }
-    fn futex_wake(&mut self) {
-        os::futex_wake(self.0.as_ptr().cast())
+    delegate! { self;
+        yield_now() { os::yield_now() }
+        futex_wait(expected: u32, ns: usize) -> bool { os::futex_wait(self.0.as_ptr().cast(), expected, ns) }
+        swap(word: u64) -> u64 { self.0.swap(word, Release) }
+        futex_wake() { os::futex_wake(self.0.as_ptr().cast()) }
     }
 }
 
 #[cfg(target_os = "linux")]
-impl sync::GateOs for &AtomicU32 {
-    fn load(&mut self) -> u32 {
-        AtomicU32::load(self, Acquire)
-    }
-    fn cas_u32(&mut self, old: u32, new: u32) -> bool {
-        self.compare_exchange(old, new, Acquire, Relaxed).is_ok()
-    }
-    fn store(&mut self, word: u32) {
-        AtomicU32::store(self, word, Release)
+impl sync::GateOs for &ProcessGate {
+    delegate! { self;
+        load() -> u32 { self.0.load(Acquire) }
+        cas_u32(old: u32, new: u32) -> bool { self.0.compare_exchange(old, new, Acquire, Relaxed).is_ok() }
+        store(word: u32) { self.0.store(word, Release) }
     }
 }
 
@@ -305,36 +289,7 @@ impl sync::GateOs for &AtomicU32 {
 pub struct ProcessGate(AtomicU32);
 
 #[cfg(target_os = "linux")]
-impl ProcessGate {
-    pub const fn new() -> Self {
-        Self(AtomicU32::new(0))
-    }
-
-    pub fn is_busy(&self) -> bool {
-        self.0.load(Acquire) != 0
-    }
-
-    /// Try to claim the gate for `owner_pid` within a bounded number of CAS attempts.
-    /// Returns `Ok((reset_stale, recover_drain))` when a stale parent-PID lock was
-    /// recovered after `fork()` or an undrained same-process round must be drained first.
-    pub fn acquire(&self, owner_pid: u32) -> Result<(bool, bool)> {
-        sync::gate_acquire_ops(&mut &self.0, owner_pid)
-    }
-
-    pub fn finish(&self, draining: bool, keep_lock: bool, owner_pid: u32) {
-        sync::gate_finish_ops(&mut &self.0, draining, keep_lock, owner_pid);
-    }
-
-    #[cfg(test)]
-    pub fn raw_load(&self) -> u32 {
-        self.0.load(Acquire)
-    }
-
-    #[cfg(test)]
-    pub fn raw_store(&self, value: u32) {
-        self.0.store(value, Release);
-    }
-}
+pub(super) static QUIESCE_LOCK: ProcessGate = ProcessGate(AtomicU32::new(0));
 
 /// Strictly bounded futex-backed one-shot wake event (used by Linux `park()`/`release()`).
 #[cfg(target_os = "linux")]
@@ -375,11 +330,9 @@ impl BoundedEvent {
 
 #[cfg(target_os = "linux")]
 impl<F: FnMut() -> bool> sync::EventOs for (&AtomicU32, F) {
-    fn signaled(&mut self) -> u32 {
-        self.0.load(Acquire)
-    }
-    fn writer_alive(&mut self) -> bool {
-        (self.1)()
+    delegate! { self;
+        signaled() -> u32 { self.0.load(Acquire) }
+        writer_alive() -> bool { (self.1)() }
     }
     fn wait(&mut self, ns: usize) {
         if !os::futex_wait(self.0.as_ptr(), 0, ns) {
@@ -390,24 +343,20 @@ impl<F: FnMut() -> bool> sync::EventOs for (&AtomicU32, F) {
 
 #[cfg(target_os = "linux")]
 impl<F: FnMut() -> Result<bool>> sync::PollOs for F {
-    fn check(&mut self) -> Result<bool> {
-        self()
-    }
-    fn now(&mut self) -> Result<usize> {
-        os::now()
-    }
-    fn yield_now(&mut self) {
-        os::yield_now()
+    delegate! { self;
+        check() -> Result<bool> { self() }
+        now() -> Result<usize> { os::now() }
+        yield_now() { os::yield_now() }
     }
 }
 
 /// Strictly bounded deadline polling combinator: terminates on `check() == Ok(true)`,
 /// error, `now >= deadline`, or `iter >= max_iters`.
 #[cfg(target_os = "linux")]
-pub fn wait_until(
-    deadline_ns: usize,
-    max_iters: usize,
-    mut check: impl FnMut() -> Result<bool>,
-) -> Result<()> {
-    sync::wait_until_ops(&mut check, deadline_ns, max_iters)
+pub fn wait_until(end: usize, cap: usize, mut check: impl FnMut() -> Result<bool>) -> Result<()> {
+    sync::wait_until_ops(&mut check, end, cap)
 }
+
+#[cfg(all(test, not(miri)))]
+#[path = "../../tests/unit/control_lock.rs"]
+mod control_lock_tests;

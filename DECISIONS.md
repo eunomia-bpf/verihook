@@ -15,6 +15,23 @@ Newest first. Read before starting a change. A pull request that reverses an
 entry is a design problem until a maintainer decides again. Every entry
 quotes the maintainer verbatim; changing a decision means adding a new entry.
 
+- **2026-12-31: extract Linux quiescence and hook operations (#40, PR 2)**
+  > Production SLOC (`tests/checks/check_lines.py`): **<= 7,188** (strictly flat or net-negative vs `main`!).
+  > Extracted Rust SLOC share: **strictly >= 70%** (up from `61.28%`!).
+  > Strictly reduce `unsafe fn` (`< 41`), explicit `unsafe {}` blocks (`< 132`), and inner `unsafe` SLOC (`< 143`), keeping `max FFI CC <= 13` and `transmute <= 1`!
+
+  The extracted quiescence loops use abstract OS effects. The hook operations
+  include reclamation within `toggle_ops`. Native adapters retain TLS, callback
+  dispatch, memory access and system calls. The proofs assume returning loop
+  bodies and relate selected branches to the results of those effects.
+  The master theorem reaches all 295 extracted functions. Exact event tables
+  cover 866 runtime bodies. These checks do not establish native execution
+  semantics or OS progress.
+
+  The audit counts 39 unsafe signatures, 127 blocks, 138 inner SLOC, maximum
+  FFI complexity 13 and one transmute. Production totals 7,400 SLOC, of which
+  5,042 (68.14%) are extracted. Both size targets remain unmet.
+
 - **2026-12-31: align `verihook` security docs, AST style check, crate-boundary gate, release clippy, and C sanitizers with `bpftime`**
   > verihook 的安全要求, 设计要求, CI 要求是不是和 bpftime 对齐?
   > 立刻修

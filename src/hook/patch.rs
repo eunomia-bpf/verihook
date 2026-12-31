@@ -20,9 +20,7 @@ pub fn length(decoded: usize, needed: usize, padding: usize) -> Result<usize> {
     if decoded < needed || needed == 0 || decoded > 32 || padding > 32 - decoded {
         return Err(Error::Unsupported);
     }
-    if needed != 5 && decoded != needed {
-        return Err(Error::Unsupported);
-    }
+    reject_if!(needed != 5 && decoded != needed, Err(Error::Unsupported));
     Ok(decoded + padding)
 }
 
@@ -31,9 +29,7 @@ pub fn length(decoded: usize, needed: usize, padding: usize) -> Result<usize> {
 pub fn continuation(code: &mut [u8]) -> Result<()> {
     let prefix = [0xf3, 0x0f, 0x1e, 0xfa, 0x48, 0x8d, 0xa4, 0x24, 136, 0, 0, 0];
     write(code, 116, &prefix)?;
-    if window(code, 116, 12)? != prefix {
-        return Err(Error::Validation);
-    }
+    reject_if!(window(code, 116, 12)? != prefix, Err(Error::Validation));
     Ok(())
 }
 
@@ -68,18 +64,12 @@ fn minimum(input: &[u8], before: &[u8], pc: usize, skip: usize, live: bool) -> R
     let pad = before.len();
     Ok(if pad != 0 {
         hotpatch::validate(before, input, pc as u64)?;
-        if skip != 0 {
-            return Err(Error::Unsupported);
-        }
+        reject_if!(skip != 0, Err(Error::Unsupported));
         2
     } else if live {
         let len = x86::decode(input)?.len;
-        if len < 5 {
-            return Err(Error::Unsupported);
-        }
-        if len > 8 || (pc & 7) + len > 8 {
-            return Err(Error::Unsupported);
-        }
+        reject_if!(len < 5, Err(Error::Unsupported));
+        reject_if!(len > 8 || (pc & 7) + len > 8, Err(Error::Unsupported));
         len
     } else {
         5
@@ -145,9 +135,7 @@ pub fn intel_with(
         return Err(Error::Range);
     }
     let word = delta(base as u64, (at + 5) as u64, 32)? as u32;
-    if live && pad == 0 && len != needed {
-        return Err(Error::Unsupported);
-    }
+    reject_if!(live && pad == 0 && len != needed, Err(Error::Unsupported));
     Ok(Patch {
         at,
         len,
@@ -312,9 +300,7 @@ pub fn synthesize(page: &Page, bytes: &mut [u8], source: &[u8]) -> Result<Option
             body,
         )?
     } else {
-        if page.target & 3 != 0 {
-            return Err(Error::Invalid);
-        }
+        reject_if!(page.target & 3 != 0, Err(Error::Invalid));
         let words = [u32at(source, 0)?, u32at(source, 4)?, u32at(source, 8)?];
         arm64(words, page.target, concurrent, page.base, body)?
     };
@@ -322,9 +308,7 @@ pub fn synthesize(page: &Page, bytes: &mut [u8], source: &[u8]) -> Result<Option
 }
 
 fn mask_qword(orig: u64, jump: u64, shift: usize, len: usize) -> Result<u64> {
-    if len < 5 {
-        return Err(Error::Unsupported);
-    }
+    reject_if!(len < 5, Err(Error::Unsupported));
     if shift > 3 || len > 8 || shift + len > 8 {
         return Err(Error::Unsupported);
     }

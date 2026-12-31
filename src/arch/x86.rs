@@ -6,14 +6,6 @@
 macro_rules! any_opcode {
     ($op:expr, $($pat:pat_param)|+) => { $(matches!($op, $pat))|+ };
 }
-macro_rules! check {
-    ($ok:expr, $err:expr) => {
-        if !$ok {
-            return Err($err);
-        }
-    };
-}
-
 use super::{delta, window, write, Error, Result};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -58,7 +50,7 @@ pub(crate) struct Meta {
 }
 
 fn byte(bytes: &[u8], pos: &mut usize) -> Result<u8> {
-    check!(*pos < 15, Error::Unsupported);
+    ensure!(*pos < 15, Error::Unsupported);
     let val = *bytes.get(*pos).ok_or(Error::Invalid)?;
     *pos += 1;
     Ok(val)
@@ -123,7 +115,7 @@ pub(crate) fn decode_meta(bytes: &[u8], allow_lock: bool) -> Result<Meta> {
                 byte(bytes, &mut pos)?,
                 byte(bytes, &mut pos)?,
             );
-            check!(
+            ensure!(
                 evex1 & 12 == 0 && evex2 & 4 != 0 && evex3 & 0x60 != 0x60,
                 Error::Unsupported
             );
@@ -183,12 +175,12 @@ fn finish(
     ) {
         // Operand-size-prefixed rel32 and branch-hint prefixes need separate rewrite rules.
         let opcode_len = if imm == 1 || map == 0 { 1 } else { 2 };
-        check!(pos == opcode_len, Error::Unsupported);
+        ensure!(pos == opcode_len, Error::Unsupported);
         (insn.displacement, insn.width) = (pos, imm);
     }
     pos += imm;
-    check!(pos != 0 && pos <= 15, Error::Unsupported);
-    check!(pos <= available, Error::Invalid);
+    ensure!(pos != 0 && pos <= 15, Error::Unsupported);
+    ensure!(pos <= available, Error::Invalid);
     insn.len = pos;
     Ok(insn)
 }
@@ -247,7 +239,7 @@ fn operands(
                     imm = 1;
                 }
                 // AMD immediate forms of EXTRQ/INSERTQ are not ordinary ModRM instructions.
-                check!(!matches!(op, 0x78 | 0x79), Error::Unsupported);
+                ensure!(!matches!(op, 0x78 | 0x79), Error::Unsupported);
             }
             _ => return Err(Error::Unsupported),
         }
@@ -259,7 +251,7 @@ fn operands(
             any_opcode!(op, 0x08..=0x0f | 0x14..=0x17 | 0x20..=0x22 | 0x40..=0x42 | 0x44 | 0x60..=0x63 | 0xcc | 0xdf)
         };
         // EVEX.66.0F38.W0 7A broadcasts a byte from a general register.
-        check!(
+        ensure!(
             known || (broadcast && map == 2 && op == 0x7a),
             Error::Unsupported
         );
@@ -315,7 +307,7 @@ pub fn relocate(src: &[u8], pc: u64, dst: u64, minimum: usize) -> Result<Block> 
     let mut plan = [Step(0, 0); 32];
     let (count, consumed, len) = layout(src, minimum, &mut plan)?;
     // Reserve five bytes for the jump back to the unmodified code.
-    check!(len <= 251, Error::Capacity);
+    ensure!(len <= 251, Error::Capacity);
     let mut block = Block {
         bytes: [0; 256],
         len,
@@ -366,7 +358,7 @@ fn emit(
             insn,
         )?;
         if dest >= pc && dest < pc.wrapping_add(block.consumed as u64) {
-            check!(insn.relative != Relative::Rip, Error::Unsupported);
+            ensure!(insn.relative != Relative::Rip, Error::Unsupported);
             dest = dst.wrapping_add(boundary(steps, dest - pc)? as u64);
         }
         let displacement = if insn.width == 1 {
@@ -409,14 +401,14 @@ fn expanded(insn: Instruction) -> usize {
 fn layout(src: &[u8], minimum: usize, plan: &mut [Step; 32]) -> Result<(usize, usize, usize)> {
     let (mut count, mut pos, mut out) = (0, 0, 0);
     loop {
-        check!(count < 32, Error::Capacity);
+        ensure!(count < 32, Error::Capacity);
         let insn = decode(src.get(pos..).ok_or(Error::Invalid)?)?;
         plan[count] = Step(pos, out);
         (count, pos, out) = (count + 1, pos + insn.len, out + expanded(insn));
         if pos >= minimum {
             break;
         }
-        check!(!insn.terminal, Error::Unsupported);
+        ensure!(!insn.terminal, Error::Unsupported);
     }
     Ok((count, pos, out))
 }
@@ -443,7 +435,7 @@ fn prefixes(bytes: &[u8], pos: &mut usize, allow_lock: bool) -> Result<(u8, u8, 
             _ => return Ok((op, seen, rex)),
         };
         // A REX prefix must be last. Accept at most one prefix per group.
-        check!(seen & 48 == 0 && seen & conflict == 0, Error::Unsupported);
+        ensure!(seen & 48 == 0 && seen & conflict == 0, Error::Unsupported);
         seen |= group;
     }
 }
@@ -458,18 +450,18 @@ fn addressing(
     mut imm: usize,
 ) -> Result<(Instruction, usize, (u8, u8, usize, usize, usize))> {
     let modrm_byte = byte(bytes, pos)?;
-    check!(
+    ensure!(
         !((map == 2) & (op == 0x7a) & (modrm_byte < 0xc0)),
         Error::Unsupported
     );
     let ext = (modrm_byte >> 3) & 7;
-    check!(
+    ensure!(
         !((map == 1) & (op == 0x1f) & (ext != 0)),
         Error::Unsupported
     );
     if map == 0 {
         // Copying FF /2 or /3 would push the trampoline PC as the return link.
-        check!(
+        ensure!(
             !((op == 0xff) & (modrm_byte & 0x30 == 0x10)),
             Error::Unsupported
         );
@@ -477,7 +469,7 @@ fn addressing(
             | ((op == 0x8d) & (modrm_byte >= 0xc0))
             | ((op == 0xfe) & (ext > 1))
             | ((op == 0xff) & ((ext == 7) | ((ext == 5) & (modrm_byte >= 0xc0))));
-        check!(!bad, Error::Unsupported);
+        ensure!(!bad, Error::Unsupported);
         if (op == 0xf6 || op == 0xf7) && ext <= 1 {
             imm = if op == 0xf6 { 1 } else { os };
         }
@@ -495,7 +487,7 @@ fn addressing(
     if mode == 0 && rm == 5 {
         disp = 4;
         // Address-size override uses EIP-relative addressing in long mode too.
-        check!(!addr32, Error::Unsupported);
+        ensure!(!addr32, Error::Unsupported);
         (insn.relative, insn.displacement, insn.width) = (Relative::Rip, *pos, 4);
     }
     disp = match mode {

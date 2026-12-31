@@ -4,7 +4,7 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
 
 * [Runtime](../verification/InlineHookCore/Runtime.lean) contains Charon control
   flow for the entire Rust library on Linux and macOS, x86-64 and AArch64.
-  All 24 Rust source files contribute. Each of the 860 distinct bodies carries
+  All 25 Rust source files contribute. Each of the 866 distinct bodies carries
   a kernel-checked proof that its entry exists and all successor indices are
   in bounds. Identical bodies share a definition across targets.
   [Flow](../verification/InlineHookCore/Verification/Flow.lean) permits every
@@ -14,7 +14,7 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   `Drop(verihook::sys::atomic::DirtyGuard::DropGlue)`,
   `Drop(verihook::sys::atomic::ReentrantLease::DropGlue)`).
   [RuntimeOrder](../verification/InlineHookCore/Verification/RuntimeOrder.lean)
-  contains 175 named CFG theorems covering all 860 distinct bodies. Walks
+  contains 155 named CFG theorems covering all 866 distinct bodies. Walks
   can include loops. `Flow.Requires` proves call-order dominance, `Flow.Guarded` proves
   via two-state abstract interpretation that `MutexGuard`, `DirtyGuard`,
   `ReentrantLease`, signal masks, and `/proc` descriptors remain actively held
@@ -33,8 +33,35 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   binary refinement.
 * Aeneas gives executable Rust value semantics to the safe functions in
   `src/arch/`, `src/hook/` and `src/runtime/` through the production crate root.
-  The flat Rust API exposes these modules directly. The extraction omits
-  `src/sys/` and the Linux quiescence adapter in `src/runtime/quiesce.rs`.
+  The flat Rust API exposes these modules directly. The extraction includes
+  `src/runtime/quiesce.rs` and `src/hook/ops.rs`. The adapters in `src/sys/`
+  remain outside the value extraction.
+  [QuiesceOps](../verification/InlineHookCore/Verification/QuiesceOps.lean)
+  proves decreasing range ranks for 14 production loops. The bounds include
+  28 signal attempts, 16 settle attempts, eight park passes, one million
+  directory reads per scan and at most 1,024 slots for a validated drain.
+  The descending signal scan takes at most `top.saturating_sub(36)` steps.
+  As in `OsOps.Counted`, completion assumes every reachable loop body returns.
+  Kernel progress, scheduling and elapsed time remain outside the proof.
+  `commit_gate` distinguishes an unchanged callback on refusal from invocation
+  followed by a second scan. `finish_data` applies the cleanup rule and then
+  the escape rule. A failed release or restoration passes the draining flag
+  to the gate. A fork child with an inherited gate clears inherited slots before restoration and
+  skips the parent drain. Same-process recovery attempts that drain again.
+
+  [HookOps](../verification/InlineHookCore/Verification/HookOps.lean) follows
+  successful inline publication, lifecycle decisions through reclamation,
+  validated protection requests, atomic patch words and read-only slot
+  exchanges through restoration. The value proofs relate specific branches
+  to trait calls under explicit hypotheses on their results. Return processing
+  covers reservation, one pop step, the initial cursor and a matching frame.
+  `frame_round_trip` connects a successful save to both consumers, including
+  the inverse bias adjustment. `slot_no_exchange` checks rejection and the
+  protection-only retry after a previously successful exchange.
+  The outer dispatch, callback execution, TLS access and pointer validity
+  remain native obligations. These results are conjuncts of the master theorem
+  alongside the trace guarantees.
+
   [Quiesce](../verification/InlineHookCore/Verification/Quiesce.lean) derives
   snapshot completeness from distinct live acknowledgements and the kernel
   count, checks slot ownership and drain histories, and proves the cleanup
@@ -181,8 +208,8 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   outside both proofs.
 
   Seven further CFG theorems cover publication and cleanup. In `settle`,
-  both writer stores precede `park_all`, which precedes `Result::and_then`.
-  In `commit_if_parked`, `all_still_parked` precedes `FnOnce::call_once` and
+  both writer stores precede `park_all`, which precedes `commit_if_parked`.
+  In `commit_if_parked`, `all_still_parked` precedes `Commit::commit` and
   runs again on every normal return from it. In `finish`, both writer clears
   follow `release`. The clears and both `lifecycle::finish` calls precede gate
   completion.
@@ -216,7 +243,7 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   start time only when the samples before and after `tgkill` agree on a nonzero
   value. Only then can a later change in start time establish TID reuse during
   the drain. The runtime control-flow checks cover sampling before the send,
-  sampling again after the send and before binding the timestamp, draining
+  sampling again after the send and before binding the timestamp, draining or fork reset
   before restoration, saving the disposition before installation and retrying
   pending cleanup before a guarded single-threaded live patch.
 
@@ -233,8 +260,8 @@ body. An event may occur only on an infeasible branch. `Restricted` derives
 `Excludes` for every OS name outside the indicated subset and for explicitly
 forbidden names. The sets include control flow, cleanup and unwind events.
 
-The 175 named CFG theorems in `RuntimeOrder` include exact event checks
-for all 860 distinct bodies, up from 391. This count excludes basic graph
+The 155 named CFG theorems in `RuntimeOrder` include exact event checks
+for all 866 distinct bodies, up from 391. This count excludes basic graph
 validity proofs and generated equations. The audit evaluates the tables in
 reachable `ExactEvents` statements and counts distinct body constants in
 their rows. Any missing body fails the build, even if an ordering proof
@@ -242,14 +269,15 @@ mentions it. All ten C exports are included.
 
 | Source | Distinct bodies with exact event sets |
 | --- | ---: |
-| `sys/mod.rs` | 160 |
-| `sys/atomic.rs` | 60 |
-| `sys/linux.rs` | 58 |
+| `sys/mod.rs` | 150 |
+| `sys/atomic.rs` | 63 |
+| `sys/linux.rs` | 111 |
 | `sys/darwin.rs` | 34 |
 | `sys/got.rs` | 4 |
-| `runtime/quiesce.rs` | 77 |
+| `runtime/quiesce.rs` | 24 |
+| `hook/ops.rs` | 13 |
 | Remaining Rust sources | 467 |
-| Total | 860 |
+| Total | 866 |
 
 `Restricted` excludes direct `verihook::sys::os::` events and every name in
 `hostCalls` from the 27 support bodies and the 444 bodies in `pureEvents`.
@@ -297,8 +325,8 @@ prove that a retry loop terminates.
    `hook_toggle_arguments` checks the corresponding `Hook::detach` and
    `Hook::enable` operands and the handle read before `toggle`.
    The extracted lifecycle decision cannot return `Reclaimed` for either
-   request, for any input state or active count. Both shared `toggle` graphs
-   still list `change` and `release`. Each requires the dirty mark on the
+   request, for any input state or active count. The shared `toggle_ops` graph
+   lists `change` and `release`. Both require the dirty mark on the
    true arm of the comparison with `Reclaimed`. The value result and CFG
    checks are separate. Binding that result to the branch remains assumed.
 4. **Pointer and GOT paths.** `ih_pointer_replace` and its helpers use the
@@ -312,7 +340,7 @@ prove that a retry loop terminates.
 5. **Installation, reclamation and adapters.** `ih_attach`, `ih_got_attach`
    and `ih_reclaim_quiescent` have exact lists along with preparation,
    synthesis, patching, commit, release and cooperative quiescence.
-   Both `commit_text` graphs check `sys::protection` before `os::protect`
+   Both `commit_text` graphs check `ops::protection` before `os::protect`
    and `os::protect` before every 64-, 32- and 16-bit atomic store and
    `write_volatile`. `publication_sites` enumerates these blocks and checks
    the atomic widths in the printed operations. Flush precedes the final
@@ -347,14 +375,13 @@ The fuzz driver is compiled directly with rustc, so it needs its own format chec
 
 | Tracked production files | Physical lines | SLOC |
 | --- | ---: | ---: |
-| Extraction scope (crate root, architecture, hook and runtime Rust except quiescence) | 4,989 | 4,405 |
-| Safe Linux quiesce (`src/runtime/quiesce.rs`) | 465 | 411 |
-| Unsafe boundary (`src/sys/*.rs`) | 2,109 | 1,705 |
+| Extraction scope (crate root, architecture, hook and runtime Rust) | 5,683 | 5,042 |
+| Unsafe boundary (`src/sys/*.rs`) | 2,101 | 1,691 |
 | Assembly and macros (`src/arch/*.S`, `src/arch/dispatch.h`) | 660 | 598 |
 | Build script (`build.rs`) | 38 | 36 |
 | Public header (`bindings/c/inline_hook.h`) | 86 | 33 |
-| Total | 8,347 | 7,188 |
-| Extraction share | 59.77% | 61.28% |
+| Total | 8,568 | 7,400 |
+| Extraction share | 66.33% | 68.14% |
 
 Under #40, keep shrinking `unsafe` and extending source-bound proofs across
 every production layer while reporting the current proof boundaries accurately.
@@ -369,10 +396,10 @@ elsewhere in `src/`), zero `loop {` blocks outside the extracted modules
 (eight inside), no `unsafe` or `loop {` in `build.rs`,
 zero `spin_loop` / `pthread_atfork` / `print` / stdio / `Mutex` / `RwLock`,
 `#![deny(unsafe_op_in_unsafe_fn)]` in `src/lib.rs`, at most 1 `transmute`,
-`unsafe fn <= 41`, `unsafe {} <= 132`, at most 143 SLOC inside those blocks,
+`unsafe fn <= 39`, `unsafe {} <= 127`, at most 138 SLOC inside those blocks,
 maximum FFI function cyclomatic complexity `<= 13` (13 in `commit_text`),
-at most 7,192 production SLOC and extraction share `>= 61%`. The theorem audit requires
-at least 261 extracted value functions and direct references to every one.
+at most 7,188 production SLOC and extraction share `>= 70%`. This revision exceeds the size limit by 212 SLOC and misses the extraction floor by 1.86 percentage points. The theorem audit requires
+at least 295 extracted value functions and direct references to every one.
 The strength and hypotheses of each theorem vary.
 
 Physical lines include blank lines and comments. SLOC excludes blank and
@@ -687,10 +714,10 @@ declaration whose transitive dependencies include axioms other than
 `propext`, `Classical.choice` and `Quot.sound`. The instruction interpreters
 use Std. The extraction retains its pinned translation libraries.
 
-The audit finds all 261 value functions in theorem statements and reaches all 261
-through dependencies. It counts extracted functions after filtering generated trait,
+The audit finds all 295 value functions in theorem statements and reaches all 295
+from `universal_non_destruction` through statement and proof dependencies. It counts extracted functions after filtering generated trait,
 match and loop helpers. It counts names in theorem types separately from
-functions reached through the extracted definitions they reference. It
+functions reached from the master theorem through local declarations. It
 requires 100% direct references and complete transitive reach.
 The direct-reference count skips internal names and generated equation theorems.
 A success hypothesis can still supply a direct reference. The count alone

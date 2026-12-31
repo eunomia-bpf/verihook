@@ -49,18 +49,14 @@ pub fn each_line_read_ops(os: &mut impl LinuxOs<u8>, visit: &mut impl Lines) -> 
         if rc == abi::EINTR {
             continue;
         }
-        if rc < 0 {
-            return Err(rc as i32);
-        }
+        reject_if!(rc < 0, Err(rc as i32));
         if rc == 0 {
             if used != 0 || truncated {
                 visit.visit(line.get(..used).ok_or(ENOSPC)?, truncated)?;
             }
             return Ok(());
         }
-        if rc > 512 {
-            return Err(ENOSPC);
-        }
+        reject_if!(rc > 512, Err(ENOSPC));
         if feed(
             visit,
             &chunk,
@@ -141,9 +137,7 @@ pub fn bti_ops(flags: &[u8]) -> bool {
 pub fn guarded_ops(line: &[u8], at: usize, target: &mut bool, trunc: bool) -> Result<Option<bool>> {
     if line.starts_with(b"VmFlags:") {
         if *target {
-            if trunc {
-                return Err(ENOSPC);
-            }
+            reject_if!(trunc, Err(ENOSPC));
             return Ok(Some(bti_ops(line.get(8..).ok_or(ENOSPC)?)));
         }
     } else if maps::parse_line(line).is_some() {
@@ -158,9 +152,7 @@ pub fn perms_ops(line: &[u8], addr: usize, len: usize) -> Option<usize> {
 
 pub fn single_threaded_ops(line: &[u8], trunc: bool, found: &mut bool) -> Result<bool> {
     if line.starts_with(b"Threads:") {
-        if *found || trunc || !maps::single_threaded(line) {
-            return Err(EBUSY);
-        }
+        reject_if!(*found || trunc || !maps::single_threaded(line), Err(EBUSY));
         *found = true;
     }
     Ok(false)
@@ -230,9 +222,7 @@ pub fn darwin_protect_ops(os: &mut impl DarwinOs, request: Request, restore: usi
 
 pub fn darwin_perms_ops(os: &mut impl DarwinOs, addr: usize, len: usize) -> Result<usize> {
     let end = addr.checked_add(len).ok_or(abi::ERANGE)?;
-    if addr == end {
-        return Err(EOPNOTSUPP);
-    }
+    reject_if!(addr == end, Err(EOPNOTSUPP));
     darwin_walk(os, addr, end)
 }
 
@@ -262,9 +252,7 @@ pub fn darwin_candidates_ops(
     page: usize,
     arm: bool,
 ) -> Result<Cands> {
-    if darwin_perms_ops(os, pc, len)? != abi::RX {
-        return Err(EOPNOTSUPP);
-    }
+    reject_if!(darwin_perms_ops(os, pc, len)? != abi::RX, Err(EOPNOTSUPP));
     let rx = match os.region(pc) {
         Ok((lo, hi, abi::RX)) if lo <= pc && pc < hi => (lo, hi),
         _ => (pc, pc),
@@ -278,9 +266,7 @@ pub fn darwin_candidates_ops(
         }
         let (high, next, _) = os.region(low)?;
         count = layout::candidate(&mut out, count, pc, page, arm, low, high);
-        if next <= low {
-            return Err(EOPNOTSUPP);
-        }
+        reject_if!(next <= low, Err(EOPNOTSUPP));
         low = next;
     }
     Ok((out, count, rx))

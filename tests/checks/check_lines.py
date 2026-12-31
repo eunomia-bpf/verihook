@@ -81,9 +81,9 @@ def unsafe_block_stats(code):
 
 def check_unsafe_limits(functions, blocks, inner):
     for metric, count, limit in (
-        ("unsafe fn", functions, 41),
-        ("explicit unsafe blocks", blocks, 132),
-        ("SLOC inside unsafe blocks", inner, 143),
+        ("unsafe fn", functions, 39),
+        ("explicit unsafe blocks", blocks, 127),
+        ("SLOC inside unsafe blocks", inner, 138),
     ):
         if count > limit:
             raise SystemExit(f"Exceeded limit for {metric}: {count} > {limit}")
@@ -161,7 +161,7 @@ def audit_unsafe_and_complexity():
 print("Physical  SLOC  File")
 verified = {"src/lib.rs"} | {
     p.as_posix() for folder in ("arch", "hook", "runtime")
-    for p in Path("src", folder).glob("*.rs") if p.name != "quiesce.rs"
+    for p in Path("src", folder).glob("*.rs")
 }
 core_lines, core_sloc = measure(*sorted(verified))
 ffi_lines, ffi_sloc = measure("src", "build.rs", *(":!" + p for p in verified))
@@ -174,7 +174,10 @@ print(f"{core_lines:8} {core_sloc:5}  Extracted Rust "
       f"({core_lines / lines:.2%} physical, {core_sloc / sloc:.2%} SLOC)")
 print(f"{ffi_lines:8} {ffi_sloc:5}  Platform boundary (including assembly and build script)")
 audit_unsafe_and_complexity()
-if sloc > 7192:
-    raise SystemExit("Production SLOC exceeds 7192")
-if 100 * core_sloc < 61 * sloc:
-    raise SystemExit("Extracted Rust is below 61% of production SLOC")
+violations = []
+if sloc > 7188:
+    violations.append(f"Production SLOC exceeds 7188 by {sloc - 7188}")
+if 100 * core_sloc < 70 * sloc:
+    violations.append(f"Extracted Rust is below 70% of production SLOC ({core_sloc / sloc:.2%})")
+if violations:
+    raise SystemExit("\n".join(violations))

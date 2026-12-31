@@ -11,13 +11,24 @@
 
 // Keep the early exit explicit in the extracted control flow.
 macro_rules! reject_if {
-    ($invalid:expr) => {
+    ($invalid:expr, $out:expr) => {
         if $invalid {
-            return None;
+            return $out;
         }
+    };
+    ($invalid:expr) => {
+        reject_if!($invalid, None);
     };
 }
 
+// Keep validation ahead of publication and preserve the original errno.
+macro_rules! ensure {
+    ($ok:expr, $err:expr) => {
+        if !$ok {
+            return Err($err);
+        }
+    };
+}
 #[cfg(ih_runtime)]
 mod sys;
 #[cfg(ih_runtime)]
@@ -39,10 +50,14 @@ pub mod layout;
 pub mod lifecycle;
 #[path = "runtime/maps.rs"]
 pub mod maps;
+#[path = "hook/ops.rs"]
+pub mod ops;
 #[path = "runtime/os_ops.rs"]
 pub mod os_ops;
 #[path = "hook/patch.rs"]
 pub mod patch;
+#[path = "runtime/quiesce.rs"]
+pub mod quiesce;
 #[path = "hook/registry.rs"]
 pub mod registry;
 #[path = "hook/return_stack.rs"]
@@ -74,9 +89,7 @@ pub(crate) type Result<T> = core::result::Result<T, Error>;
 /// Compute a signed displacement without wrapping either address.
 /// `bits` includes the sign bit of the destination field.
 pub fn delta(target: u64, next: u64, bits: u32) -> Result<i64> {
-    if bits == 0 || bits > 64 {
-        return Err(Error::Invalid);
-    }
+    reject_if!(bits == 0 || bits > 64, Err(Error::Invalid));
     let diff = target as i128 - next as i128;
     if diff < -(1i128 << (bits - 1)) || diff >= 1i128 << (bits - 1) {
         Err(Error::Range)

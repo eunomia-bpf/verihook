@@ -135,3 +135,24 @@ fn mark_dirty_persists_across_nested_mutate_until_drop() {
         .expect("reacquire after guard drop");
     assert_eq!(*guard.read(), 7);
 }
+
+use super::{Acquire, Release};
+impl<T> BoundedMutex<T> {
+    /// Test-only injection of synthetic IDs must exclude concurrent ownership.
+    pub unsafe fn lock_with(
+        &self,
+        pid: u32,
+        tid: u32,
+        timeout: usize,
+    ) -> super::Result<super::MutexGuard<'_, T>> {
+        self.lock_inner(pid, tid, timeout)
+    }
+
+    pub fn raw_state(&self) -> u64 {
+        self.state.load(Acquire)
+    }
+
+    pub fn raw_set_for_test(&self, state: u64) {
+        self.state.store(state, Release);
+    }
+}

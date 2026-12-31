@@ -51,9 +51,7 @@ pub fn target(word: u32, pc: u64) -> Option<u64> {
 }
 
 pub fn relocate(word: u32, pc: u64, dst: u64) -> Result<u32> {
-    if pc & 3 != 0 || dst & 3 != 0 {
-        return Err(Error::Invalid);
-    }
+    reject_if!(pc & 3 != 0 || dst & 3 != 0, Err(Error::Invalid));
     let Some(dest) = target(word, pc) else {
         // Exclusive accesses may depend on nearby instructions and the exclusive monitor.
         if word & 0x3f000000 == 0x08000000 || word & 0xffff0000 == 0 {
@@ -72,9 +70,7 @@ pub fn relocate(word: u32, pc: u64, dst: u64) -> Result<u32> {
     } else {
         let (mask, shift, bits, scale) = class(word).ok_or(Error::Unsupported)?;
         let disp = delta(dest, dst, bits + scale)?;
-        if disp & ((1 << scale) - 1) != 0 {
-            return Err(Error::Range);
-        }
+        reject_if!(disp & ((1 << scale) - 1) != 0, Err(Error::Range));
         Ok((word & !mask) | (((disp >> scale) as u32) << shift & mask))
     }
 }

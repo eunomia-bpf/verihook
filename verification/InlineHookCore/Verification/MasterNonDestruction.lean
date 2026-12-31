@@ -1,3 +1,5 @@
+import InlineHookCore.Verification.HookOps
+import InlineHookCore.Verification.QuiesceOps
 import InlineHookCore.Verification.Probes
 import InlineHookCore.Verification.StackArgs
 import InlineHookCore.Verification.OsOps
@@ -594,8 +596,7 @@ def DispatchGuarantees : Prop :=
   (∀ (pc saved raw bias signed : Usize),
     return_stack.resolve pc saved (raw, bias) signed =
       ok (if pc = raw ∨ pc = signed then .Some (saved.wrapping_add bias) else .None)) ∧
-  Flow.Runtime.PublicationOrder Flow.Runtime.patch_text ∧
-  Flow.Runtime.PublicationOrder Flow.Runtime.patch_text_2
+  (type_of% Flow.Runtime.publication_order)
 
 -- Include the full quantified statements without restating their masks or field equations.
 def OperandGuarantees : Prop :=
@@ -693,6 +694,123 @@ theorem inline_hook_core.stack_guarantees : StackGuarantees :=
       StackArgs.register_only_loop_sound⟩
 
 def RuntimeGuarantees : Prop :=
+  (type_of% @inline_hook_core.intel_snapshot) ∧
+  (type_of% @inline_hook_core.xsave_policy) ∧
+  (type_of% @inline_hook_core.slot_bounds) ∧
+  (type_of% @inline_hook_core.slots_disjoint) ∧
+  (type_of% @inline_hook_core.indirect_extent) ∧
+  (type_of% @inline_hook_core.metadata_policy) ∧
+  (type_of% @inline_hook_core.small_page_rejected) ∧
+  (type_of% @inline_hook_core.readable_pointer) ∧
+  (type_of% @inline_hook_core.Live.write_flags) ∧
+  (type_of% @inline_hook_core.Live.rx_flags) ∧
+  (type_of% @inline_hook_core.loader_first) ∧
+  (type_of% @inline_hook_core.header_extent) ∧
+  (type_of% @inline_hook_core.exact_module) ∧
+  (type_of% @inline_hook_core.exact_restore) ∧
+  (type_of% @inline_hook_core.load_extent) ∧
+  (type_of% @inline_hook_core.slot_in_segment) ∧
+  (type_of% @inline_hook_core.header_limit) ∧
+  (type_of% @inline_hook_core.fast_validated) ∧
+  (type_of% @Retention.pending_depth_spec) ∧
+  (type_of% @inline_hook_core.HookOps.prepare_data) ∧
+  (type_of% @inline_hook_core.HookOps.attach_inline) ∧
+  (type_of% @inline_hook_core.HookOps.toggle_data) ∧
+  (type_of% @inline_hook_core.HookOps.reclaim_data) ∧
+  (type_of% @inline_hook_core.HookOps.leave_data) ∧
+  (type_of% @inline_hook_core.HookOps.protection_data) ∧
+  (type_of% @inline_hook_core.HookOps.replace_data) ∧
+  (type_of% @inline_hook_core.HookOps.patch_data) ∧
+  (type_of% @inline_hook_core.HookOps.reserve_data) ∧
+  (type_of% @inline_hook_core.HookOps.pop_data) ∧
+  (type_of% @inline_hook_core.HookOps.resolve_start) ∧
+  (type_of% @inline_hook_core.HookOps.resolve_hit) ∧
+  (type_of% @inline_hook_core.HookOps.override_data) ∧
+  (type_of% @inline_hook_core.HookOps.slot_no_exchange) ∧
+  (type_of% @inline_hook_core.HookOps.frame_round_trip) ∧
+  (type_of% @inline_hook_core.QuiesceOps.drain_slots_bound) ∧
+  (type_of% @inline_hook_core.QuiesceOps.recover_pending_bound) ∧
+  (type_of% @inline_hook_core.QuiesceOps.on_park_bound) ∧
+  (type_of% @inline_hook_core.QuiesceOps.install_bound) ∧
+  (type_of% @inline_hook_core.QuiesceOps.invite_bound) ∧
+  (type_of% @inline_hook_core.QuiesceOps.scan_bound) ∧
+  (type_of% @inline_hook_core.QuiesceOps.await_slots_bound) ∧
+  (type_of% @inline_hook_core.QuiesceOps.outside_bound) ∧
+  (type_of% @inline_hook_core.QuiesceOps.park_all_bound) ∧
+  (type_of% @inline_hook_core.QuiesceOps.all_still_parked_bound) ∧
+  (type_of% @inline_hook_core.QuiesceOps.lower_free_bound) ∧
+  (type_of% @inline_hook_core.QuiesceOps.settle_bound) ∧
+  (type_of% @inline_hook_core.QuiesceOps.with_quiesced_threads_bound) ∧
+  (type_of% @inline_hook_core.QuiesceOps.entries_bound) ∧
+  (type_of% @inline_hook_core.QuiesceOps.invite_result) ∧
+  (type_of% @inline_hook_core.QuiesceOps.commit_gate) ∧
+  (type_of% @inline_hook_core.QuiesceOps.release_data) ∧
+  (type_of% @inline_hook_core.QuiesceOps.finish_data) ∧
+  (type_of% @inline_hook_core.QuiesceOps.reset_step) ∧
+  (type_of% @inline_hook_core.QuiesceOps.recover_data) ∧
+  (type_of% @inline_hook_core.QuiesceOps.reclaim_pending) ∧
+  (type_of% @inline_hook_core.QuiesceOps.recovery_unlock) ∧
+  (type_of% @inline_hook_core.QuiesceOps.bad_dirent) ∧
+  (type_of% @inline_hook_core.QuiesceOps.field_data) ∧
+  (type_of% @inline_hook_core.QuiesceOps.blocked_data) ∧
+  (type_of% @Flow.Runtime.probe_before_signal) ∧
+  (type_of% @Flow.Runtime.publish_slot_before_send) ∧
+  (type_of% @Flow.Runtime.starttime_before_send) ∧
+  (type_of% @Flow.Runtime.send_before_starttime_resample) ∧
+  (type_of% @Flow.Runtime.resample_before_starttime_bind) ∧
+  (type_of% @Flow.Runtime.acquire_before_recovery) ∧
+  (type_of% @Flow.Runtime.busy_check_before_claim) ∧
+  (type_of% @Flow.Runtime.claim_before_cleanup_unlock) ∧
+  (type_of% @Flow.Runtime.save_pc_before_sleep) ∧
+  (type_of% @Flow.Runtime.scan_before_snapshot) ∧
+  (type_of% @Flow.Runtime.snapshot_before_pc_check) ∧
+  (type_of% @Flow.Runtime.drain_before_retry_pause) ∧
+  (type_of% @Flow.Runtime.check_before_recycle) ∧
+  (type_of% @Flow.Runtime.release_before_restore) ∧
+  (type_of% @Flow.Runtime.unique_before_parse) ∧
+  (type_of% @Flow.Runtime.range_before_flags) ∧
+  (type_of% @Flow.Runtime.header_before_visit) ∧
+  (type_of% @Flow.Runtime.guard_before_callback) ∧
+  (type_of% @Flow.Runtime.reserve_before_change) ∧
+  (type_of% @Flow.Runtime.preflight_before_guard) ∧
+  (type_of% @Flow.Runtime.linux_flags_before_address) ∧
+  (type_of% @Flow.Runtime.linux_flags_before_address_2) ∧
+  (type_of% @Flow.Runtime.header_before_visit_arm) ∧
+  (type_of% @Flow.Runtime.recovery_before_restore) ∧
+  (type_of% @Flow.Runtime.pending_before_install_rollback) ∧
+  (type_of% @Flow.Runtime.install_action_after_probe) ∧
+  (type_of% @Flow.Runtime.install_query_before_reinstall) ∧
+  (type_of% @Flow.Runtime.pending_before_install) ∧
+  (type_of% @Flow.Runtime.open_before_close) ∧
+  (type_of% @Flow.Runtime.open_before_read) ∧
+  (type_of% @Flow.Runtime.prefix_before_single_threaded) ∧
+  (type_of% @Flow.Runtime.take_before_release) ∧
+  (type_of% @Flow.Runtime.lifecycle_toggle_before_change) ∧
+  (type_of% @Flow.Runtime.tid_before_quiesce_acquire) ∧
+  (type_of% @Flow.Runtime.lock_before_install) ∧
+  (type_of% @Flow.Runtime.finish_before_fallback) ∧
+  (type_of% @Flow.Runtime.lock_before_reserve) ∧
+  (type_of% @Flow.Runtime.lock_before_find) ∧
+  (type_of% @Flow.Runtime.lock_before_set_leave) ∧
+  (type_of% @Flow.Runtime.lock_before_pointer_replace) ∧
+  (type_of% @Flow.Runtime.clear_return_before_release) ∧
+  (type_of% @Flow.Runtime.clear_return_before_release_attach) ∧
+  (type_of% @Flow.Runtime.alloc_before_auto_frame) ∧
+  (type_of% @Flow.Runtime.alloc_before_auto_frame_2) ∧
+  (type_of% @Flow.Runtime.pid_before_lock_inner) ∧
+  (type_of% @Flow.Runtime.tid_before_lock_inner) ∧
+  (type_of% @Flow.Runtime.dirty_before_mutate) ∧
+  (type_of% @Flow.Runtime.darwin_wait_micros_before_ulock) ∧
+  (type_of% @Flow.Runtime.scan_dirent_before_parse_uint) ∧
+  (type_of% @Flow.Runtime.blocked_formats_path_before_signal_check) ∧
+  (type_of% @Flow.Runtime.invite_load_before_slot_action) ∧
+  (type_of% @Flow.Runtime.signal_guard_body_guarded) ∧
+  (type_of% @Flow.Runtime.with_proc_body_guarded) ∧
+  (type_of% @Flow.Runtime.mark_dirty_before_change) ∧
+  (type_of% @Flow.Runtime.toggle_mark_dirty_before_change) ∧
+  (type_of% @Flow.Runtime.slot_action_order) ∧
+  (type_of% @Flow.Runtime.reserve_before_publish) ∧
+  (type_of% @Flow.Runtime.quiescence_order) ∧
   (type_of% @inline_hook_core.Sync.lock_bound) ∧
   (type_of% @inline_hook_core.Sync.lock_poisoned) ∧
   (type_of% @inline_hook_core.Sync.lock_reentry) ∧
@@ -748,7 +866,124 @@ def RuntimeGuarantees : Prop :=
   (type_of% @inline_hook_core.OsOps.permission_miss)
 
 theorem runtime_guarantees : RuntimeGuarantees :=
-  ⟨@inline_hook_core.Sync.lock_bound,
+  ⟨@inline_hook_core.intel_snapshot,
+   @inline_hook_core.xsave_policy,
+   @inline_hook_core.slot_bounds,
+   @inline_hook_core.slots_disjoint,
+   @inline_hook_core.indirect_extent,
+   @inline_hook_core.metadata_policy,
+   @inline_hook_core.small_page_rejected,
+   @inline_hook_core.readable_pointer,
+   @inline_hook_core.Live.write_flags,
+   @inline_hook_core.Live.rx_flags,
+   @inline_hook_core.loader_first,
+   @inline_hook_core.header_extent,
+   @inline_hook_core.exact_module,
+   @inline_hook_core.exact_restore,
+   @inline_hook_core.load_extent,
+   @inline_hook_core.slot_in_segment,
+   @inline_hook_core.header_limit,
+   @inline_hook_core.fast_validated,
+   @Retention.pending_depth_spec,
+   @inline_hook_core.HookOps.prepare_data,
+   @inline_hook_core.HookOps.attach_inline,
+   @inline_hook_core.HookOps.toggle_data,
+   @inline_hook_core.HookOps.reclaim_data,
+   @inline_hook_core.HookOps.leave_data,
+   @inline_hook_core.HookOps.protection_data,
+   @inline_hook_core.HookOps.replace_data,
+   @inline_hook_core.HookOps.patch_data,
+   @inline_hook_core.HookOps.reserve_data,
+   @inline_hook_core.HookOps.pop_data,
+   @inline_hook_core.HookOps.resolve_start,
+   @inline_hook_core.HookOps.resolve_hit,
+   @inline_hook_core.HookOps.override_data,
+   @inline_hook_core.HookOps.slot_no_exchange,
+   @inline_hook_core.HookOps.frame_round_trip,
+   @inline_hook_core.QuiesceOps.drain_slots_bound,
+   @inline_hook_core.QuiesceOps.recover_pending_bound,
+   @inline_hook_core.QuiesceOps.on_park_bound,
+   @inline_hook_core.QuiesceOps.install_bound,
+   @inline_hook_core.QuiesceOps.invite_bound,
+   @inline_hook_core.QuiesceOps.scan_bound,
+   @inline_hook_core.QuiesceOps.await_slots_bound,
+   @inline_hook_core.QuiesceOps.outside_bound,
+   @inline_hook_core.QuiesceOps.park_all_bound,
+   @inline_hook_core.QuiesceOps.all_still_parked_bound,
+   @inline_hook_core.QuiesceOps.lower_free_bound,
+   @inline_hook_core.QuiesceOps.settle_bound,
+   @inline_hook_core.QuiesceOps.with_quiesced_threads_bound,
+   @inline_hook_core.QuiesceOps.entries_bound,
+   @inline_hook_core.QuiesceOps.invite_result,
+   @inline_hook_core.QuiesceOps.commit_gate,
+   @inline_hook_core.QuiesceOps.release_data,
+   @inline_hook_core.QuiesceOps.finish_data,
+   @inline_hook_core.QuiesceOps.reset_step,
+   @inline_hook_core.QuiesceOps.recover_data,
+   @inline_hook_core.QuiesceOps.reclaim_pending,
+   @inline_hook_core.QuiesceOps.recovery_unlock,
+   @inline_hook_core.QuiesceOps.bad_dirent,
+   @inline_hook_core.QuiesceOps.field_data,
+   @inline_hook_core.QuiesceOps.blocked_data,
+   @Flow.Runtime.probe_before_signal,
+   @Flow.Runtime.publish_slot_before_send,
+   @Flow.Runtime.starttime_before_send,
+   @Flow.Runtime.send_before_starttime_resample,
+   @Flow.Runtime.resample_before_starttime_bind,
+   @Flow.Runtime.acquire_before_recovery,
+   @Flow.Runtime.busy_check_before_claim,
+   @Flow.Runtime.claim_before_cleanup_unlock,
+   @Flow.Runtime.save_pc_before_sleep,
+   @Flow.Runtime.scan_before_snapshot,
+   @Flow.Runtime.snapshot_before_pc_check,
+   @Flow.Runtime.drain_before_retry_pause,
+   @Flow.Runtime.check_before_recycle,
+   @Flow.Runtime.release_before_restore,
+   @Flow.Runtime.unique_before_parse,
+   @Flow.Runtime.range_before_flags,
+   @Flow.Runtime.header_before_visit,
+   @Flow.Runtime.guard_before_callback,
+   @Flow.Runtime.reserve_before_change,
+   @Flow.Runtime.preflight_before_guard,
+   @Flow.Runtime.linux_flags_before_address,
+   @Flow.Runtime.linux_flags_before_address_2,
+   @Flow.Runtime.header_before_visit_arm,
+   @Flow.Runtime.recovery_before_restore,
+   @Flow.Runtime.pending_before_install_rollback,
+   @Flow.Runtime.install_action_after_probe,
+   @Flow.Runtime.install_query_before_reinstall,
+   @Flow.Runtime.pending_before_install,
+   @Flow.Runtime.open_before_close,
+   @Flow.Runtime.open_before_read,
+   @Flow.Runtime.prefix_before_single_threaded,
+   @Flow.Runtime.take_before_release,
+   @Flow.Runtime.lifecycle_toggle_before_change,
+   @Flow.Runtime.tid_before_quiesce_acquire,
+   @Flow.Runtime.lock_before_install,
+   @Flow.Runtime.finish_before_fallback,
+   @Flow.Runtime.lock_before_reserve,
+   @Flow.Runtime.lock_before_find,
+   @Flow.Runtime.lock_before_set_leave,
+   @Flow.Runtime.lock_before_pointer_replace,
+   @Flow.Runtime.clear_return_before_release,
+   @Flow.Runtime.clear_return_before_release_attach,
+   @Flow.Runtime.alloc_before_auto_frame,
+   @Flow.Runtime.alloc_before_auto_frame_2,
+   @Flow.Runtime.pid_before_lock_inner,
+   @Flow.Runtime.tid_before_lock_inner,
+   @Flow.Runtime.dirty_before_mutate,
+   @Flow.Runtime.darwin_wait_micros_before_ulock,
+   @Flow.Runtime.scan_dirent_before_parse_uint,
+   @Flow.Runtime.blocked_formats_path_before_signal_check,
+   @Flow.Runtime.invite_load_before_slot_action,
+   @Flow.Runtime.signal_guard_body_guarded,
+   @Flow.Runtime.with_proc_body_guarded,
+   @Flow.Runtime.mark_dirty_before_change,
+   @Flow.Runtime.toggle_mark_dirty_before_change,
+   @Flow.Runtime.slot_action_order,
+   @Flow.Runtime.reserve_before_publish,
+   @Flow.Runtime.quiescence_order,
+   @inline_hook_core.Sync.lock_bound,
    @inline_hook_core.Sync.lock_poisoned,
    @inline_hook_core.Sync.lock_reentry,
    @inline_hook_core.Sync.lock_data,
@@ -1080,31 +1315,27 @@ def BoundaryGuarantees : Prop :=
     AArch64Dispatcher.fetched s (AArch64Dispatcher.bridgeCode.take 5) →
     AArch64Dispatcher.fetched t ((AArch64Dispatcher.bridgeCode.drop 6).take 4) →
     (AArch64.steps s 5).sp = s.sp - 32 ∧ (AArch64.steps t 4).sp = t.sp + 32) ∧
-  Flow.Requires Flow.Runtime.attach_2 20 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "verihook::sys::slots" ∧
-  Flow.Requires Flow.Runtime.toggle 4 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "verihook::sys::slots" ∧
-  Flow.Requires Flow.Runtime.patch_text_call_once_3 7 "verihook::sys::patch_text::call" "verihook::sys::os::quiesce::recover_if_pending" ∧
-  Flow.Requires Flow.Runtime.sync_event_wait_ops 14 "verihook::sync::EventOs::wait" "verihook::sync::event_should_wait" ∧
-  Flow.Requires Flow.Runtime.atomic_wait 4 "verihook::sys::os::yield_now" "verihook::sys::os::futex_wait" ∧
-  Flow.Requires Flow.Runtime.os_ops_read_proc_once_ops 26 "core::slice::get" "verihook::os_ops::LinuxOs::read" ∧
-  (∀ pc, pc = 0 ∨ pc = 1 → Flow.Guarded Flow.Runtime.os_quiesce_settle 7
-    "verihook::sys::os::quiesce::park_all" pc "verihook::sys::atomic::store_release" "verihook::sys::os::quiesce::finish") ∧
-  Flow.Requires Flow.Runtime.os_quiesce_settle 32 "core::result::and_then" "verihook::sys::os::quiesce::park_all" ∧
-  Flow.Requires Flow.Runtime.os_quiesce_commit_if_parked 7 "core::ops::function::FnOnce::call_once" "verihook::sys::os::quiesce::all_still_parked" ∧
-  Flow.MustReachBefore Flow.Runtime.os_quiesce_commit_if_parked 7 "verihook::sys::os::quiesce::all_still_parked" "Return" ∧
-  (∀ pc, pc = 6 ∨ pc = 7 → Flow.Requires Flow.Runtime.os_quiesce_finish pc
-    "verihook::sys::atomic::store_release" "verihook::sys::os::quiesce::release") ∧
-  (∀ pc, pc = 6 ∨ pc = 7 → Flow.Guarded Flow.Runtime.os_quiesce_finish 15
-    "verihook::sys::atomic::finish" pc "verihook::sys::atomic::store_release" "verihook::sys::os::quiesce::release") ∧
-  (∀ pc, pc = 13 ∨ pc = 14 → Flow.Guarded Flow.Runtime.os_quiesce_finish 15
-    "verihook::sys::atomic::finish" pc "verihook::lifecycle::finish" "verihook::sys::os::quiesce::release") ∧
-  Flow.Guarded Flow.Runtime.attach_2 40 "verihook::sys::change" 20 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "Drop(verihook::sys::atomic::MutexGuard::DropGlue)" ∧
-  Flow.Guarded Flow.Runtime.toggle 18 "verihook::sys::change" 4 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "Drop(verihook::sys::atomic::MutexGuard::DropGlue)" ∧
+  (type_of% Flow.Runtime.attach_2_slots_before_guard_bind) ∧
+  (type_of% Flow.Runtime.toggle_slots_before_guard_bind) ∧
+  (type_of% Flow.Runtime.recover_before_single_thread_commit) ∧
+  (type_of% Flow.Runtime.event_bound_before_wait) ∧
+  (type_of% Flow.Runtime.event_wait_before_yield) ∧
+  (type_of% Flow.Runtime.stat_read_before_slice) ∧
+  (type_of% Flow.Runtime.writer_store_before_park) ∧
+  (type_of% Flow.Runtime.park_before_commit) ∧
+  (type_of% Flow.Runtime.parked_check_before_commit) ∧
+  (type_of% Flow.Runtime.parked_recheck_before_return) ∧
+  (type_of% Flow.Runtime.release_before_writer_clear) ∧
+  (type_of% Flow.Runtime.writer_clear_before_unlock) ∧
+  (type_of% Flow.Runtime.cleanup_before_unlock) ∧
+  (type_of% Flow.Runtime.attach_2_change_guarded) ∧
+  (type_of% Flow.Runtime.toggle_change_guarded) ∧
   Flow.Guarded Flow.Runtime.atomic_mutate 2 "core::ops::function::FnOnce::call_once" 0 "core::sync::atomic::fetch_or" "Drop(verihook::sys::atomic::DirtyGuard::DropGlue)" ∧
   Flow.Guarded Flow.Runtime.route 14 "verihook::sys::pop" 2 "verihook::sys::atomic::enter" "Drop(verihook::sys::atomic::ReentrantLease::DropGlue)" ∧
   Flow.Guarded Flow.Runtime.route 34 "verihook::sys::reserve_leave" 2 "verihook::sys::atomic::enter" "Drop(verihook::sys::atomic::ReentrantLease::DropGlue)" ∧
   Flow.Guarded Flow.Runtime.route 46 "Indirect" 2 "verihook::sys::atomic::enter" "Drop(verihook::sys::atomic::ReentrantLease::DropGlue)" ∧
-  Flow.MustReachBefore Flow.Runtime.attach_2 20 "Drop(verihook::sys::atomic::MutexGuard::DropGlue)" "Return" ∧
-  Flow.MustReachBefore Flow.Runtime.attach_2 20 "Drop(verihook::sys::atomic::MutexGuard::DropGlue)" "UnwindResume" ∧
+  Flow.MustReachBefore Flow.Runtime.attach_2 33 "Drop(verihook::sys::atomic::MutexGuard::DropGlue)" "Return" ∧
+  Flow.MustReachBefore Flow.Runtime.attach_2 33 "Drop(verihook::sys::atomic::MutexGuard::DropGlue)" "UnwindResume" ∧
   Flow.MustReachBefore Flow.Runtime.toggle 4 "Drop(verihook::sys::atomic::MutexGuard::DropGlue)" "Return" ∧
   Flow.MustReachBefore Flow.Runtime.toggle 4 "Drop(verihook::sys::atomic::MutexGuard::DropGlue)" "UnwindResume" ∧
   Flow.MustReachBefore Flow.Runtime.atomic_mutate 1 "Drop(verihook::sys::atomic::DirtyGuard::DropGlue)" "Return" ∧

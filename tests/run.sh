@@ -28,6 +28,11 @@ execute() {
   fi
 }
 machine=$("$cc" -dumpmachine)
+# Keep both the three-byte zero leaf and the aligned mov entry bare on CET builds.
+entry_flags=
+if [ "${machine%%-*}" = x86_64 ]; then
+  entry_flags=-fcf-protection=none
+fi
 for link in so a; do
   echo "Testing $arch .$link"
   run_case leave tests/c/leave.c
@@ -39,10 +44,9 @@ for link in so a; do
   run_case boundary_safety tests/c/boundary_safety.c
   run_case stack_frame_unwind tests/c/stack_frame_unwind.c
   run_case stack_frame_unwind_fp -fno-omit-frame-pointer tests/c/stack_frame_unwind.c
-  run_case mt_stress tests/c/mt_stress.c tests/c/fixture.S tests/c/got_call.S
+  run_case mt_stress $entry_flags tests/c/mt_stress.c tests/c/fixture.S tests/c/got_call.S
   if [ "${machine%%-*}" = x86_64 ]; then
-    # Keep the three-byte zero leaf bare even on distributions enabling CET.
-    run_case short_functions -fcf-protection=none tests/c/short_functions.c tests/c/hotpatch.S
+    run_case short_functions "$entry_flags" tests/c/short_functions.c tests/c/hotpatch.S
     run_case hotpatch tests/c/hotpatch.c tests/c/hotpatch.S
     run_case live tests/c/live.c
   elif [ "$arch" = aarch64 ]; then

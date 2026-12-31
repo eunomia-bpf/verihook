@@ -8,9 +8,7 @@ hot:
 .byte 0x66,0x90
 lea 1(%rdi),%eax
 ret
-.section .note.GNU-stack,"",@progbits
 
-.section probes,"ax",@progbits
 .p2align 4
 .global landing_zero
 landing_zero:
@@ -35,3 +33,4 @@ bad_padding:
     lea 1(%rdi),%eax
     ret
 .space 32
+.section .note.GNU-stack,"",@progbits

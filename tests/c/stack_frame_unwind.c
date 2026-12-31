@@ -770,8 +770,6 @@ IH_TEST(stack_unwind) {
         IH_CHECK_EQ(ih_detach(site), 0);
         IH_CHECK_EQ(ih_reclaim_quiescent(site), 0);
     }
-
-    printf("IH_STACK_FRAME eBPF DWARF unwind, recursion, longjmp, and mixed-mode tests passed\n");
 }
 
 int main(void) {

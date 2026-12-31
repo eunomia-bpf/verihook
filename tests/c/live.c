@@ -87,7 +87,8 @@ static void deny_publication_syscall(unsigned char *at, int deny_wait) {
     } else {
         ih_options options = {.flags = IH_LIVE};
         ih_site *site = NULL;
-        IH_CHECK(ih_attach(at, &options, &site) == -EPERM && site);
+        IH_CHECK_EQ(ih_attach(at, &options, &site), -EPERM);
+        IH_CHECK(site);
         IH_CHECK_EQ(ih_reclaim_quiescent(site), 0);
     }
     _exit(0);
@@ -260,8 +261,6 @@ IH_TEST(live_quiescence) {
     exercise(code + 403, 0, 0);
     real_entries(thread);
     IH_CHECK(!munmap(code, size));
-    puts(
-        "Live NOP/prologue quiescence, signal masks, aligned 5/6/7/8B and thread quiescing passed");
 }
 
 int main(void) {

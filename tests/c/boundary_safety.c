@@ -74,7 +74,8 @@ IH_TEST(boundary_safety) {
     ih_site *site = NULL;
     ih_options bad = {.entry = on_enter, .flags = ~0u};
     errno = sentinel;
-    IH_CHECK(ih_attach((void *)boundary_target, &bad, &site) == -22 && site == NULL);
+    IH_CHECK_EQ(ih_attach((void *)boundary_target, &bad, &site), -22);
+    IH_CHECK(site == NULL);
     IH_CHECK_EQ(errno, sentinel);
 
     errno = sentinel;
@@ -95,7 +96,8 @@ IH_TEST(boundary_safety) {
 
     void **found = NULL;
     errno = sentinel;
-    IH_CHECK(ih_got_find("", "__verihook_nonexistent_symbol__", &found) == -95 && found == NULL);
+    IH_CHECK_EQ(ih_got_find("", "__verihook_nonexistent_symbol__", &found), -95);
+    IH_CHECK(found == NULL);
     IH_CHECK_EQ(errno, sentinel);
 
     /* Refusal must come from the page gate, even for an undecodable entry. */
@@ -124,7 +126,8 @@ IH_TEST(boundary_safety) {
         atomic_store(&leave_hits, 0);
 
         errno = sentinel;
-        IH_CHECK(ih_attach((void *)boundary_target, &opts, &site) == 0 && site != NULL);
+        IH_CHECK_EQ(ih_attach((void *)boundary_target, &opts, &site), 0);
+        IH_CHECK(site != NULL);
         IH_CHECK_EQ(errno, sentinel);
 
         errno = EPERM;
@@ -152,7 +155,8 @@ IH_TEST(boundary_safety) {
     /* 3. GOT hook + pointer replace also preserve errno and fd count. */
     ih_options got_opts = {.entry = on_enter, .leave = on_leave, .flags = IH_LIVE};
     errno = sentinel;
-    IH_CHECK(ih_got_attach((void **)&boundary_slot, &got_opts, &site) == 0 && site != NULL);
+    IH_CHECK_EQ(ih_got_attach((void **)&boundary_slot, &got_opts, &site), 0);
+    IH_CHECK(site != NULL);
     IH_CHECK_EQ(errno, sentinel);
     IH_CHECK(boundary_slot(4) == 13);
     errno = sentinel;
@@ -194,7 +198,6 @@ IH_TEST(boundary_safety) {
     IH_CHECK(sigprocmask(SIG_SETMASK, NULL, &mask_after) == 0);
     IH_CHECK(sigset_equal(&mask_before, &mask_after));
     IH_CHECK(sigprocmask(SIG_SETMASK, &original_mask, NULL) == 0);
-    puts("OS syscall boundary safety (errno, zero fd leak, fd<3 guard, sigmask) passed");
 }
 
 int main(void) {

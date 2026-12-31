@@ -45,7 +45,8 @@ static void exercise(uint64_t mode) {
     atomic_store(&hits, 0);
     atomic_store(&returns, 0);
     void **slot = 0;
-    IH_CHECK(ih_got_find("", "abs", &slot) == 0 && slot);
+    IH_CHECK_EQ(ih_got_find("", "abs", &slot), 0);
+    IH_CHECK(slot);
     void *original = atomic_load((_Atomic(void *) *)slot);
     IH_CHECK_EQ(ih_pointer_replace(slot, original, (void *)replacement), 0);
     IH_CHECK(call(-7) == 123);
@@ -60,7 +61,8 @@ static void exercise(uint64_t mode) {
         IH_CHECK_EQ(pthread_create(t + i, 0, worker, 0), 0);
     IH_CHECK_EQ(ih_got_attach(slot, &o, &s), 0);
     ih_site *stale = s, *duplicate = 0;
-    IH_CHECK(ih_got_attach(slot, &o, &duplicate) == -17 && !duplicate);
+    IH_CHECK_EQ(ih_got_attach(slot, &o, &duplicate), -17);
+    IH_CHECK(!duplicate);
     while (!atomic_load(&hits))
         sched_yield();
     for (unsigned i = 0; i < 20000; i++) {
@@ -75,7 +77,8 @@ static void exercise(uint64_t mode) {
     IH_CHECK_EQ(ih_detach(s), 0);
     IH_CHECK(call(-7) == 7);
     IH_CHECK_EQ(ih_reclaim_quiescent(s), 0);
-    IH_CHECK(ih_reclaim_quiescent(stale) == -22 && *slot == original);
+    IH_CHECK_EQ(ih_reclaim_quiescent(stale), -22);
+    IH_CHECK(*slot == original);
     o.entry = 0;
     o.leave = 0;
     o.replace = replace;

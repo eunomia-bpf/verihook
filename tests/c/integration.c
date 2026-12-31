@@ -213,6 +213,28 @@ static void resolve_sig_entry(ih_context *c, void *user) {
     }
 }
 
+static void stress_signal_resolution(ih_site *site, int phase) {
+    atomic_store(&res_sig_phase, phase);
+    atomic_store(&res_sig_stop, 0);
+    atomic_store(&res_sig_bad, 0);
+    atomic_store(&res_sig_hits, 0);
+    pthread_t sender;
+    IH_CHECK_EQ(pthread_create(&sender, 0, res_sig_sender, 0), 0);
+    uint64_t deadline = ih_now_ns() + 1000000000;
+    while (!atomic_load(&res_sig_hits)) {
+        IH_CHECK(ih_now_ns() < deadline);
+        sched_yield();
+    }
+    for (unsigned i = 0; i < 4000; i++) {
+        IH_CHECK(call_resolve_target_2() == 2);
+    }
+    atomic_store(&res_sig_stop, 1);
+    IH_CHECK_EQ(pthread_join(sender, 0), 0);
+    IH_CHECK(atomic_load(&res_sig_hits) > 0 && atomic_load(&res_sig_bad) == 0);
+    IH_CHECK_EQ(ih_detach(site), 0);
+    IH_CHECK_EQ(ih_reclaim_quiescent(site), 0);
+}
+
 IH_TEST(resolve_return_pc) {
     const uint64_t modes[] = {0, IH_FAST_ABI, IH_INT_ONLY};
     size_t cur = SIZE_MAX;
@@ -240,20 +262,7 @@ IH_TEST(resolve_return_pc) {
 
     ih_options leave_only = {0, resolve_sig_leave_only, 0, 0, IH_QUIESCENT};
     IH_CHECK_EQ(ih_attach((void *)resolve_target, &leave_only, &site), 0);
-    atomic_store(&res_sig_phase, 1);
-    atomic_store(&res_sig_stop, 0);
-    atomic_store(&res_sig_bad, 0);
-    atomic_store(&res_sig_hits, 0);
-    pthread_t sender;
-    IH_CHECK_EQ(pthread_create(&sender, 0, res_sig_sender, 0), 0);
-    for (unsigned i = 0; i < 4000; i++) {
-        IH_CHECK(call_resolve_target_2() == 2);
-    }
-    atomic_store(&res_sig_stop, 1);
-    IH_CHECK_EQ(pthread_join(sender, 0), 0);
-    IH_CHECK(atomic_load(&res_sig_hits) > 0 && atomic_load(&res_sig_bad) == 0);
-    IH_CHECK_EQ(ih_detach(site), 0);
-    IH_CHECK_EQ(ih_reclaim_quiescent(site), 0);
+    stress_signal_resolution(site, 1);
 
     // Phase 2: paired entry+leave signal preemption verifying resolved PCs are always valid.
     ih_options cap_opts = {resolve_sig_capture, 0, 0, 0, IH_QUIESCENT};
@@ -264,20 +273,8 @@ IH_TEST(resolve_return_pc) {
 
     ih_options sig_opts = {resolve_sig_entry, resolve_sig_leave_only, 0, 0, IH_QUIESCENT};
     IH_CHECK_EQ(ih_attach((void *)resolve_target, &sig_opts, &site), 0);
-    atomic_store(&res_sig_phase, 2);
-    atomic_store(&res_sig_stop, 0);
-    atomic_store(&res_sig_bad, 0);
-    atomic_store(&res_sig_hits, 0);
-    IH_CHECK_EQ(pthread_create(&sender, 0, res_sig_sender, 0), 0);
-    for (unsigned i = 0; i < 4000; i++) {
-        IH_CHECK(call_resolve_target_2() == 2);
-    }
-    atomic_store(&res_sig_stop, 1);
-    IH_CHECK_EQ(pthread_join(sender, 0), 0);
-    IH_CHECK(sigaction(SIGUSR2, &old_sa, 0) == 0);
-    IH_CHECK(atomic_load(&res_sig_hits) > 0 && atomic_load(&res_sig_bad) == 0);
-    IH_CHECK_EQ(ih_detach(site), 0);
-    IH_CHECK_EQ(ih_reclaim_quiescent(site), 0);
+    stress_signal_resolution(site, 2);
+    IH_CHECK_EQ(sigaction(SIGUSR2, &old_sa, 0), 0);
 }
 
 static void count_return(ih_context *c, void *u) {
@@ -405,9 +402,7 @@ static void live_test(uint64_t mode) {
         IH_CHECK_EQ(pthread_create(t + i, 0, live_worker, (void *)i), 0);
     while (atomic_load(&live_calls) < 10000)
         sched_yield();
-    uint64_t start = ih_now_ns();
     int rc = ih_attach((void *)live_fixture, &o, &s);
-    uint64_t attach = ih_now_ns() - start;
     if (rc)
         fprintf(stderr, "live attach %p returned %d (%s)\n", (void *)live_fixture, rc,
                 strerror(-rc));
@@ -423,9 +418,6 @@ static void live_test(uint64_t mode) {
     for (unsigned i = 0; i < 16; i++)
         IH_CHECK_EQ(pthread_join(t[i], 0), 0);
     IH_CHECK_EQ(ih_reclaim_quiescent(s), 0);
-    printf("live first attach: 16 threads, %lu calls, %lu hits, 20000 detach/enable cycles, attach "
-           "%llu ns: PASS\n",
-           atomic_load(&live_calls), atomic_load(&live_hits), (unsigned long long)attach);
 }
 
 static int pointer_override(int x) {
@@ -498,22 +490,27 @@ IH_TEST(inline_lifecycle) {
     IH_CHECK_EQ(ih_reclaim_quiescent(s), 0);
     s = 0;
     ih_options o = {entry, leave, replace, (void *)123, 0};
-    IH_CHECK(ih_attach((void *)fixture, &o, &s) == -95 && s == 0);
+    IH_CHECK_EQ(ih_attach((void *)fixture, &o, &s), -95);
+    IH_CHECK(s == 0);
     IH_CHECK(memcmp(original, (void *)fixture, 32) == 0);
     extern void rejected_fixture(void);
     ih_options rejected = {0, 0, 0, 0, IH_QUIESCENT};
     unsigned char rejected_bytes[32];
     memcpy(rejected_bytes, (void *)rejected_fixture, 32);
     rejected.flags = IH_LIVE;
-    IH_CHECK(ih_attach((void *)rejected_fixture, &rejected, &s) == -95 && s == 0);
+    IH_CHECK_EQ(ih_attach((void *)rejected_fixture, &rejected, &s), -95);
+    IH_CHECK(s == 0);
     rejected.flags = IH_QUIESCENT;
-    IH_CHECK(ih_attach((void *)rejected_fixture, &rejected, &s) == -95 && s == 0);
+    IH_CHECK_EQ(ih_attach((void *)rejected_fixture, &rejected, &s), -95);
+    IH_CHECK(s == 0);
     IH_CHECK(memcmp(rejected_bytes, (void *)rejected_fixture, 32) == 0);
-    IH_CHECK(ih_attach((void *)1, &rejected, &s) == -95 && s == 0);
+    IH_CHECK_EQ(ih_attach((void *)1, &rejected, &s), -95);
+    IH_CHECK(s == 0);
 #ifdef __x86_64__
     // A single thread may publish a non-atomic window with signals masked.
     o.flags = IH_LIVE;
-    IH_CHECK(ih_attach((void *)fixture, &o, &s) == 0 && s);
+    IH_CHECK_EQ(ih_attach((void *)fixture, &o, &s), 0);
+    IH_CHECK(s);
     IH_CHECK_EQ(ih_detach(s), 0);
     IH_CHECK_EQ(ih_reclaim_quiescent(s), 0);
     IH_CHECK(memcmp(original, (void *)fixture, 32) == 0);

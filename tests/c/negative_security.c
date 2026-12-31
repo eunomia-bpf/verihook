@@ -79,7 +79,8 @@ IH_TEST(negative_security) {
 
     o.flags = IH_QUIESCENT;
     IH_CHECK_EQ(ih_attach(target, &o, &s), 0);
-    IH_CHECK(ih_attach(target, &o, &other) == -17 && !other);
+    IH_CHECK_EQ(ih_attach(target, &o, &other), -17);
+    IH_CHECK(!other);
     for (unsigned n = 21; n <= 96; ++n) {
         returns = 0;
         IH_CHECK(recursive_fixture(n) == n && returns == (n < 22 ? n + 1 : 22));
@@ -91,9 +92,12 @@ IH_TEST(negative_security) {
     IH_CHECK(!memcmp(target, original, sizeof original));
     o.leave = NULL;
     o.entry = park;
-    IH_CHECK(!ih_attach(target, &o, &other) && other != s);
-    IH_CHECK(ih_enable(s) == -22 && ih_detach(s) == -22);
-    IH_CHECK(ih_set_leave(s, NULL) == -22 && ih_reclaim_quiescent(s) == -22);
+    IH_CHECK_EQ(ih_attach(target, &o, &other), 0);
+    IH_CHECK(other != s);
+    IH_CHECK_EQ(ih_enable(s), -22);
+    IH_CHECK_EQ(ih_detach(s), -22);
+    IH_CHECK_EQ(ih_set_leave(s, NULL), -22);
+    IH_CHECK_EQ(ih_reclaim_quiescent(s), -22);
 
     struct sigaction sa = {.sa_handler = interrupt};
     sigemptyset(&sa.sa_mask);

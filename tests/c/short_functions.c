@@ -7,7 +7,7 @@
  * tail jump long enough for a rel32 patch regardless of function ordering. */
 #define LEAF __attribute__((noipa, section("short_probes"), aligned(65536)))
 typedef unsigned (*function)(unsigned);
-static volatile unsigned bias = 17;
+static volatile unsigned bias = 17, fallback = 3;
 
 static LEAF unsigned zero(unsigned x) {
     (void)x;
@@ -34,7 +34,7 @@ static LEAF unsigned global_load(unsigned x) {
 static LEAF unsigned conditional(unsigned x) {
     if (x)
         return bias;
-    return 3;
+    return fallback;
 }
 
 static LEAF __attribute__((patchable_function_entry(8))) unsigned padded(unsigned x) {
@@ -66,7 +66,11 @@ static void check_target(function fn, uint64_t flags, int expected) {
     const unsigned char *start = (const unsigned char *)fn - ((flags & IH_HOTPATCH) ? 5 : 0);
     unsigned char saved[32];
     memcpy(saved, start, sizeof saved);
-    unsigned at_zero = expected ? 0 : fn(0), at_seven = expected ? 0 : fn(7);
+    unsigned at_zero = 0, at_seven = 0;
+    if (!expected) {
+        at_zero = fn(0);
+        at_seven = fn(7);
+    }
     ih_options opts = {enter, leave, replace, fn, flags};
     ih_site *site = NULL;
     entries = leaves = replacements = 0;
@@ -99,15 +103,15 @@ static void check_target(function fn, uint64_t flags, int expected) {
 #ifdef __x86_64__
 extern unsigned landing_zero(unsigned), split_instruction(unsigned), bad_padding(unsigned),
     hot(unsigned);
-
 #endif
 
 IH_TEST(short_entries) {
-    const function targets[] = {constant,    arithmetic, tail, global_load, conditional, padded,
+    const function targets[] = {
+        constant,     arithmetic, tail, global_load, conditional, padded,
 #ifdef __x86_64__
-                                landing_zero
+        landing_zero,
 #else
-                                zero
+        zero,
 #endif
     };
     const uint64_t modes[] = {0, IH_FAST_ABI, IH_INT_ONLY};

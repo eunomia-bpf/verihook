@@ -97,9 +97,11 @@ static void drop(ih_site *s) {
 IH_TEST(fast_abi) {
     ih_site *s;
     ih_options o = {.flags = IH_LIVE | IH_INT_ONLY | IH_FAST_ABI};
-    IH_CHECK(ih_attach(add, &o, &s) == -22 && !s);
+    IH_CHECK_EQ(ih_attach(add, &o, &s), -22);
+    IH_CHECK(!s);
     o.flags = IH_QUIESCENT | 64;
-    IH_CHECK(ih_attach(add, &o, &s) == -22 && !s);
+    IH_CHECK_EQ(ih_attach(add, &o, &s), -22);
+    IH_CHECK(!s);
     for (unsigned mode = 8; mode <= 16; mode += 8) {
         o.flags = IH_QUIESCENT | mode;
         o.entry = o.leave = mode == IH_FAST_ABI ? floating : integer;
@@ -140,7 +142,6 @@ IH_TEST(fast_abi) {
         IH_CHECK_EQ(add(6), 83);
         drop(s);
     }
-    puts("Fast argument, return, nested override and lifecycle checks passed");
 }
 
 int main(void) {

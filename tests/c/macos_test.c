@@ -55,18 +55,23 @@ IH_TEST(macos_hooks) {
     ih_options o = {
         .entry = entry, .user = probe, .flags = IH_QUIESCENT | IH_FAST_ABI | IH_INT_ONLY};
     ih_site *s = NULL;
-    IH_CHECK(ih_attach(probe, &o, &s) == -22 && !s);
+    IH_CHECK_EQ(ih_attach(probe, &o, &s), -22);
+    IH_CHECK(!s);
 #ifdef __x86_64__
     extern const unsigned char call_window[];
     o.flags = IH_QUIESCENT;
-    IH_CHECK(ih_attach((void *)call_window, &o, &s) == -95 && !s);
+    IH_CHECK_EQ(ih_attach((void *)call_window, &o, &s), -95);
+    IH_CHECK(!s);
     IH_CHECK(!memcmp(call_window, "\xff\xd0\x90\x90\x90", 5));
 #endif
     void *slot = probe;
     void **found = &slot;
-    IH_CHECK(ih_got_find("", "probe", &found) == -95 && !found);
-    IH_CHECK(ih_pointer_replace(&slot, twice, probe) == -17 && slot == probe);
-    IH_CHECK(!ih_pointer_replace(&slot, probe, twice) && ((operation)slot)(7) == 14);
+    IH_CHECK_EQ(ih_got_find("", "probe", &found), -95);
+    IH_CHECK(!found);
+    IH_CHECK_EQ(ih_pointer_replace(&slot, twice, probe), -17);
+    IH_CHECK(slot == probe);
+    IH_CHECK_EQ(ih_pointer_replace(&slot, probe, twice), 0);
+    IH_CHECK(((operation)slot)(7) == 14);
     IH_CHECK_EQ(ih_pointer_replace(&slot, twice, probe), 0);
     IH_CHECK_EQ(ih_pointer_replace((void **)probe, NULL, twice), -95);
     for (unsigned mode = 0; mode <= IH_INT_ONLY; mode += 8) {
@@ -82,8 +87,10 @@ IH_TEST(macos_hooks) {
         pthread_t thread;
         IH_CHECK_EQ(pthread_create(&thread, NULL, worker, NULL), 0);
         IH_CHECK_EQ(pthread_join(thread, NULL), 0);
-        IH_CHECK(!ih_detach(s) && probe(9) == 14 && entries == 3);
-        IH_CHECK(!ih_enable(s) && !ih_set_leave(s, NULL));
+        IH_CHECK_EQ(ih_detach(s), 0);
+        IH_CHECK(probe(9) == 14 && entries == 3);
+        IH_CHECK_EQ(ih_enable(s), 0);
+        IH_CHECK_EQ(ih_set_leave(s, NULL), 0);
         IH_CHECK(probe(7) == 12 && entries == 4 && leaves == 1);
         drop(s);
         IH_CHECK(!memcmp(probe, original, sizeof original));
@@ -96,7 +103,6 @@ IH_TEST(macos_hooks) {
     IH_CHECK(((operation)slot)(7) == 12 && entries == 1 && leaves == 1);
     drop(s);
     IH_CHECK(slot == probe);
-    puts("slot callbacks, pointer replacement and negatives passed");
     int rc = ih_attach(probe, &o, &s);
     if (rc == -13) {
         IH_CHECK(!s && !memcmp(probe, original, sizeof original) && probe(9) == 14);

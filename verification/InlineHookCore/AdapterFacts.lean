@@ -13,7 +13,7 @@ def constructors : List (String × Body × Nat × String) := [
   ("verihook::sys::os::check_leave", «os_check_leave», 0, "Sys::Shadow"),
   ("verihook::sys::os::futex_wait", «os_futex_wait_2», 3, "Sys::Futex"),
   ("verihook::sys::os::futex_wake", «os_futex_wake_2», 0, "Sys::Futex"),
-  ("verihook::sys::os::getdents64", «os_getdents64», 2, "Sys::Tasks"),
+  ("verihook::sys::os::getdents", «os_getdents», 2, "Sys::Tasks"),
   ("verihook::sys::os::map", «os_map_2», 1, "Sys::Map"),
   ("verihook::sys::os::mask_signals", «os_mask_signals_2», 1, "Sys::Mask"),
   ("verihook::sys::os::now", «os_now_2», 1, "Sys::Clock"),

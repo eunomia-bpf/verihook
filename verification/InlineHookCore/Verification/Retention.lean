@@ -356,9 +356,9 @@ theorem pop_mode_spec (site_stack_frame ret_mode : core.option.Option Bool) (tls
     (site_stack_frame = .None → ret_mode = .None →
       return_stack.pop_mode site_stack_frame ret_mode tls_owns = ok (!tls_owns)) := by
   refine ⟨?_, ?_, ?_⟩
-  · intro m hm; subst hm; rfl
-  · intro m hs hr; subst hs; subst hr; rfl
-  · intro hs hr; subst hs; subst hr; cases tls_owns <;> rfl
+  · intro m hm; subst hm; cases ret_mode <;> simp [return_stack.pop_mode, core.option.Option.unwrap_or]
+  · intro m hs hr; subst hs; subst hr; simp [return_stack.pop_mode, core.option.Option.unwrap_or]
+  · intro hs hr; subst hs; subst hr; cases tls_owns <;> simp [return_stack.pop_mode, core.option.Option.unwrap_or]
 
 theorem pop_destination_spec (saved_pc fallback_bias : Usize) (site_bias : core.option.Option Usize) :
     (∀ bias, site_bias = .Some bias →
@@ -371,13 +371,13 @@ theorem pop_destination_spec (saved_pc fallback_bias : Usize) (site_bias : core.
       return_stack.pop_destination saved_pc (.Some bias) fallback_bias = ok pc ∧
       return_stack.pop_destination saved_pc .None bias = ok pc) := by
   refine ⟨?_, ?_, ?_⟩
-  · intro bias hb; subst hb; simp [return_stack.pop_destination]
-  · intro hn; subst hn; simp [return_stack.pop_destination]
+  · intro bias hb; subst hb; simp [return_stack.pop_destination, core.option.Option.unwrap_or]
+  · intro hn; subst hn; simp [return_stack.pop_destination, core.option.Option.unwrap_or]
   · intro pc bias hsub
     simp [core.num.Usize.wrapping_sub, rust_primitives.arithmetic.wrapping_sub_usize] at hsub
     subst saved_pc
     constructor <;> (
-      simp [return_stack.pop_destination, core.num.Usize.wrapping_add,
+      simp [return_stack.pop_destination, core.option.Option.unwrap_or, core.num.Usize.wrapping_add,
         rust_primitives.arithmetic.wrapping_add_usize]
       ext
       simp)

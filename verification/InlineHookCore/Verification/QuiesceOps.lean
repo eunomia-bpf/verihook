@@ -33,6 +33,64 @@ local macro "rank_step " h:ident " into " y:ident " using " dec:ident : tactic =
           | dsimp! only at part
     | dsimp! only at $h:ident)
 
+theorem save_pending_bound (s : S) (old : Disposition) :
+    Counted (fun (r,u) => quiesce.save_pending_loop.body o old r u)
+      s 4#usize (quiesce.save_pending_loop o (first 4#usize) s old) := by
+  apply counted
+  rintro r u y h
+  rcases advance_cases r with ⟨j,lt,eq,hn⟩ | ⟨_,hn⟩ <;> unfold advance at hn <;>
+    simp! only [quiesce.save_pending_loop.body,
+      core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next,hn,bind_ok] at h
+  · have dec : remaining ⟨j,r.end⟩ < remaining r := by unfold remaining; dsimp; omega
+    rank_step h into y using dec
+  · rank_step h into y using hn
+
+theorem pending_data (s t : S) (sig : Usize) (old : Disposition)
+    (saved : quiesce.save_pending_loop o (first 4#usize) s old = ok t) :
+    quiesce.save_pending o s sig old = o.save_signal t sig := by
+  unfold first at saved
+  rw [quiesce.save_pending,saved,bind_ok]
+
+theorem release_slot (s a : S) (i : Usize)
+    (clear : o.store s i .StartTime 0#usize = ok a) :
+    quiesce.retire o s i = o.store a i .TidState 0#usize := by
+  rw [quiesce.retire,clear,bind_ok]
+
+-- A different handler belongs to the host. Leave it in place.
+theorem preserve_handler (s a b : S) (sig park active : Usize) (handler current old : Disposition)
+    (ours : o.handler s = ok (handler,a)) (addr : Array.index_usize handler 0#usize = ok park)
+    (query : o.action a sig none = ok (.Ok current,b))
+    (observed : Array.index_usize current 0#usize = ok active) (foreign : active ≠ park) :
+    quiesce.restore_disposition o s sig old = ok (true,b) := by
+  simp! only [quiesce.restore_disposition,ours,addr,query,observed,bind_ok,
+    bne_iff_ne.mpr foreign,ite_true]
+
+theorem pc_check (s a : S) (i pid pc : Usize)
+    (load : o.load s i .SavedPc = ok (pc,a)) :
+    quiesce.Wait.check o (.Pc i pid) s =
+      (if pc != 0#usize then ok (core.result.Result.Ok true,a) else do
+        let (tid,b) ← o.load a i .TidState
+        let (rc,c) ← o.signal b pid tid 0#usize
+        if rc != abi.ESRCH then ok (core.result.Result.Ok false,c) else ok (core.result.Result.Err abi.EBUSY,c)) := by
+  simp! only [quiesce.Wait.check,load,bind_ok]
+
+theorem exit_dead (s a b : S) (i pid me sig tid expected state mask : Usize)
+    (gone : o.signal s pid tid 0#usize = ok (abi.ESRCH,a))
+    (read : o.load a i .TidState = ok (state,b)) (bit : quiesce.LEAVING = ok mask) :
+    quiesce.Wait.check o (.Exit i pid me sig tid expected) s = ok (.Ok true,b) := by
+  simp! only [quiesce.Wait.check,gone,bind_ok,ite_true,read,bit,lift,lifecycle.drained]
+
+theorem exit_mask (s a b c : S) (i pid me sig tid state mask : Usize) (rc : Isize)
+    (alive : o.signal s pid tid 0#usize = ok (rc,a)) (present : rc ≠ abi.ESRCH)
+    (read : o.load a i .TidState = ok (state,b)) (bit : quiesce.LEAVING = ok mask)
+    (leaving : state &&& mask ≠ 0#usize) (other : tid ≠ me) (blocked : Bool)
+    (check : quiesce.blocked o b tid sig = ok (.Ok blocked,c)) :
+    quiesce.Wait.check o (.Exit i pid me sig tid 0#usize) s = ok (.Ok (!blocked),c) := by
+  have left := bne_iff_ne.mpr leaving
+  cases blocked <;> simp! only [quiesce.Wait.check,alive,ite_eq_right present,read,bit,lift,
+    left,ite_eq_right other,check,lifecycle.drained,bind_ok,bne_self_eq_false,
+    Bool.false_eq_true,ite_false,ite_true,Bool.not_false,Bool.not_true]
+
 theorem drain_slots_bound (s : S) (p me sig n d : Usize) (limit : n ≤ quiesce.SLOTS_MAX) :
     Counted (fun (r,u,status) => quiesce.drain_slots_loop.body o p me sig d r u status)
       (s, .Ok ()) n (quiesce.drain_slots o s p me sig n d) := by
@@ -260,9 +318,9 @@ theorem finish_data (q q' : Round) (s a b u v w t : S) (old : Disposition)
     (release : quiesce.Round.release o q s = ok (released,q',a))
     (restore : match released with
       | .Err _ => clean = false ∧ b = a
-      | .Ok _ => o.restore_disposition a q'.sig old = ok (clean,b))
+      | .Ok _ => quiesce.restore_disposition o a q'.sig old = ok (clean,b))
     (tid : o.writer_tid b 0#usize = ok u) (pid : o.writer_pid u 0#usize = ok v)
-    (save : (if clean then o.clear_pending v else o.save_used v q'.used) = ok w)
+    (save : (if clean then quiesce.clear_pending o v else o.save_used v q'.used) = ok w)
     (gate : o.finish w (!clean) keep (UScalar.cast .U32 q'.pid) = ok t) :
     quiesce.Round.finish o q s old rc keep =
       ok (outcome (!q'.escaped) (outcome clean rc),q',t) := by
@@ -286,7 +344,7 @@ theorem finish_data (q q' : Round) (s a b u v w t : S) (old : Disposition)
 
 theorem reset_step (s a t : S) (r j : Iter)
     (next : advance r = ok (some r.start,j))
-    (retire : o.retire s r.start = ok a) (clear : o.save_pc a r.start 0#usize = ok t) :
+    (retire : quiesce.retire o s r.start = ok a) (clear : o.store a r.start .SavedPc 0#usize = ok t) :
     quiesce.recover_pending_loop.body o r s = ok (.cont (j,t)) := by
   unfold advance at next
   simp! only [quiesce.recover_pending_loop.body,
@@ -307,15 +365,15 @@ theorem recover_data (s a b c d e f : S) (p : U32) (me deadline sig : Usize)
       (if drained then
         if sig != 0#usize then do
           let (old,t) ← o.previous f
-          let (restored,u) ← o.restore_disposition t sig old
+          let (restored,u) ← quiesce.restore_disposition o t sig old
           if ¬ restored then do
             let v ← o.finish u true false p
             ok (.Err abi.EBUSY,v)
           else do
-            let v ← o.clear_pending u
+            let v ← quiesce.clear_pending o u
             ok (.Ok (),v)
         else do
-          let v ← o.clear_pending f
+          let v ← quiesce.clear_pending o f
           ok (.Ok (),v)
       else do
         let v ← o.finish f true false p

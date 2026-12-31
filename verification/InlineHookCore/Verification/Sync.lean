@@ -742,22 +742,25 @@ theorem gate_acquire_spec (word my_pid : U32) :
     obtain ⟨fresh, hfresh, _⟩ := (encode_owner_spec my_pid false false).2 hpos hle
     refine ⟨fresh, hfresh, ?_⟩
     unfold sync.gate_acquire
-    simp [hfresh]
+    have hz : 0#u32 >>> 2#i32 = ok 0#u32 := by rw [u32_shr2_eq]; rfl
+    have ne : 0#u32 ≠ my_pid := by scalar_tac
+    simp [hfresh,hz,ne]
   · intro hpos hle hnz hhp hclean
     obtain ⟨fresh, hfresh, _⟩ := (encode_owner_spec my_pid false false).2 hpos hle
     unfold sync.gate_acquire
-    simp [hfresh, hnz, hhp, hclean, lift]
+    simp [hfresh, hhp, hclean, lift]
   · intro hpos hle hnz hhp hdirty
     obtain ⟨fresh, hfresh, _⟩ := (encode_owner_spec my_pid false false).2 hpos hle
     refine ⟨fresh, hfresh, ?_⟩
     unfold sync.gate_acquire
-    simp [hfresh, hnz, hhp, lift]
+    simp [hfresh, bne_iff_ne, hnz, hhp, lift]
     exact fun h => hdirty (UScalar.eq_of_val_eq (by simpa using h))
   · intro hpos hle hnz hp hhp hdiff
     obtain ⟨fresh, hfresh, _⟩ := (encode_owner_spec my_pid false false).2 hpos hle
     refine ⟨fresh, hfresh, ?_⟩
     unfold sync.gate_acquire
-    simp only [hfresh, bind_ok, ite_eq_right hnz, hhp, ite_eq_right hdiff]
+    simp [hfresh, bne_iff_ne, hnz, hhp, hdiff]
+    exact fun h => hdiff (UScalar.eq_of_val_eq h)
 
 def ValidPid (p : U32) : Prop := 0 < p.val ∧ p.val ≤ sync.MAX_PID.val
 
@@ -1356,10 +1359,10 @@ theorem event_bound (o : sync.EventOs S) (s : S) (slice n : Usize)
     simp! only [sync.event_wait_ops_loop.body,core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next,hn,bind_ok]
     exact ⟨_,rfl,by simp⟩
 
-theorem poll_data (o : sync.PollOs S) (s v : S) (d n : Usize) (r j : Iter)
+theorem poll_data (o : quiesce.QuiesceOs S) (wait : quiesce.Wait) (s v : S) (d n : Usize) (r j : Iter)
     (res : core.result.Result Bool I32) (hn : advance r = ok (some r.start,j))
-    (check : o.check s = ok (res,v)) :
-    sync.wait_until_ops_loop.body o d n r s =
+    (check : quiesce.Wait.check o wait s = ok (res,v)) :
+    sync.wait_until_ops_loop.body o d n wait r s =
       (match res with
       | .Err e => ok (.done (.Err e,v))
       | .Ok true => ok (.done (.Ok (),v))
@@ -1384,17 +1387,17 @@ theorem poll_data (o : sync.PollOs S) (s v : S) (d n : Usize) (r j : Iter)
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,core.convert.From.Blanket.from]
   rfl
 
-theorem poll_bound (o : sync.PollOs S) (s : S) (d n : Usize)
-    (check : ∀ u, Total (o.check u)) (now : ∀ u, Total (o.now u))
+theorem poll_bound (o : quiesce.QuiesceOs S) (wait : quiesce.Wait) (s : S) (d n : Usize)
+    (check : ∀ u, Total (quiesce.Wait.check o wait u)) (now : ∀ u, Total (o.now u))
     (yieldOp : ∀ u, Total (o.yield_now u)) :
-    Bounded (fun x : Iter × S => sync.wait_until_ops_loop.body o d n x.1 x.2)
-      (first n,s) n.val (sync.wait_until_ops o s d n) := by
+    Bounded (fun x : Iter × S => sync.wait_until_ops_loop.body o d n wait x.1 x.2)
+      (first n,s) n.val (sync.wait_until_ops o s d n wait) := by
   apply bounded (fun x => remaining x.1) _ (first n,s)
   rintro ⟨r,u⟩
   rcases advance_cases r with ⟨j,lt,eq,hn⟩ | ⟨_,hn⟩
   · have dec : remaining ⟨j,r.end⟩ < remaining r := by unfold remaining; dsimp; omega
     obtain ⟨⟨res,v⟩,hc⟩ := check u
-    simp only [poll_data o u v d n _ _ res hn hc]
+    simp only [poll_data o wait u v d n _ _ res hn hc]
     rcases res with (_|_) | err
     · obtain ⟨⟨time,z⟩,ht⟩ := now v
       obtain ⟨z',hy⟩ := yieldOp z
@@ -1487,12 +1490,12 @@ theorem first_wait (o : sync.EventOs S) (s v : S) (ns n : Usize) (j : Iter)
   rw [event_data o s v v ns n true _ _ hn hl (by simp)]
   exact ite_eq_left ⟨rfl,pos⟩
 
-theorem poll_clock (o : sync.PollOs S) (s v z : S) (d n t : Usize) (r j : Iter)
+theorem poll_clock (o : quiesce.QuiesceOs S) (wait : quiesce.Wait) (s v z : S) (d n t : Usize) (r j : Iter)
     (hn : advance r = ok (some r.start,j))
-    (hc : o.check s = ok (.Ok false,v)) (ht : o.now v = ok (.Ok t,z))
+    (hc : quiesce.Wait.check o wait s = ok (.Ok false,v)) (ht : o.now v = ok (.Ok t,z))
     (stop : sync.poll_should_continue r.start n t d = ok false) :
-    sync.wait_until_ops_loop.body o d n r s = ok (.done (.Err abi.EBUSY,z)) := by
-  rw [poll_data o s v d n r j _ hn hc]
+    sync.wait_until_ops_loop.body o d n wait r s = ok (.done (.Err abi.EBUSY,z)) := by
+  rw [poll_data o wait s v d n r j _ hn hc]
   simp! [ht,stop,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch]
 
 end inline_hook_core.Sync

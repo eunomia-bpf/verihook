@@ -7,7 +7,28 @@ open Aeneas.Std hiding namespace core alloc
 open RustM ControlFlow OsOps
 set_option maxHeartbeats 2000000
 
-variable {S G O L : Type} (o : ops.HookOs S G O L)
+variable {S O L : Type} (o : ops.HookOs S O L)
+
+theorem callbacks_data (cfg : ops.HookConfig) (a b c : S) (user : O) :
+    ops.HookConfig.callbacks cfg a b c user = ok
+      ⟨if cfg.entry then some a else none, if cfg.leave then some b else none,
+        if cfg.replace then some c else none, user, cfg.flags⟩ := by
+  rcases cfg with ⟨(_|_),(_|_),(_|_),flags⟩ <;> simp! [ops.HookConfig.callbacks]
+
+theorem emission_data (site : ops.SiteData S O L) (addr entry : U64) (machine : U16) :
+    ops.SiteData.emission site addr entry machine =
+      ok ⟨site.code,addr,site.target,entry,machine,site.got.1 != 0#usize,site.plan⟩ := rfl
+
+theorem frame_window_data (target start stop lo hi a b : Usize) (plan : lifecycle.Plan)
+    (auto : plan.stack_frame = false) (left : start ≤ target) (right : target < stop)
+    (lower : core.num.Usize.saturating_sub target 65536#usize = ok a)
+    (upper : core.num.Usize.saturating_add target 65536#usize = ok b)
+    (low : layout.larger a start = ok lo) (high : layout.smaller b stop = ok hi)
+    (valid : lo ≠ 0#usize) (size : lo < hi) :
+    ops.frame_window target (start,stop) plan 0#usize = ok (some (lo,hi)) := by
+  simp! only [ops.frame_window,auto,bne_self_eq_false,Bool.false_eq_true,ite_false,
+    ite_eq_right (not_lt.mpr left),ite_eq_right (not_le.mpr right),lower,upper,low,high,
+    ite_eq_right valid,ite_eq_right (not_le.mpr size),bind_ok]
 
 theorem prepare_data (target code page original : Usize) (slot : Usize × Bool)
     (ret : Usize × Usize) (index : U16) (plan : lifecycle.Plan)
@@ -17,38 +38,38 @@ theorem prepare_data (target code page original : Usize) (slot : Usize × Bool)
       ok ⟨enabled,active,target,code,page,original,slot,ret,(false,false),plan,opts,leave,index,none⟩ := by
   simp! only [ops.prepare_ops,entry,bind_ok]
 
-theorem attach_inline (s a b c d e t : S) (g g' g'' : G) (opts : O)
+theorem attach_inline (s a b c d e t : S) (opts : O)
     (target index site id : Usize) (plan : lifecycle.Plan) (state : lifecycle.State)
-    (prep : o.prepare s target 0#usize (UScalar.cast .U16 index) plan opts = ok (.Ok site,a))
-    (mark : o.dirty a g = ok (b,g'))
-    (reserve : o.reserve b g' site target 0#usize = ok (.Ok id,c,g''))
+    (prep : o.prepare s (target,0#usize) (UScalar.cast .U16 index) plan opts = ok (.Ok site,a))
+    (mark : o.dirty a = ok b)
+    (reserve : o.reserve b site target 0#usize = ok (.Ok id,c))
     (pin : o.set_return c index site = ok d)
     (publish : o.change d site false = ok (.Ok 0#i32,e))
     (decision : lifecycle.published true true = ok (some state))
     (enable : o.enable e site state = ok t) :
-    ops.attach_ops o s g opts target 0#usize index plan = ok (.Ok (id,0#i32),t,g'') := by
+    ops.attach_ops o s opts target 0#usize index plan = ok (.Ok (id,0#i32),t) := by
   simp! only [ops.attach_ops,prep,lift,bind_ok,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,mark,reserve,pin,bne_self_eq_false,
     Bool.false_eq_true,ite_false,publish,core.result.Result.is_ok,decision,enable,
     core.result.Result.unwrap_or]
   conv => lhs; arg 1; arg 1; change (ok true : RustM Bool)
   simp! only [bind_ok,decision,enable]
 
-theorem toggle_data (s t : S) (g : G) (id site i st active : Usize)
+theorem toggle_data (s t : S) (id site i st active : Usize)
     (ev : Option lifecycle.Event) (next : lifecycle.State)
     (step : lifecycle.toggle st ev active = ok (.Ok next))
     (keep : lifecycle.State.Insts.CoreCmpPartialEqState.eq next .Reclaimed = ok false)
     (write : o.enable s site next = ok t) :
-    ops.toggle_ops o s g id site i (st,active) ev = ok (.Ok 0#i32,t,g) := by
+    ops.toggle_ops o s id site i (st,active) ev = ok (.Ok 0#i32,t) := by
   simp! only [ops.toggle_ops,step,bind_ok,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,keep,Bool.false_eq_true,ite_false,write]
 
-theorem reclaim_data (s a b c d e t : S) (g g' g'' : G) (id site i st active old : Usize)
+theorem reclaim_data (s a b c d e t : S) (id site i st active old : Usize)
     (ev : Option lifecycle.Event)
     (step : lifecycle.toggle st ev active = ok (.Ok .Reclaimed))
-    (mark : o.dirty s g = ok (a,g')) (change : o.change a site true = ok (.Ok 0#i32,b))
-    (remove : o.take b g' id = ok (.Ok old,c,g''))
+    (mark : o.dirty s = ok a) (change : o.change a site true = ok (.Ok 0#i32,b))
+    (remove : o.take b id = ok (.Ok old,c))
     (write : o.enable c site .Reclaimed = ok d) (clear : o.set_return d i 0#usize = ok e)
     (free : o.release e old = ok t) :
-    ops.toggle_ops o s g id site i (st,active) ev = ok (.Ok 0#i32,t,g'') := by
+    ops.toggle_ops o s id site i (st,active) ev = ok (.Ok 0#i32,t) := by
   have checked : ops.checked 0#i32 = ok (.Ok ()) := by simp [ops.checked]
   have eq : lifecycle.State.Insts.CoreCmpPartialEqState.eq .Reclaimed .Reclaimed = ok true := rfl
   simp! only [ops.toggle_ops,step,bind_ok,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,eq,ite_true,mark,change,checked,remove,write,clear,free]
@@ -79,19 +100,35 @@ theorem replace_data (slot : ops.SlotOs S) (s a b c t : S) (lo hi x page old src
   have checked : ops.checked 0#i32 = ok (.Ok ()) := by simp [ops.checked]
   simp! only [ops.replace_ops,rw,ro,bind_ok,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,load,act,ite_true,enable,checked,cas,restore,report]
 
-theorem patch_data (os : ops.TextOs S) (s t : S) (lo hi page len : Usize)
-    (p : patch.Patch) (plan : lifecycle.Plan) (restore arm masked : Bool)
+theorem patch_data (os : ops.TextOs S) (s t : S) (lo hi len : Usize)
+    (p : patch.Patch) (site : ops.SiteData S O L) (restore arm masked : Bool)
     (buf : Array U8 32#usize) (data bytes : Slice U8) (cur word : U64)
-    (valid : ops.protection (lo,hi) p.at p.len abi.RW page = ok (.Ok (p.at,p.len,abi.RW,lo,hi,page)))
-    (pub : patch.publication p plan restore arm = ok (len,true,masked))
+    (valid : ops.protection (lo,hi) p.at p.len abi.RW site.page = ok (.Ok (p.at,p.len,abi.RW,lo,hi,site.page)))
+    (pub : patch.publication p site.plan restore arm = ok (len,true,masked))
     (repl : patch.replacement p restore arm = ok buf) (view : core.array.Array.as_slice buf = ok data)
     (take : core.slice.Slice.get (upto U8) data ⟨len⟩ = ok (some bytes))
     (load : os.load_word s (p.at &&& ~~~7#usize) = ok (cur,t))
     (merge : patch.qword p cur restore = ok (.Ok word)) :
-    ops.patch_text_ops os s (lo,hi) p page plan restore arm =
-      os.commit_text t p bytes (some word) restore masked := by
+    ops.patch_text_ops os s (lo,hi) p site restore arm =
+      (if masked then do
+        let (result,u) ← os.mask t
+        match result with
+        | .Err e => ok (.Err e,u)
+        | .Ok old =>
+          let (rc,v) ← os.commit_text u bytes (some word) true
+          let w ← os.restore_mask v old
+          ok (rc,w)
+      else os.commit_text t bytes (some word) false) := by
   simp! only [ops.patch_text_ops,valid,bind_ok,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,pub,repl,view,take,
-    core.option.Option.ok_or,ite_true,lift,load,merge]
+    core.option.Option.ok_or,ite_true,lift,load,merge,core.result.Result.map_err]
+  cases masked
+  · rfl
+  simp only [ite_true]
+  congr 1
+  funext ⟨res,u⟩
+  cases res <;> simp! [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+    core.convert.From.Blanket.from]
 
 open return_stack
 
@@ -178,9 +215,10 @@ theorem frame_round_trip (os : ops.ReturnOs S) (s t : S) (f g : Frames)
       exact step ▸ h
     apply resolve_hit os s t g raw sp n n n d signed pc none ⟨site,sp,stored,carrier⟩
       (raw,bias) live more dec peek link
-    simp! only [resolve,ite_true,addr,bind_ok]
+    simp! only [resolve,bne_self_eq_false,Bool.false_eq_true,ite_false,addr,bind_ok]
   · obtain ⟨stored,top,addr⟩ := Retention.saved_return f g d n site sp pc carrier bias sp push save
     refine ⟨stored, ?_, addr⟩
-    exact pop_data g n sp sp (some false) (some false) true false true true true _ rfl rfl rfl top
+    exact pop_data g n sp sp (some false) (some false) true false true true true _
+      ((Retention.pop_mode_spec _ _ _).1 _ rfl) rfl rfl top
 
 end inline_hook_core.HookOps

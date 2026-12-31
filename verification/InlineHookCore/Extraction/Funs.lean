@@ -15815,25 +15815,180 @@ def lifecycle.retry
     then ok lifecycle.Retry.CheckLanding
     else ok lifecycle.Retry.Stop
 
+/-- [inline_hook_core::ops::{impl core::clone::Clone for inline_hook_core::ops::Callbacks<C, P>}::clone]:
+    Source: 'src/hook/ops.rs', lines 14:9-14:14
+    Visibility: public -/
+def ops.Callbacks.Insts.CoreCloneClone.clone
+  {C : Type _} {P : Type _} (corecloneCloneInst : core.clone.Clone C)
+  (corecloneCloneInst1 : core.clone.Clone P) (self : ops.Callbacks C P) :
+  RustM (ops.Callbacks C P)
+  := do
+  let o ←
+    core.option.Option.Insts.CoreCloneClone.clone corecloneCloneInst self.entry
+  let o1 ←
+    core.option.Option.Insts.CoreCloneClone.clone corecloneCloneInst self.leave
+  let o2 ←
+    core.option.Option.Insts.CoreCloneClone.clone corecloneCloneInst
+      self.replace
+  let t ← corecloneCloneInst1.clone self.user
+  let i ← core.U64.Insts.CoreCloneClone.clone self.flags
+  ok { entry := o, leave := o1, replace := o2, user := t, flags := i }
+
+/-- Trait implementation: [inline_hook_core::ops::{impl core::clone::Clone for inline_hook_core::ops::Callbacks<C, P>}]
+    Source: 'src/hook/ops.rs', lines 14:9-14:14 -/
+@[reducible]
+impl_def ops.Callbacks.Insts.CoreCloneClone {C : Type _} {P : Type _}
+  (corecloneCloneInst : core.clone.Clone C) (corecloneCloneInst1 :
+  core.clone.Clone P) : core.clone.Clone (ops.Callbacks C P) := {
+  clone := ops.Callbacks.Insts.CoreCloneClone.clone corecloneCloneInst
+    corecloneCloneInst1
+  clone_from := core.clone.Clone.clone_from.default
+    (ops.Callbacks.Insts.CoreCloneClone corecloneCloneInst corecloneCloneInst1)
+}
+
+/-- Trait implementation: [inline_hook_core::ops::{impl core::marker::Copy for inline_hook_core::ops::Callbacks<C, P>}]
+    Source: 'src/hook/ops.rs', lines 14:16-14:20 -/
+@[reducible]
+def ops.Callbacks.Insts.CoreMarkerCopy {C : Type _} {P : Type _}
+  (coremarkerCopyInst : core.marker.Copy C) (coremarkerCopyInst1 :
+  core.marker.Copy P) : core.marker.Copy (ops.Callbacks C P) := {
+  cloneCloneInst := ops.Callbacks.Insts.CoreCloneClone
+    coremarkerCopyInst.cloneCloneInst coremarkerCopyInst1.cloneCloneInst
+}
+
+/-- [inline_hook_core::ops::{impl core::clone::Clone for inline_hook_core::ops::HookConfig}::clone]:
+    Source: 'src/hook/ops.rs', lines 24:9-24:14
+    Visibility: public -/
+def ops.HookConfig.Insts.CoreCloneClone.clone
+  (self : ops.HookConfig) : RustM ops.HookConfig := do
+  ok self
+
+/-- Trait implementation: [inline_hook_core::ops::{impl core::clone::Clone for inline_hook_core::ops::HookConfig}]
+    Source: 'src/hook/ops.rs', lines 24:9-24:14 -/
+@[reducible]
+impl_def ops.HookConfig.Insts.CoreCloneClone : core.clone.Clone ops.HookConfig
+  := {
+  clone := ops.HookConfig.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    ops.HookConfig.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [inline_hook_core::ops::{impl core::marker::Copy for inline_hook_core::ops::HookConfig}]
+    Source: 'src/hook/ops.rs', lines 24:16-24:20 -/
+@[reducible]
+def ops.HookConfig.Insts.CoreMarkerCopy : core.marker.Copy ops.HookConfig := {
+  cloneCloneInst := ops.HookConfig.Insts.CoreCloneClone
+}
+
+/-- [inline_hook_core::ops::{impl core::default::Default for inline_hook_core::ops::HookConfig}::default]:
+    Source: 'src/hook/ops.rs', lines 24:22-24:29
+    Visibility: public -/
+def ops.HookConfig.Insts.CoreDefaultDefault.default
+  : RustM ops.HookConfig := do
+  let b ← core.Bool.Insts.CoreDefaultDefault.default
+  let i ← core.U64.Insts.CoreDefaultDefault.default
+  ok { entry := b, leave := b, replace := b, flags := i }
+
+/-- Trait implementation: [inline_hook_core::ops::{impl core::default::Default for inline_hook_core::ops::HookConfig}]
+    Source: 'src/hook/ops.rs', lines 24:22-24:29 -/
+@[reducible]
+def ops.HookConfig.Insts.CoreDefaultDefault : core.default.Default
+  ops.HookConfig := {
+  default := ops.HookConfig.Insts.CoreDefaultDefault.default
+}
+
+/-- [inline_hook_core::ops::{impl core::cmp::PartialEq<inline_hook_core::ops::HookConfig> for inline_hook_core::ops::HookConfig}::eq]:
+    Source: 'src/hook/ops.rs', lines 24:31-24:40
+    Visibility: public -/
+def ops.HookConfig.Insts.CoreCmpPartialEqHookConfig.eq
+  (self : ops.HookConfig) (other : ops.HookConfig) : RustM Bool := do
+  if self.entry = other.entry
+  then
+    if self.leave = other.leave
+    then
+      if self.replace = other.replace
+      then ok (self.flags = other.flags)
+      else ok false
+    else ok false
+  else ok false
+
+/-- Trait implementation: [inline_hook_core::ops::{impl core::cmp::PartialEq<inline_hook_core::ops::HookConfig> for inline_hook_core::ops::HookConfig}]
+    Source: 'src/hook/ops.rs', lines 24:31-24:40 -/
+@[reducible]
+impl_def ops.HookConfig.Insts.CoreCmpPartialEqHookConfig : core.cmp.PartialEq
+  ops.HookConfig ops.HookConfig := {
+  eq := ops.HookConfig.Insts.CoreCmpPartialEqHookConfig.eq
+  ne := core.cmp.PartialEq.ne.default
+    ops.HookConfig.Insts.CoreCmpPartialEqHookConfig
+}
+
+/-- Trait implementation: [inline_hook_core::ops::{impl core::marker::StructuralPartialEq for inline_hook_core::ops::HookConfig}]
+    Source: 'src/hook/ops.rs', lines 24:31-24:40 -/
+@[reducible]
+def ops.HookConfig.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq ops.HookConfig := {
+}
+
+/-- Trait implementation: [inline_hook_core::ops::{impl core::cmp::Eq for inline_hook_core::ops::HookConfig}]
+    Source: 'src/hook/ops.rs', lines 24:42-24:44 -/
+@[reducible]
+def ops.HookConfig.Insts.CoreCmpEq : core.cmp.Eq ops.HookConfig := {
+  PartialEqInst := ops.HookConfig.Insts.CoreCmpPartialEqHookConfig
+}
+
+/-- [inline_hook_core::ops::{inline_hook_core::ops::HookConfig}::callbacks]:
+    Source: 'src/hook/ops.rs', lines 34:4-42:5
+    Visibility: public -/
+def ops.HookConfig.callbacks
+  {C : Type _} {P : Type _} (self : ops.HookConfig) (entry : C) (leave : C)
+  (replace : C) (user : P) :
+  RustM (ops.Callbacks C P)
+  := do
+  let o ←
+    if self.entry
+    then ok (core.option.Option.Some entry)
+    else ok core.option.Option.None
+  let o1 ←
+    if self.leave
+    then ok (core.option.Option.Some leave)
+    else ok core.option.Option.None
+  if self.replace
+  then
+    ok
+      {
+        entry := o,
+        leave := o1,
+        replace := (core.option.Option.Some replace),
+        user,
+        flags := self.flags
+      }
+  else
+    ok
+      {
+        entry := o,
+        leave := o1,
+        replace := core.option.Option.None,
+        user,
+        flags := self.flags
+      }
+
 /-- [inline_hook_core::ops::attach_ops]:
-    Source: 'src/hook/ops.rs', lines 31:0-66:1
+    Source: 'src/hook/ops.rs', lines 60:0-91:1
     Visibility: public -/
 def ops.attach_ops
-  {O : Type _} {Clause0_Guard : Type _} {Clause0_Options : Type _}
-  {Clause0_Leave : Type _} (HookOsInst : ops.HookOs O Clause0_Guard
-  Clause0_Options Clause0_Leave) (os : O) (guard : Clause0_Guard)
+  {O : Type _} {Clause0_Options : Type _} {Clause0_Leave : Type _} (HookOsInst
+  : ops.HookOs O Clause0_Options Clause0_Leave) (os : O)
   (opts : Clause0_Options) (target : Std.Usize) (got1 : Std.Usize)
   (index : Std.Usize) (plan : lifecycle.Plan) :
-  RustM ((core.result.Result (Std.Usize × Std.I32) Std.I32) × O ×
-    Clause0_Guard)
+  RustM ((core.result.Result (Std.Usize × Std.I32) Std.I32) × O)
   := do
   let i ← lift (UScalar.cast .U16 index)
-  let (r, os1) ← HookOsInst.prepare os target got1 i plan opts
+  let (r, os1) ← HookOsInst.prepare os (target, got1) i plan opts
   let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
   match cf with
   | core.ops.control_flow.ControlFlow.Continue val =>
-    let (os2, guard1) ← HookOsInst.dirty os1 guard
-    let (r1, os3, guard2) ← HookOsInst.reserve os2 guard1 val target got1
+    let os2 ← HookOsInst.dirty os1
+    let (r1, os3) ← HookOsInst.reserve os2 val target got1
     match r1 with
     | core.result.Result.Ok id =>
       let os4 ← HookOsInst.set_return os3 index val
@@ -15855,38 +16010,36 @@ def ops.attach_ops
       let o ← lifecycle.published b b1
       match o with
       | core.option.Option.None =>
-        let (r2, os8, guard3) ← HookOsInst.take os7 guard2 id
+        let (r2, os8) ← HookOsInst.take os7 id
         let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r2
         match cf1 with
         | core.ops.control_flow.ControlFlow.Continue _ =>
           let os9 ← HookOsInst.set_return os8 index 0#usize
           let os10 ← HookOsInst.release os9 val
-          match result with
-          | core.result.Result.Ok _ =>
-            ok (core.result.Result.Err abi.EIO, os10, guard3)
-          | core.result.Result.Err e =>
-            ok (core.result.Result.Err e, os10, guard3)
+          let o1 ← core.result.Result.err result
+          let i1 ← core.option.Option.unwrap_or o1 abi.EIO
+          ok (core.result.Result.Err i1, os10)
         | core.ops.control_flow.ControlFlow.Break residual =>
           let r3 ←
             core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
               (Std.Usize × Std.I32) (core.convert.From.Blanket Std.I32)
               residual
-          ok (r3, os8, guard3)
+          ok (r3, os8)
       | core.option.Option.Some state =>
         let os8 ← HookOsInst.enable os7 val state
         let i1 ← core.result.Result.unwrap_or result abi.EIO
-        ok (core.result.Result.Ok (id, i1), os8, guard2)
+        ok (core.result.Result.Ok (id, i1), os8)
     | core.result.Result.Err e =>
       let os4 ← HookOsInst.release os3 val
-      ok (core.result.Result.Err e, os4, guard2)
+      ok (core.result.Result.Err e, os4)
   | core.ops.control_flow.ControlFlow.Break residual =>
     let r1 ←
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
         (Std.Usize × Std.I32) (core.convert.From.Blanket Std.I32) residual
-    ok (r1, os1, guard)
+    ok (r1, os1)
 
 /-- [inline_hook_core::ops::checked]:
-    Source: 'src/hook/ops.rs', lines 97:0-100:1
+    Source: 'src/hook/ops.rs', lines 121:0-124:1
     Visibility: public -/
 def ops.checked (rc : Std.I32) : RustM (core.result.Result Unit Std.I32) := do
   if rc >= 0#i32
@@ -15894,16 +16047,14 @@ def ops.checked (rc : Std.I32) : RustM (core.result.Result Unit Std.I32) := do
   else ok (core.result.Result.Err rc)
 
 /-- [inline_hook_core::ops::toggle_ops]:
-    Source: 'src/hook/ops.rs', lines 68:0-89:1
+    Source: 'src/hook/ops.rs', lines 93:0-113:1
     Visibility: public -/
 def ops.toggle_ops
-  {O : Type _} {Clause0_Guard : Type _} {Clause0_Options : Type _}
-  {Clause0_Leave : Type _} (HookOsInst : ops.HookOs O Clause0_Guard
-  Clause0_Options Clause0_Leave) (os : O) (guard : Clause0_Guard)
-  (handle : Std.Usize) (site : Std.Usize) (index : Std.Usize)
-  (state : (Std.Usize × Std.Usize))
+  {O : Type _} {Clause0_Options : Type _} {Clause0_Leave : Type _} (HookOsInst
+  : ops.HookOs O Clause0_Options Clause0_Leave) (os : O) (handle : Std.Usize)
+  (site : Std.Usize) (index : Std.Usize) (state : (Std.Usize × Std.Usize))
   (event : core.option.Option lifecycle.Event) :
-  RustM ((core.result.Result Std.I32 Std.I32) × O × Clause0_Guard)
+  RustM ((core.result.Result Std.I32 Std.I32) × O)
   := do
   let (i, i1) := state
   let r ← lifecycle.toggle i event i1
@@ -15915,7 +16066,7 @@ def ops.toggle_ops
         lifecycle.State.Reclaimed
     if b
     then
-      let (os1, guard1) ← HookOsInst.dirty os guard
+      let os1 ← HookOsInst.dirty os
       let (r1, os2) ← HookOsInst.change os1 site true
       let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
       match cf1 with
@@ -15924,45 +16075,44 @@ def ops.toggle_ops
         let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r2
         match cf2 with
         | core.ops.control_flow.ControlFlow.Continue _ =>
-          let (r3, os3, guard2) ← HookOsInst.take os2 guard1 handle
+          let (r3, os3) ← HookOsInst.take os2 handle
           let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r3
           match cf3 with
           | core.ops.control_flow.ControlFlow.Continue val2 =>
             let os4 ← HookOsInst.enable os3 site val
             let os5 ← HookOsInst.set_return os4 index 0#usize
             let os6 ← HookOsInst.release os5 val2
-            ok (core.result.Result.Ok 0#i32, os6, guard2)
+            ok (core.result.Result.Ok 0#i32, os6)
           | core.ops.control_flow.ControlFlow.Break residual =>
             let r4 ←
               core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
                 Std.I32 (core.convert.From.Blanket Std.I32) residual
-            ok (r4, os3, guard2)
+            ok (r4, os3)
         | core.ops.control_flow.ControlFlow.Break residual =>
           let r3 ←
             core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
               Std.I32 (core.convert.From.Blanket Std.I32) residual
-          ok (r3, os2, guard1)
+          ok (r3, os2)
       | core.ops.control_flow.ControlFlow.Break residual =>
         let r2 ←
           core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
             Std.I32 (core.convert.From.Blanket Std.I32) residual
-        ok (r2, os2, guard1)
+        ok (r2, os2)
     else
       let os1 ← HookOsInst.enable os site val
-      ok (core.result.Result.Ok 0#i32, os1, guard)
+      ok (core.result.Result.Ok 0#i32, os1)
   | core.ops.control_flow.ControlFlow.Break residual =>
     let r1 ←
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
         Std.I32 (core.convert.From.Blanket Std.I32) residual
-    ok (r1, os, guard)
+    ok (r1, os)
 
 /-- [inline_hook_core::ops::set_leave_ops]:
-    Source: 'src/hook/ops.rs', lines 91:0-95:1
+    Source: 'src/hook/ops.rs', lines 115:0-119:1
     Visibility: public -/
 def ops.set_leave_ops
-  {O : Type _} {Clause0_Guard : Type _} {Clause0_Options : Type _}
-  {Clause0_Leave : Type _} (HookOsInst : ops.HookOs O Clause0_Guard
-  Clause0_Options Clause0_Leave) (os : O) (site : Std.Usize)
+  {O : Type _} {Clause0_Options : Type _} {Clause0_Leave : Type _} (HookOsInst
+  : ops.HookOs O Clause0_Options Clause0_Leave) (os : O) (site : Std.Usize)
   (leave : Clause0_Leave) :
   RustM ((core.result.Result Std.I32 Std.I32) × O)
   := do
@@ -16017,7 +16167,7 @@ def abi.VerifiedProtect.new
   | core.result.Result.Err _ => ok core.option.Option.None
 
 /-- [inline_hook_core::os_ops::validate]:
-    Source: 'src/runtime/os_ops.rs', lines 189:0-191:1
+    Source: 'src/runtime/os_ops.rs', lines 183:0-185:1
     Visibility: public -/
 def os_ops.validate
   (t : (Std.Usize × Std.Usize × Std.Usize × Std.Usize × Std.Usize ×
@@ -16033,7 +16183,7 @@ def os_ops.validate
 @[global_simps, irreducible] def abi.EACCES : Std.I32 := (-13)#i32
 
 /-- [inline_hook_core::ops::protection]:
-    Source: 'src/hook/ops.rs', lines 102:0-112:1
+    Source: 'src/hook/ops.rs', lines 126:0-136:1
     Visibility: public -/
 def ops.protection
   (p : (Std.Usize × Std.Usize)) («at» : Std.Usize) (len : Std.Usize)
@@ -16069,7 +16219,7 @@ def ops.protection
 @[global_simps, irreducible] def abi.EEXIST : Std.I32 := (-17)#i32
 
 /-- [inline_hook_core::ops::replace_ops]:
-    Source: 'src/hook/ops.rs', lines 120:0-144:1
+    Source: 'src/hook/ops.rs', lines 144:0-168:1
     Visibility: public -/
 def ops.replace_ops
   {T0 : Type _} (SlotOsInst : ops.SlotOs T0) (os : T0)
@@ -16296,20 +16446,43 @@ def patch.qword
         Std.U64 (core.convert.From.Blanket Error) residual
   else patch.atomic_qword orig shift patch1.len patch1.word
 
+/-- [inline_hook_core::ops::patch_text_ops::{impl core::ops::function::FnOnce<(inline_hook_core::Error,), i32> for inline_hook_core::ops::patch_text_ops::{closure}<'_0, '_1, '_2, W, O, L, T3>}::call_once]:
+    Source: 'src/hook/ops.rs', lines 191:51-191:63 -/
+def
+  ops.patch_text_ops.closure.Insts.CoreOpsFunctionFnOnceTupleErrorI32.call_once
+  {W : Type _} {O : Type _} {L : Type _} {T3 : Type _} (TextOsInst : ops.TextOs
+  T3) (c : ops.patch_text_ops.closure W O L T3) (tupled_args : Error) :
+  RustM Std.I32
+  := do
+  let tupled_args1 := read_discriminant tupled_args
+  ok (UScalar.hcast .I32 tupled_args1)
+
+/-- Trait implementation: [inline_hook_core::ops::patch_text_ops::{impl core::ops::function::FnOnce<(inline_hook_core::Error,), i32> for inline_hook_core::ops::patch_text_ops::{closure}<'_0, '_1, '_2, W, O, L, T3>}]
+    Source: 'src/hook/ops.rs', lines 191:51-191:63 -/
+@[reducible]
+def ops.patch_text_ops.closure.Insts.CoreOpsFunctionFnOnceTupleErrorI32 (W :
+  Type _) (O : Type _) (L : Type _) {T3 : Type _} (TextOsInst : ops.TextOs T3)
+  : core.ops.function.FnOnce (ops.patch_text_ops.closure W O L T3) Error
+  Std.I32 := {
+  call_once :=
+    ops.patch_text_ops.closure.Insts.CoreOpsFunctionFnOnceTupleErrorI32.call_once
+    TextOsInst
+}
+
 /-- [inline_hook_core::ops::patch_text_ops]:
-    Source: 'src/hook/ops.rs', lines 158:0-181:1
+    Source: 'src/hook/ops.rs', lines 177:0-203:1
     Visibility: public -/
 def ops.patch_text_ops
-  {T0 : Type _} (TextOsInst : ops.TextOs T0) (os : T0)
-  (bounds : (Std.Usize × Std.Usize)) (p : patch.Patch) (page : Std.Usize)
-  (plan : lifecycle.Plan) (restore : Bool) (arm : Bool) :
-  RustM ((core.result.Result Std.I32 Std.I32) × T0)
+  {W : Type _} {O : Type _} {L : Type _} {T3 : Type _} (TextOsInst : ops.TextOs
+  T3) (os : T3) (bounds : (Std.Usize × Std.Usize)) (p : patch.Patch)
+  (site : ops.SiteData W O L) (restore : Bool) (arm : Bool) :
+  RustM ((core.result.Result Std.I32 Std.I32) × T3)
   := do
-  let r ← ops.protection bounds p.at p.len abi.RW page
+  let r ← ops.protection bounds p.at p.len abi.RW site.page
   let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
   match cf with
   | core.ops.control_flow.ControlFlow.Continue _ =>
-    let (len, atomic, masked) ← patch.publication p plan restore arm
+    let (len, atomic, masked) ← patch.publication p site.plan restore arm
     let buf ← patch.replacement p restore arm
     let s ← core.array.Array.as_slice buf
     let o ←
@@ -16326,29 +16499,66 @@ def ops.patch_text_ops
         let i1 ← lift (p.at &&& i)
         let (cur, os1) ← TextOsInst.load_word os i1
         let r2 ← patch.qword p cur restore
-        match r2 with
-        | core.result.Result.Ok word =>
-          TextOsInst.commit_text os1 p val (core.option.Option.Some word)
-            restore masked
-        | core.result.Result.Err e =>
-          let e1 := read_discriminant e
-          let i2 ← lift (UScalar.hcast .I32 e1)
-          ok (core.result.Result.Err i2, os1)
+        let r3 ←
+          core.result.Result.map_err
+            (ops.patch_text_ops.closure.Insts.CoreOpsFunctionFnOnceTupleErrorI32
+            W O L TextOsInst) r2 ()
+        let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r3
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val1 =>
+          if masked
+          then
+            let (r4, os2) ← TextOsInst.mask os1
+            let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r4
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val2 =>
+              let (rc, os3) ←
+                TextOsInst.commit_text os2 val (core.option.Option.Some val1)
+                  true
+              let os4 ← TextOsInst.restore_mask os3 val2
+              ok (rc, os4)
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              let rc ←
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                  Std.I32 (core.convert.From.Blanket Std.I32) residual
+              ok (rc, os2)
+          else
+            TextOsInst.commit_text os1 val (core.option.Option.Some val1) false
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let rc ←
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+              Std.I32 (core.convert.From.Blanket Std.I32) residual
+          ok (rc, os1)
       else
-        TextOsInst.commit_text os p val core.option.Option.None restore masked
+        if masked
+        then
+          let (r2, os1) ← TextOsInst.mask os
+          let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r2
+          match cf2 with
+          | core.ops.control_flow.ControlFlow.Continue val1 =>
+            let (rc, os2) ←
+              TextOsInst.commit_text os1 val core.option.Option.None true
+            let os3 ← TextOsInst.restore_mask os2 val1
+            ok (rc, os3)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let rc ←
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                Std.I32 (core.convert.From.Blanket Std.I32) residual
+            ok (rc, os1)
+        else TextOsInst.commit_text os val core.option.Option.None false
     | core.ops.control_flow.ControlFlow.Break residual =>
-      let r2 ←
+      let rc ←
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
           Std.I32 (core.convert.From.Blanket Std.I32) residual
-      ok (r2, os)
+      ok (rc, os)
   | core.ops.control_flow.ControlFlow.Break residual =>
-    let r1 ←
+    let rc ←
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
         Std.I32 (core.convert.From.Blanket Std.I32) residual
-    ok (r1, os)
+    ok (rc, os)
 
 /-- [inline_hook_core::return_stack::resolve]:
-    Source: 'src/hook/return_stack.rs', lines 261:0-267:1
+    Source: 'src/hook/return_stack.rs', lines 234:0-237:1
     Visibility: public -/
 def return_stack.resolve
   (pc : Std.Usize) (saved : Std.Usize) (ret : (Std.Usize × Std.Usize))
@@ -16356,16 +16566,16 @@ def return_stack.resolve
   RustM (core.option.Option Std.Usize)
   := do
   let (i, i1) := ret
-  if pc = i
+  if pc != i
   then
-    let i2 ← core.num.Usize.wrapping_add saved i1
-    ok (core.option.Option.Some i2)
-  else
-    if pc = signed
-    then
+    if pc != signed
+    then ok core.option.Option.None
+    else
       let i2 ← core.num.Usize.wrapping_add saved i1
       ok (core.option.Option.Some i2)
-    else ok core.option.Option.None
+  else
+    let i2 ← core.num.Usize.wrapping_add saved i1
+    ok (core.option.Option.Some i2)
 
 /-- [inline_hook_core::return_stack::CAPACITY]
     Source: 'src/hook/return_stack.rs', lines 3:0-3:31
@@ -16373,7 +16583,7 @@ def return_stack.resolve
 @[global_simps, irreducible] def return_stack.CAPACITY : Std.Usize := 22#usize
 
 /-- [inline_hook_core::return_stack::{inline_hook_core::return_stack::Frames}::peek]:
-    Source: 'src/hook/return_stack.rs', lines 154:4-183:5
+    Source: 'src/hook/return_stack.rs', lines 148:4-170:5
     Visibility: public -/
 def return_stack.Frames.peek
   (self : return_stack.Frames) (index : Std.Usize) (limit : Std.Usize)
@@ -16408,7 +16618,7 @@ def return_stack.Frames.peek
             { site := i, sp, pc := i1, carrier := i2 })
 
 /-- [inline_hook_core::ops::resolve_return_pc_ops]: loop body 0:
-    Source: 'src/hook/ops.rs', lines 197:4-213:5
+    Source: 'src/hook/ops.rs', lines 219:4-235:5
     Visibility: public -/
 @[rust_loop_body]
 def ops.resolve_return_pc_ops_loop.body
@@ -16448,7 +16658,7 @@ def ops.resolve_return_pc_ops_loop.body
   else ok (done (pc, os, cursor))
 
 /-- [inline_hook_core::ops::resolve_return_pc_ops]: loop 0:
-    Source: 'src/hook/ops.rs', lines 197:4-213:5
+    Source: 'src/hook/ops.rs', lines 219:4-235:5
     Visibility: public -/
 @[rust_loop]
 def ops.resolve_return_pc_ops_loop
@@ -16465,7 +16675,7 @@ def ops.resolve_return_pc_ops_loop
     (os, pc, cursor, cur, hit_sp)
 
 /-- [inline_hook_core::ops::resolve_return_pc_ops]:
-    Source: 'src/hook/ops.rs', lines 187:0-215:1
+    Source: 'src/hook/ops.rs', lines 209:0-237:1
     Visibility: public -/
 def ops.resolve_return_pc_ops
   {T0 : Type _} (ReturnOsInst : ops.ReturnOs T0) (os : T0)
@@ -16480,7 +16690,7 @@ def ops.resolve_return_pc_ops
     cur core.option.Option.None
 
 /-- [inline_hook_core::return_stack::{inline_hook_core::return_stack::Frames}::save]:
-    Source: 'src/hook/return_stack.rs', lines 101:4-116:5
+    Source: 'src/hook/return_stack.rs', lines 95:4-110:5
     Visibility: public -/
 def return_stack.Frames.save
   (self : return_stack.Frames) (index : Std.Usize) (site : Std.U16)
@@ -16499,17 +16709,17 @@ def return_stack.Frames.save
       { self with returns := a, indices := a2, previous := a1, stack := a3 })
 
 /-- [inline_hook_core::return_stack::reserve_step]:
-    Source: 'src/hook/return_stack.rs', lines 5:0-11:1
+    Source: 'src/hook/return_stack.rs', lines 5:0-8:1
     Visibility: public -/
 def return_stack.reserve_step
   (index : Std.Usize) : RustM (core.option.Option Std.Usize) := do
-  if index < return_stack.CAPACITY
-  then let i ← index + 1#usize
+  if index >= return_stack.CAPACITY
+  then ok core.option.Option.None
+  else let i ← index + 1#usize
        ok (core.option.Option.Some i)
-  else ok core.option.Option.None
 
 /-- [inline_hook_core::ops::reserve_leave_ops]:
-    Source: 'src/hook/ops.rs', lines 218:0-229:1
+    Source: 'src/hook/ops.rs', lines 240:0-251:1
     Visibility: public -/
 def ops.reserve_leave_ops
   (frames : return_stack.Frames) (depth : Std.Usize) (index : Std.U16)
@@ -16531,22 +16741,18 @@ def ops.reserve_leave_ops
     ok (o1, frames)
 
 /-- [inline_hook_core::return_stack::pop_mode]:
-    Source: 'src/hook/return_stack.rs', lines 220:0-228:1
+    Source: 'src/hook/return_stack.rs', lines 203:0-205:1
     Visibility: public -/
 def return_stack.pop_mode
   (site_stack_frame : core.option.Option Bool)
   (ret_mode : core.option.Option Bool) (tls_owns : Bool) :
   RustM Bool
   := do
-  match site_stack_frame with
-  | core.option.Option.None =>
-    match ret_mode with
-    | core.option.Option.None => ok (¬ tls_owns)
-    | core.option.Option.Some mode => ok mode
-  | core.option.Option.Some mode => ok mode
+  let b ← core.option.Option.unwrap_or ret_mode (¬ tls_owns)
+  core.option.Option.unwrap_or site_stack_frame b
 
 /-- [inline_hook_core::return_stack::bypassed]:
-    Source: 'src/hook/return_stack.rs', lines 28:0-30:1
+    Source: 'src/hook/return_stack.rs', lines 22:0-24:1
     Visibility: public -/
 def return_stack.bypassed
   (saved : Std.Usize) (current : Std.Usize) (tail : Bool) : RustM Bool := do
@@ -16557,7 +16763,7 @@ def return_stack.bypassed
        else ok false
 
 /-- [inline_hook_core::return_stack::action]:
-    Source: 'src/hook/return_stack.rs', lines 69:0-77:1
+    Source: 'src/hook/return_stack.rs', lines 63:0-71:1
     Visibility: public -/
 def return_stack.action
   (saved : Std.Usize) (current : Std.Usize) (returning : Bool) (owns : Bool) :
@@ -16585,7 +16791,7 @@ def return_stack.action
       else ok return_stack.Action.Keep
 
 /-- [inline_hook_core::return_stack::{inline_hook_core::return_stack::Frames}::top]:
-    Source: 'src/hook/return_stack.rs', lines 126:4-148:5
+    Source: 'src/hook/return_stack.rs', lines 120:4-142:5
     Visibility: public -/
 def return_stack.Frames.top
   (self : return_stack.Frames) (depth : Std.Usize) (sp : Std.Usize)
@@ -16617,7 +16823,7 @@ def return_stack.Frames.top
           ({ site := i, sp := saved, pc := i1, carrier := i2 }, true))
 
 /-- [inline_hook_core::return_stack::owns_frame]:
-    Source: 'src/hook/return_stack.rs', lines 54:0-66:1
+    Source: 'src/hook/return_stack.rs', lines 48:0-60:1
     Visibility: public -/
 def return_stack.owns_frame
   (stack_frame : Bool) (returning : Bool) (saved : Std.Usize)
@@ -16631,7 +16837,7 @@ def return_stack.owns_frame
   else ok tls_owns
 
 /-- [inline_hook_core::ops::pop_ops]:
-    Source: 'src/hook/ops.rs', lines 232:0-246:1
+    Source: 'src/hook/ops.rs', lines 254:0-268:1
     Visibility: public -/
 def ops.pop_ops
   (frames : return_stack.Frames) (depth : Std.Usize) (sp : Std.Usize)
@@ -16652,15 +16858,35 @@ def ops.pop_ops
     core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
       (return_stack.Record × Bool × Bool) residual
 
+/-- [inline_hook_core::ops::{inline_hook_core::ops::SiteData<W, O, L>}::emission]:
+    Source: 'src/hook/ops.rs', lines 289:4-299:5
+    Visibility: public -/
+def ops.SiteData.emission
+  {W : Type _} {O : Type _} {L : Type _} (self : ops.SiteData W O L)
+  (site : Std.U64) (entry : Std.U64) (machine : Std.U16) :
+  RustM patch.Page
+  := do
+  let (i, _) := self.got
+  ok
+    {
+      base := self.code,
+      site,
+      target := self.target,
+      entry,
+      machine,
+      got := (i != 0#usize),
+      plan := self.plan
+    }
+
 /-- [inline_hook_core::ops::{inline_hook_core::abi::Context}::set_override]:
-    Source: 'src/hook/ops.rs', lines 267:4-269:5
+    Source: 'src/hook/ops.rs', lines 303:4-305:5
     Visibility: public -/
 def ops.Context.set_override
   (self : abi.Context) (value : Std.U64) : RustM abi.Context := do
   ok { self with override_value := value, overridden := 1#u64 }
 
 /-- [inline_hook_core::ops::prepare_ops]:
-    Source: 'src/hook/ops.rs', lines 272:0-297:1
+    Source: 'src/hook/ops.rs', lines 308:0-333:1
     Visibility: public -/
 def ops.prepare_ops
   {W : Type _} {O : Type _} {L : Type _}
@@ -16690,6 +16916,38 @@ def ops.prepare_ops
       index,
       patch := core.option.Option.None
     }
+
+/-- [inline_hook_core::ops::frame_window]:
+    Source: 'src/hook/ops.rs', lines 336:0-347:1
+    Visibility: public -/
+def ops.frame_window
+  (target : Std.Usize) (p : (Std.Usize × Std.Usize)) (plan : lifecycle.Plan)
+  (got1 : Std.Usize) :
+  RustM (core.option.Option (Std.Usize × Std.Usize))
+  := do
+  let (start, «end») := p
+  if got1 != 0#usize
+  then ok core.option.Option.None
+  else
+    if plan.stack_frame
+    then ok core.option.Option.None
+    else
+      if target < start
+      then ok core.option.Option.None
+      else
+        if target >= «end»
+        then ok core.option.Option.None
+        else
+          let i ← core.num.Usize.saturating_sub target 65536#usize
+          let lo ← layout.larger i start
+          let i1 ← core.num.Usize.saturating_add target 65536#usize
+          let hi ← layout.smaller i1 «end»
+          if lo = 0#usize
+          then ok core.option.Option.None
+          else
+            if lo >= hi
+            then ok core.option.Option.None
+            else ok (core.option.Option.Some (lo, hi))
 
 /-- [inline_hook_core::patch::length]:
     Source: 'src/hook/patch.rs', lines 19:0-25:1
@@ -19136,7 +19394,7 @@ def registry.Registry.take
     ok (r1, self)
 
 /-- [inline_hook_core::return_stack::release_step]:
-    Source: 'src/hook/return_stack.rs', lines 14:0-20:1
+    Source: 'src/hook/return_stack.rs', lines 11:0-14:1
     Visibility: public -/
 def return_stack.release_step
   (depth : Std.Usize) : RustM (core.option.Option Std.Usize) := do
@@ -19149,23 +19407,23 @@ def return_stack.release_step
          ok (core.option.Option.Some i)
 
 /-- [inline_hook_core::return_stack::TLS_SIZE]
-    Source: 'src/hook/return_stack.rs', lines 22:0-22:32
+    Source: 'src/hook/return_stack.rs', lines 16:0-16:32
     Visibility: public -/
 @[global_simps, irreducible] def return_stack.TLS_SIZE : Std.Usize := 592#usize
 
 /-- [inline_hook_core::return_stack::SAVE_GUARD]
-    Source: 'src/hook/return_stack.rs', lines 23:0-23:34
+    Source: 'src/hook/return_stack.rs', lines 17:0-17:34
     Visibility: public -/
 @[global_simps, irreducible]
 def return_stack.SAVE_GUARD : Std.Usize := 236#usize
 
 /-- [inline_hook_core::return_stack::PREVIOUS]
-    Source: 'src/hook/return_stack.rs', lines 24:0-24:32
+    Source: 'src/hook/return_stack.rs', lines 18:0-18:32
     Visibility: public -/
 @[global_simps, irreducible] def return_stack.PREVIOUS : Std.Usize := 224#usize
 
 /-- [inline_hook_core::return_stack::enter]:
-    Source: 'src/hook/return_stack.rs', lines 33:0-35:1
+    Source: 'src/hook/return_stack.rs', lines 27:0-29:1
     Visibility: public -/
 def return_stack.enter
   (enabled : Std.Usize) (guard : Std.Usize) : RustM Bool := do
@@ -19174,14 +19432,14 @@ def return_stack.enter
   else ok false
 
 /-- [inline_hook_core::return_stack::{impl core::clone::Clone for inline_hook_core::return_stack::Action}::clone]:
-    Source: 'src/hook/return_stack.rs', lines 37:9-37:14
+    Source: 'src/hook/return_stack.rs', lines 31:9-31:14
     Visibility: public -/
 def return_stack.Action.Insts.CoreCloneClone.clone
   (self : return_stack.Action) : RustM return_stack.Action := do
   ok self
 
 /-- Trait implementation: [inline_hook_core::return_stack::{impl core::clone::Clone for inline_hook_core::return_stack::Action}]
-    Source: 'src/hook/return_stack.rs', lines 37:9-37:14 -/
+    Source: 'src/hook/return_stack.rs', lines 31:9-31:14 -/
 @[reducible]
 impl_def return_stack.Action.Insts.CoreCloneClone : core.clone.Clone
   return_stack.Action := {
@@ -19191,7 +19449,7 @@ impl_def return_stack.Action.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [inline_hook_core::return_stack::{impl core::marker::Copy for inline_hook_core::return_stack::Action}]
-    Source: 'src/hook/return_stack.rs', lines 37:16-37:20 -/
+    Source: 'src/hook/return_stack.rs', lines 31:16-31:20 -/
 @[reducible]
 def return_stack.Action.Insts.CoreMarkerCopy : core.marker.Copy
   return_stack.Action := {
@@ -19199,7 +19457,7 @@ def return_stack.Action.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [inline_hook_core::return_stack::{inline_hook_core::return_stack::Frames}::peek_top]:
-    Source: 'src/hook/return_stack.rs', lines 119:4-123:5
+    Source: 'src/hook/return_stack.rs', lines 113:4-117:5
     Visibility: public -/
 def return_stack.Frames.peek_top
   (self : return_stack.Frames) (depth : Std.Usize) :
@@ -19217,13 +19475,13 @@ def return_stack.Frames.peek_top
       ok (core.option.Option.Some (i, i1))
 
 /-- [inline_hook_core::return_stack::ENTRY_GUARD]
-    Source: 'src/hook/return_stack.rs', lines 189:0-189:42
+    Source: 'src/hook/return_stack.rs', lines 176:0-176:42
     Visibility: public -/
 @[global_simps, irreducible]
 def return_stack.ENTRY_GUARD : Std.Usize := core.num.Usize.MAX
 
 /-- [inline_hook_core::return_stack::pending_depth]:
-    Source: 'src/hook/return_stack.rs', lines 196:0-204:1
+    Source: 'src/hook/return_stack.rs', lines 183:0-191:1
     Visibility: public -/
 def return_stack.pending_depth
   (guard : Std.Usize) (depth : Std.Usize) : RustM Std.Usize := do
@@ -19241,29 +19499,24 @@ def return_stack.pending_depth
         else depth - 1#usize
 
 /-- [inline_hook_core::return_stack::bias]:
-    Source: 'src/hook/return_stack.rs', lines 208:0-214:1
+    Source: 'src/hook/return_stack.rs', lines 195:0-197:1
     Visibility: public -/
 def return_stack.bias (offset : Std.Usize) : RustM Std.Usize := do
-  if offset = 0#usize
-  then ok 0#usize
-  else ok 1#usize
+  ok (UScalar.cast_fromBool .Usize (offset != 0#usize))
 
 /-- [inline_hook_core::return_stack::pop_destination]:
-    Source: 'src/hook/return_stack.rs', lines 233:0-239:1
+    Source: 'src/hook/return_stack.rs', lines 210:0-212:1
     Visibility: public -/
 def return_stack.pop_destination
   (saved_pc : Std.Usize) (site_bias : core.option.Option Std.Usize)
   (fallback_bias : Std.Usize) :
   RustM Std.Usize
   := do
-  let ret_bias ←
-    match site_bias with
-    | core.option.Option.None => ok fallback_bias
-    | core.option.Option.Some value => ok value
-  core.num.Usize.wrapping_add saved_pc ret_bias
+  let i ← core.option.Option.unwrap_or site_bias fallback_bias
+  core.num.Usize.wrapping_add saved_pc i
 
 /-- [inline_hook_core::return_stack::saved_pc]:
-    Source: 'src/hook/return_stack.rs', lines 241:0-246:1
+    Source: 'src/hook/return_stack.rs', lines 214:0-219:1
     Visibility: public -/
 def return_stack.saved_pc (guard : Std.Usize) : RustM Std.Usize := do
   match guard.val with
@@ -19272,7 +19525,7 @@ def return_stack.saved_pc (guard : Std.Usize) : RustM Std.Usize := do
   | _ => ok guard
 
 /-- [inline_hook_core::return_stack::carrier_address]:
-    Source: 'src/hook/return_stack.rs', lines 248:0-250:1
+    Source: 'src/hook/return_stack.rs', lines 221:0-223:1
     Visibility: public -/
 def return_stack.carrier_address
   (base : Std.Usize) (index : Std.Usize) : RustM Std.Usize := do
@@ -19285,7 +19538,7 @@ def return_stack.carrier_address
 @[global_simps, irreducible] def abi.RETURN_PC : Std.Usize := 4#usize
 
 /-- [inline_hook_core::return_stack::stub]:
-    Source: 'src/hook/return_stack.rs', lines 253:0-259:1
+    Source: 'src/hook/return_stack.rs', lines 226:0-232:1
     Visibility: public -/
 def return_stack.stub
   (stack : Bool) (tls : Std.Usize) (frame : Std.Usize) (offset : Std.Usize) :
@@ -20129,7 +20382,7 @@ def abi.clock_ns
   core.num.Usize.wrapping_add i nanos
 
 /-- [inline_hook_core::sync::MAX_PID]
-    Source: 'src/runtime/sync.rs', lines 7:0-7:37
+    Source: 'src/runtime/sync.rs', lines 8:0-8:37
     Visibility: public -/
 @[global_simps, irreducible] def sync.MAX_PID : Std.U32 := 1073741822#u32
 
@@ -21701,7 +21954,7 @@ def maps.parse_stat_starttime
       Std.Usize residual
 
 /-- [inline_hook_core::sync::MAX_EINTR_RETRIES]
-    Source: 'src/runtime/sync.rs', lines 42:0-42:40
+    Source: 'src/runtime/sync.rs', lines 43:0-43:40
     Visibility: public -/
 @[global_simps, irreducible] def sync.MAX_EINTR_RETRIES : Std.Usize := 64#usize
 
@@ -21823,13 +22076,13 @@ def os_ops.read_proc_once_ops
     { start := 0#usize, «end» := sync.MAX_EINTR_RETRIES } os buf 0#usize
 
 /-- [inline_hook_core::sync::MAX_PROC_READS]
-    Source: 'src/runtime/sync.rs', lines 40:0-40:44
+    Source: 'src/runtime/sync.rs', lines 41:0-41:44
     Visibility: public -/
 @[global_simps, irreducible]
 def sync.MAX_PROC_READS : Std.Usize := 1000000#usize
 
 /-- [inline_hook_core::os_ops::feed]: loop body 0:
-    Source: 'src/runtime/os_ops.rs', lines 83:4-98:1 -/
+    Source: 'src/runtime/os_ops.rs', lines 77:4-92:1 -/
 @[rust_loop_body]
 def os_ops.feed_loop.body
   {T0 : Type _} (LinesInst : os_ops.Lines T0) (chunk : Array Std.U8 512#usize)
@@ -21965,7 +22218,7 @@ def os_ops.feed_loop.body
       ok (done (r1, visit, line, used, truncated))
 
 /-- [inline_hook_core::os_ops::feed]: loop 0:
-    Source: 'src/runtime/os_ops.rs', lines 83:4-98:1 -/
+    Source: 'src/runtime/os_ops.rs', lines 77:4-92:1 -/
 @[rust_loop]
 def os_ops.feed_loop
   {T0 : Type _} (LinesInst : os_ops.Lines T0)
@@ -21983,7 +22236,7 @@ def os_ops.feed_loop
     (iter, visit, line, used, truncated, start)
 
 /-- [inline_hook_core::os_ops::feed]:
-    Source: 'src/runtime/os_ops.rs', lines 74:0-98:1 -/
+    Source: 'src/runtime/os_ops.rs', lines 68:0-92:1 -/
 @[reducible]
 def os_ops.feed
   {T0 : Type _} (LinesInst : os_ops.Lines T0) (visit : T0)
@@ -21996,7 +22249,7 @@ def os_ops.feed
     count line used truncated 0#usize
 
 /-- [inline_hook_core::os_ops::each_line_read_ops]: loop body 0:
-    Source: 'src/runtime/os_ops.rs', lines 47:4-72:1
+    Source: 'src/runtime/os_ops.rs', lines 47:4-66:1
     Visibility: public -/
 @[rust_loop_body]
 def os_ops.each_line_read_ops_loop.body
@@ -22089,10 +22342,10 @@ def os_ops.each_line_read_ops_loop.body
           if rc > 512#isize
           then ok (done (core.result.Result.Err abi.ENOSPC, os1, visit))
           else
+            let count ← lift (IScalar.hcast .Usize rc)
             let chunk1 := as_mut_slice_back s1
-            let i ← lift (IScalar.hcast .Usize rc)
             let (r, visit1, line1, used1, truncated1) ←
-              os_ops.feed LinesInst visit chunk1 i line used truncated
+              os_ops.feed LinesInst visit chunk1 count line used truncated
             let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
             match cf with
             | core.ops.control_flow.ControlFlow.Continue val =>
@@ -22108,7 +22361,7 @@ def os_ops.each_line_read_ops_loop.body
               ok (done (r1, os1, visit1))
 
 /-- [inline_hook_core::os_ops::each_line_read_ops]: loop 0:
-    Source: 'src/runtime/os_ops.rs', lines 47:4-72:1
+    Source: 'src/runtime/os_ops.rs', lines 47:4-66:1
     Visibility: public -/
 @[rust_loop]
 def os_ops.each_line_read_ops_loop
@@ -22125,7 +22378,7 @@ def os_ops.each_line_read_ops_loop
     (iter, os, visit, chunk, line, used, truncated)
 
 /-- [inline_hook_core::os_ops::each_line_read_ops]:
-    Source: 'src/runtime/os_ops.rs', lines 42:0-72:1
+    Source: 'src/runtime/os_ops.rs', lines 42:0-66:1
     Visibility: public -/
 def os_ops.each_line_read_ops
   {T0 : Type _} {T1 : Type _} (LinuxOsT0U8Inst : os_ops.LinuxOs T0 Std.U8)
@@ -22138,7 +22391,7 @@ def os_ops.each_line_read_ops
     0#usize false
 
 /-- [inline_hook_core::os_ops::aux_value_ops::{impl core::ops::function::FnOnce<(inline_hook_core::Error,), i32> for inline_hook_core::os_ops::aux_value_ops::{closure}<'_0, T0>}::call_once]:
-    Source: 'src/runtime/os_ops.rs', lines 109:77-109:89 -/
+    Source: 'src/runtime/os_ops.rs', lines 103:77-103:89 -/
 def
   os_ops.aux_value_ops.closure.Insts.CoreOpsFunctionFnOnceTupleErrorI32.call_once
   {T0 : Type _} (LinuxOsT0UsizeInst : os_ops.LinuxOs T0 Std.Usize)
@@ -22149,7 +22402,7 @@ def
   ok (UScalar.hcast .I32 tupled_args1)
 
 /-- Trait implementation: [inline_hook_core::os_ops::aux_value_ops::{impl core::ops::function::FnOnce<(inline_hook_core::Error,), i32> for inline_hook_core::os_ops::aux_value_ops::{closure}<'_0, T0>}]
-    Source: 'src/runtime/os_ops.rs', lines 109:77-109:89 -/
+    Source: 'src/runtime/os_ops.rs', lines 103:77-103:89 -/
 @[reducible]
 def os_ops.aux_value_ops.closure.Insts.CoreOpsFunctionFnOnceTupleErrorI32 {T0 :
   Type _} (LinuxOsT0UsizeInst : os_ops.LinuxOs T0 Std.Usize) :
@@ -22160,7 +22413,7 @@ def os_ops.aux_value_ops.closure.Insts.CoreOpsFunctionFnOnceTupleErrorI32 {T0 :
 }
 
 /-- [inline_hook_core::os_ops::aux_value_ops]: loop body 0:
-    Source: 'src/runtime/os_ops.rs', lines 102:13-116:1
+    Source: 'src/runtime/os_ops.rs', lines 96:13-110:1
     Visibility: public -/
 @[rust_loop_body]
 def os_ops.aux_value_ops_loop.body
@@ -22211,7 +22464,7 @@ def os_ops.aux_value_ops_loop.body
       | abi.Read.Failed err => ok (done (core.result.Result.Err err, os1))
 
 /-- [inline_hook_core::os_ops::aux_value_ops]: loop 0:
-    Source: 'src/runtime/os_ops.rs', lines 102:13-116:1
+    Source: 'src/runtime/os_ops.rs', lines 96:13-110:1
     Visibility: public -/
 @[rust_loop]
 def os_ops.aux_value_ops_loop
@@ -22226,7 +22479,7 @@ def os_ops.aux_value_ops_loop
     (iter, os, data)
 
 /-- [inline_hook_core::os_ops::aux_value_ops]:
-    Source: 'src/runtime/os_ops.rs', lines 100:0-116:1
+    Source: 'src/runtime/os_ops.rs', lines 94:0-110:1
     Visibility: public -/
 def os_ops.aux_value_ops
   {T0 : Type _} (LinuxOsT0UsizeInst : os_ops.LinuxOs T0 Std.Usize) (os : T0)
@@ -22239,7 +22492,7 @@ def os_ops.aux_value_ops
     { start := 0#usize, «end» := sync.MAX_EINTR_RETRIES } os key data
 
 /-- [inline_hook_core::os_ops::bti_ops]: loop body 0:
-    Source: 'src/runtime/os_ops.rs', lines 120:4-134:1
+    Source: 'src/runtime/os_ops.rs', lines 114:4-128:1
     Visibility: public -/
 @[rust_loop_body]
 def os_ops.bti_ops_loop.body
@@ -22290,7 +22543,7 @@ def os_ops.bti_ops_loop.body
     else ok (cont (iter1, start))
 
 /-- [inline_hook_core::os_ops::bti_ops]: loop 0:
-    Source: 'src/runtime/os_ops.rs', lines 120:4-134:1
+    Source: 'src/runtime/os_ops.rs', lines 114:4-128:1
     Visibility: public -/
 @[rust_loop]
 def os_ops.bti_ops_loop
@@ -22303,14 +22556,14 @@ def os_ops.bti_ops_loop
     (iter, start)
 
 /-- [inline_hook_core::os_ops::bti_ops]:
-    Source: 'src/runtime/os_ops.rs', lines 118:0-134:1
+    Source: 'src/runtime/os_ops.rs', lines 112:0-128:1
     Visibility: public -/
 def os_ops.bti_ops (flags : Slice Std.U8) : RustM Bool := do
   let i ← core.slice.Slice.len flags
   os_ops.bti_ops_loop { start := 0#usize, «end» := i } flags 0#usize
 
 /-- [inline_hook_core::os_ops::perms_ops]:
-    Source: 'src/runtime/os_ops.rs', lines 149:0-151:1
+    Source: 'src/runtime/os_ops.rs', lines 143:0-145:1
     Visibility: public -/
 def os_ops.perms_ops
   (line : Slice Std.U8) (addr : Std.Usize) (len : Std.Usize) :
@@ -22320,7 +22573,7 @@ def os_ops.perms_ops
   core.result.Result.ok r
 
 /-- [inline_hook_core::os_ops::guarded_ops]:
-    Source: 'src/runtime/os_ops.rs', lines 137:0-147:1
+    Source: 'src/runtime/os_ops.rs', lines 131:0-141:1
     Visibility: public -/
 def os_ops.guarded_ops
   (line : Slice Std.U8) («at» : Std.Usize) (target : Bool) (trunc : Bool) :
@@ -22378,7 +22631,7 @@ def os_ops.guarded_ops
     else ok (core.result.Result.Ok core.option.Option.None, target)
 
 /-- [inline_hook_core::os_ops::single_threaded_ops]:
-    Source: 'src/runtime/os_ops.rs', lines 153:0-159:1
+    Source: 'src/runtime/os_ops.rs', lines 147:0-153:1
     Visibility: public -/
 def os_ops.single_threaded_ops
   (line : Slice Std.U8) (trunc : Bool) (found : Bool) :
@@ -22406,7 +22659,7 @@ def os_ops.single_threaded_ops
   else ok (core.result.Result.Ok false, found)
 
 /-- [inline_hook_core::os_ops::candidates_ops]:
-    Source: 'src/runtime/os_ops.rs', lines 161:0-177:1
+    Source: 'src/runtime/os_ops.rs', lines 155:0-171:1
     Visibility: public -/
 def os_ops.candidates_ops
   (line : Slice Std.U8) (target : Std.Usize) («end» : Std.Usize)
@@ -22439,7 +22692,7 @@ def os_ops.candidates_ops
     ok ((i5, i2), (a1, i4, p))
 
 /-- [inline_hook_core::os_ops::linux_protect_ops]:
-    Source: 'src/runtime/os_ops.rs', lines 194:0-199:1
+    Source: 'src/runtime/os_ops.rs', lines 188:0-193:1
     Visibility: public -/
 def os_ops.linux_protect_ops
   {T0 : Type _} (ProtectInst : os_ops.Protect T0) (os : T0)
@@ -22453,12 +22706,12 @@ def os_ops.linux_protect_ops
   | core.option.Option.Some prot => ProtectInst.apply os prot false
 
 /-- [inline_hook_core::sync::MAX_VMA_STEPS]
-    Source: 'src/runtime/sync.rs', lines 44:0-44:40
+    Source: 'src/runtime/sync.rs', lines 45:0-45:40
     Visibility: public -/
 @[global_simps, irreducible] def sync.MAX_VMA_STEPS : Std.Usize := 65536#usize
 
 /-- [inline_hook_core::os_ops::darwin_walk]: loop body 0:
-    Source: 'src/runtime/os_ops.rs', lines 231:4-246:1 -/
+    Source: 'src/runtime/os_ops.rs', lines 225:4-237:1 -/
 @[rust_loop_body]
 def os_ops.darwin_walk_loop.body
   {T0 : Type _} (DarwinOsInst : os_ops.DarwinOs T0) («end» : Std.Usize)
@@ -22495,7 +22748,7 @@ def os_ops.darwin_walk_loop.body
       ok (done (r1, os1))
 
 /-- [inline_hook_core::os_ops::darwin_walk]: loop 0:
-    Source: 'src/runtime/os_ops.rs', lines 231:4-246:1 -/
+    Source: 'src/runtime/os_ops.rs', lines 225:4-237:1 -/
 @[rust_loop]
 def os_ops.darwin_walk_loop
   {T0 : Type _} (DarwinOsInst : os_ops.DarwinOs T0)
@@ -22509,7 +22762,7 @@ def os_ops.darwin_walk_loop
     (iter, os, «at», want)
 
 /-- [inline_hook_core::os_ops::darwin_walk]:
-    Source: 'src/runtime/os_ops.rs', lines 229:0-246:1 -/
+    Source: 'src/runtime/os_ops.rs', lines 223:0-237:1 -/
 @[reducible]
 def os_ops.darwin_walk
   {T0 : Type _} (DarwinOsInst : os_ops.DarwinOs T0) (os : T0)
@@ -22521,7 +22774,7 @@ def os_ops.darwin_walk
     core.option.Option.None
 
 /-- [inline_hook_core::os_ops::darwin_perms_ops]:
-    Source: 'src/runtime/os_ops.rs', lines 223:0-227:1
+    Source: 'src/runtime/os_ops.rs', lines 217:0-221:1
     Visibility: public -/
 def os_ops.darwin_perms_ops
   {T0 : Type _} (DarwinOsInst : os_ops.DarwinOs T0) (os : T0)
@@ -22543,7 +22796,7 @@ def os_ops.darwin_perms_ops
     ok (r1, os)
 
 /-- [inline_hook_core::os_ops::darwin_protect_ops]:
-    Source: 'src/runtime/os_ops.rs', lines 201:0-221:1
+    Source: 'src/runtime/os_ops.rs', lines 195:0-215:1
     Visibility: public -/
 def os_ops.darwin_protect_ops
   {T0 : Type _} (DarwinOsInst : os_ops.DarwinOs T0) (os : T0)
@@ -22646,7 +22899,7 @@ def os_ops.darwin_protect_ops
             ok (abi.EACCES, os3)
 
 /-- [inline_hook_core::os_ops::darwin_candidates_ops]: loop body 0:
-    Source: 'src/runtime/os_ops.rs', lines 263:4-273:1
+    Source: 'src/runtime/os_ops.rs', lines 254:4-264:1
     Visibility: public -/
 @[rust_loop_body]
 def os_ops.darwin_candidates_ops_loop.body
@@ -22686,7 +22939,7 @@ def os_ops.darwin_candidates_ops_loop.body
         ok (done (r1, os1))
 
 /-- [inline_hook_core::os_ops::darwin_candidates_ops]: loop 0:
-    Source: 'src/runtime/os_ops.rs', lines 263:4-273:1
+    Source: 'src/runtime/os_ops.rs', lines 254:4-264:1
     Visibility: public -/
 @[rust_loop]
 def os_ops.darwin_candidates_ops_loop
@@ -22705,7 +22958,7 @@ def os_ops.darwin_candidates_ops_loop
     (iter, os, low, out, count)
 
 /-- [inline_hook_core::os_ops::darwin_candidates_ops]:
-    Source: 'src/runtime/os_ops.rs', lines 248:0-273:1
+    Source: 'src/runtime/os_ops.rs', lines 239:0-264:1
     Visibility: public -/
 def os_ops.darwin_candidates_ops
   {T0 : Type _} (DarwinOsInst : os_ops.DarwinOs T0) (os : T0) (pc : Std.Usize)
@@ -22761,302 +23014,95 @@ def quiesce.LEAVING : RustM Std.Usize := lifecycle.LEAVING_BIT
     Visibility: public -/
 @[global_simps, irreducible] def quiesce.SLOTS_MAX : Std.Usize := 1024#usize
 
-/-- [inline_hook_core::quiesce::drain_slots]: loop body 0:
-    Source: 'src/runtime/quiesce.rs', lines 74:4-82:5 -/
-@[rust_loop_body]
-def quiesce.drain_slots_loop.body
-  {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0) (pid : Std.Usize)
-  (me : Std.Usize) (sig : Std.Usize) (deadline : Std.Usize)
-  (iter : core.ops.range.Range Std.Usize) (os : T0)
-  (status : core.result.Result Unit Std.I32) :
-  RustM (ControlFlow ((core.ops.range.Range Std.Usize) × T0 ×
-    (core.result.Result Unit Std.I32)) ((core.result.Result Unit Std.I32) ×
-    T0))
-  := do
-  let (o, iter1) ←
-    core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next
-      core.Usize.Insts.CoreIterRangeStep iter
-  match o with
-  | core.option.Option.None => ok (done (status, os))
-  | core.option.Option.Some i =>
-    let (i1, os1) ← QuiesceOsInst.state os i
-    let i2 ← quiesce.LEAVING
-    let i3 ← lift (~~~ i2)
-    let tid ← lift (i1 &&& i3)
-    if tid != 0#usize
-    then
-      let (r, os2) ← QuiesceOsInst.await_exit os1 i pid me sig tid deadline
-      match r with
-      | core.result.Result.Ok _ =>
-        let os3 ← QuiesceOsInst.retire os2 i
-        ok (cont (iter1, os3, status))
-      | core.result.Result.Err _ => ok (cont (iter1, os2, r))
-    else ok (cont (iter1, os1, status))
-
-/-- [inline_hook_core::quiesce::drain_slots]: loop 0:
-    Source: 'src/runtime/quiesce.rs', lines 74:4-82:5 -/
-@[rust_loop]
-def quiesce.drain_slots_loop
-  {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0)
-  (iter : core.ops.range.Range Std.Usize) (os : T0) (pid : Std.Usize)
-  (me : Std.Usize) (sig : Std.Usize) (deadline : Std.Usize)
-  (status : core.result.Result Unit Std.I32) :
-  RustM ((core.result.Result Unit Std.I32) × T0)
-  := do
-  loop
-    (fun (iter1, os1, status1) => quiesce.drain_slots_loop.body QuiesceOsInst
-      pid me sig deadline iter1 os1 status1)
-    (iter, os, status)
-
-/-- [inline_hook_core::quiesce::drain_slots]:
-    Source: 'src/runtime/quiesce.rs', lines 63:0-84:1 -/
-def quiesce.drain_slots
+/-- [inline_hook_core::quiesce::retire]:
+    Source: 'src/runtime/quiesce.rs', lines 55:0-58:1 -/
+def quiesce.retire
   {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0) (os : T0)
-  (pid : Std.Usize) (me : Std.Usize) (sig : Std.Usize) (used : Std.Usize)
-  (deadline : Std.Usize) :
-  RustM ((core.result.Result Unit Std.I32) × T0)
-  := do
-  if used <= quiesce.SLOTS_MAX
-  then
-    quiesce.drain_slots_loop QuiesceOsInst
-      { start := 0#usize, «end» := used } os pid me sig deadline
-      (core.result.Result.Ok ())
-  else ok (core.result.Result.Err abi.EBUSY, os)
-
-/-- [inline_hook_core::quiesce::recover_pending]: loop body 0:
-    Source: 'src/runtime/quiesce.rs', lines 100:8-103:9 -/
-@[rust_loop_body]
-def quiesce.recover_pending_loop.body
-  {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0)
-  (iter : core.ops.range.Range Std.Usize) (os : T0) :
-  RustM (ControlFlow ((core.ops.range.Range Std.Usize) × T0) T0)
-  := do
-  let (o, iter1) ←
-    core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next
-      core.Usize.Insts.CoreIterRangeStep iter
-  match o with
-  | core.option.Option.None => ok (done os)
-  | core.option.Option.Some i =>
-    let os1 ← QuiesceOsInst.retire os i
-    let os2 ← QuiesceOsInst.save_pc os1 i 0#usize
-    ok (cont (iter1, os2))
-
-/-- [inline_hook_core::quiesce::recover_pending]: loop 0:
-    Source: 'src/runtime/quiesce.rs', lines 100:8-103:9 -/
-@[rust_loop]
-def quiesce.recover_pending_loop
-  {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0)
-  (iter : core.ops.range.Range Std.Usize) (os : T0) :
+  (i : Std.Usize) :
   RustM T0
   := do
-  loop
-    (fun (iter1, os1) => quiesce.recover_pending_loop.body QuiesceOsInst iter1
-      os1)
-    (iter, os)
+  let os1 ← QuiesceOsInst.store os i quiesce.Field.StartTime 0#usize
+  QuiesceOsInst.store os1 i quiesce.Field.TidState 0#usize
 
-/-- [inline_hook_core::quiesce::recover_pending]:
-    Source: 'src/runtime/quiesce.rs', lines 86:0-120:1 -/
-def quiesce.recover_pending
-  {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0) (os : T0)
-  (pid : Std.U32) (me : Std.Usize) (deadline : Std.Usize) (reset_stale : Bool)
-  :
-  RustM ((core.result.Result Unit Std.I32) × T0)
-  := do
-  let os1 ← QuiesceOsInst.wake os
-  let os2 ← QuiesceOsInst.writer_tid os1 0#usize
-  let os3 ← QuiesceOsInst.writer_pid os2 0#usize
-  let (sig, os4) ← QuiesceOsInst.pending os3
-  if reset_stale
-  then
-    let os5 ← QuiesceOsInst.save_used os4 0#usize
-    let os6 ←
-      quiesce.recover_pending_loop QuiesceOsInst
-        { start := 0#usize, «end» := quiesce.SLOTS_MAX } os5
-    if sig != 0#usize
-    then
-      let (old, os7) ← QuiesceOsInst.previous os6
-      let (b, os8) ← QuiesceOsInst.restore_disposition os7 sig old
-      if ¬ b
-      then
-        let os9 ← QuiesceOsInst.finish os8 true false pid
-        ok (core.result.Result.Err abi.EBUSY, os9)
-      else
-        let os9 ← QuiesceOsInst.clear_pending os8
-        ok (core.result.Result.Ok (), os9)
-    else
-      let os7 ← QuiesceOsInst.clear_pending os6
-      ok (core.result.Result.Ok (), os7)
-  else
-    let (used, os5) ← QuiesceOsInst.used os4
-    let i ← lift (UScalar.cast .Usize pid)
-    let (r, os6) ←
-      quiesce.drain_slots QuiesceOsInst os5 i me sig used deadline
-    let drained ← core.result.Result.is_ok r
-    if drained
-    then
-      if sig != 0#usize
-      then
-        let (old, os7) ← QuiesceOsInst.previous os6
-        let (b, os8) ← QuiesceOsInst.restore_disposition os7 sig old
-        if ¬ b
-        then
-          let os9 ← QuiesceOsInst.finish os8 true false pid
-          ok (core.result.Result.Err abi.EBUSY, os9)
-        else
-          let os9 ← QuiesceOsInst.clear_pending os8
-          ok (core.result.Result.Ok (), os9)
-      else
-        let os7 ← QuiesceOsInst.clear_pending os6
-        ok (core.result.Result.Ok (), os7)
-    else
-      let os7 ← QuiesceOsInst.finish os6 true false pid
-      ok (core.result.Result.Err abi.EBUSY, os7)
-
-/-- [inline_hook_core::quiesce::on_park]: loop body 0:
-    Source: 'src/runtime/quiesce.rs', lines 123:4-131:1
-    Visibility: public -/
+/-- [inline_hook_core::quiesce::save_pending]: loop body 0:
+    Source: 'src/runtime/quiesce.rs', lines 62:4-65:5 -/
 @[rust_loop_body]
-def quiesce.on_park_loop.body
-  {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0) (tid : Std.Usize)
-  (pc : Std.Usize) (iter : core.ops.range.Range Std.Usize) (os : T0) :
-  RustM (ControlFlow ((core.ops.range.Range Std.Usize) × T0) T0)
-  := do
-  let (o, iter1) ←
-    core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next
-      core.Usize.Insts.CoreIterRangeStep iter
-  match o with
-  | core.option.Option.None => ok (done os)
-  | core.option.Option.Some i =>
-    let (i1, os1) ← QuiesceOsInst.state os i
-    if i1 = tid
-    then
-      let os2 ← QuiesceOsInst.save_pc os1 i pc
-      let os3 ← QuiesceOsInst.wait os2
-      let i2 ← quiesce.LEAVING
-      let i3 ← lift (tid ||| i2)
-      let os4 ← QuiesceOsInst.publish os3 i i3
-      ok (done os4)
-    else ok (cont (iter1, os1))
-
-/-- [inline_hook_core::quiesce::on_park]: loop 0:
-    Source: 'src/runtime/quiesce.rs', lines 123:4-131:1
-    Visibility: public -/
-@[rust_loop]
-def quiesce.on_park_loop
+def quiesce.save_pending_loop.body
   {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0)
-  (iter : core.ops.range.Range Std.Usize) (os : T0) (tid : Std.Usize)
-  (pc : Std.Usize) :
-  RustM T0
-  := do
-  loop
-    (fun (iter1, os1) => quiesce.on_park_loop.body QuiesceOsInst tid pc iter1
-      os1)
-    (iter, os)
-
-/-- [inline_hook_core::quiesce::on_park]:
-    Source: 'src/runtime/quiesce.rs', lines 122:0-131:1
-    Visibility: public -/
-@[reducible]
-def quiesce.on_park
-  {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0) (os : T0)
-  (tid : Std.Usize) (pc : Std.Usize) :
-  RustM T0
-  := do
-  quiesce.on_park_loop QuiesceOsInst
-    { start := 0#usize, «end» := quiesce.SLOTS_MAX } os tid pc
-
-/-- [inline_hook_core::quiesce::install]: loop body 0:
-    Source: 'src/runtime/quiesce.rs', lines 135:4-161:1
-    Visibility: public -/
-@[rust_loop_body]
-def quiesce.install_loop.body
-  {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0) (top : Std.Usize)
-  (handler : Array Std.Usize 4#usize) (iter : core.ops.range.Range Std.Usize)
+  (old : Array Std.Usize 4#usize) (iter : core.ops.range.Range Std.Usize)
   (os : T0) :
-  RustM (ControlFlow ((core.ops.range.Range Std.Usize) × T0)
-    ((core.result.Result (Std.Usize × (Array Std.Usize 4#usize)) Std.I32) ×
-    T0))
+  RustM (ControlFlow ((core.ops.range.Range Std.Usize) × T0) T0)
   := do
   let (o, iter1) ←
     core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next
       core.Usize.Insts.CoreIterRangeStep iter
   match o with
-  | core.option.Option.None =>
-    ok (done (core.result.Result.Err abi.EOPNOTSUPP, os))
+  | core.option.Option.None => ok (done os)
   | core.option.Option.Some offset =>
-    let sig ← top - offset
-    let (r, os1) ← QuiesceOsInst.action os sig core.option.Option.None
-    let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
-    match cf with
-    | core.ops.control_flow.ControlFlow.Continue val =>
-      let i ← Array.index_usize val 0#usize
-      if i != 0#usize
-      then ok (cont (iter1, os1))
-      else
-        let os2 ← QuiesceOsInst.save_pending os1 sig val
-        let (r1, os3) ←
-          QuiesceOsInst.action os2 sig (core.option.Option.Some handler)
-        match r1 with
-        | core.result.Result.Ok old =>
-          let b ←
-            core.Array.Insts.CoreCmpPartialEqArray.ne
-              core.Usize.Insts.CoreCmpPartialEqUsize old val
-          let os4 ←
-            if b
-            then QuiesceOsInst.save_pending os3 sig old
-            else ok os3
-          let i1 ← Array.index_usize old 0#usize
-          if i1 != 0#usize
-          then
-            let (b1, os5) ← QuiesceOsInst.restore_disposition os4 sig old
-            if b1
-            then
-              let os6 ← QuiesceOsInst.clear_pending os5
-              ok (done (core.result.Result.Err abi.EBUSY, os6))
-            else ok (done (core.result.Result.Err abi.EIO, os5))
-          else ok (done (core.result.Result.Ok (sig, old), os4))
-        | core.result.Result.Err e =>
-          let os4 ← QuiesceOsInst.clear_pending os3
-          ok (done (core.result.Result.Err e, os4))
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      let r1 ←
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-          (Std.Usize × (Array Std.Usize 4#usize)) (core.convert.From.Blanket
-          Std.I32) residual
-      ok (done (r1, os1))
+    let i ← 3#usize - offset
+    let i1 ← Array.index_usize old i
+    let os1 ← QuiesceOsInst.save_old os i i1
+    ok (cont (iter1, os1))
 
-/-- [inline_hook_core::quiesce::install]: loop 0:
-    Source: 'src/runtime/quiesce.rs', lines 135:4-161:1
-    Visibility: public -/
+/-- [inline_hook_core::quiesce::save_pending]: loop 0:
+    Source: 'src/runtime/quiesce.rs', lines 62:4-65:5 -/
 @[rust_loop]
-def quiesce.install_loop
+def quiesce.save_pending_loop
   {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0)
-  (iter : core.ops.range.Range Std.Usize) (os : T0) (top : Std.Usize)
-  (handler : Array Std.Usize 4#usize) :
-  RustM ((core.result.Result (Std.Usize × (Array Std.Usize 4#usize)) Std.I32)
-    × T0)
+  (iter : core.ops.range.Range Std.Usize) (os : T0)
+  (old : Array Std.Usize 4#usize) :
+  RustM T0
   := do
   loop
-    (fun (iter1, os1) => quiesce.install_loop.body QuiesceOsInst top handler
-      iter1 os1)
+    (fun (iter1, os1) => quiesce.save_pending_loop.body QuiesceOsInst old iter1
+      os1)
     (iter, os)
 
-/-- [inline_hook_core::quiesce::install]:
-    Source: 'src/runtime/quiesce.rs', lines 133:0-161:1
-    Visibility: public -/
-def quiesce.install
+/-- [inline_hook_core::quiesce::save_pending]:
+    Source: 'src/runtime/quiesce.rs', lines 60:0-67:1 -/
+def quiesce.save_pending
   {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0) (os : T0)
-  (top : Std.Usize) :
-  RustM ((core.result.Result (Std.Usize × (Array Std.Usize 4#usize)) Std.I32)
-    × T0)
+  (sig : Std.Usize) (old : Array Std.Usize 4#usize) :
+  RustM T0
   := do
-  let (handler, os1) ← QuiesceOsInst.handler os
-  let i ← core.num.Usize.saturating_sub top 36#usize
-  quiesce.install_loop QuiesceOsInst { start := 0#usize, «end» := i } os1 top
-    handler
+  let os1 ←
+    quiesce.save_pending_loop QuiesceOsInst
+      { start := 0#usize, «end» := 4#usize } os old
+  QuiesceOsInst.save_signal os1 sig
+
+/-- [inline_hook_core::quiesce::clear_pending]:
+    Source: 'src/runtime/quiesce.rs', lines 69:0-72:1 -/
+def quiesce.clear_pending
+  {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0) (os : T0) :
+  RustM T0
+  := do
+  let os1 ← QuiesceOsInst.save_used os 0#usize
+  QuiesceOsInst.save_signal os1 0#usize
+
+/-- [inline_hook_core::quiesce::restore_disposition]:
+    Source: 'src/runtime/quiesce.rs', lines 74:0-80:1 -/
+def quiesce.restore_disposition
+  {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0) (os : T0)
+  (sig : Std.Usize) (old : Array Std.Usize 4#usize) :
+  RustM (Bool × T0)
+  := do
+  let (a, os1) ← QuiesceOsInst.handler os
+  let park ← Array.index_usize a 0#usize
+  let (r, os2) ← QuiesceOsInst.action os1 sig core.option.Option.None
+  match r with
+  | core.result.Result.Ok current =>
+    let i ← Array.index_usize current 0#usize
+    if i != park
+    then ok (true, os2)
+    else
+      let (r1, os3) ←
+        QuiesceOsInst.action os2 sig (core.option.Option.Some old)
+      let b ← core.result.Result.is_ok r1
+      ok (b, os3)
+  | core.result.Result.Err _ => ok (false, os2)
 
 /-- [inline_hook_core::quiesce::status_field]:
-    Source: 'src/runtime/quiesce.rs', lines 163:0-167:1 -/
+    Source: 'src/runtime/quiesce.rs', lines 214:0-218:1 -/
 def quiesce.status_field
   {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0) (os : T0)
   (path : Slice Std.U8) (field : Slice Std.U8) (radix : Std.U32) :
@@ -23091,7 +23137,7 @@ def quiesce.status_field
     ok (r1, os1)
 
 /-- [inline_hook_core::quiesce::blocked]:
-    Source: 'src/runtime/quiesce.rs', lines 170:0-177:1
+    Source: 'src/runtime/quiesce.rs', lines 221:0-226:1
     Visibility: public -/
 def quiesce.blocked
   {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0) (os : T0)
@@ -23130,8 +23176,459 @@ def quiesce.blocked
         Bool (core.convert.From.Blanket Std.I32) residual
     ok (r1, os)
 
+/-- [inline_hook_core::quiesce::{inline_hook_core::quiesce::Wait}::check]:
+    Source: 'src/runtime/quiesce.rs', lines 89:4-110:5
+    Visibility: public -/
+def quiesce.Wait.check
+  {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0) (self : quiesce.Wait)
+  (os : T0) :
+  RustM ((core.result.Result Bool Std.I32) × T0)
+  := do
+  match self with
+  | quiesce.Wait.Pause => ok (core.result.Result.Ok false, os)
+  | quiesce.Wait.Pc i pid =>
+    let (i1, os1) ← QuiesceOsInst.load os i quiesce.Field.SavedPc
+    if i1 != 0#usize
+    then ok (core.result.Result.Ok true, os1)
+    else
+      let (tid, os2) ← QuiesceOsInst.load os1 i quiesce.Field.TidState
+      let (i2, os3) ← QuiesceOsInst.signal os2 pid tid 0#usize
+      if i2 != abi.ESRCH
+      then ok (core.result.Result.Ok false, os3)
+      else ok (core.result.Result.Err abi.EBUSY, os3)
+  | quiesce.Wait.Exit i pid me sig tid expected =>
+    let (i1, os1) ← QuiesceOsInst.signal os pid tid 0#usize
+    let (os2, dead) ←
+      if i1 = abi.ESRCH
+      then ok (os1, true)
+      else
+        if expected != 0#usize
+        then
+          do
+          let (o, os3) ← QuiesceOsInst.task_starttime os1 tid
+          match o with
+          | core.option.Option.None => ok (os3, false)
+          | core.option.Option.Some t =>
+            let b ← if t != expected
+                      then ok true
+                      else ok false
+            ok (os3, b)
+        else ok (os1, false)
+    let (i2, os3) ← QuiesceOsInst.load os2 i quiesce.Field.TidState
+    let i3 ← quiesce.LEAVING
+    let i4 ← lift (i2 &&& i3)
+    let (os4, clear) ←
+      if dead
+      then ok (os3, false)
+      else
+        if i4 != 0#usize
+        then
+          if tid = me
+          then ok (os3, true)
+          else
+            do
+            let (r, os5) ← quiesce.blocked QuiesceOsInst os3 tid sig
+            match r with
+            | core.result.Result.Ok b =>
+              let b1 ← if b
+                         then ok false
+                         else ok true
+              ok (os5, b1)
+            | core.result.Result.Err _ => ok (os5, false)
+        else ok (os3, false)
+    let b ← lifecycle.drained dead (i4 != 0#usize) clear
+    ok (core.result.Result.Ok b, os4)
+
+/-- [inline_hook_core::sync::poll_should_continue]:
+    Source: 'src/runtime/sync.rs', lines 228:0-230:1
+    Visibility: public -/
+def sync.poll_should_continue
+  (iter : Std.Usize) (limit : Std.Usize) (now : Std.Usize)
+  (deadline : Std.Usize) :
+  RustM Bool
+  := do
+  if iter < limit
+  then ok (now < deadline)
+  else ok false
+
+/-- [inline_hook_core::sync::wait_until_ops]: loop body 0:
+    Source: 'src/runtime/sync.rs', lines 332:4-340:1
+    Visibility: public -/
+@[rust_loop_body]
+def sync.wait_until_ops_loop.body
+  {T0 : Type _} (quiesceQuiesceOsInst : quiesce.QuiesceOs T0)
+  («end» : Std.Usize) (max : Std.Usize) (wait : quiesce.Wait)
+  (iter : core.ops.range.Range Std.Usize) (os : T0) :
+  RustM (ControlFlow ((core.ops.range.Range Std.Usize) × T0)
+    ((core.result.Result Unit Std.I32) × T0))
+  := do
+  let (o, iter1) ←
+    core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next
+      core.Usize.Insts.CoreIterRangeStep iter
+  match o with
+  | core.option.Option.None => ok (done (core.result.Result.Err abi.EBUSY, os))
+  | core.option.Option.Some iter2 =>
+    let (r, os1) ← quiesce.Wait.check quiesceQuiesceOsInst wait os
+    let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      if val
+      then ok (done (core.result.Result.Ok (), os1))
+      else
+        let (r1, os2) ← quiesceQuiesceOsInst.now os1
+        let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
+        match cf1 with
+        | core.ops.control_flow.ControlFlow.Continue val1 =>
+          let b ← sync.poll_should_continue iter2 max val1 «end»
+          if b
+          then
+            let os3 ← quiesceQuiesceOsInst.yield_now os2
+            ok (cont (iter1, os3))
+          else ok (done (core.result.Result.Err abi.EBUSY, os2))
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let r2 ←
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+              Unit (core.convert.From.Blanket Std.I32) residual
+          ok (done (r2, os2))
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r1 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+          Unit (core.convert.From.Blanket Std.I32) residual
+      ok (done (r1, os1))
+
+/-- [inline_hook_core::sync::wait_until_ops]: loop 0:
+    Source: 'src/runtime/sync.rs', lines 332:4-340:1
+    Visibility: public -/
+@[rust_loop]
+def sync.wait_until_ops_loop
+  {T0 : Type _} (quiesceQuiesceOsInst : quiesce.QuiesceOs T0)
+  (iter : core.ops.range.Range Std.Usize) (os : T0) («end» : Std.Usize)
+  (max : Std.Usize) (wait : quiesce.Wait) :
+  RustM ((core.result.Result Unit Std.I32) × T0)
+  := do
+  loop
+    (fun (iter1, os1) => sync.wait_until_ops_loop.body quiesceQuiesceOsInst
+      «end» max wait iter1 os1)
+    (iter, os)
+
+/-- [inline_hook_core::sync::wait_until_ops]:
+    Source: 'src/runtime/sync.rs', lines 331:0-340:1
+    Visibility: public -/
+@[reducible]
+def sync.wait_until_ops
+  {T0 : Type _} (quiesceQuiesceOsInst : quiesce.QuiesceOs T0) (os : T0)
+  («end» : Std.Usize) (max : Std.Usize) (wait : quiesce.Wait) :
+  RustM ((core.result.Result Unit Std.I32) × T0)
+  := do
+  sync.wait_until_ops_loop quiesceQuiesceOsInst
+    { start := 0#usize, «end» := max } os «end» max wait
+
+/-- [inline_hook_core::sync::POLL_MAX_ITERS]
+    Source: 'src/runtime/sync.rs', lines 39:0-39:44
+    Visibility: public -/
+@[global_simps, irreducible]
+def sync.POLL_MAX_ITERS : Std.Usize := 1000000#usize
+
+/-- [inline_hook_core::quiesce::drain_slots]: loop body 0:
+    Source: 'src/runtime/quiesce.rs', lines 124:4-133:5 -/
+@[rust_loop_body]
+def quiesce.drain_slots_loop.body
+  {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0) (pid : Std.Usize)
+  (me : Std.Usize) (sig : Std.Usize) (deadline : Std.Usize)
+  (iter : core.ops.range.Range Std.Usize) (os : T0)
+  (status : core.result.Result Unit Std.I32) :
+  RustM (ControlFlow ((core.ops.range.Range Std.Usize) × T0 ×
+    (core.result.Result Unit Std.I32)) ((core.result.Result Unit Std.I32) ×
+    T0))
+  := do
+  let (o, iter1) ←
+    core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next
+      core.Usize.Insts.CoreIterRangeStep iter
+  match o with
+  | core.option.Option.None => ok (done (status, os))
+  | core.option.Option.Some i =>
+    let (i1, os1) ← QuiesceOsInst.load os i quiesce.Field.TidState
+    let i2 ← quiesce.LEAVING
+    let i3 ← lift (~~~ i2)
+    let tid ← lift (i1 &&& i3)
+    if tid != 0#usize
+    then
+      let (i4, os2) ← QuiesceOsInst.load os1 i quiesce.Field.StartTime
+      let (r, os3) ←
+        sync.wait_until_ops QuiesceOsInst os2 deadline sync.POLL_MAX_ITERS
+          (quiesce.Wait.Exit i pid me sig tid i4)
+      match r with
+      | core.result.Result.Ok _ =>
+        let os4 ← quiesce.retire QuiesceOsInst os3 i
+        ok (cont (iter1, os4, status))
+      | core.result.Result.Err _ => ok (cont (iter1, os3, r))
+    else ok (cont (iter1, os1, status))
+
+/-- [inline_hook_core::quiesce::drain_slots]: loop 0:
+    Source: 'src/runtime/quiesce.rs', lines 124:4-133:5 -/
+@[rust_loop]
+def quiesce.drain_slots_loop
+  {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0)
+  (iter : core.ops.range.Range Std.Usize) (os : T0) (pid : Std.Usize)
+  (me : Std.Usize) (sig : Std.Usize) (deadline : Std.Usize)
+  (status : core.result.Result Unit Std.I32) :
+  RustM ((core.result.Result Unit Std.I32) × T0)
+  := do
+  loop
+    (fun (iter1, os1, status1) => quiesce.drain_slots_loop.body QuiesceOsInst
+      pid me sig deadline iter1 os1 status1)
+    (iter, os, status)
+
+/-- [inline_hook_core::quiesce::drain_slots]:
+    Source: 'src/runtime/quiesce.rs', lines 113:0-135:1 -/
+def quiesce.drain_slots
+  {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0) (os : T0)
+  (pid : Std.Usize) (me : Std.Usize) (sig : Std.Usize) (used : Std.Usize)
+  (deadline : Std.Usize) :
+  RustM ((core.result.Result Unit Std.I32) × T0)
+  := do
+  if used <= quiesce.SLOTS_MAX
+  then
+    quiesce.drain_slots_loop QuiesceOsInst
+      { start := 0#usize, «end» := used } os pid me sig deadline
+      (core.result.Result.Ok ())
+  else ok (core.result.Result.Err abi.EBUSY, os)
+
+/-- [inline_hook_core::quiesce::recover_pending]: loop body 0:
+    Source: 'src/runtime/quiesce.rs', lines 151:8-154:9 -/
+@[rust_loop_body]
+def quiesce.recover_pending_loop.body
+  {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0)
+  (iter : core.ops.range.Range Std.Usize) (os : T0) :
+  RustM (ControlFlow ((core.ops.range.Range Std.Usize) × T0) T0)
+  := do
+  let (o, iter1) ←
+    core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next
+      core.Usize.Insts.CoreIterRangeStep iter
+  match o with
+  | core.option.Option.None => ok (done os)
+  | core.option.Option.Some i =>
+    let os1 ← quiesce.retire QuiesceOsInst os i
+    let os2 ← QuiesceOsInst.store os1 i quiesce.Field.SavedPc 0#usize
+    ok (cont (iter1, os2))
+
+/-- [inline_hook_core::quiesce::recover_pending]: loop 0:
+    Source: 'src/runtime/quiesce.rs', lines 151:8-154:9 -/
+@[rust_loop]
+def quiesce.recover_pending_loop
+  {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0)
+  (iter : core.ops.range.Range Std.Usize) (os : T0) :
+  RustM T0
+  := do
+  loop
+    (fun (iter1, os1) => quiesce.recover_pending_loop.body QuiesceOsInst iter1
+      os1)
+    (iter, os)
+
+/-- [inline_hook_core::quiesce::recover_pending]:
+    Source: 'src/runtime/quiesce.rs', lines 137:0-171:1 -/
+def quiesce.recover_pending
+  {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0) (os : T0)
+  (pid : Std.U32) (me : Std.Usize) (deadline : Std.Usize) (reset_stale : Bool)
+  :
+  RustM ((core.result.Result Unit Std.I32) × T0)
+  := do
+  let os1 ← QuiesceOsInst.wake os
+  let os2 ← QuiesceOsInst.writer_tid os1 0#usize
+  let os3 ← QuiesceOsInst.writer_pid os2 0#usize
+  let (sig, os4) ← QuiesceOsInst.pending os3
+  if reset_stale
+  then
+    let os5 ← QuiesceOsInst.save_used os4 0#usize
+    let os6 ←
+      quiesce.recover_pending_loop QuiesceOsInst
+        { start := 0#usize, «end» := quiesce.SLOTS_MAX } os5
+    if sig != 0#usize
+    then
+      let (old, os7) ← QuiesceOsInst.previous os6
+      let (b, os8) ← quiesce.restore_disposition QuiesceOsInst os7 sig old
+      if ¬ b
+      then
+        let os9 ← QuiesceOsInst.finish os8 true false pid
+        ok (core.result.Result.Err abi.EBUSY, os9)
+      else
+        let os9 ← quiesce.clear_pending QuiesceOsInst os8
+        ok (core.result.Result.Ok (), os9)
+    else
+      let os7 ← quiesce.clear_pending QuiesceOsInst os6
+      ok (core.result.Result.Ok (), os7)
+  else
+    let (used, os5) ← QuiesceOsInst.used os4
+    let i ← lift (UScalar.cast .Usize pid)
+    let (r, os6) ←
+      quiesce.drain_slots QuiesceOsInst os5 i me sig used deadline
+    let drained ← core.result.Result.is_ok r
+    if drained
+    then
+      if sig != 0#usize
+      then
+        let (old, os7) ← QuiesceOsInst.previous os6
+        let (b, os8) ← quiesce.restore_disposition QuiesceOsInst os7 sig old
+        if ¬ b
+        then
+          let os9 ← QuiesceOsInst.finish os8 true false pid
+          ok (core.result.Result.Err abi.EBUSY, os9)
+        else
+          let os9 ← quiesce.clear_pending QuiesceOsInst os8
+          ok (core.result.Result.Ok (), os9)
+      else
+        let os7 ← quiesce.clear_pending QuiesceOsInst os6
+        ok (core.result.Result.Ok (), os7)
+    else
+      let os7 ← QuiesceOsInst.finish os6 true false pid
+      ok (core.result.Result.Err abi.EBUSY, os7)
+
+/-- [inline_hook_core::quiesce::on_park]: loop body 0:
+    Source: 'src/runtime/quiesce.rs', lines 174:4-182:1
+    Visibility: public -/
+@[rust_loop_body]
+def quiesce.on_park_loop.body
+  {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0) (tid : Std.Usize)
+  (pc : Std.Usize) (iter : core.ops.range.Range Std.Usize) (os : T0) :
+  RustM (ControlFlow ((core.ops.range.Range Std.Usize) × T0) T0)
+  := do
+  let (o, iter1) ←
+    core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next
+      core.Usize.Insts.CoreIterRangeStep iter
+  match o with
+  | core.option.Option.None => ok (done os)
+  | core.option.Option.Some i =>
+    let (i1, os1) ← QuiesceOsInst.load os i quiesce.Field.TidState
+    if i1 = tid
+    then
+      let os2 ← QuiesceOsInst.store os1 i quiesce.Field.SavedPc pc
+      let os3 ← QuiesceOsInst.wait os2
+      let i2 ← quiesce.LEAVING
+      let i3 ← lift (tid ||| i2)
+      let os4 ← QuiesceOsInst.store os3 i quiesce.Field.TidState i3
+      ok (done os4)
+    else ok (cont (iter1, os1))
+
+/-- [inline_hook_core::quiesce::on_park]: loop 0:
+    Source: 'src/runtime/quiesce.rs', lines 174:4-182:1
+    Visibility: public -/
+@[rust_loop]
+def quiesce.on_park_loop
+  {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0)
+  (iter : core.ops.range.Range Std.Usize) (os : T0) (tid : Std.Usize)
+  (pc : Std.Usize) :
+  RustM T0
+  := do
+  loop
+    (fun (iter1, os1) => quiesce.on_park_loop.body QuiesceOsInst tid pc iter1
+      os1)
+    (iter, os)
+
+/-- [inline_hook_core::quiesce::on_park]:
+    Source: 'src/runtime/quiesce.rs', lines 173:0-182:1
+    Visibility: public -/
+@[reducible]
+def quiesce.on_park
+  {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0) (os : T0)
+  (tid : Std.Usize) (pc : Std.Usize) :
+  RustM T0
+  := do
+  quiesce.on_park_loop QuiesceOsInst
+    { start := 0#usize, «end» := quiesce.SLOTS_MAX } os tid pc
+
+/-- [inline_hook_core::quiesce::install]: loop body 0:
+    Source: 'src/runtime/quiesce.rs', lines 186:4-212:1
+    Visibility: public -/
+@[rust_loop_body]
+def quiesce.install_loop.body
+  {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0) (top : Std.Usize)
+  (handler : Array Std.Usize 4#usize) (iter : core.ops.range.Range Std.Usize)
+  (os : T0) :
+  RustM (ControlFlow ((core.ops.range.Range Std.Usize) × T0)
+    ((core.result.Result (Std.Usize × (Array Std.Usize 4#usize)) Std.I32) ×
+    T0))
+  := do
+  let (o, iter1) ←
+    core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next
+      core.Usize.Insts.CoreIterRangeStep iter
+  match o with
+  | core.option.Option.None =>
+    ok (done (core.result.Result.Err abi.EOPNOTSUPP, os))
+  | core.option.Option.Some offset =>
+    let sig ← top - offset
+    let (r, os1) ← QuiesceOsInst.action os sig core.option.Option.None
+    let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let i ← Array.index_usize val 0#usize
+      if i != 0#usize
+      then ok (cont (iter1, os1))
+      else
+        let os2 ← quiesce.save_pending QuiesceOsInst os1 sig val
+        let (r1, os3) ←
+          QuiesceOsInst.action os2 sig (core.option.Option.Some handler)
+        match r1 with
+        | core.result.Result.Ok old =>
+          let b ←
+            core.Array.Insts.CoreCmpPartialEqArray.ne
+              core.Usize.Insts.CoreCmpPartialEqUsize old val
+          let os4 ←
+            if b
+            then quiesce.save_pending QuiesceOsInst os3 sig old
+            else ok os3
+          let i1 ← Array.index_usize old 0#usize
+          if i1 != 0#usize
+          then
+            let (b1, os5) ←
+              quiesce.restore_disposition QuiesceOsInst os4 sig old
+            if b1
+            then
+              let os6 ← quiesce.clear_pending QuiesceOsInst os5
+              ok (done (core.result.Result.Err abi.EBUSY, os6))
+            else ok (done (core.result.Result.Err abi.EIO, os5))
+          else ok (done (core.result.Result.Ok (sig, old), os4))
+        | core.result.Result.Err e =>
+          let os4 ← quiesce.clear_pending QuiesceOsInst os3
+          ok (done (core.result.Result.Err e, os4))
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r1 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+          (Std.Usize × (Array Std.Usize 4#usize)) (core.convert.From.Blanket
+          Std.I32) residual
+      ok (done (r1, os1))
+
+/-- [inline_hook_core::quiesce::install]: loop 0:
+    Source: 'src/runtime/quiesce.rs', lines 186:4-212:1
+    Visibility: public -/
+@[rust_loop]
+def quiesce.install_loop
+  {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0)
+  (iter : core.ops.range.Range Std.Usize) (os : T0) (top : Std.Usize)
+  (handler : Array Std.Usize 4#usize) :
+  RustM ((core.result.Result (Std.Usize × (Array Std.Usize 4#usize)) Std.I32)
+    × T0)
+  := do
+  loop
+    (fun (iter1, os1) => quiesce.install_loop.body QuiesceOsInst top handler
+      iter1 os1)
+    (iter, os)
+
+/-- [inline_hook_core::quiesce::install]:
+    Source: 'src/runtime/quiesce.rs', lines 184:0-212:1
+    Visibility: public -/
+def quiesce.install
+  {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0) (os : T0)
+  (top : Std.Usize) :
+  RustM ((core.result.Result (Std.Usize × (Array Std.Usize 4#usize)) Std.I32)
+    × T0)
+  := do
+  let (handler, os1) ← QuiesceOsInst.handler os
+  let i ← core.num.Usize.saturating_sub top 36#usize
+  quiesce.install_loop QuiesceOsInst { start := 0#usize, «end» := i } os1 top
+    handler
+
 /-- [inline_hook_core::quiesce::{inline_hook_core::quiesce::Round}::invite]: loop body 0:
-    Source: 'src/runtime/quiesce.rs', lines 191:8-223:5
+    Source: 'src/runtime/quiesce.rs', lines 240:8-270:5
     Visibility: public -/
 @[rust_loop_body]
 def quiesce.Round.invite_loop.body
@@ -23156,29 +23653,30 @@ def quiesce.Round.invite_loop.body
         then ok (done (core.result.Result.Err abi.EBUSY, i2, true, os1))
         else
           let (before, os2) ← QuiesceOsInst.task_starttime os1 tid
-          let os3 ← QuiesceOsInst.save_pc os2 i2 0#usize
-          let os4 ← QuiesceOsInst.bind os3 i2 0#usize
-          let os5 ← QuiesceOsInst.publish os4 i2 tid
+          let os3 ← QuiesceOsInst.store os2 i2 quiesce.Field.SavedPc 0#usize
+          let os4 ←
+            QuiesceOsInst.store os3 i2 quiesce.Field.StartTime 0#usize
+          let os5 ← QuiesceOsInst.store os4 i2 quiesce.Field.TidState tid
           let (i3, os6) ← QuiesceOsInst.signal os5 i tid i1
           if i3 != 0#isize
           then
-            let os7 ← QuiesceOsInst.retire os6 i2
+            let os7 ← quiesce.retire QuiesceOsInst os6 i2
             ok (done (core.result.Result.Err abi.EBUSY, i2, b, os7))
           else
-            let (o1, os7) ← QuiesceOsInst.task_starttime os6 tid
+            let (after, os7) ← QuiesceOsInst.task_starttime os6 tid
+            let time ← core.option.Option.unwrap_or before 0#usize
             let os8 ←
-              match before with
-              | core.option.Option.None => ok os7
-              | core.option.Option.Some t0 =>
-                match o1 with
-                | core.option.Option.None => ok os7
-                | core.option.Option.Some t1 =>
-                  if t0 = t1
-                  then
-                    if t0 != 0#usize
-                    then QuiesceOsInst.bind os7 i2 t0
-                    else ok os7
-                  else ok os7
+              if time != 0#usize
+              then
+                do
+                let b1 ←
+                  core.option.Option.Insts.CoreCmpPartialEqOption.eq
+                    core.Usize.Insts.CoreCmpPartialEqUsize after
+                    (core.option.Option.Some time)
+                if b1
+                then QuiesceOsInst.store os7 i2 quiesce.Field.StartTime time
+                else ok os7
+              else ok os7
             let i4 ← i2 + 1#usize
             ok (done (core.result.Result.Ok (), i4, b, os8))
       | core.ops.control_flow.ControlFlow.Break residual =>
@@ -23188,7 +23686,7 @@ def quiesce.Round.invite_loop.body
         ok (done (r1, i2, b, os1))
     else ok (done (core.result.Result.Err abi.EOPNOTSUPP, i2, b, os))
   | core.option.Option.Some i3 =>
-    let (i4, os1) ← QuiesceOsInst.state os i3
+    let (i4, os1) ← QuiesceOsInst.load os i3 quiesce.Field.TidState
     let action ← lifecycle.slot_invite_action i4 tid
     if action = 1#i32
     then ok (done (core.result.Result.Ok (), i2, b, os1))
@@ -23198,7 +23696,7 @@ def quiesce.Round.invite_loop.body
       else ok (done (core.result.Result.Err action, i2, b, os1))
 
 /-- [inline_hook_core::quiesce::{inline_hook_core::quiesce::Round}::invite]: loop 0:
-    Source: 'src/runtime/quiesce.rs', lines 191:8-223:5
+    Source: 'src/runtime/quiesce.rs', lines 240:8-270:5
     Visibility: public -/
 @[rust_loop]
 def quiesce.Round.invite_loop
@@ -23213,7 +23711,7 @@ def quiesce.Round.invite_loop
     (iter, os)
 
 /-- [inline_hook_core::quiesce::{inline_hook_core::quiesce::Round}::invite]:
-    Source: 'src/runtime/quiesce.rs', lines 189:4-223:5
+    Source: 'src/runtime/quiesce.rs', lines 238:4-270:5
     Visibility: public -/
 def quiesce.Round.invite
   {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0) (self : quiesce.Round)
@@ -23230,7 +23728,7 @@ def quiesce.Round.invite
   else ok (core.result.Result.Err abi.EBUSY, self, os)
 
 /-- [inline_hook_core::quiesce::entry]:
-    Source: 'src/runtime/quiesce.rs', lines 463:0-472:1 -/
+    Source: 'src/runtime/quiesce.rs', lines 498:0-507:1 -/
 def quiesce.entry
   (data : Slice Std.U8) (pos : Std.Usize) :
   RustM (core.result.Result (Std.Usize × Std.Usize) Std.I32)
@@ -23382,7 +23880,7 @@ def quiesce.entry
       (Std.Usize × Std.Usize) (core.convert.From.Blanket Std.I32) residual
 
 /-- [inline_hook_core::quiesce::{inline_hook_core::quiesce::Round}::entries]: loop body 0:
-    Source: 'src/runtime/quiesce.rs', lines 249:8-266:5 -/
+    Source: 'src/runtime/quiesce.rs', lines 296:8-311:5 -/
 @[rust_loop_body]
 def quiesce.Round.entries_loop.body
   {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0) (data : Slice Std.U8)
@@ -23433,7 +23931,7 @@ def quiesce.Round.entries_loop.body
         ok (done (r1, self, os, found_self, seen))
 
 /-- [inline_hook_core::quiesce::{inline_hook_core::quiesce::Round}::entries]: loop 0:
-    Source: 'src/runtime/quiesce.rs', lines 249:8-266:5 -/
+    Source: 'src/runtime/quiesce.rs', lines 296:8-311:5 -/
 @[rust_loop]
 def quiesce.Round.entries_loop
   {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0)
@@ -23450,7 +23948,7 @@ def quiesce.Round.entries_loop
     (iter, self, os, found_self, seen, pos)
 
 /-- [inline_hook_core::quiesce::{inline_hook_core::quiesce::Round}::entries]:
-    Source: 'src/runtime/quiesce.rs', lines 241:4-266:5 -/
+    Source: 'src/runtime/quiesce.rs', lines 288:4-311:5 -/
 def quiesce.Round.entries
   {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0) (self : quiesce.Round)
   (os : T0) (data : Slice Std.U8) (found_self : Bool) (seen : Std.Usize) :
@@ -23462,7 +23960,7 @@ def quiesce.Round.entries
     self os data found_self seen 0#usize
 
 /-- [inline_hook_core::quiesce::{inline_hook_core::quiesce::Round}::scan]: loop body 0:
-    Source: 'src/runtime/quiesce.rs', lines 228:8-239:5
+    Source: 'src/runtime/quiesce.rs', lines 275:8-286:5
     Visibility: public -/
 @[rust_loop_body]
 def quiesce.Round.scan_loop.body
@@ -23529,7 +24027,7 @@ def quiesce.Round.scan_loop.body
       ok (done (r1, self, os1))
 
 /-- [inline_hook_core::quiesce::{inline_hook_core::quiesce::Round}::scan]: loop 0:
-    Source: 'src/runtime/quiesce.rs', lines 228:8-239:5
+    Source: 'src/runtime/quiesce.rs', lines 275:8-286:5
     Visibility: public -/
 @[rust_loop]
 def quiesce.Round.scan_loop
@@ -23546,7 +24044,7 @@ def quiesce.Round.scan_loop
     (iter, self, os, seen, found_self, buffer)
 
 /-- [inline_hook_core::quiesce::{inline_hook_core::quiesce::Round}::scan]:
-    Source: 'src/runtime/quiesce.rs', lines 224:4-239:5
+    Source: 'src/runtime/quiesce.rs', lines 271:4-286:5
     Visibility: public -/
 def quiesce.Round.scan
   {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0) (self : quiesce.Round)
@@ -23559,7 +24057,7 @@ def quiesce.Round.scan
     false buffer
 
 /-- [inline_hook_core::quiesce::{inline_hook_core::quiesce::Round}::await_slots]: loop body 0:
-    Source: 'src/runtime/quiesce.rs', lines 304:8-308:5 -/
+    Source: 'src/runtime/quiesce.rs', lines 343:8-347:5 -/
 @[rust_loop_body]
 def quiesce.Round.await_slots_loop.body
   {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0) (i : Std.Usize)
@@ -23573,7 +24071,9 @@ def quiesce.Round.await_slots_loop.body
   match o with
   | core.option.Option.None => ok (done (core.result.Result.Ok (), os))
   | core.option.Option.Some i2 =>
-    let (r, os1) ← QuiesceOsInst.await_pc os i2 i i1
+    let (r, os1) ←
+      sync.wait_until_ops QuiesceOsInst os i1 sync.POLL_MAX_ITERS
+        (quiesce.Wait.Pc i2 i)
     let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
     match cf with
     | core.ops.control_flow.ControlFlow.Continue _ => ok (cont (iter1, os1))
@@ -23584,7 +24084,7 @@ def quiesce.Round.await_slots_loop.body
       ok (done (r1, os1))
 
 /-- [inline_hook_core::quiesce::{inline_hook_core::quiesce::Round}::await_slots]: loop 0:
-    Source: 'src/runtime/quiesce.rs', lines 304:8-308:5 -/
+    Source: 'src/runtime/quiesce.rs', lines 343:8-347:5 -/
 @[rust_loop]
 def quiesce.Round.await_slots_loop
   {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0)
@@ -23598,7 +24098,7 @@ def quiesce.Round.await_slots_loop
     (iter, os)
 
 /-- [inline_hook_core::quiesce::{inline_hook_core::quiesce::Round}::await_slots]:
-    Source: 'src/runtime/quiesce.rs', lines 303:4-308:5 -/
+    Source: 'src/runtime/quiesce.rs', lines 342:4-347:5 -/
 @[reducible]
 def quiesce.Round.await_slots
   {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0) (self : quiesce.Round)
@@ -23609,7 +24109,7 @@ def quiesce.Round.await_slots
     { start := 0#usize, «end» := self.used } self.pid self.deadline os
 
 /-- [inline_hook_core::quiesce::{inline_hook_core::quiesce::Round}::outside]: loop body 0:
-    Source: 'src/runtime/quiesce.rs', lines 294:8-301:5 -/
+    Source: 'src/runtime/quiesce.rs', lines 333:8-341:5 -/
 @[rust_loop_body]
 def quiesce.Round.outside_loop.body
   {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0) (start : Std.Usize)
@@ -23622,15 +24122,15 @@ def quiesce.Round.outside_loop.body
   match o with
   | core.option.Option.None => ok (done (true, os))
   | core.option.Option.Some i =>
-    let (i1, os1) ← QuiesceOsInst.state os i
-    let (i2, os2) ← QuiesceOsInst.pc os1 i
-    let b ← lifecycle.slot_parked_outside i1 i2 start «end»
+    let (state, os1) ← QuiesceOsInst.load os i quiesce.Field.TidState
+    let (pc, os2) ← QuiesceOsInst.load os1 i quiesce.Field.SavedPc
+    let b ← lifecycle.slot_parked_outside state pc start «end»
     if b
     then ok (cont (iter1, os2))
     else ok (done (false, os2))
 
 /-- [inline_hook_core::quiesce::{inline_hook_core::quiesce::Round}::outside]: loop 0:
-    Source: 'src/runtime/quiesce.rs', lines 294:8-301:5 -/
+    Source: 'src/runtime/quiesce.rs', lines 333:8-341:5 -/
 @[rust_loop]
 def quiesce.Round.outside_loop
   {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0)
@@ -23644,7 +24144,7 @@ def quiesce.Round.outside_loop
     (iter, os)
 
 /-- [inline_hook_core::quiesce::{inline_hook_core::quiesce::Round}::outside]:
-    Source: 'src/runtime/quiesce.rs', lines 293:4-301:5 -/
+    Source: 'src/runtime/quiesce.rs', lines 332:4-341:5 -/
 @[reducible]
 def quiesce.Round.outside
   {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0) (self : quiesce.Round)
@@ -23655,7 +24155,7 @@ def quiesce.Round.outside
     { start := 0#usize, «end» := self.used } os start «end»
 
 /-- [inline_hook_core::quiesce::{inline_hook_core::quiesce::Round}::park_all]: loop body 0:
-    Source: 'src/runtime/quiesce.rs', lines 268:8-290:5
+    Source: 'src/runtime/quiesce.rs', lines 313:8-330:5
     Visibility: public -/
 @[rust_loop_body]
 def quiesce.Round.park_all_loop.body
@@ -23762,7 +24262,7 @@ def quiesce.Round.park_all_loop.body
       ok (done (r1, self, os1))
 
 /-- [inline_hook_core::quiesce::{inline_hook_core::quiesce::Round}::park_all]: loop 0:
-    Source: 'src/runtime/quiesce.rs', lines 268:8-290:5
+    Source: 'src/runtime/quiesce.rs', lines 313:8-330:5
     Visibility: public -/
 @[rust_loop]
 def quiesce.Round.park_all_loop
@@ -23777,7 +24277,7 @@ def quiesce.Round.park_all_loop
     (iter, self, os)
 
 /-- [inline_hook_core::quiesce::{inline_hook_core::quiesce::Round}::park_all]:
-    Source: 'src/runtime/quiesce.rs', lines 267:4-290:5
+    Source: 'src/runtime/quiesce.rs', lines 312:4-330:5
     Visibility: public -/
 @[reducible]
 def quiesce.Round.park_all
@@ -23789,7 +24289,7 @@ def quiesce.Round.park_all
     { start := 0#usize, «end» := 8#usize } self os start «end»
 
 /-- [inline_hook_core::quiesce::{inline_hook_core::quiesce::Round}::release]:
-    Source: 'src/runtime/quiesce.rs', lines 309:4-316:5
+    Source: 'src/runtime/quiesce.rs', lines 348:4-355:5
     Visibility: public -/
 def quiesce.Round.release
   {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0) (self : quiesce.Round)
@@ -23821,7 +24321,7 @@ def quiesce.Round.release
     ok (r1, self, os2)
 
 /-- [inline_hook_core::quiesce::{inline_hook_core::quiesce::Round}::all_still_parked]: loop body 0:
-    Source: 'src/runtime/quiesce.rs', lines 320:8-324:5 -/
+    Source: 'src/runtime/quiesce.rs', lines 359:8-363:5 -/
 @[rust_loop_body]
 def quiesce.Round.all_still_parked_loop.body
   {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0)
@@ -23834,7 +24334,7 @@ def quiesce.Round.all_still_parked_loop.body
   match o with
   | core.option.Option.None => ok (done (true, os))
   | core.option.Option.Some i =>
-    let (i1, os1) ← QuiesceOsInst.state os i
+    let (i1, os1) ← QuiesceOsInst.load os i quiesce.Field.TidState
     let i2 ← quiesce.LEAVING
     let i3 ← lift (i1 &&& i2)
     if i3 != 0#usize
@@ -23842,7 +24342,7 @@ def quiesce.Round.all_still_parked_loop.body
     else ok (cont (iter1, os1))
 
 /-- [inline_hook_core::quiesce::{inline_hook_core::quiesce::Round}::all_still_parked]: loop 0:
-    Source: 'src/runtime/quiesce.rs', lines 320:8-324:5 -/
+    Source: 'src/runtime/quiesce.rs', lines 359:8-363:5 -/
 @[rust_loop]
 def quiesce.Round.all_still_parked_loop
   {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0)
@@ -23855,7 +24355,7 @@ def quiesce.Round.all_still_parked_loop
     (iter, os)
 
 /-- [inline_hook_core::quiesce::{inline_hook_core::quiesce::Round}::all_still_parked]:
-    Source: 'src/runtime/quiesce.rs', lines 318:4-324:5 -/
+    Source: 'src/runtime/quiesce.rs', lines 357:4-363:5 -/
 def quiesce.Round.all_still_parked
   {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0) (self : quiesce.Round)
   (os : T0) :
@@ -23868,24 +24368,24 @@ def quiesce.Round.all_still_parked
       { start := 0#usize, «end» := self.used } os
 
 /-- [inline_hook_core::quiesce::{inline_hook_core::quiesce::Round}::commit_if_parked]:
-    Source: 'src/runtime/quiesce.rs', lines 325:4-334:5
+    Source: 'src/runtime/quiesce.rs', lines 364:4-373:5
     Visibility: public -/
 def quiesce.Round.commit_if_parked
   {T0 : Type _} {T1 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0)
-  (CommitInst : quiesce.Commit T1) (self : quiesce.Round) (os : T0)
-  (commit : T1) :
+  (CommitInst : quiesce.Commit T1) (self : quiesce.Round) (os : T0) (job : T1)
+  :
   RustM ((core.result.Result Std.I32 Std.I32) × quiesce.Round × T0 × T1)
   := do
   let (b, os1) ← quiesce.Round.all_still_parked QuiesceOsInst self os
   if b
   then
-    let (outcome, commit1) ← CommitInst.commit commit
+    let (outcome, job1) ← CommitInst.commit job
     let (b1, os2) ← quiesce.Round.all_still_parked QuiesceOsInst self os1
-    ok (outcome, { self with escaped := (¬ b1) }, os2, commit1)
-  else ok (core.result.Result.Err abi.EBUSY, self, os1, commit)
+    ok (outcome, { self with escaped := (¬ b1) }, os2, job1)
+  else ok (core.result.Result.Err abi.EBUSY, self, os1, job)
 
 /-- [inline_hook_core::quiesce::{inline_hook_core::quiesce::Round}::lower_free]: loop body 0:
-    Source: 'src/runtime/quiesce.rs', lines 369:8-377:5 -/
+    Source: 'src/runtime/quiesce.rs', lines 408:8-414:5 -/
 @[rust_loop_body]
 def quiesce.Round.lower_free_loop.body
   {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0) (i : Std.Usize)
@@ -23901,16 +24401,22 @@ def quiesce.Round.lower_free_loop.body
     let i1 ← i - 1#usize
     let i2 ← i1 - offset
     let (r, os1) ← QuiesceOsInst.action os i2 core.option.Option.None
-    match r with
-    | core.result.Result.Ok cur =>
-      let i3 ← Array.index_usize cur 0#usize
-      if i3 = 0#usize
-      then ok (done (true, os1))
-      else ok (cont (iter1, os1))
-    | core.result.Result.Err _ => ok (cont (iter1, os1))
+    let (os2, iter2, b) ←
+      match r with
+      | core.result.Result.Ok cur =>
+        do
+        let i3 ← Array.index_usize cur 0#usize
+        let b1 ← if i3 = 0#usize
+                   then ok true
+                   else ok false
+        ok (os1, iter1, b1)
+      | core.result.Result.Err _ => ok (os1, iter1, false)
+    if b
+    then ok (done (true, os2))
+    else ok (cont (iter2, os2))
 
 /-- [inline_hook_core::quiesce::{inline_hook_core::quiesce::Round}::lower_free]: loop 0:
-    Source: 'src/runtime/quiesce.rs', lines 369:8-377:5 -/
+    Source: 'src/runtime/quiesce.rs', lines 408:8-414:5 -/
 @[rust_loop]
 def quiesce.Round.lower_free_loop
   {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0)
@@ -23923,7 +24429,7 @@ def quiesce.Round.lower_free_loop
     (iter, os)
 
 /-- [inline_hook_core::quiesce::{inline_hook_core::quiesce::Round}::lower_free]:
-    Source: 'src/runtime/quiesce.rs', lines 368:4-377:5 -/
+    Source: 'src/runtime/quiesce.rs', lines 407:4-414:5 -/
 def quiesce.Round.lower_free
   {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0) (self : quiesce.Round)
   (os : T0) :
@@ -23934,7 +24440,7 @@ def quiesce.Round.lower_free
     { start := 0#usize, «end» := i } self.sig os
 
 /-- [inline_hook_core::quiesce::{inline_hook_core::quiesce::Round}::settle]: loop body 0:
-    Source: 'src/runtime/quiesce.rs', lines 345:8-367:5
+    Source: 'src/runtime/quiesce.rs', lines 384:8-406:5
     Visibility: public -/
 @[rust_loop_body]
 def quiesce.Round.settle_loop.body
@@ -23998,7 +24504,9 @@ def quiesce.Round.settle_loop.body
               ok (done (core.result.Result.Err abi.EBUSY,
                 { self1 with masked := false }, os4, commit))
             else
-              let os5 ← QuiesceOsInst.pause os4 self1.deadline
+              let (_, os5) ←
+                sync.wait_until_ops QuiesceOsInst os4 self1.deadline 1#usize
+                  quiesce.Wait.Pause
               let (r1, os6) ← QuiesceOsInst.now os5
               let (os7, iter2, b5) ←
                 match r1 with
@@ -24028,7 +24536,9 @@ def quiesce.Round.settle_loop.body
               ok (done (core.result.Result.Err abi.EBUSY,
                 { self1 with masked := false }, os4, commit))
             else
-              let os5 ← QuiesceOsInst.pause os4 self1.deadline
+              let (_, os5) ←
+                sync.wait_until_ops QuiesceOsInst os4 self1.deadline 1#usize
+                  quiesce.Wait.Pause
               let (r1, os6) ← QuiesceOsInst.now os5
               let (os7, iter2, b4) ←
                 match r1 with
@@ -24065,7 +24575,9 @@ def quiesce.Round.settle_loop.body
             ok (done (core.result.Result.Err abi.EBUSY,
               { self1 with masked := false }, os3, commit))
           else
-            let os4 ← QuiesceOsInst.pause os3 self1.deadline
+            let (_, os4) ←
+              sync.wait_until_ops QuiesceOsInst os3 self1.deadline 1#usize
+                quiesce.Wait.Pause
             let (r1, os5) ← QuiesceOsInst.now os4
             let (os6, iter2, b4) ←
               match r1 with
@@ -24093,7 +24605,9 @@ def quiesce.Round.settle_loop.body
             ok (done (core.result.Result.Err abi.EBUSY,
               { self1 with masked := false }, os3, commit))
           else
-            let os4 ← QuiesceOsInst.pause os3 self1.deadline
+            let (_, os4) ←
+              sync.wait_until_ops QuiesceOsInst os3 self1.deadline 1#usize
+                quiesce.Wait.Pause
             let (r1, os5) ← QuiesceOsInst.now os4
             let (os6, iter2, b3) ←
               match r1 with
@@ -24114,7 +24628,7 @@ def quiesce.Round.settle_loop.body
         | _ => ok (done (core.result.Result.Err e, self, os2, commit))
 
 /-- [inline_hook_core::quiesce::{inline_hook_core::quiesce::Round}::settle]: loop 0:
-    Source: 'src/runtime/quiesce.rs', lines 345:8-367:5
+    Source: 'src/runtime/quiesce.rs', lines 384:8-406:5
     Visibility: public -/
 @[rust_loop]
 def quiesce.Round.settle_loop
@@ -24132,7 +24646,7 @@ def quiesce.Round.settle_loop
     (iter, i, i1, i2, i3, i4, b, b1, os)
 
 /-- [inline_hook_core::quiesce::{inline_hook_core::quiesce::Round}::settle]:
-    Source: 'src/runtime/quiesce.rs', lines 336:4-367:5
+    Source: 'src/runtime/quiesce.rs', lines 375:4-406:5
     Visibility: public -/
 def quiesce.Round.settle
   {T0 : Type _} {T1 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0)
@@ -24147,7 +24661,7 @@ def quiesce.Round.settle
     self.deadline self.used self.masked self.escaped os2 lo hi commit
 
 /-- [inline_hook_core::quiesce::{inline_hook_core::quiesce::Round}::finish]:
-    Source: 'src/runtime/quiesce.rs', lines 378:4-401:5
+    Source: 'src/runtime/quiesce.rs', lines 415:4-438:5
     Visibility: public -/
 def quiesce.Round.finish
   {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0) (self : quiesce.Round)
@@ -24162,7 +24676,7 @@ def quiesce.Round.finish
     then
       do
       let (restored1, os3) ←
-        QuiesceOsInst.restore_disposition os1 self1.sig old
+        quiesce.restore_disposition QuiesceOsInst os1 self1.sig old
       ok (self1, os3, restored1)
     else ok (self1, os1, false)
   let os3 ← QuiesceOsInst.writer_tid os2 0#usize
@@ -24170,7 +24684,7 @@ def quiesce.Round.finish
   let (self3, os5) ←
     if restored
     then do
-         let os6 ← QuiesceOsInst.clear_pending os4
+         let os6 ← quiesce.clear_pending QuiesceOsInst os4
          ok (self2, os6)
     else do
          let os6 ← QuiesceOsInst.save_used os4 self2.used
@@ -24182,7 +24696,7 @@ def quiesce.Round.finish
   ok (status1, self3, os6)
 
 /-- [inline_hook_core::quiesce::acquire_round]:
-    Source: 'src/runtime/quiesce.rs', lines 404:0-414:1 -/
+    Source: 'src/runtime/quiesce.rs', lines 441:0-451:1 -/
 def quiesce.acquire_round
   {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0) (os : T0) :
   RustM ((core.result.Result (Std.U32 × Std.Usize × Std.Usize) Std.I32) ×
@@ -24274,7 +24788,7 @@ def quiesce.acquire_round
     ok (r1, os1)
 
 /-- [inline_hook_core::quiesce::recover_if_pending]:
-    Source: 'src/runtime/quiesce.rs', lines 416:0-422:1
+    Source: 'src/runtime/quiesce.rs', lines 453:0-459:1
     Visibility: public -/
 def quiesce.recover_if_pending
   {T0 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0) (os : T0) :
@@ -24298,12 +24812,12 @@ def quiesce.recover_if_pending
   else ok (core.result.Result.Ok (), os1)
 
 /-- [inline_hook_core::sync::MAX_RT_SIGNALS]
-    Source: 'src/runtime/sync.rs', lines 46:0-46:37
+    Source: 'src/runtime/sync.rs', lines 47:0-47:37
     Visibility: public -/
 @[global_simps, irreducible] def sync.MAX_RT_SIGNALS : Std.Usize := 28#usize
 
 /-- [inline_hook_core::quiesce::with_quiesced_threads]: loop body 0:
-    Source: 'src/runtime/quiesce.rs', lines 441:4-460:1
+    Source: 'src/runtime/quiesce.rs', lines 478:4-495:1
     Visibility: public -/
 @[rust_loop_body]
 def quiesce.with_quiesced_threads_loop.body
@@ -24378,7 +24892,7 @@ def quiesce.with_quiesced_threads_loop.body
       else ok (done (core.result.Result.Err e, os2, commit))
 
 /-- [inline_hook_core::quiesce::with_quiesced_threads]: loop 0:
-    Source: 'src/runtime/quiesce.rs', lines 441:4-460:1
+    Source: 'src/runtime/quiesce.rs', lines 478:4-495:1
     Visibility: public -/
 @[rust_loop]
 def quiesce.with_quiesced_threads_loop
@@ -24396,7 +24910,7 @@ def quiesce.with_quiesced_threads_loop
     (iter, os, commit, top, round)
 
 /-- [inline_hook_core::quiesce::with_quiesced_threads]:
-    Source: 'src/runtime/quiesce.rs', lines 424:0-460:1
+    Source: 'src/runtime/quiesce.rs', lines 461:0-495:1
     Visibility: public -/
 def quiesce.with_quiesced_threads
   {T0 : Type _} {T1 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0)
@@ -24429,90 +24943,84 @@ def quiesce.with_quiesced_threads
     ok (status, os1, commit)
 
 /-- [inline_hook_core::sync::WAITERS]
-    Source: 'src/runtime/sync.rs', lines 9:0-9:27
+    Source: 'src/runtime/sync.rs', lines 10:0-10:27
     Visibility: public -/
 @[global_simps, irreducible] def sync.WAITERS : Std.U32 := 1#u32
 
 /-- [inline_hook_core::sync::DIRTY]
-    Source: 'src/runtime/sync.rs', lines 11:0-11:25
+    Source: 'src/runtime/sync.rs', lines 12:0-12:25
     Visibility: public -/
 @[global_simps, irreducible] def sync.DIRTY : Std.U32 := 2#u32
 
 /-- [inline_hook_core::sync::POISONED]
-    Source: 'src/runtime/sync.rs', lines 13:0-13:35
+    Source: 'src/runtime/sync.rs', lines 14:0-14:35
     Visibility: public -/
 @[global_simps, irreducible] def sync.POISONED : Std.U32 := core.num.U32.MAX
 
 /-- [inline_hook_core::sync::POISONED_U64]
-    Source: 'src/runtime/sync.rs', lines 15:0-15:39
+    Source: 'src/runtime/sync.rs', lines 16:0-16:39
     Visibility: public -/
 @[global_simps, irreducible]
 def sync.POISONED_U64 : Std.U64 := core.num.U64.MAX
 
 /-- [inline_hook_core::sync::YIELD_LIMIT]
-    Source: 'src/runtime/sync.rs', lines 18:0-18:34
+    Source: 'src/runtime/sync.rs', lines 19:0-19:34
     Visibility: public -/
 @[global_simps, irreducible] def sync.YIELD_LIMIT : Std.Usize := 64#usize
 
 /-- [inline_hook_core::sync::CONTROL_TIMEOUT_NS]
-    Source: 'src/runtime/sync.rs', lines 20:0-20:52
+    Source: 'src/runtime/sync.rs', lines 21:0-21:52
     Visibility: public -/
 @[global_simps, irreducible]
 def sync.CONTROL_TIMEOUT_NS : Std.Usize := 2000000000#usize
 
 /-- [inline_hook_core::sync::CONTROL_SLICE_NS]
-    Source: 'src/runtime/sync.rs', lines 22:0-22:48
+    Source: 'src/runtime/sync.rs', lines 23:0-23:48
     Visibility: public -/
 @[global_simps, irreducible]
 def sync.CONTROL_SLICE_NS : Std.Usize := 100000000#usize
 
 /-- [inline_hook_core::sync::FALLBACK_ITERS]
-    Source: 'src/runtime/sync.rs', lines 24:0-24:37
+    Source: 'src/runtime/sync.rs', lines 25:0-25:37
     Visibility: public -/
 @[global_simps, irreducible] def sync.FALLBACK_ITERS : Std.Usize := 96#usize
 
 /-- [inline_hook_core::sync::MAX_CONTROL_ATTEMPTS]
-    Source: 'src/runtime/sync.rs', lines 26:0-26:50
+    Source: 'src/runtime/sync.rs', lines 27:0-27:50
     Visibility: public -/
 @[global_simps, irreducible]
 def sync.MAX_CONTROL_ATTEMPTS : Std.Usize := 1000000#usize
 
 /-- [inline_hook_core::sync::PARK_SLICE_NS]
-    Source: 'src/runtime/sync.rs', lines 29:0-29:43
+    Source: 'src/runtime/sync.rs', lines 30:0-30:43
     Visibility: public -/
 @[global_simps, irreducible]
 def sync.PARK_SLICE_NS : Std.Usize := 5000000#usize
 
 /-- [inline_hook_core::sync::PARK_MAX_WAITS]
-    Source: 'src/runtime/sync.rs', lines 31:0-31:41
+    Source: 'src/runtime/sync.rs', lines 32:0-32:41
     Visibility: public -/
 @[global_simps, irreducible] def sync.PARK_MAX_WAITS : Std.Usize := 65536#usize
 
 /-- [inline_hook_core::sync::GATE_MAX_RETRIES]
-    Source: 'src/runtime/sync.rs', lines 34:0-34:38
+    Source: 'src/runtime/sync.rs', lines 35:0-35:38
     Visibility: public -/
 @[global_simps, irreducible] def sync.GATE_MAX_RETRIES : Std.Usize := 8#usize
 
 /-- [inline_hook_core::sync::DEPTH_MAX_RETRIES]
-    Source: 'src/runtime/sync.rs', lines 36:0-36:40
+    Source: 'src/runtime/sync.rs', lines 37:0-37:40
     Visibility: public -/
 @[global_simps, irreducible] def sync.DEPTH_MAX_RETRIES : Std.Usize := 32#usize
 
-/-- [inline_hook_core::sync::POLL_MAX_ITERS]
-    Source: 'src/runtime/sync.rs', lines 38:0-38:44
-    Visibility: public -/
-@[global_simps, irreducible]
-def sync.POLL_MAX_ITERS : Std.Usize := 1000000#usize
-
 /-- [inline_hook_core::sync::{impl core::clone::Clone for inline_hook_core::sync::MutexStep}::clone]:
-    Source: 'src/runtime/sync.rs', lines 48:9-48:14
+    Source: 'src/runtime/sync.rs', lines 49:9-49:14
     Visibility: public -/
 def sync.MutexStep.Insts.CoreCloneClone.clone
   (self : sync.MutexStep) : RustM sync.MutexStep := do
   ok self
 
 /-- Trait implementation: [inline_hook_core::sync::{impl core::clone::Clone for inline_hook_core::sync::MutexStep}]
-    Source: 'src/runtime/sync.rs', lines 48:9-48:14 -/
+    Source: 'src/runtime/sync.rs', lines 49:9-49:14 -/
 @[reducible]
 impl_def sync.MutexStep.Insts.CoreCloneClone : core.clone.Clone sync.MutexStep
   := {
@@ -24522,21 +25030,21 @@ impl_def sync.MutexStep.Insts.CoreCloneClone : core.clone.Clone sync.MutexStep
 }
 
 /-- Trait implementation: [inline_hook_core::sync::{impl core::marker::Copy for inline_hook_core::sync::MutexStep}]
-    Source: 'src/runtime/sync.rs', lines 48:16-48:20 -/
+    Source: 'src/runtime/sync.rs', lines 49:16-49:20 -/
 @[reducible]
 def sync.MutexStep.Insts.CoreMarkerCopy : core.marker.Copy sync.MutexStep := {
   cloneCloneInst := sync.MutexStep.Insts.CoreCloneClone
 }
 
 /-- [inline_hook_core::sync::{impl core::clone::Clone for inline_hook_core::sync::GateAcquire}::clone]:
-    Source: 'src/runtime/sync.rs', lines 58:9-58:14
+    Source: 'src/runtime/sync.rs', lines 59:9-59:14
     Visibility: public -/
 def sync.GateAcquire.Insts.CoreCloneClone.clone
   (self : sync.GateAcquire) : RustM sync.GateAcquire := do
   ok self
 
 /-- Trait implementation: [inline_hook_core::sync::{impl core::clone::Clone for inline_hook_core::sync::GateAcquire}]
-    Source: 'src/runtime/sync.rs', lines 58:9-58:14 -/
+    Source: 'src/runtime/sync.rs', lines 59:9-59:14 -/
 @[reducible]
 impl_def sync.GateAcquire.Insts.CoreCloneClone : core.clone.Clone
   sync.GateAcquire := {
@@ -24546,7 +25054,7 @@ impl_def sync.GateAcquire.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [inline_hook_core::sync::{impl core::marker::Copy for inline_hook_core::sync::GateAcquire}]
-    Source: 'src/runtime/sync.rs', lines 58:16-58:20 -/
+    Source: 'src/runtime/sync.rs', lines 59:16-59:20 -/
 @[reducible]
 def sync.GateAcquire.Insts.CoreMarkerCopy : core.marker.Copy sync.GateAcquire
   := {
@@ -24554,7 +25062,7 @@ def sync.GateAcquire.Insts.CoreMarkerCopy : core.marker.Copy sync.GateAcquire
 }
 
 /-- [inline_hook_core::sync::encode_owner]:
-    Source: 'src/runtime/sync.rs', lines 71:0-75:1
+    Source: 'src/runtime/sync.rs', lines 72:0-76:1
     Visibility: public -/
 def sync.encode_owner
   (pid : Std.U32) (waiters : Bool) (dirty : Bool) :
@@ -24578,7 +25086,7 @@ def sync.encode_owner
       ok (core.option.Option.Some i3)
 
 /-- [inline_hook_core::sync::encode_mutex]:
-    Source: 'src/runtime/sync.rs', lines 80:0-85:1
+    Source: 'src/runtime/sync.rs', lines 81:0-86:1
     Visibility: public -/
 def sync.encode_mutex
   (pid : Std.U32) (tid : Std.U32) (waiters : Bool) (dirty : Bool) :
@@ -24609,7 +25117,7 @@ def sync.encode_mutex
         ok (core.option.Option.Some i6)
 
 /-- [inline_hook_core::sync::needs_wake]:
-    Source: 'src/runtime/sync.rs', lines 88:0-90:1
+    Source: 'src/runtime/sync.rs', lines 89:0-91:1
     Visibility: public -/
 def sync.needs_wake (previous_lo : Std.U32) : RustM Bool := do
   if previous_lo != sync.POISONED
@@ -24618,7 +25126,7 @@ def sync.needs_wake (previous_lo : Std.U32) : RustM Bool := do
   else ok false
 
 /-- [inline_hook_core::sync::darwin_wait_micros]:
-    Source: 'src/runtime/sync.rs', lines 94:0-106:1
+    Source: 'src/runtime/sync.rs', lines 95:0-107:1
     Visibility: public -/
 def sync.darwin_wait_micros (timeout_ns : Std.Usize) : RustM Std.U32 := do
   let clamped ←
@@ -24631,7 +25139,7 @@ def sync.darwin_wait_micros (timeout_ns : Std.Usize) : RustM Std.U32 := do
   else ok (UScalar.cast .U32 micros)
 
 /-- [inline_hook_core::sync::mutex_step]:
-    Source: 'src/runtime/sync.rs', lines 117:0-190:1
+    Source: 'src/runtime/sync.rs', lines 118:0-191:1
     Visibility: public -/
 def sync.mutex_step
   (word : Std.U64) (my_pid : Std.U32) (my_tid : Std.U32) (attempt : Std.Usize)
@@ -24715,7 +25223,7 @@ def sync.mutex_step
                                 sync.CONTROL_SLICE_NS)
 
 /-- [inline_hook_core::sync::gate_acquire]:
-    Source: 'src/runtime/sync.rs', lines 193:0-222:1
+    Source: 'src/runtime/sync.rs', lines 194:0-206:1
     Visibility: public -/
 def sync.gate_acquire
   (word : Std.U32) (my_pid : Std.U32) : RustM sync.GateAcquire := do
@@ -24723,20 +25231,27 @@ def sync.gate_acquire
   match o with
   | core.option.Option.None => ok sync.GateAcquire.Busy
   | core.option.Option.Some fresh =>
-    if word = 0#u32
-    then ok (sync.GateAcquire.TryClaim 0#u32 fresh false false)
+    let i ← word >>> 2#i32
+    if i = my_pid
+    then
+      let i1 ← lift (word &&& sync.DIRTY)
+      if i1 = 0#u32
+      then ok sync.GateAcquire.Busy
+      else
+        if word != 0#u32
+        then
+          ok (sync.GateAcquire.TryClaim word fresh (¬ (i = my_pid)) (i =
+            my_pid))
+        else ok (sync.GateAcquire.TryClaim word fresh false (i = my_pid))
     else
-      let i ← word >>> 2#i32
-      if i = my_pid
+      if word != 0#u32
       then
-        let i1 ← lift (word &&& sync.DIRTY)
-        if i1 != 0#u32
-        then ok (sync.GateAcquire.TryClaim word fresh false true)
-        else ok sync.GateAcquire.Busy
-      else ok (sync.GateAcquire.TryClaim word fresh true false)
+        ok (sync.GateAcquire.TryClaim word fresh (¬ (i = my_pid)) (i =
+          my_pid))
+      else ok (sync.GateAcquire.TryClaim word fresh false (i = my_pid))
 
 /-- [inline_hook_core::sync::gate_release]:
-    Source: 'src/runtime/sync.rs', lines 225:0-231:1
+    Source: 'src/runtime/sync.rs', lines 209:0-215:1
     Visibility: public -/
 def sync.gate_release
   (draining : Bool) (keep_lock : Bool) (my_pid : Std.U32) : RustM Std.U32 := do
@@ -24752,33 +25267,20 @@ def sync.gate_release
     else ok 0#u32
 
 /-- [inline_hook_core::sync::event_should_wait]:
-    Source: 'src/runtime/sync.rs', lines 239:0-246:1
+    Source: 'src/runtime/sync.rs', lines 223:0-225:1
     Visibility: public -/
 def sync.event_should_wait
-  (signaled : Std.U32) (writer_alive : Bool) (waits : Std.Usize)
-  (max_waits : Std.Usize) :
+  (signaled : Std.U32) (alive : Bool) (waits : Std.Usize) (limit : Std.Usize) :
   RustM Bool
   := do
   if signaled = 0#u32
-  then if writer_alive
-       then ok (waits < max_waits)
+  then if alive
+       then ok (waits < limit)
        else ok false
   else ok false
 
-/-- [inline_hook_core::sync::poll_should_continue]:
-    Source: 'src/runtime/sync.rs', lines 249:0-256:1
-    Visibility: public -/
-def sync.poll_should_continue
-  (iter : Std.Usize) (max_iters : Std.Usize) (now_ns : Std.Usize)
-  (deadline_ns : Std.Usize) :
-  RustM Bool
-  := do
-  if iter < max_iters
-  then ok (now_ns < deadline_ns)
-  else ok false
-
 /-- [inline_hook_core::sync::lock_ops]: loop body 0:
-    Source: 'src/runtime/sync.rs', lines 270:4-304:1
+    Source: 'src/runtime/sync.rs', lines 244:4-278:1
     Visibility: public -/
 @[rust_loop_body]
 def sync.lock_ops_loop.body
@@ -24831,7 +25333,7 @@ def sync.lock_ops_loop.body
       | sync.MutexStep.Fail err => ok (done (core.result.Result.Err err, os2))
 
 /-- [inline_hook_core::sync::lock_ops]: loop 0:
-    Source: 'src/runtime/sync.rs', lines 270:4-304:1
+    Source: 'src/runtime/sync.rs', lines 244:4-278:1
     Visibility: public -/
 @[rust_loop]
 def sync.lock_ops_loop
@@ -24846,7 +25348,7 @@ def sync.lock_ops_loop
     (iter, os)
 
 /-- [inline_hook_core::sync::lock_ops]:
-    Source: 'src/runtime/sync.rs', lines 268:0-304:1
+    Source: 'src/runtime/sync.rs', lines 242:0-278:1
     Visibility: public -/
 @[reducible]
 def sync.lock_ops
@@ -24859,7 +25361,7 @@ def sync.lock_ops
     timeout
 
 /-- [inline_hook_core::sync::unlock_ops]:
-    Source: 'src/runtime/sync.rs', lines 306:0-310:1
+    Source: 'src/runtime/sync.rs', lines 280:0-284:1
     Visibility: public -/
 def sync.unlock_ops
   {T0 : Type _} (MutexOsInst : sync.MutexOs T0) (os : T0) : RustM T0 := do
@@ -24871,7 +25373,7 @@ def sync.unlock_ops
   else ok os1
 
 /-- [inline_hook_core::sync::gate_acquire_ops]: loop body 0:
-    Source: 'src/runtime/sync.rs', lines 319:4-334:1
+    Source: 'src/runtime/sync.rs', lines 293:4-308:1
     Visibility: public -/
 @[rust_loop_body]
 def sync.gate_acquire_ops_loop.body
@@ -24898,7 +25400,7 @@ def sync.gate_acquire_ops_loop.body
       ok (done (core.result.Result.Err abi.EBUSY, os1))
 
 /-- [inline_hook_core::sync::gate_acquire_ops]: loop 0:
-    Source: 'src/runtime/sync.rs', lines 319:4-334:1
+    Source: 'src/runtime/sync.rs', lines 293:4-308:1
     Visibility: public -/
 @[rust_loop]
 def sync.gate_acquire_ops_loop
@@ -24912,7 +25414,7 @@ def sync.gate_acquire_ops_loop
     (iter, os)
 
 /-- [inline_hook_core::sync::gate_acquire_ops]:
-    Source: 'src/runtime/sync.rs', lines 318:0-334:1
+    Source: 'src/runtime/sync.rs', lines 292:0-308:1
     Visibility: public -/
 @[reducible]
 def sync.gate_acquire_ops
@@ -24923,7 +25425,7 @@ def sync.gate_acquire_ops
     { start := 0#usize, «end» := sync.GATE_MAX_RETRIES } os pid
 
 /-- [inline_hook_core::sync::gate_finish_ops]:
-    Source: 'src/runtime/sync.rs', lines 336:0-338:1
+    Source: 'src/runtime/sync.rs', lines 310:0-312:1
     Visibility: public -/
 def sync.gate_finish_ops
   {T0 : Type _} (GateOsInst : sync.GateOs T0) (os : T0) (draining : Bool)
@@ -24934,7 +25436,7 @@ def sync.gate_finish_ops
   GateOsInst.store os i
 
 /-- [inline_hook_core::sync::event_wait_ops]: loop body 0:
-    Source: 'src/runtime/sync.rs', lines 347:4-354:1
+    Source: 'src/runtime/sync.rs', lines 321:4-328:1
     Visibility: public -/
 @[rust_loop_body]
 def sync.event_wait_ops_loop.body
@@ -24965,7 +25467,7 @@ def sync.event_wait_ops_loop.body
       else ok (done os2)
 
 /-- [inline_hook_core::sync::event_wait_ops]: loop 0:
-    Source: 'src/runtime/sync.rs', lines 347:4-354:1
+    Source: 'src/runtime/sync.rs', lines 321:4-328:1
     Visibility: public -/
 @[rust_loop]
 def sync.event_wait_ops_loop
@@ -24980,7 +25482,7 @@ def sync.event_wait_ops_loop
     (iter, os)
 
 /-- [inline_hook_core::sync::event_wait_ops]:
-    Source: 'src/runtime/sync.rs', lines 346:0-354:1
+    Source: 'src/runtime/sync.rs', lines 320:0-328:1
     Visibility: public -/
 @[reducible]
 def sync.event_wait_ops
@@ -24991,78 +25493,8 @@ def sync.event_wait_ops
   sync.event_wait_ops_loop EventOsInst { start := 0#usize, «end» := max } os
     slice max
 
-/-- [inline_hook_core::sync::wait_until_ops]: loop body 0:
-    Source: 'src/runtime/sync.rs', lines 363:4-373:1
-    Visibility: public -/
-@[rust_loop_body]
-def sync.wait_until_ops_loop.body
-  {T0 : Type _} (PollOsInst : sync.PollOs T0) (deadline : Std.Usize)
-  (max : Std.Usize) (iter : core.ops.range.Range Std.Usize) (os : T0) :
-  RustM (ControlFlow ((core.ops.range.Range Std.Usize) × T0)
-    ((core.result.Result Unit Std.I32) × T0))
-  := do
-  let (o, iter1) ←
-    core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next
-      core.Usize.Insts.CoreIterRangeStep iter
-  match o with
-  | core.option.Option.None => ok (done (core.result.Result.Err abi.EBUSY, os))
-  | core.option.Option.Some iter2 =>
-    let (r, os1) ← PollOsInst.check os
-    let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
-    match cf with
-    | core.ops.control_flow.ControlFlow.Continue val =>
-      if val
-      then ok (done (core.result.Result.Ok (), os1))
-      else
-        let (r1, os2) ← PollOsInst.now os1
-        let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
-        match cf1 with
-        | core.ops.control_flow.ControlFlow.Continue val1 =>
-          let b ← sync.poll_should_continue iter2 max val1 deadline
-          if b
-          then let os3 ← PollOsInst.yield_now os2
-               ok (cont (iter1, os3))
-          else ok (done (core.result.Result.Err abi.EBUSY, os2))
-        | core.ops.control_flow.ControlFlow.Break residual =>
-          let r2 ←
-            core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-              Unit (core.convert.From.Blanket Std.I32) residual
-          ok (done (r2, os2))
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      let r1 ←
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-          Unit (core.convert.From.Blanket Std.I32) residual
-      ok (done (r1, os1))
-
-/-- [inline_hook_core::sync::wait_until_ops]: loop 0:
-    Source: 'src/runtime/sync.rs', lines 363:4-373:1
-    Visibility: public -/
-@[rust_loop]
-def sync.wait_until_ops_loop
-  {T0 : Type _} (PollOsInst : sync.PollOs T0)
-  (iter : core.ops.range.Range Std.Usize) (os : T0) (deadline : Std.Usize)
-  (max : Std.Usize) :
-  RustM ((core.result.Result Unit Std.I32) × T0)
-  := do
-  loop
-    (fun (iter1, os1) => sync.wait_until_ops_loop.body PollOsInst deadline max
-      iter1 os1)
-    (iter, os)
-
-/-- [inline_hook_core::sync::wait_until_ops]:
-    Source: 'src/runtime/sync.rs', lines 362:0-373:1
-    Visibility: public -/
-@[reducible]
-def sync.wait_until_ops
-  {T0 : Type _} (PollOsInst : sync.PollOs T0) (os : T0) (deadline : Std.Usize)
-  (max : Std.Usize) :
-  RustM ((core.result.Result Unit Std.I32) × T0)
-  := do
-  sync.wait_until_ops_loop PollOsInst { start := 0#usize, «end» := max } os
-    deadline max
-
 /-- [inline_hook_core::sync::decrement_ops]: loop body 0:
-    Source: 'src/runtime/sync.rs', lines 380:4-389:1
+    Source: 'src/runtime/sync.rs', lines 347:4-356:1
     Visibility: public -/
 @[rust_loop_body]
 def sync.decrement_ops_loop.body
@@ -25086,7 +25518,7 @@ def sync.decrement_ops_loop.body
       | core.result.Result.Err observed => ok (cont (iter1, os1, observed))
 
 /-- [inline_hook_core::sync::decrement_ops]: loop 0:
-    Source: 'src/runtime/sync.rs', lines 380:4-389:1
+    Source: 'src/runtime/sync.rs', lines 347:4-356:1
     Visibility: public -/
 @[rust_loop]
 def sync.decrement_ops_loop
@@ -25100,7 +25532,7 @@ def sync.decrement_ops_loop
     (iter, os, current)
 
 /-- [inline_hook_core::sync::decrement_ops]:
-    Source: 'src/runtime/sync.rs', lines 379:0-389:1
+    Source: 'src/runtime/sync.rs', lines 346:0-356:1
     Visibility: public -/
 @[reducible]
 def sync.decrement_ops

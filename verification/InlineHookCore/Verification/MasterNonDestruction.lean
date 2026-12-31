@@ -713,6 +713,9 @@ def RuntimeGuarantees : Prop :=
   (type_of% @inline_hook_core.header_limit) ∧
   (type_of% @inline_hook_core.fast_validated) ∧
   (type_of% @Retention.pending_depth_spec) ∧
+  (type_of% @inline_hook_core.HookOps.callbacks_data) ∧
+  (type_of% @inline_hook_core.HookOps.emission_data) ∧
+  (type_of% @inline_hook_core.HookOps.frame_window_data) ∧
   (type_of% @inline_hook_core.HookOps.prepare_data) ∧
   (type_of% @inline_hook_core.HookOps.attach_inline) ∧
   (type_of% @inline_hook_core.HookOps.toggle_data) ∧
@@ -728,6 +731,13 @@ def RuntimeGuarantees : Prop :=
   (type_of% @inline_hook_core.HookOps.override_data) ∧
   (type_of% @inline_hook_core.HookOps.slot_no_exchange) ∧
   (type_of% @inline_hook_core.HookOps.frame_round_trip) ∧
+  (type_of% @inline_hook_core.QuiesceOps.save_pending_bound) ∧
+  (type_of% @inline_hook_core.QuiesceOps.pending_data) ∧
+  (type_of% @inline_hook_core.QuiesceOps.release_slot) ∧
+  (type_of% @inline_hook_core.QuiesceOps.preserve_handler) ∧
+  (type_of% @inline_hook_core.QuiesceOps.pc_check) ∧
+  (type_of% @inline_hook_core.QuiesceOps.exit_dead) ∧
+  (type_of% @inline_hook_core.QuiesceOps.exit_mask) ∧
   (type_of% @inline_hook_core.QuiesceOps.drain_slots_bound) ∧
   (type_of% @inline_hook_core.QuiesceOps.recover_pending_bound) ∧
   (type_of% @inline_hook_core.QuiesceOps.on_park_bound) ∧
@@ -754,6 +764,7 @@ def RuntimeGuarantees : Prop :=
   (type_of% @inline_hook_core.QuiesceOps.field_data) ∧
   (type_of% @inline_hook_core.QuiesceOps.blocked_data) ∧
   (type_of% @Flow.Runtime.probe_before_signal) ∧
+  (type_of% @Flow.Runtime.quiesce_operands) ∧
   (type_of% @Flow.Runtime.publish_slot_before_send) ∧
   (type_of% @Flow.Runtime.starttime_before_send) ∧
   (type_of% @Flow.Runtime.send_before_starttime_resample) ∧
@@ -885,6 +896,9 @@ theorem runtime_guarantees : RuntimeGuarantees :=
    @inline_hook_core.header_limit,
    @inline_hook_core.fast_validated,
    @Retention.pending_depth_spec,
+   @inline_hook_core.HookOps.callbacks_data,
+   @inline_hook_core.HookOps.emission_data,
+   @inline_hook_core.HookOps.frame_window_data,
    @inline_hook_core.HookOps.prepare_data,
    @inline_hook_core.HookOps.attach_inline,
    @inline_hook_core.HookOps.toggle_data,
@@ -900,6 +914,13 @@ theorem runtime_guarantees : RuntimeGuarantees :=
    @inline_hook_core.HookOps.override_data,
    @inline_hook_core.HookOps.slot_no_exchange,
    @inline_hook_core.HookOps.frame_round_trip,
+   @inline_hook_core.QuiesceOps.save_pending_bound,
+   @inline_hook_core.QuiesceOps.pending_data,
+   @inline_hook_core.QuiesceOps.release_slot,
+   @inline_hook_core.QuiesceOps.preserve_handler,
+   @inline_hook_core.QuiesceOps.pc_check,
+   @inline_hook_core.QuiesceOps.exit_dead,
+   @inline_hook_core.QuiesceOps.exit_mask,
    @inline_hook_core.QuiesceOps.drain_slots_bound,
    @inline_hook_core.QuiesceOps.recover_pending_bound,
    @inline_hook_core.QuiesceOps.on_park_bound,
@@ -926,6 +947,7 @@ theorem runtime_guarantees : RuntimeGuarantees :=
    @inline_hook_core.QuiesceOps.field_data,
    @inline_hook_core.QuiesceOps.blocked_data,
    @Flow.Runtime.probe_before_signal,
+   @Flow.Runtime.quiesce_operands,
    @Flow.Runtime.publish_slot_before_send,
    @Flow.Runtime.starttime_before_send,
    @Flow.Runtime.send_before_starttime_resample,
@@ -1331,18 +1353,19 @@ def BoundaryGuarantees : Prop :=
   (type_of% Flow.Runtime.attach_2_change_guarded) ∧
   (type_of% Flow.Runtime.toggle_change_guarded) ∧
   Flow.Guarded Flow.Runtime.atomic_mutate 2 "core::ops::function::FnOnce::call_once" 0 "core::sync::atomic::fetch_or" "Drop(verihook::sys::atomic::DirtyGuard::DropGlue)" ∧
-  Flow.Guarded Flow.Runtime.route 14 "verihook::sys::pop" 2 "verihook::sys::atomic::enter" "Drop(verihook::sys::atomic::ReentrantLease::DropGlue)" ∧
-  Flow.Guarded Flow.Runtime.route 34 "verihook::sys::reserve_leave" 2 "verihook::sys::atomic::enter" "Drop(verihook::sys::atomic::ReentrantLease::DropGlue)" ∧
-  Flow.Guarded Flow.Runtime.route 46 "Indirect" 2 "verihook::sys::atomic::enter" "Drop(verihook::sys::atomic::ReentrantLease::DropGlue)" ∧
-  Flow.MustReachBefore Flow.Runtime.attach_2 33 "Drop(verihook::sys::atomic::MutexGuard::DropGlue)" "Return" ∧
-  Flow.MustReachBefore Flow.Runtime.attach_2 33 "Drop(verihook::sys::atomic::MutexGuard::DropGlue)" "UnwindResume" ∧
+  Flow.Guarded Flow.Runtime.route 11 "verihook::sys::pop" 2 "verihook::sys::atomic::enter" "Drop(verihook::sys::atomic::ReentrantLease::DropGlue)" ∧
+  Flow.Guarded Flow.Runtime.route 24 "verihook::sys::reserve_leave" 2 "verihook::sys::atomic::enter" "Drop(verihook::sys::atomic::ReentrantLease::DropGlue)" ∧
+  (Flow.Guarded Flow.Runtime.route 14 "verihook::sys::invoke" 2 "verihook::sys::atomic::enter" "Drop(verihook::sys::atomic::ReentrantLease::DropGlue)" ∧
+    Flow.Guarded Flow.Runtime.route 15 "verihook::sys::invoke" 2 "verihook::sys::atomic::enter" "Drop(verihook::sys::atomic::ReentrantLease::DropGlue)") ∧
+  Flow.MustReachBefore Flow.Runtime.attach_2 35 "Drop(verihook::sys::atomic::MutexGuard::DropGlue)" "Return" ∧
+  Flow.MustReachBefore Flow.Runtime.attach_2 35 "Drop(verihook::sys::atomic::MutexGuard::DropGlue)" "UnwindResume" ∧
   Flow.MustReachBefore Flow.Runtime.toggle 4 "Drop(verihook::sys::atomic::MutexGuard::DropGlue)" "Return" ∧
   Flow.MustReachBefore Flow.Runtime.toggle 4 "Drop(verihook::sys::atomic::MutexGuard::DropGlue)" "UnwindResume" ∧
   Flow.MustReachBefore Flow.Runtime.atomic_mutate 1 "Drop(verihook::sys::atomic::DirtyGuard::DropGlue)" "Return" ∧
   Flow.MustReachBefore Flow.Runtime.atomic_mutate 1 "Drop(verihook::sys::atomic::DirtyGuard::DropGlue)" "UnwindResume" ∧
   Flow.MustReachBefore Flow.Runtime.route 3 "Drop(verihook::sys::atomic::ReentrantLease::DropGlue)" "Return" ∧
   Flow.MustReachBefore Flow.Runtime.route 3 "Drop(verihook::sys::atomic::ReentrantLease::DropGlue)" "UnwindResume" ∧
-  Flow.MustReachBefore Flow.Runtime.with_signal_guard 4 "verihook::sys::os::restore_signals" "Return" ∧
+  Flow.MustReachBefore Flow.Runtime.ops_patch_text_ops 24 "verihook::ops::TextOs::restore_mask" "Return" ∧
   Flow.MustReachBefore Flow.Runtime.os_with_proc 4 "verihook::sys::os::sys" "Return"
 
 theorem boundary_guarantees : BoundaryGuarantees := by

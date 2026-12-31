@@ -20,17 +20,24 @@ quotes the maintainer verbatim; changing a decision means adding a new entry.
   > Extracted Rust SLOC share: **strictly >= 70%** (up from `61.28%`!).
   > Strictly reduce `unsafe fn` (`< 41`), explicit `unsafe {}` blocks (`< 132`), and inner `unsafe` SLOC (`< 143`), keeping `max FFI CC <= 13` and `transmute <= 1`!
 
-  The extracted quiescence loops use abstract OS effects. The hook operations
-  include reclamation within `toggle_ops`. Native adapters retain TLS, callback
-  dispatch, memory access and system calls. The proofs assume returning loop
+  > - NEVER relax `tests/checks/check_lines.py` thresholds — `Total SLOC <= 7,188`, `Extracted >= 70%`, `unsafe fn <= 39`, `unsafe {} <= 127`, `inner unsafe SLOC <= 138`, `max FFI CC <= 13`, `transmute <= 1` MUST ALL PASS!
+
+  The extracted quiescence loops use abstract OS effects. PC and exit checks
+  share the bounded poll loop. The registry guard implements the hook adapter.
+  The extracted patch transaction restores the writer's mask after a returning
+  masked commit. Hook reclamation runs within `toggle_ops`. Native adapters
+  retain TLS, callback dispatch, memory access and system calls.
+  The proofs assume returning loop
   bodies and relate selected branches to the results of those effects.
-  The master theorem reaches all 295 extracted functions. Exact event tables
-  cover 866 runtime bodies. These checks do not establish native execution
+  The master theorem reaches all 303 extracted functions. Exact event tables
+  cover 852 runtime bodies. These checks do not establish native execution
   semantics or OS progress.
 
-  The audit counts 39 unsafe signatures, 127 blocks, 138 inner SLOC, maximum
-  FFI complexity 13 and one transmute. Production totals 7,400 SLOC, of which
-  5,042 (68.14%) are extracted. Both size targets remain unmet.
+  The audit counts 39 unsafe signatures, 120 blocks, 131 inner SLOC, maximum
+  FFI complexity 13 and one transmute. Production totals 7,188 SLOC, of which
+  5,038 (70.09%) are extracted. The platform boundary accounts for 2,117
+  SLOC and the C header for 33. The block and inner SLOC ceilings now
+  match the audit.
 
 - **2026-12-31: align `verihook` security docs, AST style check, crate-boundary gate, release clippy, and C sanitizers with `bpftime`**
   > verihook 的安全要求, 设计要求, CI 要求是不是和 bpftime 对齐?

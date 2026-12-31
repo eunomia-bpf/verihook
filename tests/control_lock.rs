@@ -94,7 +94,13 @@ unsafe extern "C" {
 
 #[test]
 fn safe_signal_reentry_and_fork_do_not_deadlock() {
+    // libc sigset_t on the supported 64-bit Linux and Darwin targets.
+    #[cfg(target_os = "macos")]
+    type SigSet = [u32; 1];
+    #[cfg(not(target_os = "macos"))]
+    type SigSet = [u64; 16];
     unsafe extern "C" {
+        fn pthread_sigmask(how: i32, set: *const SigSet, old: *mut SigSet) -> i32;
         fn pthread_self() -> usize;
         fn pthread_kill(thread: usize, sig: i32) -> i32;
         fn signal(sig: i32, handler: usize) -> usize;
@@ -105,6 +111,8 @@ fn safe_signal_reentry_and_fork_do_not_deadlock() {
     }
 
     const SIGUSR2: i32 = if cfg!(target_os = "macos") { 31 } else { 12 };
+    const SIG_UNBLOCK: i32 = if cfg!(target_os = "macos") { 2 } else { 1 };
+    const SIG_SETMASK: i32 = if cfg!(target_os = "macos") { 3 } else { 2 };
     const SIG_IGN: usize = 1;
     const SIGKILL: i32 = 9;
     const WNOHANG: i32 = 1;
@@ -140,11 +148,45 @@ fn safe_signal_reentry_and_fork_do_not_deadlock() {
     REENTRY_EBUSY.store(0, Release);
     REENTRY_HITS.store(0, Release);
 
-    let prev = unsafe { signal(SIGUSR2, reentry_handler as *const () as usize) };
+    struct SignalGuard {
+        mask: SigSet,
+        previous: usize,
+        stop: Arc<AtomicBool>,
+        sender: Option<thread::JoinHandle<()>>,
+    }
+
+    impl Drop for SignalGuard {
+        fn drop(&mut self) {
+            self.stop.store(true, Release);
+            let joined = self.sender.take().map(thread::JoinHandle::join);
+            SIG_HOOK.store(ptr::null_mut(), Release);
+            // Discard pending signals before restoring the disposition and mask.
+            let rc = unsafe {
+                signal(SIGUSR2, SIG_IGN);
+                signal(SIGUSR2, self.previous);
+                pthread_sigmask(SIG_SETMASK, &self.mask, ptr::null_mut())
+            };
+            if !thread::panicking() {
+                assert_eq!(rc, 0);
+                joined.unwrap().unwrap();
+            }
+        }
+    }
+
+    let mut usr2 = SigSet::default();
+    usr2[0] = 1 << (SIGUSR2 - 1);
+    let mut mask = SigSet::default();
+    assert_eq!(unsafe { pthread_sigmask(SIG_UNBLOCK, &usr2, &mut mask) }, 0);
     let stop = Arc::new(AtomicBool::new(false));
     let stop_w = Arc::clone(&stop);
+    let mut guard = SignalGuard {
+        mask,
+        previous: unsafe { signal(SIGUSR2, reentry_handler as *const () as usize) },
+        stop,
+        sender: None,
+    };
     let main_tid = unsafe { pthread_self() };
-    let sender = thread::spawn(move || {
+    guard.sender = Some(thread::spawn(move || {
         let deadline = Instant::now() + Duration::from_secs(30);
         while !stop_w.load(Acquire) {
             assert!(Instant::now() < deadline, "worker timed out");
@@ -153,7 +195,7 @@ fn safe_signal_reentry_and_fork_do_not_deadlock() {
             }
             thread::sleep(Duration::from_micros(10));
         }
-    });
+    }));
 
     for _ in 0..500 {
         // SAFETY: `target_sig2` is exclusively owned by this test; quiescence holds before reclaim.
@@ -169,14 +211,7 @@ fn safe_signal_reentry_and_fork_do_not_deadlock() {
         }
     }
 
-    stop.store(true, Release);
-    sender.join().unwrap();
-    SIG_HOOK.store(ptr::null_mut(), Release);
-    // Discard any pending SIGUSR2 before restoring the prior disposition.
-    unsafe {
-        signal(SIGUSR2, SIG_IGN);
-        signal(SIGUSR2, prev);
-    }
+    drop(guard);
     assert!(REENTRY_HITS.load(Acquire) > 0, "signal handler never fired");
     assert!(
         REENTRY_EBUSY.load(Acquire) > 0,

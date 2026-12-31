@@ -1637,6 +1637,10 @@ def ConcurrencyGuarantees : Prop :=
   (type_of% @inline_hook_core.Multi.commit_result) ∧
   (type_of% @inline_hook_core.Multi.settle_result) ∧
   (type_of% @inline_hook_core.Multi.drain_recycled) ∧
+  (type_of% @inline_hook_core.Multi.active_slots) ∧
+  (type_of% @inline_hook_core.Multi.finish_active) ∧
+  (type_of% @inline_hook_core.Multi.retry_progress) ∧
+  (type_of% @inline_hook_core.Multi.install_failed_gate) ∧
   (type_of% @inline_hook_core.Multi.retry_held) ∧
   (type_of% @inline_hook_core.Multi.writer_responds) ∧
   (type_of% @inline_hook_core.Multi.pinned)
@@ -1672,6 +1676,10 @@ theorem inline_hook_core.concurrency_guarantees : ConcurrencyGuarantees :=
    @inline_hook_core.Multi.commit_result,
    @inline_hook_core.Multi.settle_result,
    @inline_hook_core.Multi.drain_recycled,
+   @inline_hook_core.Multi.active_slots,
+   @inline_hook_core.Multi.finish_active,
+   @inline_hook_core.Multi.retry_progress,
+   @inline_hook_core.Multi.install_failed_gate,
    @inline_hook_core.Multi.retry_held,
    @inline_hook_core.Multi.writer_responds,
    @inline_hook_core.Multi.pinned⟩

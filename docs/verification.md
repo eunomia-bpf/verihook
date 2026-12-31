@@ -355,15 +355,31 @@ through `gate_acquire_ops` on the observed word. The separate CAS witness
 carries the resulting gate word. A successful recovery for a continuing
 round keeps the gate. A failed recovery records `DRAINING`.
 
-`finish_word` derives the stored gate word from the extracted
-`Round.finish` for the process PID. A clean finish releases to zero
-unless the writer requests a retry. The retry condition requires a
-masked round, an error result, a signal above 37 and a clock observation
-before the deadline. `retry_held` proves that when the returned status
-permits retry, the same writer retains the active gate and the next
-signal search starts at the previous signal minus one. A failed drain
-or restoration takes priority over keeping the gate and records
-`DRAINING` instead.
+Acquisition starts a search at signal 64 with a supplied deadline.
+`install_signal` derives `36 < sig ≤ top` from the extracted search.
+Each successful installation spends one of `MAX_RT_SIGNALS` (28) attempts
+and starts an empty `activeRound`. Each accepted `Peer.send` stores the
+round returned by `Round.invite`. A blocked invitation sets `masked`.
+If a lower signal is free, settlement returns `EBUSY` with the accepted
+slots intact. `active_slots` proves that intervening steps
+cannot shrink the slot count. Authorization requires a confirming
+`park_all` scan on that round. `finish_active` traces the round back to
+installation and shows that only `Round.finish` on that exact round can
+consume it within the process. Fork clears the child's local round and
+retry budget while preserving the shared cleanup state.
+
+`finish_word` derives the gate word from the extracted finish. A clean
+retry requires a masked round, an error, a signal above 37 and a clock
+observation before the deadline. `retry_held` preserves the writer's gate.
+`retry_progress` proves that the next search starts at `sig - 1`, strictly
+below the previous ceiling. The attempt count increases between loop
+entries and stays at most 28. A failed drain or restoration records
+`DRAINING` even if the writer requested a retry.
+
+If installation itself fails, `install_failed_gate` proves that `EIO`
+stores the draining owner word `(pid << 2) | DIRTY` and permits a same-PID
+recovery claim. Every other installation error releases the gate to zero.
+Both paths clear gate ownership and reset the search.
 
 A child refused control cannot recover the gate through the public
 transaction. An active gate encodes only the PID. `abandoned` proves that
@@ -935,7 +951,7 @@ declaration whose transitive dependencies include axioms other than
 `propext`, `Classical.choice` and `Quot.sound`. The instruction interpreters
 use Std. The extraction retains its pinned translation libraries.
 
-The audit covers 14,012 declarations and 2,561 named theorems. It finds
+The audit covers 14,073 declarations and 2,578 named theorems. It finds
 303/303 value functions in theorem statements and reaches 303/303 from
 `universal_non_destruction` through statement and proof dependencies.
 It counts extracted functions after filtering generated trait,

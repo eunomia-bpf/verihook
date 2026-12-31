@@ -112,6 +112,58 @@ theorem outside_slots (k : Kernel) (r : Iter) (s u : Shared) (lo hi : Usize)
 termination_by remaining r
 decreasing_by unfold remaining; dsimp; omega
 
+-- Only the success arm of the current offset can return a signal.
+-- Skipping an occupied disposition advances the same bounded iterator.
+private theorem install_range (k : Kernel) (r : Iter) (s u : Shared) (top sig : Usize)
+    (handler old : QuiesceOps.Disposition) (cap : r.end.val ≤ top.val - 36)
+    (run : quiesce.install_loop k r s top handler = ok (.Ok (sig,old),u)) :
+    36 < sig.val ∧ sig.val ≤ top.val := by
+  let body := fun x : Iter × Shared => quiesce.install_loop.body k top handler x.1 x.2
+  change loop body (r,s) = _ at run
+  rw [loop] at run
+  generalize tailEq : loop body = tail at run
+  unfold body at run
+  rcases advance_cases r with ⟨j,lt,eq,next⟩|⟨_,next⟩ <;> unfold advance at next <;>
+    simp! only [quiesce.install_loop.body,
+      core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next,next,bind_ok] at run
+  case inr => simp at run
+  obtain ⟨out,h,rest⟩ := unbind run
+  obtain ⟨v,sub,h⟩ := unbind h
+  have value := UScalar.sub_equiv top r.start
+  rw [sub] at value
+  simp at value
+  obtain ⟨⟨res,a⟩,_,h⟩ := unbind h
+  cases res <;> simp! only [bind_ok,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+    core.convert.From.Blanket.from] at h
+  case Err => simp at h; subst out; simp at rest
+  obtain ⟨_,_,h⟩ := unbind h
+  split at h
+  · simp at h; subst out; rw [← tailEq] at rest
+    exact install_range k ⟨j,r.end⟩ a u top sig handler old cap rest
+  have range : 36 < v.val ∧ v.val ≤ top.val := by omega
+  repeat' first
+    | split at h
+    | obtain ⟨_,_,h⟩ := unbind h
+    | dsimp! only at h
+  all_goals simp at h; subst out; simp at rest
+  all_goals exact rest.1 ▸ range
+termination_by remaining r
+decreasing_by unfold remaining; dsimp; omega
+
+theorem install_signal (k : Kernel) (s u : Shared) (top sig : Usize) (old : QuiesceOps.Disposition)
+    (run : quiesce.install k s top = ok (.Ok (sig,old),u)) :
+    36 < sig.val ∧ sig.val ≤ top.val := by
+  unfold quiesce.install at run
+  obtain ⟨⟨handler,a⟩,_,run⟩ := unbind run
+  obtain ⟨n,size,run⟩ := unbind run
+  apply install_range k ⟨0#usize,n⟩ a u top sig handler old _ run
+  simp [core.num.Usize.saturating_sub,rust_primitives.arithmetic.saturating_sub_usize] at size
+  subst n
+  change (UScalar.saturating_sub top 36#usize).val ≤ _
+  rw [UScalar.saturating_sub,UScalar.val,BitVec.toNat_ofNat,Nat.max_eq_right (Nat.zero_le _)]
+  exact Nat.mod_le _ _
+
 inductive FutexResult where
   | wake | spurious | eagain | timeout | eperm | enosys | eintr
 
@@ -151,7 +203,10 @@ structure OsState where
   guards : List (U32 × U32) := []
   gates : List U32 := []
   recovering : Option Bool := none
+  activeRound : Option quiesce.Round := none
+  roundAttempts : Nat := 0
   signalTop : Nat := 64
+  deadline : Usize := 0#usize
   ownerKey : Nat := 0
 
 structure TLS where
@@ -187,6 +242,7 @@ def OsState.recycled (s : OsState) (t : U32) (start pc : Usize) (key : Nat) :=
 
 def OsState.child (s : OsState) (caller p : U32) :=
   {s with pid := p, forked := true, guards := [], gates := [], recovering := none
+          activeRound := none, roundAttempts := 0, signalTop := 64, deadline := 0#usize
           tlsKey := fun t => if t = p then s.tlsKey caller else s.tlsKey t
           threads := fun t =>
             if t = p then
@@ -212,17 +268,16 @@ structure Authorization (k : Kernel) (sys : SystemAssumptions) (s : OsState) (wr
   complete : CompleteSnapshot sys hook
   window : hook.window.start.toNat = s.patch_lo.val ∧
     hook.window.start.toNat + hook.window.len = s.patch_hi.val
-  prior : quiesce.Round
   round : quiesce.Round
+  active : s.activeRound = some round
   owner : s.holding_quiesce writer
   ready : s.recovering = none
   pid : round.pid = UScalar.cast .Usize s.pid
   me : round.me = UScalar.cast .Usize writer
   process : s.shared.writer_pid = round.pid
   thread : s.shared.writer_tid = round.me
-  initial : Shared
-  park : quiesce.Round.park_all (adapter k) {prior with masked := false, escaped := false}
-    {initial with wake := 0#u32} s.patch_lo s.patch_hi =
+  park : quiesce.Round.park_all (adapter k) {round with masked := false, escaped := false}
+    {s.shared with wake := 0#u32} s.patch_lo s.patch_hi =
     ok (.Ok true,round,s.shared)
   checked : quiesce.Round.all_still_parked (adapter k) round s.shared = ok (true,s.shared)
   now : Usize
@@ -285,11 +340,13 @@ inductive Peer (k : Kernel) (s : OsState) (t : U32) : OsState → Prop
       Peer k s t (s.recycled t start pc key)
   | send (writer : U32) (owner : s.holding_quiesce writer) (free : Runnable s writer)
       (peer : t ≠ writer) (live : (s.threads t).alive = true)
-      (q : quiesce.Round) (q' u) (pid : q.pid = UScalar.cast .Usize s.pid)
-      (me : q.me = UScalar.cast .Usize writer)
+      (q : quiesce.Round) (q' u) (active : s.activeRound = some q)
+      (pid : q.pid = UScalar.cast .Usize s.pid)
+      (me : q.me = UScalar.cast .Usize writer) (openScan : q.masked = false)
       (invite : quiesce.Round.invite (adapter k) q s.shared (UScalar.cast .Usize t) =
         ok (.Ok (),q',u)) (sent : q.used.val < q'.used.val) :
-      Peer k s t {s.update t {(s.threads t) with pending_sig := true} with shared := u}
+      Peer k s t {s.update t {(s.threads t) with pending_sig := true} with
+        shared := {u with saved_disp := s.shared.saved_disp}, activeRound := some q'}
   | deliver (i : Usize) (free : Runnable s t) (pending : (s.threads t).pending_sig = true)
       (unmasked : (s.threads t).sigmask = false) (bound : i.val < 1024)
       (matchTid : (s.shared.read i).tid_state = UScalar.cast .Usize t)
@@ -335,20 +392,39 @@ def OsState.resetAttempt (s : OsState) (t : U32) :=
 def OsState.claimed (s : OsState) (t : U32) (w : U64) :=
   {s.resetAttempt t with control := w, guards := (s.pid,t)::s.guards, ownerKey := s.tlsKey t}
 
-def OsState.acquired (s : OsState) (t w : U32) (stale drain : Bool) :=
+def OsState.acquired (s : OsState) (t w : U32) (stale drain : Bool) (deadline : Usize) :=
   {s with quiesce_lock := w, gates := t::s.gates, signalTop := 64
+          activeRound := none, roundAttempts := 0, deadline := deadline
           recovering := if stale || drain then some stale else none}
 
 def OsState.released (s : OsState) (w : U32) :=
-  {s with quiesce_lock := w, gates := []}
+  {s with quiesce_lock := w, gates := [], activeRound := none, roundAttempts := 0, signalTop := 64}
+
+structure InstallReady (s : OsState) (t : U32) (top : Usize) : Prop where
+  free : Runnable s t
+  owner : s.holding_quiesce t
+  ready : s.recovering = none
+  idle : s.activeRound = none
+  budget : s.roundAttempts < sync.MAX_RT_SIGNALS.val
+  limit : top.val = s.signalTop
+
+def OsState.newRound (s : OsState) (t : U32) (sig : Usize) : quiesce.Round :=
+  ⟨UScalar.cast .Usize s.pid,UScalar.cast .Usize t,sig,s.deadline,0#usize,false,false⟩
+
+def OsState.installed (s : OsState) (t : U32) (sig : Usize) (old : QuiesceOps.Disposition) (u : Shared) :=
+  {s with activeRound := some (s.newRound t sig), roundAttempts := s.roundAttempts + 1
+          shared := {u with saved_disp := old, writer_pid := UScalar.cast .Usize s.pid
+                            writer_tid := UScalar.cast .Usize t, wake := 0#u32}}
 
 -- Only a clean retry retains the active word. A failed drain records
 -- DRAINING even when the caller requested another signal.
 def OsState.finished (s : OsState) (u : Shared) (keep : Bool) (sig : Usize) :=
   let w := u.finishWord.getD 0#u32
-  {s with shared := u, quiesce_lock := w
-          signalTop := sig.val - 1
-          gates := if keep && w == s.quiesce_lock then s.gates else []}
+  let retry := keep && w == s.quiesce_lock
+  {s with shared := u, quiesce_lock := w, activeRound := none
+          signalTop := if retry then sig.val - 1 else 64
+          roundAttempts := if retry then s.roundAttempts else 0
+          gates := if retry then s.gates else []}
 
 def RetrySignal (k : Kernel) (s : Shared) (q : quiesce.Round) (rc : QuiesceOps.Status) :=
   q.masked = true ∧ (∃ e, rc = .Err e) ∧ q.sig > 37#usize ∧
@@ -394,10 +470,10 @@ inductive MtStep (k : Kernel) (sys : SystemAssumptions) (s : OsState) : OsState 
   | unlock (t wake) (free : Runnable s t) (owner : s.holding_control t)
       (outer : s.gates = []) (signal : sync.needs_wake (UScalar.cast .U32 s.control) = ok wake) :
       MtStep k sys s {s.resetAttempt t with control := 0#u64, guards := []}
-  | acquire (t w stale drain) (free : Runnable s t) (outer : s.holding_control t)
+  | acquire (t w stale drain deadline) (free : Runnable s t) (outer : s.holding_control t)
       (valid : ValidPid s.pid) (enc : sync.encode_owner s.pid false false = ok (some w))
       (step : sync.gate_acquire s.quiesce_lock s.pid =
-        ok (.TryClaim s.quiesce_lock w stale drain)) : MtStep k sys s (s.acquired t w stale drain)
+        ok (.TryClaim s.quiesce_lock w stale drain)) : MtStep k sys s (s.acquired t w stale drain deadline)
   | cleanup (t u d stale) (close : Bool) (free : Runnable s t) (owner : s.holding_quiesce t)
       (pending : s.recovering = some stale)
       (work : quiesce.recover_pending (adapter k) s.shared s.pid (UScalar.cast .Usize t) d stale =
@@ -408,18 +484,29 @@ inductive MtStep (k : Kernel) (sys : SystemAssumptions) (s : OsState) : OsState 
       (work : quiesce.recover_pending (adapter k) s.shared s.pid (UScalar.cast .Usize t) d stale =
         ok (.Err abi.EBUSY,u)) (gate : sync.gate_release true false s.pid = ok w) :
       MtStep k sys s {s.released w with shared := u, recovering := none}
-  | install (t sig old u) (top : Usize) (limit : top.val = s.signalTop)
-      (free : Runnable s t) (owner : s.holding_quiesce t) (ready : s.recovering = none)
+  | install (t sig old u top) (start : InstallReady s t top)
       (run : quiesce.install (adapter k) s.shared top = ok (.Ok (sig,old),u)) :
-      MtStep k sys s {s with shared := u}
-  | beginRound (t) (free : Runnable s t) (owner : s.holding_quiesce t) (ready : s.recovering = none) :
-      MtStep k sys s {s with shared := {s.shared with
-        writer_pid := UScalar.cast .Usize s.pid, writer_tid := UScalar.cast .Usize t, wake := 0#u32}}
+      MtStep k sys s (s.installed t sig old u)
+  | installFailed (t rc u top w) (start : InstallReady s t top)
+      (run : quiesce.install (adapter k) s.shared top = ok (.Err rc,u))
+      (gate : sync.gate_release (rc == abi.EIO) false s.pid = ok w) :
+      MtStep k sys s {s.released w with shared := u}
+  -- A blocked invitation sends nothing. Settle can return early with
+  -- EBUSY when a lower disposition is free, keeping all accepted slots.
+  | masked (t peer q a u) (free : Runnable s t) (owner : s.holding_quiesce t)
+      (active : s.activeRound = some q) (other : peer ≠ t) (openScan : q.masked = false)
+      (invite : quiesce.Round.invite (adapter k) q s.shared (UScalar.cast .Usize peer) =
+        ok (.Err abi.EBUSY,{q with masked := true},a))
+      (lower : quiesce.Round.lower_free (adapter k) {q with masked := true} a = ok (true,u)) :
+      MtStep k sys s {s with
+        shared := {u with saved_disp := s.shared.saved_disp}, activeRound := some {q with masked := true}}
   | wake (t) (free : Runnable s t) (owner : s.holding_quiesce t) :
       MtStep k sys s {s with shared := {s.shared with wake := 1#u32}}
   | finish (t) (q q' : quiesce.Round) (u rc status) (keep : Bool)
       (free : Runnable s t) (owner : s.holding_quiesce t)
-      (ready : s.recovering = none) (pid : q.pid = UScalar.cast .Usize s.pid)
+      (ready : s.recovering = none) (active : s.activeRound = some q)
+      (pid : q.pid = UScalar.cast .Usize s.pid)
+      (settled : q.masked = true → rc = .Err abi.EBUSY)
       (retry : keep = true ↔ RetrySignal k s.shared q rc)
       (run : quiesce.Round.finish (adapter k) q s.shared s.shared.saved_disp rc keep =
         ok (status,q',u)) :
@@ -428,6 +515,7 @@ inductive MtStep (k : Kernel) (sys : SystemAssumptions) (s : OsState) : OsState 
 inductive MtTrace (k : Kernel) (sys : SystemAssumptions) : OsState → Prop
   | start (s : OsState) (pid : ValidPid s.pid) (free : s.control = 0#u64) (idle : s.quiesce_lock = 0#u32)
       (initial : s.forked = false) (noGuard : s.guards = []) (noGate : s.gates = [])
+      (idleRound : s.activeRound = none) (attempts : s.roundAttempts = 0) (top : s.signalTop = 64)
       (site : WeakMemory.Trace sys [] s.site) : MtTrace k sys s
   | next {s u} : MtTrace k sys s → MtStep k sys s u → MtTrace k sys u
 
@@ -501,7 +589,7 @@ def Invariant (sys : SystemAssumptions) (s : OsState) : Prop :=
 
 theorem invariant (trace : MtTrace k sys s) : Invariant sys s := by
   induction trace with
-  | start s pid free idle init guards gates site =>
+  | start s pid free idle init guards gates _ _ _ site =>
     unfold Invariant
     rw [free,idle,init,guards,gates]
     exact ⟨pid,.start _,.start _,by decide,by simp,_,site⟩
@@ -536,7 +624,7 @@ theorem invariant (trace : MtTrace k sys s) : Invariant sys s := by
           simp [nil,m]
       rw [one] at mutex
       exact ⟨pid,.unlock mutex signal,gate,num,by simp [OsState.resetAttempt,OsState.update,outer],_,world⟩
-    | acquire t w _ _ _ outer _ enc step =>
+    | acquire t w _ _ _ _ outer _ enc step =>
       have nil : s.gates = [] := by
         apply List.eq_nil_iff_forall_not_mem.mpr
         intro a mem
@@ -553,7 +641,10 @@ theorem invariant (trace : MtTrace k sys s) : Invariant sys s := by
     | failed t _ _ _ _ _ owner _ _ step =>
       exact ⟨pid,mutex,.finish gate pid (nested t owner.1).2 step,by simp [OsState.released],
         by simp [OsState.released],_,world⟩
-    | finish t _ _ _ _ _ keep _ owner _ process _ run =>
+    | installFailed t _ _ _ _ start _ release =>
+      exact ⟨pid,mutex,.finish gate pid (nested t start.owner.1).2 release,by simp [OsState.released],
+        by simp [OsState.released],_,world⟩
+    | finish t _ _ _ _ _ keep _ owner _ _ process _ _ run =>
       obtain ⟨drain,w,release,word,_⟩ := finish_word process run
       simp only [OsState.finished,word,Option.getD_some]
       refine ⟨pid,mutex,.finish gate pid (nested t owner.1).2 release,?_,?_,_,world⟩
@@ -580,15 +671,198 @@ theorem exclusion (trace : MtTrace k sys s) :
   rw [same] at m
   exact mutex_trace_same_pid_never_poisons m
 
+-- A round starts at an actual installation. Each accepted send extends
+-- the prefix of slots. A masked invitation changes only the mask flag.
+inductive RoundHistory (k : Kernel) (base : OsState) : quiesce.Round → Prop
+  | install {t top sig old a} : InstallReady base t top →
+      quiesce.install (adapter k) base.shared top = ok (.Ok (sig,old),a) →
+      RoundHistory k base (base.newRound t sig)
+  | send {q q' a b tid} : RoundHistory k base q →
+      quiesce.Round.invite (adapter k) q a tid = ok (.Ok (),q',b) →
+      q.used.val < q'.used.val → RoundHistory k base q'
+  | masked {q a b tid} : RoundHistory k base q →
+      quiesce.Round.invite (adapter k) q a tid = ok (.Err abi.EBUSY,{q with masked := true},b) →
+      RoundHistory k base {q with masked := true}
+
+theorem RoundHistory.bounds {q} (h : RoundHistory k s q) :
+    s.roundAttempts < 28 ∧ 36 < q.sig.val ∧ q.sig.val ≤ s.signalTop := by
+  induction h with
+  | install start run =>
+    have range := install_signal _ _ _ _ _ _ run
+    rw [start.limit] at range
+    exact ⟨by simpa [sync.MAX_RT_SIGNALS] using start.budget,range⟩
+  | masked _ _ ih => exact ih
+  | send _ invite _ ih =>
+    unfold quiesce.Round.invite at invite
+    split at invite
+    · obtain ⟨⟨_,_,_,_⟩,_,invite⟩ := unbind invite
+      simp at invite
+      rw [← invite.2.1]
+      exact ih
+    simp at invite
+
+-- The pre-install state witnesses the single charge for this iteration,
+-- even when peer or dispatch steps intervene before finish.
+def Tracked (k : Kernel) (sys : SystemAssumptions) (s : OsState) (q : quiesce.Round) :=
+  s.recovering = none ∧ (∃ t, t ∈ s.gates) ∧
+  ∃ base, MtTrace k sys base ∧ RoundHistory k base q ∧
+    s.signalTop = base.signalTop ∧ s.roundAttempts = base.roundAttempts + 1
+
+theorem round_history (trace : MtTrace k sys s) :
+    s.signalTop ≤ 64 ∧ ∀ q, s.activeRound = some q → Tracked k sys s q := by
+  induction trace with
+  | start _ _ _ _ _ _ _ idle _ top _ => simp [top,idle]
+  | @next s u trace step ih =>
+    cases step with
+    | install t _ _ _ _ start run =>
+      refine ⟨ih.1,fun q h => ?_⟩
+      cases Option.some.inj h
+      exact ⟨start.ready,⟨t,start.owner.1⟩,s,trace,.install start run,rfl,rfl⟩
+    | peer _ _ op =>
+      cases op with
+      | send _ _ _ _ _ q _ _ active _ _ _ invite sent =>
+        refine ⟨ih.1,fun _ h => ?_⟩
+        cases Option.some.inj h
+        obtain ⟨ready,held,b,past,hist,limit,count⟩ := ih.2 q active
+        exact ⟨ready,held,b,past,.send hist invite sent,limit,count⟩
+      | _ => exact ih
+    | masked _ _ q _ _ _ _ active _ _ invite _ =>
+      refine ⟨ih.1,fun _ h => ?_⟩
+      cases Option.some.inj h
+      obtain ⟨ready,held,b,past,hist,limit,count⟩ := ih.2 q active
+      exact ⟨ready,held,b,past,.masked hist invite,limit,count⟩
+    | finish _ q _ _ _ _ _ _ _ _ active =>
+      obtain ⟨_,_,b,_,hist,limit,_⟩ := ih.2 q active
+      have bound := hist.bounds.2.2.trans (limit ▸ ih.1)
+      simp [OsState.finished]
+      split <;> omega
+    | unlock _ _ _ _ outer =>
+      refine ⟨ih.1,fun q h => ?_⟩
+      obtain ⟨t,mem⟩ := (ih.2 q h).2.1
+      simp [outer] at mem
+    | cleanup _ _ _ _ close _ _ pending =>
+      cases close
+      · refine ⟨ih.1,fun q h => ?_⟩
+        rw [(ih.2 q h).1] at pending
+        contradiction
+      simp [OsState.released]
+    | fork => simp [OsState.child]
+    | acquire => simp [OsState.acquired]
+    | failed | installFailed => simp [OsState.released]
+    | _ => exact ih
+
+-- No intervening step can shrink the prefix that finish must drain.
+theorem active_slots (step : MtStep k sys s u) {q q'}
+    (before : s.activeRound = some q) (after : u.activeRound = some q') :
+    q.used.val ≤ q'.used.val ∧ s.roundAttempts = u.roundAttempts ∧ s.signalTop = u.signalTop := by
+  cases step with
+  | peer _ _ op =>
+    cases op with
+    | send _ _ _ _ _ _ _ _ active _ _ _ _ sent =>
+      cases Option.some.inj (before.symm.trans active)
+      cases Option.some.inj after
+      exact ⟨sent.le,rfl,rfl⟩
+    | _ =>
+      cases Option.some.inj (before.symm.trans after)
+      exact ⟨le_rfl,rfl,rfl⟩
+  | masked _ _ _ _ _ _ _ active =>
+    cases Option.some.inj (before.symm.trans active)
+    cases Option.some.inj after
+    exact ⟨le_rfl,rfl,rfl⟩
+  | install _ _ _ _ _ start => rw [start.idle] at before; contradiction
+  | cleanup _ _ _ _ close =>
+    cases close
+    · cases Option.some.inj (before.symm.trans after)
+      exact ⟨le_rfl,rfl,rfl⟩
+    cases after
+  | _ =>
+    first
+    | cases after
+    | cases Option.some.inj (before.symm.trans after); exact ⟨le_rfl,rfl,rfl⟩
+
+-- Within a process, consuming the round can only be Round.finish on
+-- that exact value, including every slot accumulated since install.
+theorem finish_active (trace : MtTrace k sys s) (step : MtStep k sys s u)
+    {q} (active : s.activeRound = some q) (done : u.activeRound = none) (same : u.pid = s.pid) :
+    Tracked k sys s q ∧ ∃ rc keep status q' a,
+      (keep = true ↔ RetrySignal k s.shared q rc) ∧
+      quiesce.Round.finish (adapter k) q s.shared s.shared.saved_disp rc keep = ok (status,q',a) ∧
+      u = s.finished a keep q.sig := by
+  have hist := (round_history trace).2 q active
+  refine ⟨hist,?_⟩
+  cases step with
+  | finish _ _ _ _ _ _ _ _ _ _ current _ _ retry run =>
+    cases Option.some.inj (active.symm.trans current)
+    exact ⟨_,_,_,_,_,retry,run,rfl⟩
+  | fork _ _ _ fresh => exact (fresh same).elim
+  | acquire _ _ _ _ _ _ _ valid _ claim =>
+    obtain ⟨t,mem⟩ := hist.2.1
+    rw [active_busy valid ((invariant trace).2.2.2.2.1 t mem).2] at claim
+    simp at claim
+  | cleanup _ _ _ _ _ _ _ pending | failed _ _ _ _ _ _ _ pending =>
+    rw [hist.1] at pending
+    contradiction
+  | installFailed _ _ _ _ _ start => rw [start.idle] at active; contradiction
+  | install | masked => cases done
+  | peer _ _ op => cases op <;> first | cases done | cases active.symm.trans done
+  | _ => cases active.symm.trans done
+
+-- Compare the two loop heads. Install spends the attempt, and a clean
+-- retry carries that charge through finish while lowering the ceiling.
+theorem retry_progress (trace : MtTrace k sys s) (step : MtStep k sys s u)
+    {q} (active : s.activeRound = some q) (done : u.activeRound = none)
+    (same : u.pid = s.pid) (held : u.gates ≠ []) :
+    u.signalTop = q.sig.val - 1 ∧ 37 ≤ u.signalTop ∧ u.signalTop < s.signalTop ∧ s.signalTop ≤ 64 ∧
+    u.roundAttempts = s.roundAttempts ∧ u.roundAttempts ≤ 28 ∧
+    ∃ base, MtTrace k sys base ∧ RoundHistory k base q ∧
+      u.signalTop < base.signalTop ∧ base.roundAttempts < u.roundAttempts := by
+  obtain ⟨⟨_,_,b,past,hist,limit,count⟩,_,_,_,_,_,condition,_,rfl⟩ :=
+    finish_active trace step active done same
+  obtain ⟨budget,lo,hi⟩ := hist.bounds
+  have top := (round_history trace).1
+  simp only [OsState.finished] at held ⊢
+  split at held <;> rename_i retry
+  · have lower := (condition.mp (Bool.and_eq_true_iff.mp retry).1).2.2.1
+    have high : 37 < q.sig.val := by scalar_tac
+    simp only [retry,ite_true]
+    exact ⟨trivial,by omega,by omega,top,trivial,by omega,b,past,hist,by omega,by omega⟩
+  contradiction
+
+theorem install_failed_gate (trace : MtTrace k sys s) {t top rc a} (start : InstallReady s t top)
+    (run : quiesce.install (adapter k) s.shared top = ok (.Err rc,a)) :
+    ∃ u, MtStep k sys s u ∧ Invariant sys u ∧ u.shared = a ∧ u.activeRound = none ∧
+      u.gates = [] ∧ u.roundAttempts = 0 ∧ u.signalTop = 64 ∧
+      (rc = abi.EIO → sync.encode_owner s.pid false true = ok (some u.quiesce_lock) ∧
+        GateClaim u.quiesce_lock s.pid false true) ∧
+      (rc ≠ abi.EIO → u.quiesce_lock = 0#u32) := by
+  have pid := (invariant trace).1
+  by_cases io : rc = abi.EIO
+  · obtain ⟨w,enc,nz,_,owner,_,dirty⟩ := (encode_owner_spec _ false true).2 pid.1 pid.2
+    have release : sync.gate_release (rc == abi.EIO) false s.pid = ok w := by
+      simp [io,sync.gate_release,enc,core.option.Option.unwrap_or]
+    have step := MtStep.installFailed (sys := sys) t _ _ _ _ start run release
+    obtain ⟨v,code,claim⟩ := (gate_acquire_spec _ s.pid).2.2.2.1 pid.1 pid.2 nz owner (bne_iff_ne.mp dirty)
+    exact ⟨_,step,invariant (.next trace step),rfl,rfl,rfl,rfl,rfl,
+      fun _ => ⟨enc,v,code,claim,rfl⟩,fun ne => (ne io).elim⟩
+  have release : sync.gate_release (rc == abi.EIO) false s.pid = ok 0#u32 := by
+    simp [io,sync.gate_release]
+  have step := MtStep.installFailed (sys := sys) t _ _ _ _ start run release
+  exact ⟨_,step,invariant (.next trace step),rfl,rfl,rfl,rfl,rfl,fun eq => (io eq).elim,fun _ => rfl⟩
+
 -- When the outer loop actually retries (no EIO), the active gate
 -- and its owner survive the release and disposition restoration.
 theorem retry_held (trace : MtTrace k sys s) {t : U32} (owner : s.holding_quiesce t)
-    {q q' : quiesce.Round} {a rc status} (pid : q.pid = UScalar.cast .Usize s.pid)
-    (retry : RetrySignal k s.shared q rc)
-    (run : quiesce.Round.finish (adapter k) q s.shared s.shared.saved_disp rc true =
+    {q q' : quiesce.Round} {a status} (pid : q.pid = UScalar.cast .Usize s.pid)
+    (free : Runnable s t) (active : s.activeRound = some q)
+    (retry : RetrySignal k s.shared q (.Err abi.EBUSY))
+    (run : quiesce.Round.finish (adapter k) q s.shared s.shared.saved_disp (.Err abi.EBUSY) true =
       ok (status,q',a)) (again : status ≠ .Err abi.EIO) :
+    MtStep k sys s (s.finished a true q.sig) ∧
     (s.finished a true q.sig).quiesce_lock = s.quiesce_lock ∧
     (s.finished a true q.sig).holding_quiesce t ∧ (s.finished a true q.sig).signalTop = q.sig.val - 1 := by
+  have ready := ((round_history trace).2 q active).1
+  refine ⟨.finish t q q' a _ status true free owner ready active pid (fun _ => rfl)
+    (iff_of_true rfl retry) run,?_⟩
   obtain ⟨drain,w,release,word,fail⟩ := finish_word pid run
   have clean : drain = false := Bool.eq_false_iff.mpr fun d => again (fail d retry.2.1)
   subst drain
@@ -855,10 +1129,10 @@ theorem recovery_trace (trace : MtTrace k sys s) (t : U32) (free : Runnable s t)
       y.quiesce_lock = 0#u32 ∧ y.shared.used = 0#usize ∧ y.shared.pending_sig = 0#usize ∧
       y.control = s.control ∧ y.holding_control t := by
   obtain ⟨w,enc,step,release⟩ := claim
-  let v := s.acquired t w stale (!stale)
+  let v := s.acquired t w stale (!stale) d
   let y := {v.released 0#u32 with shared := {b with used := 0#usize, pending_sig := 0#usize}, recovering := none}
   have own : v.holding_quiesce t := ⟨List.mem_cons_self,outer.2⟩
-  have cas : MtStep k sys s v := .acquire t _ _ _ free outer (invariant trace).1 enc step
+  have cas : MtStep k sys s v := .acquire t _ _ _ d free outer (invariant trace).1 enc step
   have clean : MtStep k sys v y :=
     .cleanup t _ d stale true free own (by simp [v,OsState.acquired])
       (recover t d stale a b drain restore) (fun _ => release)
@@ -956,11 +1230,11 @@ theorem commit_exclusion (trace : MtTrace k sys s) (step : MtStep k sys s u)
 theorem settle_result {t} (auth : Authorization k sys s t) {C : Type}
     (job : quiesce.Commit C) (c c' : C) (rc : QuiesceOps.Status)
     (call : job.commit c = ok (rc,c')) (r j : Iter) (next : advance r = ok (some r.start,j)) :
-    let q := auth.prior
+    let q := auth.round
     quiesce.Round.settle_loop.body (adapter k) job s.patch_lo s.patch_hi c r q.pid q.me q.sig
-      q.deadline q.used q.masked q.escaped auth.initial =
+      q.deadline q.used q.masked q.escaped s.shared =
       ok (.done (rc,{auth.round with escaped := false},s.shared,c')) :=
-  (QuiesceOps.settle_commit (adapter k) job auth.prior auth.round auth.initial _ _ _ _ _
+  (QuiesceOps.settle_commit (adapter k) job auth.round auth.round s.shared _ _ _ _ _
     _ _ auth.now r j c c' rc true next rfl auth.park auth.unmasked auth.checked auth.clock
     auth.early call auth.checked).2
 
@@ -1025,9 +1299,9 @@ theorem crash_prefix (trace : MtTrace k sys s) (t : U32) (free : Runnable s t)
   obtain ⟨v,enc,acquire⟩ := (gate_acquire_spec s.quiesce_lock s.pid).2.1 pid.1 pid.2 gate
   have ready : Runnable a t := by
     simpa [a,OsState.claimed,OsState.resetAttempt,OsState.update,Runnable] using free
-  let b := a.acquired t v false false
+  let b := a.acquired t v false false 0#usize
   have enter : MtStep k sys a b :=
-    .acquire t v false false ready ⟨List.mem_cons_self,rfl⟩ pid enc (by
+    .acquire t v false false 0#usize ready ⟨List.mem_cons_self,rfl⟩ pid enc (by
       change sync.gate_acquire s.quiesce_lock s.pid =
         ok (.TryClaim s.quiesce_lock v false false)
       rwa [← gate] at acquire)

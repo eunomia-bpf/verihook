@@ -266,7 +266,7 @@ Linux CI runs C, C++, Rust, Go, Python, Node and OpenJDK across all three ABI mo
 | Total | 8,784 | 7,551 |
 | Extraction share | 67.01% | 69.12% |
 
-The audit covers 14,012 declarations and 2,561 named theorems. All 303
+The audit covers 14,073 declarations and 2,578 named theorems. All 303
 extracted functions appear in theorem statements and are reachable from
 `universal_non_destruction`.
 
@@ -274,6 +274,10 @@ The [synchronization proofs](docs/verification.md#interleaved-linux-operations)
 establish visibility in RC11 and Arm order fragments for observed handoff
 graphs whose atomic orderings match the checked `src/sys/` MIR sites.
 The graph observations and signal-return contract are assumptions.
+Linux quiescence tracks the active round from signal installation through
+cleanup, including every accepted invitation. Each retry lowers the signal
+ceiling within a 28-attempt budget. Installation errors release the gate
+to zero except for `EIO`, which leaves it in retryable `DRAINING`.
 Recovery requires a claimable gate and successful cleanup.
 An abandoned active gate stays busy in its own process.
 The kernel, compiler and linker remain trusted. Instruction-level refinement

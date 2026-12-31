@@ -31,6 +31,7 @@ cargo test --workspace -- --nocapture
 # Lean 4 extraction and proof checks (with pinned toolchain)
 ./verification/extract.sh
 git diff --exit-code -- verification
+python3 tests/checks/check_proofs.py
 (cd verification && lake build && lake build isa-check)
 python3 tests/checks/check_asm_proof_sync.py x86_64
 python3 tests/checks/check_asm_proof_sync.py aarch64

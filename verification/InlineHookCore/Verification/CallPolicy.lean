@@ -994,6 +994,8 @@ def lockEvents : EventTable :=
   same [«atomic_cas_u64»]
     ["Goto", "Return", "Switch", "UnwindResume", "core::result::is_ok",
       "core::sync::atomic::compare_exchange"] ++
+  same [«atomic_check»]
+    ["Return", "UnwindResume", "core::ops::function::FnMut::call_mut"] ++
   same [«atomic_drop_3»]
     ["Return", "UnwindResume", "verihook::sync::unlock_ops"] ++
   same [«atomic_elapsed», «atomic_elapsed_2»]
@@ -1016,11 +1018,13 @@ def lockEvents : EventTable :=
     ["Drop(verihook::sys::atomic::MutexGuard::DropGlue)", "Goto", "Return", "Switch",
       "UndefinedBehavior", "UnwindResume", "core::result::branch",
       "core::result::from_residual", "verihook::sync::lock_ops"] ++
+  same [«atomic_now»]
+    ["Return", "UnwindResume", "verihook::sys::os::now"] ++
   same [«atomic_store»]
     ["Return", "UnwindResume", "core::sync::atomic::store"] ++
   same [«atomic_swap»]
     ["Return", "UnwindResume", "core::sync::atomic::swap"] ++
-  same [«atomic_yield_now»]
+  same [«atomic_yield_now», «atomic_yield_now_2»]
     ["Return", "UnwindResume", "verihook::sys::os::yield_now"] ++
   same [«slots»]
     ["Return", "UnwindResume", "verihook::sys::atomic::lock"] ++
@@ -1931,7 +1935,7 @@ def quiesceEvents : EventTable :=
       "verihook::quiesce::QuiesceOs::finish", "verihook::quiesce::QuiesceOs::futex_ready",
       "verihook::quiesce::QuiesceOs::now", "verihook::quiesce::acquire_round",
       "verihook::quiesce::finish", "verihook::quiesce::install",
-      "verihook::quiesce::settle"]
+      "verihook::quiesce::recover_if_pending", "verihook::quiesce::settle"]
 
 def parkEvents : EventTable :=
   same [«atomic_signaled»]

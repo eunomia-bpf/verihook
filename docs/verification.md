@@ -4,7 +4,7 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
 
 * [Runtime](../verification/InlineHookCore/Runtime.lean) contains Charon control
   flow for the entire Rust library on Linux and macOS, x86-64 and AArch64.
-  All 25 Rust source files contribute. Each of the 858 distinct bodies carries
+  All 25 Rust source files contribute. Each of the 861 distinct bodies carries
   a kernel-checked proof that its entry exists and all successor indices are
   in bounds. Identical bodies share a definition across targets.
   [Flow](../verification/InlineHookCore/Verification/Flow.lean) permits every
@@ -14,7 +14,7 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   `Drop(verihook::sys::atomic::DirtyGuard::DropGlue)`,
   `Drop(verihook::sys::atomic::ReentrantLease::DropGlue)`).
   [RuntimeOrder](../verification/InlineHookCore/Verification/RuntimeOrder.lean)
-  contains 157 named CFG theorems covering all 858 distinct bodies. Walks
+  contains 158 named CFG theorems covering all 861 distinct bodies. Walks
   can include loops. `Flow.Requires` proves call-name dominance. `Flow.Guarded` proves
   via two-state abstract interpretation that `MutexGuard`, `DirtyGuard`,
   `ReentrantLease`, signal masks, and `/proc` descriptors remain actively held
@@ -48,8 +48,12 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   operations at the invitation, park, poll and drain sites.
   As in `OsOps.Counted`, completion assumes every reachable loop body returns.
   Kernel progress, scheduling and elapsed time remain outside the proof.
-  `futex_refusal` proves that a failed probe returns `EOPNOTSUPP` before
-  acquiring the round or invoking the callback. `park_all_snapshot` extracts
+  `futex_refusal` proves that after a failed probe the writer runs
+  `recover_if_pending`. If recovery returns, the writer keeps its resulting
+  state and propagates its error or returns `EOPNOTSUPP` on success. Both
+  branches preserve the callback. `futex_probe_before_recovery` separately
+  checks that the probe dominates this recovery call in the CFG.
+  `park_all_snapshot` extracts
   the final successful pass from any `Ok(true)` return. The two status reads
   bracket the task scan, `lifecycle::snapshot` accepts the counts, the clock
   is below the returned round's deadline and `outside` accepts the PCs.
@@ -149,9 +153,10 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   skips the writer check on its first wait. A signal ends the wait and a
   successful poll or an error ends polling. The shared poll bound assumes
   that `PollOs::check`, the clock and yield return. Linux implements the
-  public `PollOs` interface for `Wait` and routes `QuiesceOs::poll_wait` to
-  `sync::wait_until_ops`. The value extraction treats that adapter call
-  abstractly and proves the polling loop separately. `pc_check` follows a saved
+  public `PollOs` interface for both `FnMut() -> Result<bool>` closures and
+  `Wait`. The Linux implementation of `QuiesceOs::poll_wait` passes a
+  `Wait` to `sync::wait_until_ops`. The value extraction treats that adapter
+  call abstractly and proves the polling loop separately. `pc_check` follows a saved
   PC or probes the TID when the PC is zero. Exit proofs cover a missing
   thread and the signal mask of a live, leaving sibling with no recorded
   start time. The proofs do not imply that a sibling will acknowledge.
@@ -238,8 +243,9 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   `DRAINING` until the send can be retired.
 
   The writer probes `FUTEX_WAIT_PRIVATE` with a mismatched word and a zero
-  timeout before installing a handler. Denial by `EPERM` or `ENOSYS` yields
-  `-EOPNOTSUPP`. This probe cannot test different filters on other threads.
+  timeout before installing a handler. Even on denial, the writer retries
+  pending `DRAINING` or post-`fork()` cleanup before refusing publication.
+  This probe cannot test different filters on other threads.
   `commit_if_parked` relies on the sibling's bounded wait outlasting the
   90 ms round and the write through flush. The nominal sleep budget is
   `PARK_MAX_WAITS × PARK_SLICE_NS` (65,536 × 5 ms = 327.68 s). The cap
@@ -309,8 +315,8 @@ body. An event may occur only on an infeasible branch. `Restricted` derives
 `Excludes` for every OS name outside the indicated subset and for explicitly
 forbidden names. The sets include control flow, cleanup and unwind events.
 
-The 157 named CFG theorems in `RuntimeOrder` include exact event checks
-for all 858 distinct bodies, up from 391. This count excludes basic graph
+The 158 named CFG theorems in `RuntimeOrder` include exact event checks
+for all 861 distinct bodies, up from 391. This count excludes basic graph
 validity proofs and generated equations. The audit evaluates the tables in
 reachable `ExactEvents` statements and counts distinct body constants in
 their rows. Any missing body fails the build, even if an ordering proof
@@ -319,14 +325,14 @@ mentions it. All ten C exports are included.
 | Source | Distinct bodies with exact event sets |
 | --- | ---: |
 | `sys/mod.rs` | 140 |
-| `sys/atomic.rs` | 59 |
+| `sys/atomic.rs` | 62 |
 | `sys/linux.rs` | 102 |
 | `sys/darwin.rs` | 33 |
 | `sys/got.rs` | 4 |
 | `runtime/quiesce.rs` | 29 |
 | `hook/ops.rs` | 23 |
 | Remaining Rust sources | 468 |
-| Total | 858 |
+| Total | 861 |
 
 `Restricted` excludes direct `verihook::sys::os::` events and every name in
 `hostCalls` from the 23 support bodies and the 436 bodies in `pureEvents`.
@@ -424,13 +430,13 @@ The fuzz driver is compiled directly with rustc, so it needs its own format chec
 
 | Tracked production files | Physical lines | SLOC |
 | --- | ---: | ---: |
-| Extraction scope (crate root, architecture, hook and runtime Rust) | 5,883 | 5,216 |
-| Unsafe boundary (`src/sys/*.rs`) | 2,099 | 1,653 |
+| Extraction scope (crate root, architecture, hook and runtime Rust) | 5,886 | 5,219 |
+| Unsafe boundary (`src/sys/*.rs`) | 2,114 | 1,665 |
 | Assembly and macros (`src/arch/*.S`, `src/arch/dispatch.h`) | 660 | 598 |
 | Build script (`build.rs`) | 38 | 36 |
 | Public header (`bindings/c/inline_hook.h`) | 86 | 33 |
-| Total | 8,766 | 7,536 |
-| Extraction share | 67.11% | 69.21% |
+| Total | 8,784 | 7,551 |
+| Extraction share | 67.01% | 69.12% |
 
 Under #40, keep shrinking `unsafe` and extending source-bound proofs across
 every production layer while reporting the current proof boundaries accurately.
@@ -449,8 +455,8 @@ zero `spin_loop` / `pthread_atfork` / `print` / stdio / `Mutex` / `RwLock`,
 `#![deny(unsafe_op_in_unsafe_fn)]` in `src/lib.rs`, at most 1 `transmute`,
 `unsafe fn <= 39`, `unsafe {} <= 120`, at most 131 SLOC inside those blocks,
 maximum FFI function cyclomatic complexity `<= 13` (13 in `HookTx::prepare`),
-at most 7,536 production SLOC and extraction share `>= 69%`. The platform
-boundary accounts for 2,287 SLOC including assembly and the build script.
+at most 7,551 production SLOC and extraction share `>= 69%`. The platform
+boundary accounts for 2,299 SLOC including assembly and the build script.
 The theorem audit requires
 at least 295 extracted value functions and direct references to every one.
 The strength and hypotheses of each theorem vary.

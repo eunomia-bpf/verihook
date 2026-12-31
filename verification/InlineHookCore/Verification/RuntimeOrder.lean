@@ -415,15 +415,20 @@ theorem tid_before_quiesce_acquire :
   exact ⟨by decide +kernel, fun _ path => precedes _ _ _
     [0, 1, 2, 3, 4, 5, 6, 7, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44] (by decide +kernel) path⟩
 
+theorem futex_probe_before_recovery :
+    Requires quiesce_with_quiesced_threads 53 "verihook::quiesce::recover_if_pending"
+      "verihook::quiesce::QuiesceOs::futex_ready" := by
+  exact ⟨by decide +kernel, fun _ path => precedes _ _ _ [0] (by decide +kernel) path⟩
+
 theorem lock_before_install :
     Requires quiesce_with_quiesced_threads 10 "verihook::quiesce::install" "verihook::quiesce::acquire_round" := by
   exact ⟨by decide +kernel, fun _ path => precedes _ _ _
-    [0, 1, 2, 53, 54, 55] (by decide +kernel) path⟩
+    [0, 1, 2, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62] (by decide +kernel) path⟩
 
 theorem finish_before_fallback :
     Requires quiesce_with_quiesced_threads 34 "core::intrinsics::sub_with_overflow" "verihook::quiesce::finish" := by
   exact ⟨by decide +kernel, fun _ path => precedes _ _ _
-    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55] (by decide +kernel) path⟩
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62] (by decide +kernel) path⟩
 
 theorem push_before_visit :
     Requires os_ops_feed 25 "verihook::os_ops::Lines::visit" "verihook::maps::push_line" := by
@@ -739,7 +744,7 @@ theorem quiescence_order :
     ⟨by decide +kernel, fun _ path => precedes _ _ _
     [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 29, 30, 32, 33] (by decide +kernel) path⟩,
     ⟨by decide +kernel, fun _ path => precedes _ _ _
-    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 49, 50, 51, 52, 53, 54, 55] (by decide +kernel) path⟩,
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62] (by decide +kernel) path⟩,
     ⟨by decide +kernel, fun _ path => precedes _ _ _
     [0] (by decide +kernel) path⟩⟩
 

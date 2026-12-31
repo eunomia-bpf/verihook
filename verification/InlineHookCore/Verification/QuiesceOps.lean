@@ -245,10 +245,16 @@ theorem settle_bound (q : Round) (s : S) (a b : S) (lo hi : Usize) (k : quiesce.
     rank_step h into y using dec
   · rank_step h into y using hn
 
-theorem futex_refusal (s t : S) (lo hi : Usize) (k : quiesce.Commit C) (c : C)
-    (probe : o.futex_ready s = ok (false,t)) :
-    quiesce.with_quiesced_threads o k s lo hi c = ok (.Err abi.EOPNOTSUPP,t,c) := by
-  simp! only [quiesce.with_quiesced_threads,probe,bind_ok,Bool.false_eq_true,ite_false]
+theorem futex_refusal (s a t : S) (lo hi : Usize) (k : quiesce.Commit C) (c : C)
+    (rc : core.result.Result Unit I32) (probe : o.futex_ready s = ok (false,a))
+    (recover : quiesce.recover_if_pending o a = ok (rc,t)) :
+    quiesce.with_quiesced_threads o k s lo hi c = ok ((match rc with
+      | .Ok _ => .Err abi.EOPNOTSUPP
+      | .Err e => .Err e),t,c) := by
+  cases rc <;> simp! only [quiesce.with_quiesced_threads,probe,recover,bind_ok,
+    Bool.false_eq_true,ite_false,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,
+    core.convert.From.Blanket.from]
 
 theorem with_quiesced_threads_bound (s a t : S) (lo hi me d pid : Usize) (p : U32) (k : quiesce.Commit C) (c : C)
     (probe : o.futex_ready s = ok (true,a))

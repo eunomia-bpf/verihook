@@ -23667,7 +23667,7 @@ def quiesce.Round.invite
   else ok (core.result.Result.Err abi.EBUSY, self, os)
 
 /-- [inline_hook_core::quiesce::entry]:
-    Source: 'src/runtime/quiesce.rs', lines 522:0-531:1 -/
+    Source: 'src/runtime/quiesce.rs', lines 525:0-534:1 -/
 def quiesce.entry
   (data : Slice Std.U8) (pos : Std.Usize) :
   RustM (core.result.Result (Std.Usize × Std.Usize) Std.I32)
@@ -24767,7 +24767,7 @@ def quiesce.recover_if_pending
 @[global_simps, irreducible] def sync.MAX_RT_SIGNALS : Std.Usize := 28#usize
 
 /-- [inline_hook_core::quiesce::with_quiesced_threads]: loop body 0:
-    Source: 'src/runtime/quiesce.rs', lines 500:4-519:1
+    Source: 'src/runtime/quiesce.rs', lines 503:4-522:1
     Visibility: public -/
 @[rust_loop_body]
 def quiesce.with_quiesced_threads_loop.body
@@ -24842,7 +24842,7 @@ def quiesce.with_quiesced_threads_loop.body
       else ok (done (core.result.Result.Err e, os2, commit))
 
 /-- [inline_hook_core::quiesce::with_quiesced_threads]: loop 0:
-    Source: 'src/runtime/quiesce.rs', lines 500:4-519:1
+    Source: 'src/runtime/quiesce.rs', lines 503:4-522:1
     Visibility: public -/
 @[rust_loop]
 def quiesce.with_quiesced_threads_loop
@@ -24860,7 +24860,7 @@ def quiesce.with_quiesced_threads_loop
     (iter, os, commit, top, round)
 
 /-- [inline_hook_core::quiesce::with_quiesced_threads]:
-    Source: 'src/runtime/quiesce.rs', lines 482:0-519:1
+    Source: 'src/runtime/quiesce.rs', lines 482:0-522:1
     Visibility: public -/
 def quiesce.with_quiesced_threads
   {T0 : Type _} {T1 : Type _} (QuiesceOsInst : quiesce.QuiesceOs T0)
@@ -24894,7 +24894,17 @@ def quiesce.with_quiesced_threads
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
           Std.I32 (core.convert.From.Blanket Std.I32) residual
       ok (status, os2, commit)
-  else ok (core.result.Result.Err abi.EOPNOTSUPP, os1, commit)
+  else
+    let (r, os2) ← quiesce.recover_if_pending QuiesceOsInst os1
+    let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue _ =>
+      ok (core.result.Result.Err abi.EOPNOTSUPP, os2, commit)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let status ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+          Std.I32 (core.convert.From.Blanket Std.I32) residual
+      ok (status, os2, commit)
 
 /-- [inline_hook_core::sync::WAITERS]
     Source: 'src/runtime/sync.rs', lines 9:0-9:27

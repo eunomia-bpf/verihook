@@ -162,9 +162,12 @@ The writer blocks maskable signals before cooperative publication. Failure
 to block them skips the commit. If `/proc/self/status` reports one thread,
 the writer handles any pending cleanup and commits directly. Otherwise it
 probes `FUTEX_WAIT_PRIVATE` with a mismatched word and a zero timeout.
-Denial with `EPERM` or `ENOSYS` returns `-EOPNOTSUPP` before installing
-a handler or changing text. The writer borrows the highest available
-signal from 64 down to 37 with disposition `SIG_DFL`.
+If the probe fails, including with `EPERM` or `ENOSYS`, the writer first
+retries pending `DRAINING` cleanup or restores a borrowed disposition
+inherited across `fork()`. The writer returns any cleanup error, otherwise
+`-EOPNOTSUPP`, without installing a new handler or changing text.
+If the probe succeeds, the writer borrows the highest available signal
+from 64 down to 37 with disposition `SIG_DFL`.
 
 Each sibling must permit `gettid`, `tgkill(pid, tid, 0)`, `futex`,
 `sched_yield` and `rt_sigreturn`. The writer's probe cannot detect a

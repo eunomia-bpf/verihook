@@ -31,6 +31,14 @@ fn wait_until(end: usize, cap: usize, check: impl Fn() -> Result<bool>) -> Resul
 static SIGNAL_TEST: Mutex<()> = Mutex::new(());
 
 #[test]
+fn wait_until_accepts_closures() {
+    assert_eq!(
+        crate::sync::wait_until_ops(&mut || Ok::<bool, i32>(true), usize::MAX, 1),
+        Ok(())
+    );
+}
+
+#[test]
 fn late_delivery_and_masked_exit() {
     let _guard = SIGNAL_TEST.lock().unwrap();
     let mask = super::mask_signals().unwrap();
@@ -831,6 +839,45 @@ fn pending_live_slot() -> (usize, super::SigAction) {
         crate::sync::encode_owner(pid, false, true).unwrap()
     );
     (sig, old)
+}
+
+#[test]
+fn futex_refusal_recovers_draining_disposition() {
+    let _guard = SIGNAL_TEST.lock().unwrap();
+    // Confine the permanent seccomp filter to this writer thread.
+    thread::spawn(|| {
+        #[repr(C)]
+        struct Filter(u16, u8, u8, u32);
+        #[repr(C)]
+        struct Program(u16, *const Filter);
+        unsafe extern "C" {
+            fn prctl(option: i32, ...) -> i32;
+        }
+        // Match seccomp_data.nr and args[1], leaving wake and all other calls intact.
+        let rules = [
+            Filter(0x20, 0, 0, 0),
+            Filter(0x15, 0, 3, Futex as u32),
+            Filter(0x20, 0, 0, 24),
+            Filter(0x15, 0, 1, abi::FUTEX_WAIT_PRIVATE as u32),
+            Filter(0x06, 0, 0, 0x0005_0001), // ERRNO | EPERM
+            Filter(0x06, 0, 0, 0x7fff_0000), // ALLOW
+        ];
+        let program = Program(rules.len() as u16, rules.as_ptr());
+        let (sig, old) = pending_live_slot();
+        // PR_SET_NO_NEW_PRIVS followed by PR_SET_SECCOMP in filter mode.
+        assert_eq!(unsafe { prctl(38, 1usize, 0usize, 0usize, 0usize) }, 0);
+        assert_eq!(unsafe { prctl(22, 2usize, &program) }, 0);
+        assert!(!Linux.futex_ready());
+        assert_eq!(quiesce(1), Err(abi::EBUSY));
+        SLOTS[0][Field::TidState as usize].store_release(current_tid().unwrap() as usize | LEAVING);
+        assert_eq!(quiesce(1), Err(abi::EOPNOTSUPP));
+        assert_eq!(sync::GateOs::load(&mut &QUIESCE_LOCK), 0);
+        assert_eq!(PENDING_SIG.load_acquire(), 0);
+        assert_eq!(PENDING_USED.load_acquire(), 0);
+        assert_eq!(sigaction(sig, None), Ok(old));
+    })
+    .join()
+    .unwrap();
 }
 
 #[test]

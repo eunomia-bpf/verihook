@@ -15,6 +15,15 @@ Newest first. Read before starting a change. A pull request that reverses an
 entry is a design problem until a maintainer decides again. Every entry
 quotes the maintainer verbatim; changing a decision means adding a new entry.
 
+- **2026-12-31: restore Linux closure polling and recover pending cleanup on futex refusal (#40)**
+  > Restore that clean `#[cfg(target_os = "linux")] impl<F: FnMut() -> Result<bool>> sync::PollOs for F` in `src/sys/atomic.rs` (keeping the `Wait` adapter in `src/sys/linux.rs` untouched) so downstream callers calling `verihook::sync::wait_until_ops(&mut || Ok::<bool, i32>(true), usize::MAX, 1)` compile without `E0277`.
+  > So if an earlier round left a pending `DRAINING` / post-`fork()` borrowed signal disposition and a subsequent writer lacks private futex support, `recover_if_pending(os)?` still recovers and restores the disposition cleanly (or propagates recovery error) before refusing the new publication round with `Err(EOPNOTSUPP)`!
+
+  The closure adapter adds 12 platform SLOC and the refusal path adds three
+  extracted SLOC. The ceiling matches the measured 7,551 production SLOC,
+  with 5,219 extracted (69.12%). The 69% floor and unsafe limits are unchanged.
+  The event tables cover 861 runtime bodies.
+
 - **2026-12-31: count ordinary adapter methods and preserve publication ownership (#40)**
   > 代码量可以不需要过于死板, 但是代码质量一定要保证
   > - `Extracted Rust >= 70%` of production SLOC (or `>= 69%` if strictly needed, strongly prefer `>= 70%` cleanly without golf)

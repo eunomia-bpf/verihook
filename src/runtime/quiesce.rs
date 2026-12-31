@@ -485,7 +485,10 @@ pub fn with_quiesced_threads(
     end: usize,
     commit: &mut impl Commit,
 ) -> Result<i32> {
-    ensure!(os.futex_ready(), EOPNOTSUPP);
+    if !os.futex_ready() {
+        recover_if_pending(os)?;
+        return Err(EOPNOTSUPP);
+    }
     let (owner_pid, me, deadline) = acquire_round(os)?;
     let mut top = 64usize;
     let mut round = Round {

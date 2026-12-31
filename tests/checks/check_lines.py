@@ -187,8 +187,8 @@ print(f"{core_lines:8} {core_sloc:5}  Extracted Rust "
 print(f"{ffi_lines:8} {ffi_sloc:5}  Platform boundary (including assembly and build script)")
 audit_unsafe_and_complexity()
 violations = []
-if sloc > 7536:
-    violations.append(f"Production SLOC exceeds 7536 by {sloc - 7536}")
+if sloc > 7551:
+    violations.append(f"Production SLOC exceeds 7551 by {sloc - 7551}")
 if 100 * core_sloc < 69 * sloc:
     violations.append(f"Extracted Rust is below 69% of production SLOC ({core_sloc / sloc:.2%})")
 if violations:

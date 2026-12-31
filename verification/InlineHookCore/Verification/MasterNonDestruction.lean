@@ -804,6 +804,7 @@ def RuntimeGuarantees : Prop :=
   (type_of% @Flow.Runtime.take_before_release) ∧
   (type_of% @Flow.Runtime.lifecycle_toggle_before_change) ∧
   (type_of% @Flow.Runtime.tid_before_quiesce_acquire) ∧
+  (type_of% @Flow.Runtime.futex_probe_before_recovery) ∧
   (type_of% @Flow.Runtime.lock_before_install) ∧
   (type_of% @Flow.Runtime.finish_before_fallback) ∧
   (type_of% @Flow.Runtime.lock_before_reserve) ∧
@@ -993,6 +994,7 @@ theorem runtime_guarantees : RuntimeGuarantees :=
    @Flow.Runtime.take_before_release,
    @Flow.Runtime.lifecycle_toggle_before_change,
    @Flow.Runtime.tid_before_quiesce_acquire,
+   @Flow.Runtime.futex_probe_before_recovery,
    @Flow.Runtime.lock_before_install,
    @Flow.Runtime.finish_before_fallback,
    @Flow.Runtime.lock_before_reserve,

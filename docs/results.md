@@ -8,12 +8,16 @@ optimization, one codegen unit, LTO and symbol stripping. See the
 
 ## Benchmark runner revision
 
-The historical Gum comparisons here and in the
-[December 19 record](results-2026-12-19.md#frida-gum-17276-ab) used the
-pre-PR #84 [`benchmarks/run.sh` at `7441590`](https://github.com/eunomia-bpf/verihook/blob/744159081c70ee76b87b8219439a8a0fbdc99f8b/benchmarks/run.sh).
-That runner included Gum automatically and took five samples of 1,000,000
-calls each. The [current runner](reproducibility.md#benchmarks) runs four
-suites by default with 101 measured rounds. Use `--gum` for Frida Gum.
+The earlier Gum measurements in the
+[December 19 record](results-2026-12-19.md#frida-gum-17276-ab) came from
+[`benchmarks/run.sh` at `6bcfdfd`](https://github.com/eunomia-bpf/verihook/blob/6bcfdfd88547013de41a06b9a008b783e78077cf/benchmarks/run.sh).
+The December 21 Round 8 comparisons below used the revised five-sample,
+1,000,000-call runner introduced in
+[`e005899`](https://github.com/eunomia-bpf/verihook/blob/e005899c40e9f038f84065c949b20f5822d244a2/benchmarks/run.sh)
+and kept unchanged as the pre-PR #84 reproduction reference at
+[`7441590`](https://github.com/eunomia-bpf/verihook/blob/744159081c70ee76b87b8219439a8a0fbdc99f8b/benchmarks/run.sh).
+The [current runner](reproducibility.md#benchmarks) runs four suites by
+default with 101 measured rounds and requires `--gum` for Frida Gum.
 
 ## macOS on Apple Silicon
 
@@ -206,8 +210,9 @@ latency.
 
 The following latency and RSS figures predate the decoder refactor.
 
-At [`7441590`](#benchmark-runner-revision), the command was
-`taskset -c 0 ./benchmarks/run.sh`. The script checks the SHA256 of
+Under the [`6bcfdfd`](#benchmark-runner-revision) December 19 runner (and
+the [`e005899`/`7441590`](#benchmark-runner-revision) pre-PR #84 reference),
+the command was `taskset -c 0 ./benchmarks/run.sh`. The script checks the SHA256 of
 the Frida Gum 17.27.6 Linux x86_64 devkit. Each row is a fresh process
 with 64 generated functions. Latency measures one indirect call target
 after 10,000 warmup checks, taking the median of five samples of one

@@ -97,10 +97,11 @@ flags to select a subset. Only `--gum` (first argument, Linux x86-64, hot
 cases only) needs the Frida Gum 17.27.6 devkit. Place it in
 `benchmarks/vendor/` or let the runner fetch and checksum the pinned archive.
 
-The [historical Gum comparison](results.md#benchmark-runner-revision) used
-the pre-PR #84 runner at `7441590` with five samples of one million calls.
-The current four-suite runner defaults to 101 rounds and requires `--gum`
-to run Frida Gum.
+The [historical Gum records](results.md#benchmark-runner-revision) distinguish
+the December 19 runner (`6bcfdfd`) from the December 21 five-sample,
+one-million-call runner (`e005899`, preserved as the pre-PR #84 reference at
+`7441590`). The current four-suite runner defaults to 101 rounds and requires
+`--gum` to run Frida Gum.
 
 Record the commit, compiler versions, CPU, kernel, power settings and CPU
 affinity alongside the report. Choose an available CPU for pinned single-caller

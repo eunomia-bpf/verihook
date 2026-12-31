@@ -1223,8 +1223,10 @@ def heavyEvents : EventTable :=
     ["Drop", "Drop(verihook::sys::atomic::DirtyGuard::DropGlue)", "Return", "UnwindResume",
       "UnwindTerminate", "core::cell::get", "core::ops::function::FnOnce::call_once",
       "core::sync::atomic::fetch_or"] ++
-  same [«atomic_new», «atomic_new_2», «atomic_new_4», «atomic_new_5»]
+  same [«atomic_new», «atomic_new_4», «atomic_new_5»]
     ["Return", "UnwindResume", "core::sync::atomic::new"] ++
+  same [«atomic_new_2»]
+    ["Return", "UndefinedBehavior", "core::sync::atomic::new"] ++
   same [«atomic_new_3»]
     ["Drop", "Drop(core::cell::UnsafeCell::DropGlue)", "Return", "UnwindResume",
       "UnwindTerminate", "core::cell::new", "core::sync::atomic::new"] ++

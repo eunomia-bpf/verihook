@@ -203,7 +203,11 @@ See the [publication requirements](docs/bpftime-integration.md).
 
 Hotpatching accepts `66 90`, `89 FF`, `8B FF` and other two-byte instructions
 that meet the decoder checks. The trampoline copies the instruction and
-resumes at entry + 2. Without a pad, a terminal before five bytes rules out
+jumps back to entry + 2. The validator rejects prefixed `POPF`/`POPFQ` and
+`STI` because the jump would become the next instruction for single-stepping
+or delayed interrupt delivery. Immediate bytes `9D` and `FB` remain valid.
+
+Without a pad, a terminal before five bytes rules out
 an inline patch. Planning also rejects decoded jumps, conditional branches
 and RIP-relative references back into the stolen bytes. Only a call to the
 exact entry can re-enter that window. The scan follows the remaining bytes
@@ -271,19 +275,19 @@ Linux CI runs C, C++, Rust, Go, Python, Node and OpenJDK across all three ABI mo
 | **Dispatcher Machine Code** | `tests/checks/check_asm_proof_sync.py` verifies `889` x86-64 bytes and `258` AArch64 words (20 + 15 ELF `.eh_frame` ranges), including TLS-carrier and `IH_STACK_FRAME` return-stub CFI | Darwin Mach-O text, `__eh_frame`, `__compact_unwind` & TLS checked on both ISAs; macOS C++/`longjmp` unwind & Linux syscall-boundary tests in CI |
 | **Memory & Rust UB Freedom** | `#![forbid(unsafe_code)]` core, Miri tests on core, `32,775` deterministic fuzz inputs, reproducible offline builds | Assembly/C ABI & OS syscalls sit outside Miri |
 | **Concurrency, Signals & Reclaim** | [Interleaved ownership, fork, pinning and conditional recovery proofs](docs/verification.md#interleaved-linux-operations), 168 intraprocedural CFG theorems with exact event allowlists for 888/888 distinct bodies + 16-thread `160,000`-cycle live CMODX & `fork`/signal stress tests | Caller must serialize cold ops and ensure quiescence before `ih_reclaim_quiescent` |
-| **Production Code Discipline** | `7,632` production SLOC, `5,359` (`70.22%`) in extraction scope, `unsafe fn <= 36`, `unsafe {} <= 115` (at most 124 inner SLOC), `max FFI CC <= 10`, at most 1 `transmute`, `#![deny(unsafe_op_in_unsafe_fn)]` | Default 100-column formatting without overrides or skips, `-D warnings`. See the [production source budget](docs/verification.md#production-source-budget). |
+| **Production Code Discipline** | `7,611` production SLOC, `5,338` (`70.14%`) in extraction scope, `unsafe fn <= 36`, `unsafe {} <= 115` (at most 124 inner SLOC), `max FFI CC <= 10`, at most 1 `transmute`, `#![deny(unsafe_op_in_unsafe_fn)]` | Default 100-column formatting without overrides or skips, `-D warnings`. See the [production source budget](docs/verification.md#production-source-budget). |
 
 | Tracked production files | Physical lines | SLOC |
 | --- | ---: | ---: |
-| Extraction scope (crate root, architecture, hook and runtime Rust) | 6,059 | 5,359 |
+| Extraction scope (crate root, architecture, hook and runtime Rust) | 6,040 | 5,338 |
 | Unsafe boundary (`src/sys/*.rs`) | 2,062 | 1,606 |
 | Assembly and macros (`src/arch/*.S`, `src/arch/dispatch.h`) | 660 | 598 |
 | Build script (`build.rs`) | 38 | 36 |
-| Public header (`bindings/c/inline_hook.h`) | 95 | 33 |
-| Total | 8,914 | 7,632 |
-| Extraction share | 67.97% | 70.22% |
+| Public header (`bindings/c/inline_hook.h`) | 96 | 33 |
+| Total | 8,896 | 7,611 |
+| Extraction share | 67.90% | 70.14% |
 
-The audit covers 15,159 declarations and 2,867 named theorems, including
+The audit covers 15,173 declarations and 2,869 named theorems, including
 168 CFG theorems over 888 distinct runtime bodies. All 319
 extracted functions appear in theorem statements and are reachable from
 `universal_non_destruction`.

@@ -658,17 +658,17 @@ The fuzz driver is compiled directly with rustc, so it needs its own format chec
 
 | Tracked production files | Physical lines | SLOC |
 | --- | ---: | ---: |
-| Extraction scope (crate root, architecture, hook and runtime Rust) | 6,059 | 5,359 |
+| Extraction scope (crate root, architecture, hook and runtime Rust) | 6,040 | 5,338 |
 | Unsafe boundary (`src/sys/*.rs`) | 2,062 | 1,606 |
 | Assembly and macros (`src/arch/*.S`, `src/arch/dispatch.h`) | 660 | 598 |
 | Build script (`build.rs`) | 38 | 36 |
-| Public header (`bindings/c/inline_hook.h`) | 95 | 33 |
-| Total | 8,914 | 7,632 |
-| Extraction share | 67.97% | 70.22% |
+| Public header (`bindings/c/inline_hook.h`) | 96 | 33 |
+| Total | 8,896 | 7,611 |
+| Extraction share | 67.90% | 70.14% |
 
 Under #40, keep shrinking `unsafe` and extending source-bound proofs across
 every production layer while reporting the current proof boundaries accurately.
-The 7,632-SLOC ceiling includes named transaction, frame and slot adapters,
+The 7,611-SLOC ceiling includes named transaction, frame and slot adapters,
 the public `set_leave_ops` API, the allocation interface and direct calls under guards in
 `route` and `ih_set_leave`. Each method is measured separately, including
 branches introduced by `ensure!`. Keep production SLOC flat or reduce it from this
@@ -686,7 +686,7 @@ zero `spin_loop` / `pthread_atfork` / `print` / stdio / `Mutex` / `RwLock`,
 and maximum FFI function cyclomatic complexity `<= 10`. The four functions
 at 10 are `atomic::commit_text`, `sys::attach`, `HookTx::prepare` and the
 AArch64 `ih_dispatch`. The extraction share floor is the exact fraction
-5,359/7,632 (70.22% rounded). The platform boundary accounts for 2,240
+5,338/7,611 (70.14% rounded). The platform boundary accounts for 2,240
 SLOC including assembly and the build script.
 The theorem audit requires
 at least 319 extracted value functions and direct references to every one.
@@ -1019,7 +1019,7 @@ declaration whose transitive dependencies include axioms other than
 `propext`, `Classical.choice` and `Quot.sound`. The instruction interpreters
 use Std. The extraction retains its pinned translation libraries.
 
-The audit covers 15,159 declarations and 2,867 named theorems, including
+The audit covers 15,173 declarations and 2,869 named theorems, including
 168 named CFG theorems over 888 distinct runtime bodies. It finds
 319/319 value functions in theorem statements and reaches 319/319 from
 `universal_non_destruction` through statement and proof dependencies.
@@ -1386,6 +1386,10 @@ equivalence to an ISA specification.
 - For a successful padded plan, [`hotpatch_plan`](../verification/InlineHookCore/Isa/X86Relocation.lean)
   proves that the PC is even and the five preceding bytes are each `90` or
   `CC`. The decoder accepts one non-relative, non-terminal two-byte instruction.
+  `hotpatch_shape` excludes primary opcodes `9D` (POPF/POPFQ) and `FB` (STI).
+  `hotpatch_rejects_prefixed_popf` proves that `9D` after any supported
+  legacy or REX prefix cannot pass validation, regardless of the suffix.
+  Trap delivery and interrupt timing remain outside the proof.
   The trampoline contains the exact pair at offset four and a decoded `E9`
   back to entry + 2. The saved seven bytes are the pad followed by that pair.
   `hotpatch_publication` gives the five-byte publication and seven-byte restore

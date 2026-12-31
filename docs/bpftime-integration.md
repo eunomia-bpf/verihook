@@ -335,11 +335,12 @@ forces the 16-byte frame mode unconditionally.
 On x86, `IH_LIVE | IH_HOTPATCH` requires one aligned two-byte instruction
 that decodes as non-relative and non-terminal (including `66 90`, `89 FF`
 and `8B FF`) and five preceding NOP or INT3 bytes in any combination.
-The trampoline executes the original instruction and resumes at entry + 2.
-The caller must own the padding and
-exclude all execution of it before attachment. The long branch goes in
-the padding first. The aligned EB F9 store redirects the entry to it.
-Reclamation restores all seven bytes.
+The trampoline executes the original instruction and jumps to entry + 2.
+Prefixed `POPF`/`POPFQ` can enable single-stepping and `STI` can defer
+interrupts. The planner rejects both before writing the trampoline.
+The caller must own the padding and exclude all execution of it before
+attachment. The long branch goes in the padding first. The aligned
+`EB F9` store redirects the entry to it. Reclamation restores all seven bytes.
 
 For a stable glibc loader list, `ih_got_find` accepts an exact loaded name
 or the empty string for the main PIE. It skips zero load biases. Build
@@ -351,8 +352,10 @@ bundle through a caller-owned slot. Other call paths are unaffected.
 Before reclaiming a thunk, exclude all readers that could still use a
 previously loaded slot pointer. A non-null error handle must be retained.
 
-The [verification notes](verification.md) describe the precise scope of
-the arithmetic proofs and the remaining execution assumptions.
+The [verification notes](verification.md) describe the proof boundaries
+and execution assumptions. The audit covers 15,173 declarations and
+2,869 named theorems. Extraction covers 5,338 of 7,611 production SLOC
+(70.14%).
 
 The optional `ih_pointer_replace(void **slot, void *expected, void *replacement)`
 performs an atomic pointer compare/exchange after validating an aligned, readable,

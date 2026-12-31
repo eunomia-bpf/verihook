@@ -98,18 +98,13 @@ pub(crate) fn sigaction(sig: usize, new_action: Option<&SigAction>) -> Result<Si
     let new_ptr = new_action.map_or(0, |action| action.as_ptr() as usize);
     let old = old_action.as_mut_ptr() as usize;
     let args = [sig, new_ptr, old, abi::SIGSET_SIZE, 0, 0];
-    for _ in 0..3 {
-        if unsafe { sys(Sys::Action, args) } == 0 {
-            return Ok(old_action);
-        }
-    }
-    Err(abi::EOPNOTSUPP)
+    // SAFETY: Both action buffers outlive every attempt and the output is exclusive.
+    action_ops(|| unsafe { sys(Sys::Action, args) })?;
+    Ok(old_action)
 }
 
 pub fn tid() -> Result<u32> {
-    let raw = unsafe { sys(Sys::Tid, [0; 6]) };
-    ensure!(raw > 0 && raw <= i32::MAX as isize, abi::EOPNOTSUPP);
-    Ok(raw as u32)
+    thread_id(unsafe { sys(Sys::Tid, [0; 6]) }, i32::MAX as u32)
 }
 
 pub(crate) fn tgkill(tgid: usize, thread_id: usize, sig: usize) -> isize {
@@ -189,11 +184,7 @@ struct ProcFd(usize);
 fn with_proc<T>(path: &CStr, read: impl FnOnce(ProcFd) -> Result<T>) -> Result<T> {
     let fd = unsafe { sys(Sys::Open, abi::open_args(path.as_ptr() as usize)) };
     ensure!(fd >= 0, fd as i32);
-    let res = if fd < abi::STDIO_FD_END {
-        Err(abi::EBADF)
-    } else {
-        read(ProcFd(fd as usize))
-    };
+    let res = read_fd(fd, |fd| read(ProcFd(fd)));
     unsafe { sys(Sys::Close, [fd as usize, 0, 0, 0, 0, 0]) };
     res
 }
@@ -268,7 +259,6 @@ pub fn pac() -> Result<bool> {
     Ok(aux_value(abi::AT_HWCAP)? & abi::HWCAP_PACA != 0)
 }
 
-#[cfg(target_arch = "x86_64")]
 pub fn ibt() -> bool {
     each_line(c"/proc/self/status", crate::maps::ibt_line).is_err()
 }
@@ -297,8 +287,7 @@ pub fn restore_signals(old_mask: u64) -> Result<()> {
 pub fn now() -> Result<usize> {
     let mut ts = [0usize; 2];
     let args = [1, ts.as_mut_ptr() as usize, 0, 0, 0, 0];
-    ensure!(unsafe { sys(Sys::Clock, args) } == 0, abi::EOPNOTSUPP);
-    Ok(abi::clock_ns(ts[0], ts[1]))
+    clock_ops(unsafe { sys(Sys::Clock, args) }, ts)
 }
 
 pub fn yield_now() {
@@ -318,8 +307,7 @@ pub fn futex_wait(word: *const u32, expected: u32, timeout_ns: usize) -> bool {
     let addr = word as usize;
     let args = [addr, abi::FUTEX_WAIT_PRIVATE, expected as usize, time, 0, 0];
     // SAFETY: The timeout lives through the call and the kernel checks the word.
-    let rc = unsafe { sys(Sys::Futex, args) };
-    matches!(rc, 0 | -11 | -110) // Success, EAGAIN or ETIMEDOUT.
+    wait_result(unsafe { sys(Sys::Futex, args) }, false)
 }
 
 pub fn futex_wake(word: *const u32) {

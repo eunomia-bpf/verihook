@@ -49,26 +49,16 @@ pub fn each_line_read_ops(os: &mut impl LinuxOs<u8>, visit: &mut impl Lines) -> 
         if rc == abi::EINTR {
             continue;
         }
-        if rc < 0 {
-            return Err(rc as i32);
-        }
+        ensure!(rc >= 0, rc as i32);
         if rc == 0 {
             if used != 0 || truncated {
                 visit.visit(line.get(..used).ok_or(ENOSPC)?, truncated)?;
             }
             return Ok(());
         }
-        if rc > 512 {
-            return Err(ENOSPC);
-        }
-        if feed(
-            visit,
-            &chunk,
-            rc as usize,
-            &mut line,
-            &mut used,
-            &mut truncated,
-        )? {
+        ensure!(rc <= 512, ENOSPC);
+        let count = rc as usize;
+        if feed(visit, &chunk, count, &mut line, &mut used, &mut truncated)? {
             return Ok(());
         }
     }
@@ -230,9 +220,7 @@ pub fn darwin_protect_ops(os: &mut impl DarwinOs, request: Request, restore: usi
 
 pub fn darwin_perms_ops(os: &mut impl DarwinOs, addr: usize, len: usize) -> Result<usize> {
     let end = addr.checked_add(len).ok_or(abi::ERANGE)?;
-    if addr == end {
-        return Err(EOPNOTSUPP);
-    }
+    ensure!(addr != end, EOPNOTSUPP);
     darwin_walk(os, addr, end)
 }
 
@@ -243,14 +231,11 @@ fn darwin_walk(os: &mut impl DarwinOs, mut at: usize, end: usize) -> Result<usiz
         let mask = want.unwrap_or(flags);
         want = Some(mask);
         let next = maps::cover(at, end, lo, hi, flags, mask);
-        if next > at {
-            if next == end {
-                return Ok(mask);
-            }
-            at = next;
-        } else {
-            return Err(EOPNOTSUPP);
+        ensure!(next > at, EOPNOTSUPP);
+        if next == end {
+            return Ok(mask);
         }
+        at = next;
     }
     Err(EOPNOTSUPP)
 }
@@ -262,9 +247,7 @@ pub fn darwin_candidates_ops(
     page: usize,
     arm: bool,
 ) -> Result<Cands> {
-    if darwin_perms_ops(os, pc, len)? != abi::RX {
-        return Err(EOPNOTSUPP);
-    }
+    ensure!(darwin_perms_ops(os, pc, len)? == abi::RX, EOPNOTSUPP);
     let rx = match os.region(pc) {
         Ok((lo, hi, abi::RX)) if lo <= pc && pc < hi => (lo, hi),
         _ => (pc, pc),
@@ -278,10 +261,81 @@ pub fn darwin_candidates_ops(
         }
         let (high, next, _) = os.region(low)?;
         count = layout::candidate(&mut out, count, pc, page, arm, low, high);
-        if next <= low {
-            return Err(EOPNOTSUPP);
-        }
+        ensure!(next > low, EOPNOTSUPP);
         low = next;
     }
     Ok((out, count, rx))
+}
+
+pub trait AllocOs {
+    fn map(&mut self, hint: usize, len: usize, exact: bool) -> Result<usize>;
+    fn unmap(&mut self, addr: usize, len: usize);
+}
+
+/// Never replace a racing allocation. Reject a different hint even on older
+/// kernels that ignore MAP_FIXED_NOREPLACE. Release any partial allocation.
+pub fn alloc_site_pages(
+    (gaps, count, rx): Cands,
+    page: usize,
+    os: &mut impl AllocOs,
+) -> Result<(usize, usize, (usize, usize))> {
+    for i in 0..count {
+        let hint = *gaps.get(i).ok_or(abi::ENOMEM)?;
+        let Ok(code) = os.map(hint, page, true) else {
+            continue;
+        };
+        if !abi::accepted_address(code, hint, true) {
+            os.unmap(code, page);
+            continue;
+        }
+        let err = match os.map(0, page, false) {
+            Ok(data) if data != 0 => return Ok((code, data, rx)),
+            Ok(data) => {
+                os.unmap(data, page);
+                abi::ENOMEM
+            }
+            Err(e) => e,
+        };
+        os.unmap(code, page);
+        return Err(err);
+    }
+    Err(abi::ENOMEM)
+}
+
+pub fn page_size(page: usize) -> Result<usize> {
+    ensure!(layout::valid_page(page), EOPNOTSUPP);
+    Ok(page)
+}
+
+pub fn action_ops(mut attempt: impl FnMut() -> isize) -> Result<()> {
+    for _ in 0usize..3 {
+        if attempt() == 0 {
+            return Ok(());
+        }
+    }
+    Err(EOPNOTSUPP)
+}
+
+pub fn thread_id(raw: isize, max: u32) -> Result<u32> {
+    ensure!(raw > 0 && raw <= max as isize, EOPNOTSUPP);
+    Ok(raw as u32)
+}
+
+pub fn clock_ops(rc: isize, ts: [usize; 2]) -> Result<usize> {
+    ensure!(rc == 0, EOPNOTSUPP);
+    Ok(abi::clock_ns(ts[0], ts[1]))
+}
+
+// Success, EAGAIN or ETIMEDOUT. XNU can return a positive waiter count.
+pub fn wait_result(rc: isize, darwin: bool) -> bool {
+    if darwin {
+        rc >= 0 || matches!(rc, -35 | -60)
+    } else {
+        matches!(rc, 0 | -11 | -110)
+    }
+}
+
+pub fn read_fd<T>(fd: isize, read: impl FnOnce(usize) -> Result<T>) -> Result<T> {
+    ensure!(fd >= abi::STDIO_FD_END, abi::EBADF);
+    read(fd as usize)
 }

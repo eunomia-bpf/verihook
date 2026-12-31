@@ -81,9 +81,9 @@ def unsafe_block_stats(code):
 
 def check_unsafe_limits(functions, blocks, inner):
     for metric, count, limit in (
-        ("unsafe fn", functions, 39),
-        ("explicit unsafe blocks", blocks, 120),
-        ("SLOC inside unsafe blocks", inner, 131),
+        ("unsafe fn", functions, 36),
+        ("explicit unsafe blocks", blocks, 115),
+        ("SLOC inside unsafe blocks", inner, 124),
     ):
         if count > limit:
             raise SystemExit(f"Exceeded limit for {metric}: {count} > {limit}")
@@ -97,7 +97,7 @@ def audit_unsafe_and_complexity():
         raise SystemExit("src/lib.rs must declare #![deny(unsafe_op_in_unsafe_fn)]")
 
     max_cc = 0
-    max_fn = ""
+    max_functions = []
     total_ufn = total_ublk = total_inner = total_xmute = 0
     fn_re = re.compile(
         r'^[ \t]*(?:pub(?:\([^)]*\))?\s+)?(?:const\s+)?(?:unsafe\s+)?(?:extern\s+"C"\s+)?fn\s+(\w+)',
@@ -154,20 +154,22 @@ def audit_unsafe_and_complexity():
             cc = len(re.findall(r"\b(?:if|else if|for|while|loop|match)\b|ensure!|&&|\|\||\?|=>", body)) + 1
             if cc > max_cc:
                 max_cc = cc
-                max_fn = f"{rel}:{m.group(1)}"
+                max_functions.clear()
+            if cc == max_cc:
+                max_functions.append(f"{rel}:{m.group(1)}")
 
     print(
         f"Unsafe boundary audit: forbid(unsafe_code) in domain modules, "
         f"fixed unsafe allowlist={len(ALLOWED_UNSAFE_FILES)} files, "
         f"isolated atomics, {extracted_loops} loop blocks in extracted Rust, 0 elsewhere; "
         f"{total_ufn} unsafe fn, {total_ublk} explicit unsafe blocks ({total_inner} inner SLOC), "
-        f"{total_xmute} transmute, max ffi fn CC={max_cc} ({max_fn})"
+        f"{total_xmute} transmute, max ffi fn CC={max_cc} ({', '.join(max_functions)})"
     )
     check_unsafe_limits(total_ufn, total_ublk, total_inner)
     if total_xmute > 1:
         raise SystemExit(f"Unexpected transmute growth in production: {total_xmute}")
-    if max_cc > 13:
-        raise SystemExit(f"FFI function complexity too high: {max_fn} CC={max_cc} > 13")
+    if max_cc > 10:
+        raise SystemExit(f"FFI function complexity too high: {', '.join(max_functions)} CC={max_cc} > 10")
 
 
 print("Physical  SLOC  File")
@@ -187,9 +189,14 @@ print(f"{core_lines:8} {core_sloc:5}  Extracted Rust "
 print(f"{ffi_lines:8} {ffi_sloc:5}  Platform boundary (including assembly and build script)")
 audit_unsafe_and_complexity()
 violations = []
-if sloc > 7551:
-    violations.append(f"Production SLOC exceeds 7551 by {sloc - 7551}")
-if 100 * core_sloc < 69 * sloc:
-    violations.append(f"Extracted Rust is below 69% of production SLOC ({core_sloc / sloc:.2%})")
+# Use the measured fraction directly so rounding cannot change the floor.
+sloc_ceiling = 7611
+extracted_baseline = 5338
+if sloc > sloc_ceiling:
+    violations.append(f"Production SLOC exceeds {sloc_ceiling} by {sloc - sloc_ceiling}")
+if sloc_ceiling * core_sloc < extracted_baseline * sloc:
+    violations.append(
+        f"Extracted Rust share {core_sloc}/{sloc} is below {extracted_baseline}/{sloc_ceiling}"
+    )
 if violations:
     raise SystemExit("\n".join(violations))

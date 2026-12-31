@@ -30,8 +30,10 @@ theorem fresh_ticket (i epoch id : Usize)
     i.val < registry.CAPACITY.val ∧ id.val = epoch.val + 1 ∧ epoch.val < id.val := by
   unfold registry.ticket at h
   split at h
+  rotate_left
   · simp at h
   split at h
+  rotate_left
   · simp at h
   obtain ⟨x,hx,h⟩ := unbind h
   have := value Usize.add_spec hx
@@ -42,7 +44,7 @@ theorem fresh_ticket (i epoch id : Usize)
 theorem full_registry (i e : Usize) (hi : registry.CAPACITY.val ≤ i.val) :
     registry.ticket i e = ok (.Err .Capacity) := by
   unfold registry.ticket
-  rw [ite_eq_left (by scalar_tac : i ≥ registry.CAPACITY)]
+  rw [ite_eq_right (by scalar_tac : ¬ i < registry.CAPACITY)]
 
 theorem exhausted_epoch (i : Usize) :
     registry.ticket i core.num.Usize.MAX = ok (.Err .Capacity) := by
@@ -291,6 +293,7 @@ theorem plan_sound (r : registry.Registry) (t g idx id : Usize)
       registry.conflicts e t g = ok false := by
   unfold registry.Registry.plan at h
   split at h
+  rotate_left
   · simp at h
   obtain ⟨⟨r',f,b⟩,hs,h⟩ := unbind h
   cases b
@@ -316,6 +319,7 @@ theorem reserve_epoch (r r' : registry.Registry) (site t g id : Usize)
       registry.conflicts e t g = ok false := by
   unfold registry.Registry.reserve at h
   split at h
+  rotate_left
   · simp at h
   obtain ⟨v,hv,h⟩ := unbind h
   cases v with
@@ -371,8 +375,10 @@ theorem x86_live (input before : Slice U8) (pc skip n : Usize)
   | Ok i =>
     simp [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch] at h
     split at h
+    rotate_left
     · simp at h
     split at h
+    rotate_left
     · simp at h
     obtain ⟨z,hz,h⟩ := unbind h
     have := value Usize.add_spec hz
@@ -763,7 +769,8 @@ theorem intel_with_summary (src pad body out : Slice U8) (target base : Usize) (
     have addrEq := addrEq empty
     have exactLen : len = n := by
       apply UScalar.eq_of_val_eq
-      scalar_tac
+      have nil : pad.val = [] := List.eq_nil_of_length_eq_zero empty
+      first | contradiction | scalar_tac
     have hntrue : patch.minimum input pad pc skip true = ok (.Ok n) := by simpa [hlive] using hn
     obtain ⟨lo,hi,fit,i,hd,ilen⟩ := x86_live input pad pc skip n empty hntrue
     refine ⟨skip,input,i,hskip,hinput,hd,?_,?_,?_,?_,?_⟩
@@ -1056,10 +1063,12 @@ theorem mask_qword_result (orig out jump : U64) (shift len : Usize)
   unfold patch.mask_qword at h
   iterate 3
     split at h
+    rotate_left
     · simp at h
   obtain ⟨sum,hsum,h⟩ := unbind h
   have vsum := value Usize.add_spec hsum
   split at h
+  rotate_left
   · simp at h
   obtain ⟨diff,hdiff,h⟩ := unbind h
   have vdiff := value Usize.sub_spec hdiff

@@ -209,9 +209,9 @@ theorem guard_before_callback :
     Requires route 15 "verihook::sys::invoke" "verihook::sys::atomic::enter" ∧
     Requires invoke 2 "Indirect" "verihook::sys::atomic::store_release" := by
   exact ⟨⟨by decide +kernel, fun _ path => precedes _ _ _
-    [0, 1, 2, 39] (by decide +kernel) path⟩,
+    [0, 1, 2, 33] (by decide +kernel) path⟩,
     ⟨by decide +kernel, fun _ path => precedes _ _ _
-    [0, 1, 2, 39] (by decide +kernel) path⟩,
+    [0, 1, 2, 33] (by decide +kernel) path⟩,
     ⟨by decide +kernel, fun _ path => precedes _ _ _
     [0, 1, 6, 7] (by decide +kernel) path⟩⟩
 
@@ -262,34 +262,34 @@ theorem preflight_before_guard :
     [0] (by decide +kernel) path⟩⟩
 
 theorem validate_before_protect :
-    Requires atomic_commit_text_3 9 "verihook::sys::os::protect" "verihook::ops::protection" := by
+    Requires atomic_commit_text_3 5 "verihook::sys::os::protect" "verihook::ops::protection" := by
   exact ⟨by decide +kernel, fun _ path => precedes _ _ _
-    [0, 1, 2, 57] (by decide +kernel) path⟩
+    [0, 1, 2, 49] (by decide +kernel) path⟩
 
 theorem protect_before_atomic :
-    Requires atomic_commit_text_3 14 "core::sync::atomic::store" "verihook::sys::os::protect" := by
+    Requires atomic_commit_text_3 10 "core::sync::atomic::store" "verihook::sys::os::protect" := by
   exact ⟨by decide +kernel, fun _ path => precedes _ _ _
-    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57] (by decide +kernel) path⟩
+    [0, 1, 2, 3, 4, 5, 44, 45, 46, 47, 48, 49] (by decide +kernel) path⟩
 
 theorem protect_before_atomic32 :
-    Requires atomic_commit_text_3 18 "core::sync::atomic::store" "verihook::sys::os::protect" := by
+    Requires atomic_commit_text_3 14 "core::sync::atomic::store" "verihook::sys::os::protect" := by
   exact ⟨by decide +kernel, fun _ path => precedes _ _ _
-    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57] (by decide +kernel) path⟩
+    [0, 1, 2, 3, 4, 5, 44, 45, 46, 47, 48, 49] (by decide +kernel) path⟩
 
 theorem protect_before_atomic16 :
-    Requires atomic_commit_text_3 29 "core::sync::atomic::store" "verihook::sys::os::protect" := by
+    Requires atomic_commit_text_3 25 "core::sync::atomic::store" "verihook::sys::os::protect" := by
   exact ⟨by decide +kernel, fun _ path => precedes _ _ _
-    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57] (by decide +kernel) path⟩
+    [0, 1, 2, 3, 4, 5, 44, 45, 46, 47, 48, 49] (by decide +kernel) path⟩
 
 theorem protect_before_copy :
-    Requires atomic_commit_text_3 41 "core::ptr::write_volatile" "verihook::sys::os::protect" := by
+    Requires atomic_commit_text_3 37 "core::ptr::write_volatile" "verihook::sys::os::protect" := by
   exact ⟨by decide +kernel, fun _ path => precedes _ _ _
-    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57] (by decide +kernel) path⟩
+    [0, 1, 2, 3, 4, 5, 44, 45, 46, 47, 48, 49] (by decide +kernel) path⟩
 
 theorem flush_before_rx :
-    Requires atomic_commit_text_3 36 "verihook::sys::os::protect" "verihook::sys::os::flush" := by
+    Requires atomic_commit_text_3 32 "verihook::sys::os::protect" "verihook::sys::os::flush" := by
   exact ⟨by decide +kernel, fun _ path => precedes _ _ _
-    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57] (by decide +kernel) path⟩
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49] (by decide +kernel) path⟩
 
 theorem linux_flags_before_address :
     Requires os_syscall 4 "verihook::abi::addr" "verihook::abi::linux_flags" := by
@@ -297,34 +297,34 @@ theorem linux_flags_before_address :
     [0, 1, 2, 3, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18] (by decide +kernel) path⟩
 
 theorem validate_before_protect_2 :
-    Requires atomic_commit_text_4 12 "verihook::sys::os::protect" "verihook::ops::protection" := by
+    Requires atomic_commit_text_4 8 "verihook::sys::os::protect" "verihook::ops::protection" := by
   exact ⟨by decide +kernel, fun _ path => precedes _ _ _
-    [0, 1, 2, 3, 4, 5, 59, 60, 61, 62, 63, 64] (by decide +kernel) path⟩
+    [0, 1, 2, 3, 4, 5, 51, 52, 53, 54, 55, 56] (by decide +kernel) path⟩
 
 theorem protect_before_atomic_2 :
-    Requires atomic_commit_text_4 17 "core::sync::atomic::store" "verihook::sys::os::protect" := by
+    Requires atomic_commit_text_4 13 "core::sync::atomic::store" "verihook::sys::os::protect" := by
   exact ⟨by decide +kernel, fun _ path => precedes _ _ _
-    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64] (by decide +kernel) path⟩
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56] (by decide +kernel) path⟩
 
 theorem protect_before_atomic32_2 :
-    Requires atomic_commit_text_4 21 "core::sync::atomic::store" "verihook::sys::os::protect" := by
+    Requires atomic_commit_text_4 17 "core::sync::atomic::store" "verihook::sys::os::protect" := by
   exact ⟨by decide +kernel, fun _ path => precedes _ _ _
-    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64] (by decide +kernel) path⟩
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56] (by decide +kernel) path⟩
 
 theorem protect_before_atomic16_2 :
-    Requires atomic_commit_text_4 32 "core::sync::atomic::store" "verihook::sys::os::protect" := by
+    Requires atomic_commit_text_4 28 "core::sync::atomic::store" "verihook::sys::os::protect" := by
   exact ⟨by decide +kernel, fun _ path => precedes _ _ _
-    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64] (by decide +kernel) path⟩
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56] (by decide +kernel) path⟩
 
 theorem protect_before_copy_2 :
-    Requires atomic_commit_text_4 44 "core::ptr::write_volatile" "verihook::sys::os::protect" := by
+    Requires atomic_commit_text_4 40 "core::ptr::write_volatile" "verihook::sys::os::protect" := by
   exact ⟨by decide +kernel, fun _ path => precedes _ _ _
-    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64] (by decide +kernel) path⟩
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56] (by decide +kernel) path⟩
 
 theorem flush_before_rx_2 :
-    Requires atomic_commit_text_4 39 "verihook::sys::os::protect" "verihook::sys::os::flush" := by
+    Requires atomic_commit_text_4 35 "verihook::sys::os::protect" "verihook::sys::os::flush" := by
   exact ⟨by decide +kernel, fun _ path => precedes _ _ _
-    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64] (by decide +kernel) path⟩
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56] (by decide +kernel) path⟩
 
 -- Enumerate every publication site, including the Arm word and hotpatch jump.
 -- The disassembly distinguishes the three widths sharing the same store name.
@@ -336,19 +336,19 @@ def PublicationSites (f : Body) (qword word jump copy : Nat) : Prop :=
   operationAt f jump 254 "Atomic<u16>" = true
 
 theorem publication_sites :
-    PublicationSites atomic_commit_text_3 14 18 29 41 ∧
-    PublicationSites atomic_commit_text_4 17 21 32 44 := by
+    PublicationSites atomic_commit_text_3 10 14 25 37 ∧
+    PublicationSites atomic_commit_text_4 13 17 28 40 := by
   unfold PublicationSites
   repeat' first | apply And.intro | decide +kernel
 
 -- Check the final argument at each protection call, including both RX restores.
 theorem restore_arguments :
-    operationAt atomic_commit_text_3 9 423 "read RX)" = true ∧
-    operationAt atomic_commit_text_3 36 224 "read RX)" = true ∧
-    operationAt atomic_commit_text_4 12 423 "read RX)" = true ∧
-    operationAt atomic_commit_text_4 39 232 "read RX)" = true ∧
+    operationAt atomic_commit_text_3 5 1065 "read RX)" = true ∧
+    operationAt atomic_commit_text_3 32 224 "read RX)" = true ∧
+    operationAt atomic_commit_text_4 8 1065 "read RX)" = true ∧
+    operationAt atomic_commit_text_4 35 232 "read RX)" = true ∧
     operationAt protect 0 213 "read READ)" = true ∧
-    operationAt prepare_call_once_3 4 292 "read RW)" = true := by
+    operationAt prepare_call_once 4 292 "read RW)" = true := by
   repeat' first | apply And.intro | decide +kernel
 
 theorem linux_flags_before_address_2 :
@@ -393,19 +393,19 @@ theorem pending_before_install :
     [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 36, 37, 38, 39, 40, 41, 42, 43] (by decide +kernel) path⟩
 
 theorem open_before_close :
-    Requires os_with_proc 8 "verihook::sys::os::sys" "verihook::abi::open_args" := by
+    Requires os_with_proc 5 "verihook::sys::os::sys" "verihook::abi::open_args" := by
   exact ⟨by decide +kernel, fun _ path => precedes _ _ _
-    [0, 1, 17, 18, 19] (by decide +kernel) path⟩
+    [0, 1, 14, 15, 16] (by decide +kernel) path⟩
 
 theorem open_before_read :
-    Requires os_with_proc 6 "core::ops::function::FnOnce::call_once" "verihook::abi::open_args" := by
+    Requires os_with_proc 4 "verihook::os_ops::read_fd" "verihook::abi::open_args" := by
   exact ⟨by decide +kernel, fun _ path => precedes _ _ _
-    [0, 1, 17, 18, 19] (by decide +kernel) path⟩
+    [0, 1, 14, 15, 16] (by decide +kernel) path⟩
 
 theorem read_before_feed :
-    Requires os_ops_each_line_read_ops 33 "verihook::os_ops::feed" "verihook::os_ops::LinuxOs::read" := by
+    Requires os_ops_each_line_read_ops 31 "verihook::os_ops::feed" "verihook::os_ops::LinuxOs::read" := by
   exact ⟨by decide +kernel, fun _ path => precedes _ _ _
-    [0, 1, 2, 3, 4, 5, 43, 45, 46] (by decide +kernel) path⟩
+    [0, 1, 2, 3, 4, 5, 44, 45, 46] (by decide +kernel) path⟩
 
 theorem prefix_before_single_threaded :
     Requires os_ops_single_threaded_ops 4 "verihook::maps::single_threaded" "core::slice::starts_with" := by
@@ -447,20 +447,125 @@ theorem push_before_visit :
   exact ⟨by decide +kernel, fun _ path => precedes _ _ _
     [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54] (by decide +kernel) path⟩
 
+theorem admission_order :
+    Requires ops_pointer_perms 2 "core::ops::function::FnOnce::call_once" "verihook::got::valid_slot" ∧
+    Requires ops_target_ops 4 "core::ops::function::FnOnce::call_once" "verihook::ops::pointer_perms" ∧
+    Requires ops_preflight_ops 18 "verihook::ops::protection" "verihook::os_ops::page_size" ∧
+    Requires os_ops_alloc_site_pages 13 "verihook::os_ops::AllocOs::map" "verihook::abi::accepted_address" := by
+  exact ⟨⟨by decide +kernel, fun _ path => precedes _ _ _
+      [0] (by decide +kernel) path⟩,
+    ⟨by decide +kernel, fun _ path => precedes _ _ _
+      [0, 1, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31] (by decide +kernel) path⟩,
+    ⟨by decide +kernel, fun _ path => precedes _ _ _
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47] (by decide +kernel) path⟩,
+    ⟨by decide +kernel, fun _ path => precedes _ _ _
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 26, 27, 28, 29, 30, 31, 32, 33, 34] (by decide +kernel) path⟩⟩
+
+theorem drain_order :
+    Requires ops_drain_ops 8 "verihook::ops::pop_ops" "verihook::ops::PopOs::pending" ∧
+    Requires ops_drain_ops 21 "verihook::ops::PopOs::finish" "verihook::return_stack::pop_destination" ∧
+    Requires ops_drain_ops 23 "verihook::ops::PopOs::finish" "verihook::ops::pop_ops" ∧
+    Requires finish 10 "verihook::sys::atomic::fetch_sub_release" "verihook::sys::atomic::decrement_bounded" := by
+  exact ⟨⟨by decide +kernel, fun _ path => precedes _ _ _
+      [0, 1, 2, 3, 4, 5, 6, 38, 39, 40, 41] (by decide +kernel) path⟩,
+    ⟨by decide +kernel, fun _ path => precedes _ _ _
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41] (by decide +kernel) path⟩,
+    ⟨by decide +kernel, fun _ path => precedes _ _ _
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 36, 37, 38, 39, 40, 41] (by decide +kernel) path⟩,
+    ⟨by decide +kernel, fun _ path => precedes _ _ _
+      [0, 1, 2, 3, 4, 5, 6, 7, 14] (by decide +kernel) path⟩⟩
+
+theorem route_order :
+    Requires route 16 "verihook::ops::route_decision" "verihook::sys::atomic::fetch_add_acq_rel" ∧
+    Requires route 16 "verihook::ops::route_decision" "verihook::sys::invoke" ∧
+    Requires route 18 "verihook::sys::reserve_leave" "verihook::ops::route_decision" ∧
+    Requires route 19 "core::option::is_some" "verihook::sys::reserve_leave" ∧
+    Requires route 23 "verihook::sys::atomic::fetch_sub_release" "verihook::ops::route_decision" ∧
+    operationAt route 17 187 "_62 = copy reserve; if move _62 -> bb18 else -> bb23;" = true ∧
+    operationAt route 20 0 "if move _68 -> bb21 else -> bb22;" = true ∧
+    (route.code[21]?).map Block.next = some [27] ∧
+    (route.code[22]?).map Block.next = some [23] ∧
+    operationAt route 23 113 "move _77, const 1usize" = true := by
+  exact ⟨⟨by decide +kernel, fun _ path => precedes _ _ _
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 26, 27, 28, 29, 30, 31, 32, 33] (by decide +kernel) path⟩,
+    ⟨by decide +kernel, fun _ path => precedes _ _ _
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 26, 27, 28, 29, 30, 31, 32, 33] (by decide +kernel) path⟩,
+    ⟨by decide +kernel, fun _ path => precedes _ _ _
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 26, 27, 28, 29, 30, 31, 32, 33] (by decide +kernel) path⟩,
+    ⟨by decide +kernel, fun _ path => precedes _ _ _
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33] (by decide +kernel) path⟩,
+    ⟨by decide +kernel, fun _ path => precedes _ _ _
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 26, 27, 28, 29, 30, 31, 32, 33] (by decide +kernel) path⟩,
+    by decide +kernel,
+    by decide +kernel,
+    by decide +kernel,
+    by decide +kernel,
+    by decide +kernel⟩
+
 theorem lock_before_reserve :
-    Requires attach_2 42 "verihook::ops::attach_ops" "verihook::sys::slots" := by
+    Requires attach_2 27 "verihook::ops::attach_ops" "verihook::sys::slots" := by
   exact ⟨by decide +kernel, fun _ path => precedes _ _ _
-    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 66, 67, 68, 69, 70, 71, 72, 73, 74] (by decide +kernel) path⟩
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 51, 52, 53, 54, 55, 56, 57, 58] (by decide +kernel) path⟩
 
 theorem lock_before_find :
     Requires toggle 5 "verihook::sys::lookup" "verihook::sys::slots" := by
   exact ⟨by decide +kernel, fun _ path => precedes _ _ _
     [0] (by decide +kernel) path⟩
 
+private abbrev guardDrop := "Drop(verihook::sys::atomic::MutexGuard::DropGlue)"
+
+-- Block 2 moves the Ok payload into slots. Its conditional drop targets the
+-- moved-from temporary, so check cleanup from the normal successor (3).
 theorem lock_before_set_leave :
-    Requires ih_set_leave_call 8 "verihook::ops::set_leave_ops" "verihook::sys::slots" := by
-  exact ⟨by decide +kernel, fun _ path => precedes _ _ _
-    [0] (by decide +kernel) path⟩
+    atomicSite slots 0 "verihook::sys::atomic::lock" [1, 2]
+      [(54, "_2 = &CONTROL; _1 = &(*_2)"), (142, "(move _1, read CONTROL_TIMEOUT_NS)")] ∧
+    atomicSite ih_set_leave 0 "verihook::sys::slots" [1, 29]
+      [(132, "_4 = slots() -> bb1 (unwind: bb29);")] ∧
+    ih_set_leave.code[1]? = some ⟨"Switch", [2, 24, 28],
+      "_5 = @discriminant(_4); switch move _5 -> 0isize: bb2, 1isize: bb24, otherwise: bb28;"⟩ ∧
+    ih_set_leave.code[2]? = some ⟨guardDrop, [3, 22],
+      "storage_live(guard); guard = move (_4 as variant core::result::Result::Ok)._0; slots = move guard; conditional_drop[impl_Destruct_for_MutexGuard::drop_glue<'90, '91, Registry>[{built_in impl Sized for Registry}]] guard -> bb3 (unwind: bb22);"⟩ ∧
+    atomicSite ih_set_leave 24 "Drop(core::result::Result::DropGlue)" [25, 29]
+      [(21, "err_7 = copy (_4 as variant core::result::Result::Err)._0; _0 = copy err_7")] ∧
+    operationAt ih_set_leave 4 74 "_11 = &mut slots" = true ∧
+    atomicSite ih_set_leave 10 "verihook::sys::callback_ptr" [11, 20]
+      [(135, "_30 = &(*site).leave")] ∧
+    atomicSite ih_set_leave 11 "verihook::sys::atomic::store_release" [12, 20]
+      [(132, "move _30, move _31")] ∧
+    atomicSite ih_set_leave 12 guardDrop [13, 29] [(252, "slots -> bb13")] ∧
+    atomicSite ih_set_leave 19 guardDrop [26, 29] [(116, "slots -> bb26")] ∧
+    atomicSite ih_set_leave 20 guardDrop [29, 21] [(116, "slots -> bb29")] ∧
+    Requires ih_set_leave 4 "verihook::sys::lookup" "verihook::sys::slots" ∧
+    Requires ih_set_leave 6 "verihook::ops::check_leave" "verihook::sys::lookup" ∧
+    Requires ih_set_leave 11 "verihook::sys::atomic::store_release" "verihook::ops::check_leave" ∧
+    Requires ih_set_leave 11 "verihook::sys::atomic::store_release" "verihook::sys::pinned" ∧
+    Guarded ih_set_leave 4 "verihook::sys::lookup" 2 guardDrop guardDrop ∧
+    Guarded ih_set_leave 6 "verihook::ops::check_leave" 2 guardDrop guardDrop ∧
+    Guarded ih_set_leave 8 "verihook::sys::pinned" 2 guardDrop guardDrop ∧
+    Guarded ih_set_leave 11 "verihook::sys::atomic::store_release" 2 guardDrop guardDrop ∧
+    MustReachBefore ih_set_leave 3 guardDrop "Return" ∧
+    MustReachBefore ih_set_leave 3 guardDrop "UnwindResume" := by
+  refine ⟨by decide +kernel, by decide +kernel, rfl, rfl,
+    by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    by decide +kernel, by decide +kernel, by decide +kernel,
+    ⟨by decide +kernel, fun _ path => precedes _ _ _
+      [0] (by decide +kernel) path⟩,
+    ⟨by decide +kernel, fun _ path => precedes _ _ _
+      [0, 1, 2, 3, 4, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29] (by decide +kernel) path⟩,
+    ⟨by decide +kernel, fun _ path => precedes _ _ _
+      [0, 1, 2, 3, 4, 5, 6, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29] (by decide +kernel) path⟩,
+    ⟨by decide +kernel, fun _ path => precedes _ _ _
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29] (by decide +kernel) path⟩,
+    ?_, ?_, ?_, ?_, ?_, ?_⟩
+  all_goals
+    first
+    | exact ⟨by decide +kernel, by decide +kernel, fun _ path => guarded_by _ _ _ _
+        [0, 1, 2, 13, 21, 24, 25, 26, 27, 28, 29]
+        [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 22, 23, 29]
+        (by decide +kernel) path⟩
+    | exact fun _ _ path stop => must_reach_before _ _ _ _
+        [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20]
+        (by decide +kernel) path stop
 
 theorem lock_before_pointer_replace :
     Requires ih_pointer_replace 1 "core::result::and_then" "verihook::sys::slots" := by
@@ -484,14 +589,14 @@ theorem clear_return_before_release_attach :
     [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43] [26, 27, 28, 29, 41, 43] (by decide +kernel) path⟩⟩
 
 theorem alloc_before_auto_frame :
-    Requires prepare 33 "verihook::sys::auto_frame" "verihook::sys::alloc_site_pages" := by
+    Requires prepare 18 "verihook::ops::frame_window" "verihook::os_ops::alloc_site_pages" := by
   exact ⟨by decide +kernel, fun _ path => precedes _ _ _
-    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77] (by decide +kernel) path⟩
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72] (by decide +kernel) path⟩
 
 theorem alloc_before_auto_frame_2 :
-    Requires prepare_2 39 "verihook::sys::auto_frame" "verihook::sys::alloc_site_pages" := by
+    Requires prepare_2 19 "verihook::ops::frame_window" "verihook::os_ops::alloc_site_pages" := by
   exact ⟨by decide +kernel, fun _ path => precedes _ _ _
-    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83] (by decide +kernel) path⟩
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73] (by decide +kernel) path⟩
 
 theorem pid_before_lock_inner :
     Requires atomic_lock 6 "verihook::sys::atomic::lock_inner" "verihook::sys::os::pid" := by
@@ -582,9 +687,9 @@ theorem stat_read_before_slice :
 -- and lifted procfs/slot parser dominance proofs across all 4 targets.
 
 theorem attach_2_slots_before_guard_bind :
-    Requires attach_2 35 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "verihook::sys::slots" := by
+    Requires attach_2 21 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "verihook::sys::slots" := by
   exact ⟨by decide +kernel, fun _ path => precedes _ _ _
-    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 66, 67, 68, 69, 70, 71, 72, 73, 74] (by decide +kernel) path⟩
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 51, 52, 53, 54, 55, 56, 57, 58] (by decide +kernel) path⟩
 
 theorem toggle_slots_before_guard_bind :
     Requires toggle 4 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "verihook::sys::slots" := by
@@ -607,9 +712,9 @@ theorem invite_load_before_slot_action :
     [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 46, 47, 48, 49] (by decide +kernel) path⟩
 
 theorem attach_2_change_guarded :
-    Guarded attach_2 42 "verihook::ops::attach_ops" 35 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "Drop(verihook::sys::atomic::MutexGuard::DropGlue)" := by
+    Guarded attach_2 27 "verihook::ops::attach_ops" 21 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "Drop(verihook::sys::atomic::MutexGuard::DropGlue)" := by
   exact ⟨by decide +kernel, by decide +kernel, fun _ path => guarded_by _ _ _ _
-    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 47, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74] [36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 48, 49, 50, 51, 52, 53, 54, 55] (by decide +kernel) path⟩
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 32, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58] [22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 33, 34, 35, 36, 37, 38, 39, 40] (by decide +kernel) path⟩
 
 theorem toggle_change_guarded :
     Guarded toggle 13 "verihook::ops::toggle_ops" 4 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "Drop(verihook::sys::atomic::MutexGuard::DropGlue)" := by
@@ -624,20 +729,20 @@ theorem sync_mutate_body_guarded :
 theorem route_pop_guarded :
     Guarded route 11 "verihook::sys::pop" 2 "verihook::sys::atomic::enter" "Drop(verihook::sys::atomic::ReentrantLease::DropGlue)" := by
   exact ⟨by decide +kernel, by decide +kernel, fun _ path => guarded_by _ _ _ _
-    [0, 1, 2, 31, 35, 36, 38, 39] [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 32, 33, 34, 37, 39] (by decide +kernel) path⟩
+    [0, 1, 2, 25, 29, 30, 32, 33] [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 27, 28, 31, 33] (by decide +kernel) path⟩
 
 theorem route_reserve_leave_guarded :
-    Guarded route 24 "verihook::sys::reserve_leave" 2 "verihook::sys::atomic::enter" "Drop(verihook::sys::atomic::ReentrantLease::DropGlue)" := by
+    Guarded route 18 "verihook::sys::reserve_leave" 2 "verihook::sys::atomic::enter" "Drop(verihook::sys::atomic::ReentrantLease::DropGlue)" := by
   exact ⟨by decide +kernel, by decide +kernel, fun _ path => guarded_by _ _ _ _
-    [0, 1, 2, 31, 35, 36, 38, 39] [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 32, 33, 34, 37, 39] (by decide +kernel) path⟩
+    [0, 1, 2, 25, 29, 30, 32, 33] [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 27, 28, 31, 33] (by decide +kernel) path⟩
 
 theorem route_callback_guarded :
     Guarded route 14 "verihook::sys::invoke" 2 "verihook::sys::atomic::enter" "Drop(verihook::sys::atomic::ReentrantLease::DropGlue)" ∧
     Guarded route 15 "verihook::sys::invoke" 2 "verihook::sys::atomic::enter" "Drop(verihook::sys::atomic::ReentrantLease::DropGlue)" := by
   exact ⟨⟨by decide +kernel, by decide +kernel, fun _ path => guarded_by _ _ _ _
-    [0, 1, 2, 31, 35, 36, 38, 39] [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 32, 33, 34, 37, 39] (by decide +kernel) path⟩,
+    [0, 1, 2, 25, 29, 30, 32, 33] [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 27, 28, 31, 33] (by decide +kernel) path⟩,
     ⟨by decide +kernel, by decide +kernel, fun _ path => guarded_by _ _ _ _
-    [0, 1, 2, 31, 35, 36, 38, 39] [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 32, 33, 34, 37, 39] (by decide +kernel) path⟩⟩
+    [0, 1, 2, 25, 29, 30, 32, 33] [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 27, 28, 31, 33] (by decide +kernel) path⟩⟩
 
 theorem signal_guard_body_guarded :
     Guarded ops_patch_text_ops 24 "verihook::ops::TextOs::commit_text" 21 "verihook::ops::TextOs::mask" "verihook::ops::TextOs::restore_mask" := by
@@ -645,19 +750,19 @@ theorem signal_guard_body_guarded :
     [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 26, 27, 28, 29, 30, 31, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46] [22, 23, 24, 25, 32, 33, 34, 37, 40, 44, 46] (by decide +kernel) path⟩
 
 theorem with_proc_body_guarded :
-    Guarded os_with_proc 6 "core::ops::function::FnOnce::call_once" 2 "verihook::sys::os::sys" "verihook::sys::os::sys" := by
+    Guarded os_with_proc 4 "verihook::os_ops::read_fd" 2 "verihook::sys::os::sys" "verihook::sys::os::sys" := by
   exact ⟨by decide +kernel, by decide +kernel, fun _ path => guarded_by _ _ _ _
-    [0, 1, 2, 9, 10, 11, 12, 16, 17, 18, 19] [3, 4, 5, 6, 7, 8, 13, 14, 15, 16, 17, 18, 19] (by decide +kernel) path⟩
+    [0, 1, 2, 6, 7, 8, 9, 13, 14, 15, 16] [3, 4, 5, 10, 11, 12, 13, 14, 15, 16] (by decide +kernel) path⟩
 
 theorem attach_2_drops_guard_on_return :
-    MustReachBefore attach_2 35 "Drop(verihook::sys::atomic::MutexGuard::DropGlue)" "Return" := by
+    MustReachBefore attach_2 21 "Drop(verihook::sys::atomic::MutexGuard::DropGlue)" "Return" := by
   exact fun _ _ path atStop => must_reach_before _ _ _ _
-    [35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 48, 49, 50, 51, 52, 53, 54, 55] (by decide +kernel) path atStop
+    [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 33, 34, 35, 36, 37, 38, 39, 40] (by decide +kernel) path atStop
 
 theorem attach_2_drops_guard_on_unwind :
-    MustReachBefore attach_2 35 "Drop(verihook::sys::atomic::MutexGuard::DropGlue)" "UnwindResume" := by
+    MustReachBefore attach_2 21 "Drop(verihook::sys::atomic::MutexGuard::DropGlue)" "UnwindResume" := by
   exact fun _ _ path atStop => must_reach_before _ _ _ _
-    [35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 48, 49, 50, 51, 52, 53, 54, 55] (by decide +kernel) path atStop
+    [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 33, 34, 35, 36, 37, 38, 39, 40] (by decide +kernel) path atStop
 
 theorem toggle_drops_guard_on_return :
     MustReachBefore toggle 4 "Drop(verihook::sys::atomic::MutexGuard::DropGlue)" "Return" := by
@@ -682,12 +787,12 @@ theorem sync_mutate_drops_dirty_on_unwind :
 theorem route_drops_lease_on_return :
     MustReachBefore route 3 "Drop(verihook::sys::atomic::ReentrantLease::DropGlue)" "Return" := by
   exact fun _ _ path atStop => must_reach_before _ _ _ _
-    [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 32, 33, 34, 37] (by decide +kernel) path atStop
+    [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 27, 28, 31] (by decide +kernel) path atStop
 
 theorem route_drops_lease_on_unwind :
     MustReachBefore route 3 "Drop(verihook::sys::atomic::ReentrantLease::DropGlue)" "UnwindResume" := by
   exact fun _ _ path atStop => must_reach_before _ _ _ _
-    [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 32, 33, 34, 37] (by decide +kernel) path atStop
+    [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 27, 28, 31] (by decide +kernel) path atStop
 
 theorem signal_guard_restores_on_return :
     MustReachBefore ops_patch_text_ops 24 "verihook::ops::TextOs::restore_mask" "Return" := by
@@ -697,7 +802,7 @@ theorem signal_guard_restores_on_return :
 theorem with_proc_closes_fd_on_return :
     MustReachBefore os_with_proc 4 "verihook::sys::os::sys" "Return" := by
   exact fun _ _ path atStop => must_reach_before _ _ _ _
-    [4, 5, 6, 7, 8, 13, 14, 17, 18, 19] (by decide +kernel) path atStop
+    [4, 5, 10, 11, 14, 15, 16] (by decide +kernel) path atStop
 
 theorem mark_dirty_before_change :
     Requires ops_attach_ops 11 "verihook::ops::HookOs::change" "verihook::ops::HookOs::dirty" := by
@@ -774,34 +879,46 @@ theorem publication_order :
     ⟨by decide +kernel, fun _ path => precedes _ _ _
     [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 32, 33, 34, 35, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46] (by decide +kernel) path⟩⟩
 
--- Both retries reach block 20. Only block 19 changes the landing policy.
+-- Both retries return to the bounded iterator. Only the false IBT branch
+-- enables overwriting the landing instruction.
 def LandingRetry (f : Body) : Prop :=
-  Requires f 16 "verihook::sys::os::ibt" "verihook::lifecycle::retry" ∧
-  Requires f 16 "verihook::sys::os::ibt" "verihook::patch::has_endbr64" ∧
-  Requires f 19 "Goto" "verihook::sys::os::ibt" ∧
+  Requires f 15 "core::ops::function::FnMut::call_mut" "verihook::lifecycle::retry" ∧
+  Requires f 15 "core::ops::function::FnMut::call_mut" "verihook::patch::has_endbr64" ∧
+  Requires f 18 "Goto" "core::ops::function::FnMut::call_mut" ∧
+  (f.code[11]?).map Block.operations = some
+    "storage_dead(_27); storage_dead(_26); storage_dead(_25); storage_dead(_23); _29 = @discriminant(_22); switch move _29 -> 0isize: bb12, 1isize: bb13, otherwise: bb21;" ∧
   (f.code[12]?).map Block.operations = some
-    "storage_dead(_40); storage_dead(_38); _42 = @discriminant(_37); switch move _42 -> 0isize: bb13, 1isize: bb14, otherwise: bb23;" ∧
-  (f.code[13]?).map Block.operations = some
-    "(*site).plan.quiescent_live = const true; goto bb20;" ∧
+    "(*page).plan.quiescent_live = const true; goto bb19;" ∧
+  (f.code[14]?).map Block.operations = some
+    "if move _30 -> bb15 else -> bb20;" ∧
   (f.code[15]?).map Block.operations = some
-    "if move _43 -> bb16 else -> bb22;" ∧
+    "storage_dead(_31); storage_dead(_30); storage_live(_32); storage_live(_33); _33 = &mut ibt; storage_live(_34); _34 = (); _32 = TraitClause1::call_mut<'157>(move _33, move _34) -> bb16 (unwind: bb27);" ∧
   (f.code[16]?).map Block.operations = some
-    "storage_dead(_44); storage_dead(_43); storage_live(_45); _45 = ibt() -> bb17 (unwind: bb33);" ∧
-  (f.code[17]?).map Block.operations = some
-    "if move _45 -> bb18 else -> bb19;" ∧
+    "if move _32 -> bb17 else -> bb18;" ∧
+  (f.code[18]?).map Block.operations = some
+    "storage_dead(_34); storage_dead(_33); storage_dead(_32); fake_read(_28); (*page).plan.overwrite_landing = const true; goto bb19;" ∧
   (f.code[19]?).map Block.operations = some
-    "storage_dead(_45); fake_read(_41); (*site).plan.overwrite_landing = const true; goto bb20;" ∧
-  (f.code[20]?).map Block.operations = some
-    "storage_dead(_39); storage_dead(_37); storage_live(_46); _46 = &two-phase-mut (*site); _0 = verihook::sys::synthesize<'54>(move _46) -> bb21 (unwind: bb33);"
+    "storage_dead(result); storage_dead(_24); storage_dead(_22); storage_dead(_11); storage_dead(_9); goto bb2;" ∧
+  operationAt synthesize 4 497 "const ibt)" = true ∧
+  operationAt synthesize_2 4 496 "const ibt)" = true ∧
+  operationAt synthesize_3 4 497 "const ibt)" = true ∧
+  operationAt synthesize_4 4 496 "const ibt)" = true
 
-theorem ibt_before_overwrite : LandingRetry synthesize ∧ LandingRetry synthesize_2 := by
-  constructor <;> refine ⟨⟨rfl, fun _ path => precedes _ _ _
-    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 25, 26, 27, 28, 29, 30, 31, 32, 33] (by decide +kernel) path⟩,
+theorem ibt_before_overwrite : LandingRetry ops_synthesize_ops := by
+  exact ⟨⟨rfl, fun _ path => precedes _ _ _
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 22, 23, 24, 25, 26, 27, 28, 29] (by decide +kernel) path⟩,
     ⟨rfl, fun _ path => precedes _ _ _
-    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 20, 21, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33] (by decide +kernel) path⟩,
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 19, 21, 22, 23, 24, 25, 26, 27, 28, 29] (by decide +kernel) path⟩,
     ⟨rfl, fun _ path => precedes _ _ _
-    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33] (by decide +kernel) path⟩,
-    rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29] (by decide +kernel) path⟩,
+    rfl, rfl,
+    rfl, rfl,
+    rfl, rfl,
+    rfl,
+    by decide +kernel,
+    by decide +kernel,
+    by decide +kernel,
+    by decide +kernel⟩
 
 open inline_hook_core Aeneas.Std RustM in
 def IbtScan : Prop :=

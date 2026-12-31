@@ -15,6 +15,13 @@ Newest first. Read before starting a change. A pull request that reverses an
 entry is a design problem until a maintainer decides again. Every entry
 quotes the maintainer verbatim; changing a decision means adding a new entry.
 
+- **2026-12-31: extract preparation and return routing (#40)**
+  > 尽可能减少 unsafe, 不是说也不要区分engine 和别的吗? 目录也要改改?
+
+  Check slot admission, page rollback, synthesis retries and frame draining
+  in the safe core. Native adapters retain pointer lifetimes, system calls
+  and atomic publication. Keep the 592-byte TLS layout and ten C exports.
+
 - **2026-12-31: raise the per-process hook registry to 16,384 sites (#74)**
   > `verihook`'s per-process hook registry is currently capped at `pub const CAPACITY: usize = 1024` (`src/engine/registry.rs:3`), which causes the 1,025th distinct hook target in a single process to fail with `Error::Capacity` (`-ENOSPC` / `-28`).
 

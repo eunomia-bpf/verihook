@@ -115,7 +115,7 @@ theorem arm_literal_overlap (w : U32) (pc next dst addr stop : U64) (body : Slic
     (extent : core.num.U64.saturating_add addr 16#u64 = ok stop)
     (left : pc.val < stop.val) (right : addr.val < next.val) :
     patch.arm_body w pc next dst body = ok (.Err .Unsupported, body) := by
-  simp [patch.arm_body, target, branch_class_spec, lift, literal, extent, left, right,
+  simp [patch.arm_body, target, branch_class_spec, lift, literal, extent, not_le.mpr left, not_le.mpr right,
     core.option.Option.Insts.CoreCmpPartialEqOption.eq, core.U64.Insts.CoreCmpPartialEqU64,
     core.option.Option.ok_or, core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch]
 

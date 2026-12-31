@@ -1,6 +1,13 @@
 #![allow(unsafe_code)]
 use core::{ffi::c_void, ptr::null_mut};
+use verihook::ops::{set_leave_ops, HookOs};
 use verihook::*;
+
+// Type-check the public transaction API for any downstream adapter.
+pub fn leave_signatures<O: HookOs>() {
+    let _: fn(&mut O, usize, O::Leave) = <O as HookOs>::set_leave;
+    let _: fn(&mut O, usize, O::Leave) -> Result<i32, i32> = set_leave_ops::<O>;
+}
 
 extern "C" fn target() -> u64 {
     42

@@ -77,8 +77,11 @@ impl<T> AtomicRef<T> {
 pub(super) static IH_XSAVE_MASK: AtomicU32 = AtomicU32::new(0);
 
 #[cfg(target_arch = "x86_64")]
-pub fn publish_xsave(mask: u32) {
-    IH_XSAVE_MASK.store(mask, Release)
+pub fn publish_xsave() {
+    let ecx = core::arch::x86_64::__cpuid(1).ecx;
+    // SAFETY: OSXSAVE enables reading XCR0.
+    let xcr0 = abi::osxsave(ecx).then(|| unsafe { core::arch::x86_64::_xgetbv(0) as u32 });
+    IH_XSAVE_MASK.store(abi::xsave_mask(ecx, xcr0.unwrap_or(0)), Release)
 }
 
 /// Per-thread re-entrancy guard stored in TLS with RAII restoration.
@@ -147,7 +150,9 @@ fn commit_text(text: &Text<'_>, bytes: &[u8], word: Option<u64>) -> Result<i32> 
     let vm = os::vm()?;
     let flags = abi::text_write(site.plan.live, restore);
     let write = protection(bounds(), patch.at, patch.len, flags, site.page)?;
-    let rx = protection(bounds(), patch.at, patch.len, abi::RX, site.page)?;
+    // Identical validated interval. RX cannot add a non-executable overlap.
+    let (at, len, _, lo, hi, page) = write;
+    let rx = (at, len, abi::RX, lo, hi, page);
     // SAFETY: The site retains its mapped patch window through flush and RX restore.
     checked(unsafe { vm.protect(write, abi::RX) })?;
     if let Some(word) = word {
@@ -161,16 +166,15 @@ fn commit_text(text: &Text<'_>, bytes: &[u8], word: Option<u64>) -> Result<i32> 
         for (offset, byte) in bytes.iter().enumerate() {
             unsafe { ptr::write_volatile((patch.at + offset) as *mut u8, *byte) };
         }
-        if !restore && site.plan.hotpatch {
+        if site.plan.hotpatch && !restore {
             fence(SeqCst);
             // SAFETY: 2-byte short jump publishes the already-written 5-byte prologue entry.
             unsafe { (*(site.target as *const AtomicU16)).store(crate::hotpatch::JUMP, SeqCst) };
         }
     }
-    unsafe {
-        vm.flush(patch.at, patch.at + patch.len);
-        Ok(vm.protect(rx, abi::RX))
-    }
+    // SAFETY: Both operations cover the same validated text interval.
+    unsafe { vm.flush(patch.at, patch.at + patch.len) };
+    Ok(unsafe { vm.protect(rx, abi::RX) })
 }
 
 /// Bounded, non-reentrant, fork-safe, zero-alloc mutex backed by OS futex/ulock.

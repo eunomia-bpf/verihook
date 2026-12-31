@@ -45,9 +45,7 @@ pub fn conflicts(entry: Entry, target: usize, got: usize) -> bool {
 
 /// Never wrap the generation counter and accidentally revive a stale handle.
 pub fn ticket(index: usize, epoch: usize) -> Result<usize> {
-    if index >= CAPACITY || epoch == usize::MAX {
-        return Err(Error::Capacity);
-    }
+    ensure!(index < CAPACITY && epoch != usize::MAX, Error::Capacity);
     Ok(epoch + 1)
 }
 
@@ -55,9 +53,7 @@ impl Registry {
     /// Check for duplicates and predict the next reservation without mutation.
     /// The caller must serialize planning and reservation.
     pub fn plan(&self, target: usize, got: usize) -> Result<(usize, usize)> {
-        if target == 0 {
-            return Err(Error::Invalid);
-        }
+        ensure!(target != 0, Error::Invalid);
         let mut free = CAPACITY;
         let mut duplicate = false;
         let mut idx = 0;
@@ -72,17 +68,13 @@ impl Registry {
             }
             idx += 1;
         }
-        if duplicate {
-            return Err(Error::Duplicate);
-        }
+        ensure!(!duplicate, Error::Duplicate);
         Ok((free, ticket(free, self.epoch)?))
     }
 
     /// Commit the first available slot and return its new generation.
     pub fn reserve(&mut self, site: usize, target: usize, got: usize) -> Result<usize> {
-        if site == 0 {
-            return Err(Error::Invalid);
-        }
+        ensure!(site != 0, Error::Invalid);
         let (free, generation) = self.plan(target, got)?;
         let Some(slot) = self.slots.get_mut(free) else {
             return Err(Error::Capacity);
@@ -98,9 +90,7 @@ impl Registry {
     }
 
     pub fn find(&self, id: usize) -> Result<(usize, Entry)> {
-        if id == 0 {
-            return Err(Error::Invalid);
-        }
+        ensure!(id != 0, Error::Invalid);
         let mut idx = 0;
         while idx < CAPACITY {
             if self.slots[idx].generation == id {

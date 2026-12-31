@@ -177,7 +177,7 @@ For AArch64 cross-builds, pass `-DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc -DINLIN
 
 ## Core Features & Primitives
 
-- **Formally Verified Safe Core (Lean 4)**: All instruction decoding, PC-relative relocation, trampoline layout, ELF64/GOT parsing, near-page planning, return-stack reservation, and lifecycle rules live in `#![forbid(unsafe_code)]` Rust under `src/arch/`, `src/hook/` and `src/runtime/`. The same flat modules supply the Lean extraction. The [verification guide](docs/verification.md) details the iteration bounds, argument checks and return assumptions for synchronization and OS operations. The extraction includes Linux quiescence and hook transactions over abstract OS operations. The audit finds `303/303` extracted functions in theorem statements and reaches all of them through dependencies. The [behavioral review](docs/verification.md#behavioral-specification-review) added or revised 52 specifications for results, rejection conditions and bounds. The proofs use only the three standard axioms, with `0 sorry`, `0 admit`, `0 axiom` and `0 bv_decide`. The x86 decoder rejects LOCK and indirect calls (`FF /2`, `FF /3`) before patching. [Public instruction proofs](docs/verification.md#public-instruction-rules) cover a subset of the relocation language.
+- **Formally Verified Safe Core (Lean 4)**: All instruction decoding, PC-relative relocation, trampoline layout, ELF64/GOT parsing, near-page planning, return-stack reservation, and lifecycle rules live in `#![forbid(unsafe_code)]` Rust under `src/arch/`, `src/hook/` and `src/runtime/`. The same flat modules supply the Lean extraction. The [verification guide](docs/verification.md) details the iteration bounds, argument checks and return assumptions for synchronization and OS operations. The extraction covers Linux quiescence, slot admission, page allocation and rollback, synthesis retries, return-frame draining and the decision to reserve a leave frame. The audit finds `318/318` extracted functions in theorem statements and reaches all of them through dependencies. The [behavioral review](docs/verification.md#behavioral-specification-review) added or revised 52 specifications for results, rejection conditions and bounds. The proofs use only the three standard axioms, with `0 sorry`, `0 admit`, `0 axiom` and `0 bv_decide`. The x86 decoder rejects LOCK and indirect calls (`FF /2`, `FF /3`) before patching. [Public instruction proofs](docs/verification.md#public-instruction-rules) cover a subset of the relocation language.
 - **Production Hot-Path Safety**: Zero heap allocations, zero locks, zero syscalls, zero worker threads, and zero logging on the Linux hit path. Preserves host `errno`, bounds recursive return probes at 22 frames/thread, routes callback-induced reentry cleanly to the original target, and supports async signals and `fork()`.
 - **Three ABI Speed Tiers**:
   - `Full` *(default)*: Saves the documented register state (including 2,688-byte `XSAVE` on x86-64 and full NEON/FP state on AArch64) for nonstandard conventions or arbitrary instruction sites.
@@ -240,7 +240,7 @@ Linux CI runs C, C++, Rust, Go, Python, Node and OpenJDK across all three ABI mo
 |  - Return-stack reservation, generation & lifecycle state rules   |
 |             │  hax / Aeneas extraction (CI diff-checked)          |
 |             ▼                                                     |
-|  Lean 4 Proofs (303/303 fns referenced, 0 sorry, 3 std axioms)    |
+|  Lean 4 Proofs (318/318 fns referenced, 0 sorry, 3 std axioms)    |
 +-------------------------------------------------------------------+
                                │
                                ▼
@@ -260,21 +260,21 @@ Linux CI runs C, C++, Rust, Go, Python, Node and OpenJDK across all three ABI mo
 | **Instruction Decoding & Relocation** | Lean 4 proofs + `3,731,063` native ELF instruction lengths matched against `iced-x86` in the local library corpus + `16,075` concrete ISA steps (`x86-64` & `AArch64`) + `6,400` upstream `x86lean`/`LNSym` branch vectors | Unsupported/unsafe forms (`FF /2`, `FF /3`, out-of-range branches) rejected fail-closed before patching |
 | **Dispatcher Machine Code** | `tests/checks/check_asm_proof_sync.py` verifies `889` x86-64 bytes and `258` AArch64 words (20 + 15 ELF `.eh_frame` ranges), including TLS-carrier and `IH_STACK_FRAME` return-stub CFI | Darwin Mach-O text, `__eh_frame`, `__compact_unwind` & TLS checked on both ISAs; macOS C++/`longjmp` unwind & Linux syscall-boundary tests in CI |
 | **Memory & Rust UB Freedom** | `#![forbid(unsafe_code)]` core, Miri tests on core, `32,775` deterministic fuzz inputs, reproducible offline builds | Assembly/C ABI & OS syscalls sit outside Miri |
-| **Concurrency, Signals & Reclaim** | [Interleaved ownership, fork, pinning and conditional recovery proofs](docs/verification.md#interleaved-linux-operations), 163 intraprocedural CFG theorems with exact event allowlists for 861/861 distinct bodies + 16-thread `160,000`-cycle live CMODX & `fork`/signal stress tests | Caller must serialize cold ops and ensure quiescence before `ih_reclaim_quiescent` |
-| **Production Code Discipline** | `7,551` production SLOC, `5,219` (`69.12%`) in extraction scope, `unsafe fn <= 39`, `unsafe {} <= 120` (at most 131 inner SLOC), `max FFI CC <= 13`, at most 1 `transmute`, `#![deny(unsafe_op_in_unsafe_fn)]` | Default 100-column formatting without overrides or skips, `-D warnings`. See the [production source budget](docs/verification.md#production-source-budget). |
+| **Concurrency, Signals & Reclaim** | [Interleaved ownership, fork, pinning and conditional recovery proofs](docs/verification.md#interleaved-linux-operations), 166 intraprocedural CFG theorems with exact event allowlists for 885/885 distinct bodies + 16-thread `160,000`-cycle live CMODX & `fork`/signal stress tests | Caller must serialize cold ops and ensure quiescence before `ih_reclaim_quiescent` |
+| **Production Code Discipline** | `7,611` production SLOC, `5,338` (`70.14%`) in extraction scope, `unsafe fn <= 36`, `unsafe {} <= 115` (at most 124 inner SLOC), `max FFI CC <= 10`, at most 1 `transmute`, `#![deny(unsafe_op_in_unsafe_fn)]` | Default 100-column formatting without overrides or skips, `-D warnings`. See the [production source budget](docs/verification.md#production-source-budget). |
 
 | Tracked production files | Physical lines | SLOC |
 | --- | ---: | ---: |
-| Extraction scope (crate root, architecture, hook and runtime Rust) | 5,886 | 5,219 |
-| Unsafe boundary (`src/sys/*.rs`) | 2,114 | 1,665 |
+| Extraction scope (crate root, architecture, hook and runtime Rust) | 6,034 | 5,338 |
+| Unsafe boundary (`src/sys/*.rs`) | 2,062 | 1,606 |
 | Assembly and macros (`src/arch/*.S`, `src/arch/dispatch.h`) | 660 | 598 |
 | Build script (`build.rs`) | 38 | 36 |
 | Public header (`bindings/c/inline_hook.h`) | 86 | 33 |
-| Total | 8,784 | 7,551 |
-| Extraction share | 67.01% | 69.12% |
+| Total | 8,880 | 7,611 |
+| Extraction share | 67.95% | 70.14% |
 
-The audit covers 14,718 declarations and 2,776 named theorems, including
-163 CFG theorems over 861 distinct runtime bodies. All 303
+The audit covers 15,021 declarations and 2,829 named theorems, including
+166 CFG theorems over 885 distinct runtime bodies. All 318
 extracted functions appear in theorem statements and are reachable from
 `universal_non_destruction`.
 
@@ -327,7 +327,7 @@ Historical measurements before the ordering changes, on Linux (`Intel Core Ultra
 On a 20-core Armv9 Cortex-X925 (`paca pacg bti atomics`, pinned CPU 0, 64 sites, baseline **2.14–2.18 ns**):
 
 - **Inline Entry**: **`25.32 ns`** (`IH_INT_ONLY`) / **`25.37 ns`** (`IH_FAST_ABI`) / `56.26 ns` (`Full`); **Direct Slot (`ih_pointer_replace`)**: **`1.80 ns`**; RSS delta **+576–580 KiB**.
-- **Native Hardware Verification**: `152/152` AArch64 programs and **`10,113/10,113`** concrete steps matched Lean 4 byte-for-byte without emulation, plus `160,000` live CMODX cycles across 16 physical threads.
+- **Native Hardware Verification**: `147/147` AArch64 programs and **`10,113/10,113`** concrete steps matched Lean 4 byte-for-byte without emulation, plus `160,000` live CMODX cycles across 16 physical threads.
 
 Reproduce locally on Linux `x86-64`:
 

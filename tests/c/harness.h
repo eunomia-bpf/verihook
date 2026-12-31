@@ -36,6 +36,16 @@ static inline uint64_t ih_now_ns(void) {
     return (uint64_t)ts.tv_sec * 1000000000 + ts.tv_nsec;
 }
 
+#ifdef __linux__
+#include <pthread.h>
+#ifdef PTHREAD_BARRIER_SERIAL_THREAD
+static inline void ih_barrier(pthread_barrier_t *barrier) {
+    int rc = pthread_barrier_wait(barrier);
+    IH_CHECK(rc == 0 || rc == PTHREAD_BARRIER_SERIAL_THREAD);
+}
+#endif
+#endif
+
 struct ih_test_case {
     const char *name;
     void (*run)(void);

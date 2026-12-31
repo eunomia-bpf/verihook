@@ -27,6 +27,7 @@ execute() {
     "$@"
   fi
 }
+machine=$("$cc" -dumpmachine)
 for link in so a; do
   echo "Testing $arch .$link"
   run_case leave tests/c/leave.c
@@ -38,9 +39,17 @@ for link in so a; do
   run_case boundary_safety tests/c/boundary_safety.c
   run_case stack_frame_unwind tests/c/stack_frame_unwind.c
   run_case stack_frame_unwind_fp -fno-omit-frame-pointer tests/c/stack_frame_unwind.c
-  if [ "$arch" = native ]; then
+  run_case mt_stress tests/c/mt_stress.c tests/c/fixture.S tests/c/got_call.S
+  if [ "${machine%%-*}" = x86_64 ]; then
+    # Keep the three-byte zero leaf bare even on distributions enabling CET.
+    run_case short_functions -fcf-protection=none tests/c/short_functions.c tests/c/hotpatch.S
     run_case hotpatch tests/c/hotpatch.c tests/c/hotpatch.S
     run_case live tests/c/live.c
+  elif [ "$arch" = aarch64 ]; then
+    # QEMU exposes host helper TIDs. Use atomic NOP publication without RT rendezvous.
+    run_case short_functions -fpatchable-function-entry=1 tests/c/short_functions.c
+  else
+    run_case short_functions tests/c/short_functions.c
   fi
 done
 "$cc" -std=c11 -O2 -Wall -Wextra -Werror -Iinclude -fPIE -pie -DLATE_LOAD tests/c/leave.c -pthread -ldl -o target/late

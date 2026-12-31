@@ -1,6 +1,6 @@
 import InlineHookCore.Verification.Probes
 import InlineHookCore.Verification.StackArgs
-import InlineHookCore.Verification.Sync
+import InlineHookCore.Verification.OsOps
 import InlineHookCore.Verification.Quiesce
 import InlineHookCore.Verification.Live
 import InlineHookCore.Verification.RuntimeOrder
@@ -471,7 +471,7 @@ namespace Flow.Runtime
 
 def PathGuarantees : Prop :=
   ExactEvents supportEvents ∧ Restricted supportEvents [] hostCalls ∧
-  ExactEvents engineEvents ∧ Restricted engineEvents [] ("InlineAsm" :: "Indirect" :: hostCalls) ∧
+  ExactEvents pureEvents ∧ Restricted pureEvents [] ("InlineAsm" :: "Indirect" :: hostCalls) ∧
   ExactEvents parkEvents ∧
   ExactEvents dispatchEvents ∧
   Restricted dispatchEvents [] hostCalls ∧
@@ -483,8 +483,8 @@ def PathGuarantees : Prop :=
   (Restricted lockEvents lockCalls [] ∧
     Selects lockCalls ["Sys::Pid", "Sys::Tid", "Sys::Clock", "Sys::Futex", "Sys::Yield"]) ∧
   ExactEvents leaveEvents ∧
-  (Restricted leaveEvents ["verihook::os::check_leave"] ["verihook::change"] ∧
-    Selects ["verihook::os::check_leave"] ["Sys::Shadow"]) ∧
+  (Restricted leaveEvents ["verihook::sys::os::check_leave"] ["verihook::sys::change"] ∧
+    Selects ["verihook::sys::os::check_leave"] ["Sys::Shadow"]) ∧
   ExactEvents toggleEvents ∧
   ExactEvents pointerEvents ∧
   Restricted pointerEvents pointerCalls [] ∧
@@ -502,7 +502,7 @@ def PathGuarantees : Prop :=
   NoReclaim
 
 theorem path_guarantees : PathGuarantees :=
-  ⟨support_only_events, support_excludes_os, engine_only_events, engine_excludes_os,
+  ⟨support_only_events, support_excludes_os, pure_only_events, pure_excludes_os,
     park_exact_events, hot_only_events, hot_excludes_os, park_helper_events, park_wrapper_events,
     raw_only_events, park_syscall_closure, lock_only_events, lock_excludes_os, leave_only_events,
     leave_excludes_os, toggle_only_events, pointer_only_events, pointer_excludes_os, got_only_events,
@@ -648,7 +648,110 @@ theorem inline_hook_core.stack_guarantees : StackGuarantees :=
       StackArgs.step_one_sound,
       StackArgs.register_only_loop_sound⟩
 
+def RuntimeGuarantees : Prop :=
+  (type_of% @inline_hook_core.Sync.lock_bound) ∧
+  (type_of% @inline_hook_core.Sync.lock_poisoned) ∧
+  (type_of% @inline_hook_core.Sync.lock_reentry) ∧
+  (type_of% @inline_hook_core.Sync.lock_data) ∧
+  (type_of% @inline_hook_core.Sync.unlock_data) ∧
+  (type_of% @inline_hook_core.Sync.finish_data) ∧
+  (type_of% @inline_hook_core.Sync.gate_data) ∧
+  (type_of% @inline_hook_core.Sync.gate_bound) ∧
+  (type_of% @inline_hook_core.Sync.event_signal) ∧
+  (type_of% @inline_hook_core.Sync.event_data) ∧
+  (type_of% @inline_hook_core.Sync.event_bound) ∧
+  (type_of% @inline_hook_core.Sync.poll_data) ∧
+  (type_of% @inline_hook_core.Sync.poll_bound) ∧
+  (type_of% @inline_hook_core.Sync.depth_zero) ∧
+  (type_of% @inline_hook_core.Sync.gate_busy) ∧
+  (type_of% @inline_hook_core.Sync.first_wait) ∧
+  (type_of% @inline_hook_core.Sync.poll_clock) ∧
+  (type_of% @inline_hook_core.OsOps.stat_bound) ∧
+  (type_of% @inline_hook_core.OsOps.aux_bound) ∧
+  (type_of% @inline_hook_core.OsOps.line_bound) ∧
+  (type_of% @inline_hook_core.OsOps.feed_bound) ∧
+  (type_of% @inline_hook_core.OsOps.walk_bound) ∧
+  (type_of% @inline_hook_core.OsOps.candidate_bound) ∧
+  (type_of% @inline_hook_core.OsOps.bti_bound) ∧
+  (type_of% @inline_hook_core.OsOps.last_token) ∧
+  (type_of% @inline_hook_core.OsOps.newline_data) ∧
+  (type_of% @inline_hook_core.OsOps.read_data) ∧
+  (type_of% @inline_hook_core.OsOps.aux_data) ∧
+  (type_of% @inline_hook_core.OsOps.stat_error) ∧
+  (type_of% @inline_hook_core.OsOps.stat_empty) ∧
+  (type_of% @inline_hook_core.OsOps.stat_prefix) ∧
+  (type_of% @inline_hook_core.OsOps.stat_success) ∧
+  (type_of% @inline_hook_core.OsOps.aux_match) ∧
+  (type_of% @inline_hook_core.OsOps.validate_data) ∧
+  (type_of% @inline_hook_core.OsOps.protect_total) ∧
+  (type_of% @inline_hook_core.OsOps.walk_step) ∧
+  (type_of% @inline_hook_core.OsOps.self_overlap) ∧
+  (type_of% @inline_hook_core.OsOps.linux_data) ∧
+  (type_of% @inline_hook_core.OsOps.darwin_data) ∧
+  (type_of% @inline_hook_core.OsOps.darwin_perms) ∧
+  (type_of% @inline_hook_core.OsOps.perms_data) ∧
+  (type_of% @inline_hook_core.OsOps.candidates_data) ∧
+  (type_of% @inline_hook_core.OsOps.darwin_candidates_denied) ∧
+  (type_of% @inline_hook_core.OsOps.candidate_step) ∧
+  (type_of% @inline_hook_core.OsOps.threads_data) ∧
+  (type_of% @inline_hook_core.OsOps.guarded_data) ∧
+  (type_of% @inline_hook_core.OsOps.darwin_search) ∧
+  (type_of% @inline_hook_core.OsOps.token_match) ∧
+  (type_of% @inline_hook_core.OsOps.permission_miss)
+
+theorem runtime_guarantees : RuntimeGuarantees :=
+  ⟨@inline_hook_core.Sync.lock_bound,
+   @inline_hook_core.Sync.lock_poisoned,
+   @inline_hook_core.Sync.lock_reentry,
+   @inline_hook_core.Sync.lock_data,
+   @inline_hook_core.Sync.unlock_data,
+   @inline_hook_core.Sync.finish_data,
+   @inline_hook_core.Sync.gate_data,
+   @inline_hook_core.Sync.gate_bound,
+   @inline_hook_core.Sync.event_signal,
+   @inline_hook_core.Sync.event_data,
+   @inline_hook_core.Sync.event_bound,
+   @inline_hook_core.Sync.poll_data,
+   @inline_hook_core.Sync.poll_bound,
+   @inline_hook_core.Sync.depth_zero,
+   @inline_hook_core.Sync.gate_busy,
+   @inline_hook_core.Sync.first_wait,
+   @inline_hook_core.Sync.poll_clock,
+   @inline_hook_core.OsOps.stat_bound,
+   @inline_hook_core.OsOps.aux_bound,
+   @inline_hook_core.OsOps.line_bound,
+   @inline_hook_core.OsOps.feed_bound,
+   @inline_hook_core.OsOps.walk_bound,
+   @inline_hook_core.OsOps.candidate_bound,
+   @inline_hook_core.OsOps.bti_bound,
+   @inline_hook_core.OsOps.last_token,
+   @inline_hook_core.OsOps.newline_data,
+   @inline_hook_core.OsOps.read_data,
+   @inline_hook_core.OsOps.aux_data,
+   @inline_hook_core.OsOps.stat_error,
+   @inline_hook_core.OsOps.stat_empty,
+   @inline_hook_core.OsOps.stat_prefix,
+   @inline_hook_core.OsOps.stat_success,
+   @inline_hook_core.OsOps.aux_match,
+   @inline_hook_core.OsOps.validate_data,
+   @inline_hook_core.OsOps.protect_total,
+   @inline_hook_core.OsOps.walk_step,
+   @inline_hook_core.OsOps.self_overlap,
+   @inline_hook_core.OsOps.linux_data,
+   @inline_hook_core.OsOps.darwin_data,
+   @inline_hook_core.OsOps.darwin_perms,
+   @inline_hook_core.OsOps.perms_data,
+   @inline_hook_core.OsOps.candidates_data,
+   @inline_hook_core.OsOps.darwin_candidates_denied,
+   @inline_hook_core.OsOps.candidate_step,
+   @inline_hook_core.OsOps.threads_data,
+   @inline_hook_core.OsOps.guarded_data,
+   @inline_hook_core.OsOps.darwin_search,
+   @inline_hook_core.OsOps.token_match,
+   @inline_hook_core.OsOps.permission_miss⟩
+
 def BoundaryGuarantees : Prop :=
+  RuntimeGuarantees ∧
   DispatchGuarantees ∧
   OperandGuarantees ∧
   AdapterGuarantees ∧
@@ -926,42 +1029,42 @@ def BoundaryGuarantees : Prop :=
     AArch64Dispatcher.fetched s (AArch64Dispatcher.bridgeCode.take 5) →
     AArch64Dispatcher.fetched t ((AArch64Dispatcher.bridgeCode.drop 6).take 4) →
     (AArch64.steps s 5).sp = s.sp - 32 ∧ (AArch64.steps t 4).sp = t.sp + 32) ∧
-  Flow.Requires Flow.Runtime.attach_2 18 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "verihook::slots" ∧
-  Flow.Requires Flow.Runtime.toggle 4 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "verihook::slots" ∧
-  Flow.Requires Flow.Runtime.patch_text_call_once_3 7 "verihook::patch_text::call" "verihook::os::quiesce::recover_if_pending" ∧
-  Flow.Requires Flow.Runtime.sync_wait_bounded 15 "verihook::os::futex_wait" "verihook::engine::sync::event_should_wait" ∧
-  Flow.Requires Flow.Runtime.sync_wait_bounded 18 "verihook::os::yield_now" "verihook::engine::sync::event_should_wait" ∧
-  Flow.Requires Flow.Runtime.os_read_proc_once_call_once 25 "core::slice::raw::from_raw_parts" "verihook::os::sys" ∧
+  Flow.Requires Flow.Runtime.attach_2 20 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "verihook::sys::slots" ∧
+  Flow.Requires Flow.Runtime.toggle 4 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "verihook::sys::slots" ∧
+  Flow.Requires Flow.Runtime.patch_text_call_once_3 7 "verihook::sys::patch_text::call" "verihook::sys::os::quiesce::recover_if_pending" ∧
+  Flow.Requires Flow.Runtime.sync_event_wait_ops 14 "Indirect" "verihook::sync::event_should_wait" ∧
+  Flow.Requires Flow.Runtime.atomic_wait 4 "verihook::sys::os::yield_now" "verihook::sys::os::futex_wait" ∧
+  Flow.Requires Flow.Runtime.os_ops_read_proc_once_ops 26 "core::slice::get" "Indirect" ∧
   (∀ pc, pc = 0 ∨ pc = 1 → Flow.Guarded Flow.Runtime.os_quiesce_settle 7
-    "verihook::os::quiesce::park_all" pc "verihook::sync::store_release" "verihook::os::quiesce::finish") ∧
-  Flow.Requires Flow.Runtime.os_quiesce_settle 32 "core::result::and_then" "verihook::os::quiesce::park_all" ∧
-  Flow.Requires Flow.Runtime.os_quiesce_commit_if_parked 7 "Indirect" "verihook::os::quiesce::all_still_parked" ∧
-  Flow.MustReachBefore Flow.Runtime.os_quiesce_commit_if_parked 7 "verihook::os::quiesce::all_still_parked" "Return" ∧
+    "verihook::sys::os::quiesce::park_all" pc "verihook::sys::atomic::store_release" "verihook::sys::os::quiesce::finish") ∧
+  Flow.Requires Flow.Runtime.os_quiesce_settle 32 "core::result::and_then" "verihook::sys::os::quiesce::park_all" ∧
+  Flow.Requires Flow.Runtime.os_quiesce_commit_if_parked 7 "Indirect" "verihook::sys::os::quiesce::all_still_parked" ∧
+  Flow.MustReachBefore Flow.Runtime.os_quiesce_commit_if_parked 7 "verihook::sys::os::quiesce::all_still_parked" "Return" ∧
   (∀ pc, pc = 6 ∨ pc = 7 → Flow.Requires Flow.Runtime.os_quiesce_finish pc
-    "verihook::sync::store_release" "verihook::os::quiesce::release") ∧
+    "verihook::sys::atomic::store_release" "verihook::sys::os::quiesce::release") ∧
   (∀ pc, pc = 6 ∨ pc = 7 → Flow.Guarded Flow.Runtime.os_quiesce_finish 15
-    "verihook::sync::finish" pc "verihook::sync::store_release" "verihook::os::quiesce::release") ∧
+    "verihook::sys::atomic::finish" pc "verihook::sys::atomic::store_release" "verihook::sys::os::quiesce::release") ∧
   (∀ pc, pc = 13 ∨ pc = 14 → Flow.Guarded Flow.Runtime.os_quiesce_finish 15
-    "verihook::sync::finish" pc "verihook::engine::lifecycle::finish" "verihook::os::quiesce::release") ∧
-  Flow.Guarded Flow.Runtime.attach_2 38 "verihook::change" 18 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "Drop(verihook::sync::MutexGuard::DropGlue)" ∧
-  Flow.Guarded Flow.Runtime.toggle 18 "verihook::change" 4 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "Drop(verihook::sync::MutexGuard::DropGlue)" ∧
-  Flow.Guarded Flow.Runtime.sync_mutate 2 "Indirect" 0 "core::sync::atomic::fetch_or" "Drop(verihook::sync::DirtyGuard::DropGlue)" ∧
-  Flow.Guarded Flow.Runtime.route 14 "verihook::pop" 2 "verihook::sync::enter" "Drop(verihook::sync::ReentrantLease::DropGlue)" ∧
-  Flow.Guarded Flow.Runtime.route 34 "verihook::reserve_leave" 2 "verihook::sync::enter" "Drop(verihook::sync::ReentrantLease::DropGlue)" ∧
-  Flow.Guarded Flow.Runtime.route 46 "Indirect" 2 "verihook::sync::enter" "Drop(verihook::sync::ReentrantLease::DropGlue)" ∧
-  Flow.MustReachBefore Flow.Runtime.attach_2 18 "Drop(verihook::sync::MutexGuard::DropGlue)" "Return" ∧
-  Flow.MustReachBefore Flow.Runtime.attach_2 18 "Drop(verihook::sync::MutexGuard::DropGlue)" "UnwindResume" ∧
-  Flow.MustReachBefore Flow.Runtime.toggle 4 "Drop(verihook::sync::MutexGuard::DropGlue)" "Return" ∧
-  Flow.MustReachBefore Flow.Runtime.toggle 4 "Drop(verihook::sync::MutexGuard::DropGlue)" "UnwindResume" ∧
-  Flow.MustReachBefore Flow.Runtime.sync_mutate 1 "Drop(verihook::sync::DirtyGuard::DropGlue)" "Return" ∧
-  Flow.MustReachBefore Flow.Runtime.sync_mutate 1 "Drop(verihook::sync::DirtyGuard::DropGlue)" "UnwindResume" ∧
-  Flow.MustReachBefore Flow.Runtime.route 3 "Drop(verihook::sync::ReentrantLease::DropGlue)" "Return" ∧
-  Flow.MustReachBefore Flow.Runtime.route 3 "Drop(verihook::sync::ReentrantLease::DropGlue)" "UnwindResume" ∧
-  Flow.MustReachBefore Flow.Runtime.with_signal_guard 4 "verihook::os::restore_signals" "Return" ∧
-  Flow.MustReachBefore Flow.Runtime.os_with_proc 4 "verihook::os::sys" "Return"
+    "verihook::sys::atomic::finish" pc "verihook::lifecycle::finish" "verihook::sys::os::quiesce::release") ∧
+  Flow.Guarded Flow.Runtime.attach_2 40 "verihook::sys::change" 20 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "Drop(verihook::sys::atomic::MutexGuard::DropGlue)" ∧
+  Flow.Guarded Flow.Runtime.toggle 18 "verihook::sys::change" 4 "Drop(core::ops::control_flow::ControlFlow::DropGlue)" "Drop(verihook::sys::atomic::MutexGuard::DropGlue)" ∧
+  Flow.Guarded Flow.Runtime.atomic_mutate 2 "Indirect" 0 "core::sync::atomic::fetch_or" "Drop(verihook::sys::atomic::DirtyGuard::DropGlue)" ∧
+  Flow.Guarded Flow.Runtime.route 14 "verihook::sys::pop" 2 "verihook::sys::atomic::enter" "Drop(verihook::sys::atomic::ReentrantLease::DropGlue)" ∧
+  Flow.Guarded Flow.Runtime.route 34 "verihook::sys::reserve_leave" 2 "verihook::sys::atomic::enter" "Drop(verihook::sys::atomic::ReentrantLease::DropGlue)" ∧
+  Flow.Guarded Flow.Runtime.route 46 "Indirect" 2 "verihook::sys::atomic::enter" "Drop(verihook::sys::atomic::ReentrantLease::DropGlue)" ∧
+  Flow.MustReachBefore Flow.Runtime.attach_2 20 "Drop(verihook::sys::atomic::MutexGuard::DropGlue)" "Return" ∧
+  Flow.MustReachBefore Flow.Runtime.attach_2 20 "Drop(verihook::sys::atomic::MutexGuard::DropGlue)" "UnwindResume" ∧
+  Flow.MustReachBefore Flow.Runtime.toggle 4 "Drop(verihook::sys::atomic::MutexGuard::DropGlue)" "Return" ∧
+  Flow.MustReachBefore Flow.Runtime.toggle 4 "Drop(verihook::sys::atomic::MutexGuard::DropGlue)" "UnwindResume" ∧
+  Flow.MustReachBefore Flow.Runtime.atomic_mutate 1 "Drop(verihook::sys::atomic::DirtyGuard::DropGlue)" "Return" ∧
+  Flow.MustReachBefore Flow.Runtime.atomic_mutate 1 "Drop(verihook::sys::atomic::DirtyGuard::DropGlue)" "UnwindResume" ∧
+  Flow.MustReachBefore Flow.Runtime.route 3 "Drop(verihook::sys::atomic::ReentrantLease::DropGlue)" "Return" ∧
+  Flow.MustReachBefore Flow.Runtime.route 3 "Drop(verihook::sys::atomic::ReentrantLease::DropGlue)" "UnwindResume" ∧
+  Flow.MustReachBefore Flow.Runtime.with_signal_guard 4 "verihook::sys::os::restore_signals" "Return" ∧
+  Flow.MustReachBefore Flow.Runtime.os_with_proc 4 "verihook::sys::os::sys" "Return"
 
 theorem boundary_guarantees : BoundaryGuarantees := by
-  refine ⟨⟨Live.retry_spec, Live.publication_spec, clock_ns_spec, owner_pid_spec, sign_sp_spec,
+  refine ⟨runtime_guarantees, ⟨Live.retry_spec, Live.publication_spec, clock_ns_spec, owner_pid_spec, sign_sp_spec,
       return_mode_spec, original_spec, saved_pc_spec, carrier_address_spec, stub_spec, resolve_spec,
       Flow.Runtime.publication_order⟩,
     operand_guarantees, adapter_guarantees, emission_guarantees, stack_guarantees,
@@ -1039,7 +1142,7 @@ theorem boundary_guarantees : BoundaryGuarantees := by
     Flow.Runtime.toggle_slots_before_guard_bind,
     Flow.Runtime.recover_before_single_thread_commit,
     Flow.Runtime.event_bound_before_wait,
-    Flow.Runtime.event_bound_before_yield,
+    Flow.Runtime.event_wait_before_yield,
     Flow.Runtime.stat_read_before_slice,
     Flow.Runtime.writer_store_before_park,
     Flow.Runtime.park_before_commit,

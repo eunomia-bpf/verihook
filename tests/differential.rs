@@ -7,7 +7,7 @@
 fn installed_library_text_against_iced() {
     use iced_x86::{Decoder, DecoderOptions};
     use std::{collections::BTreeSet, process::Command};
-    use verihook::engine::x86;
+    use verihook::x86;
     let output = Command::new("ldconfig").arg("-p").output().unwrap();
     let listing = String::from_utf8(output.stdout).unwrap();
     let mut paths = BTreeSet::new();
@@ -131,7 +131,7 @@ fn deterministic_encoding_corpus() {
         if reference.is_invalid() {
             continue;
         }
-        if let Ok(i) = verihook::engine::x86::decode(&bytes) {
+        if let Ok(i) = verihook::x86::decode(&bytes) {
             assert_eq!(i.len, reference.len(), "{bytes:02x?}");
             compared += 1;
         }
@@ -144,7 +144,7 @@ fn deterministic_encoding_corpus() {
 fn exported_prologues(path: &str) {
     use iced_x86::{Decoder, DecoderOptions};
     use std::process::Command;
-    use verihook::engine::x86;
+    use verihook::x86;
     let elf = std::fs::read(path).unwrap();
 
     let u64at = |p: usize| u64::from_le_bytes(elf[p..p + 8].try_into().unwrap()) as usize;
@@ -184,8 +184,7 @@ fn exported_prologues(path: &str) {
         };
         let bytes = &elf[offset..offset + available.min(32)];
         if offset >= 5
-            && verihook::engine::hotpatch::validate(&elf[offset - 5..offset], bytes, address as u64)
-                .is_ok()
+            && verihook::hotpatch::validate(&elf[offset - 5..offset], bytes, address as u64).is_ok()
         {
             hotpatch += 1;
         }
@@ -234,7 +233,7 @@ fn exported_prologues(path: &str) {
 #[test]
 fn invalid_and_unsupported_x86() {
     use iced_x86::{Decoder, DecoderOptions};
-    use verihook::engine::x86;
+    use verihook::x86;
     let mut oversized = [0x66; 16];
     oversized[15] = 0x90;
     for code in [

@@ -217,7 +217,7 @@ theorem all_retired {slots} (run : Drain slots) :
     · exact ih _ tail
 
 -- Executable value proofs for the procfs parsing and quiesce-slot predicates
--- lifted from `src/quiesce.rs` into `#![forbid(unsafe_code)]` `src/engine/`.
+-- Shared slot predicates from the Linux quiescence protocol.
 
 private lemma leaving_bit_eq :
     lifecycle.LEAVING_BIT = ok 2147483648#usize := by

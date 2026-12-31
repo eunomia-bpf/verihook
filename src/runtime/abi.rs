@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! Numeric contracts at the system and dispatcher boundaries.
 //!
 //! All syscall numbers, POSIX error codes, ELF constants, and dispatcher frame
@@ -193,30 +194,13 @@ pub const X86_RESULT: usize = 13;
 
 #[inline(always)]
 pub fn fast_frame(arm: bool, entry: bool, vector: bool) -> (usize, usize, usize) {
-    let args = if !entry {
-        0
-    } else if arm {
-        8
-    } else {
-        6
-    };
-    let result = if arm || !entry { 0 } else { 6 };
-    let sp = if arm {
-        if entry {
-            if vector {
-                208
-            } else {
-                80
-            }
-        } else {
-            64
-        }
-    } else if entry {
-        72
-    } else {
-        16
-    };
-    (args, result, sp)
+    match (arm, entry, vector) {
+        (true, true, true) => (8, 0, 208),
+        (true, true, false) => (8, 0, 80),
+        (true, false, _) => (0, 0, 64),
+        (false, true, _) => (6, 6, 72),
+        (false, false, _) => (0, 0, 16),
+    }
 }
 
 #[inline(always)]
@@ -315,6 +299,7 @@ pub const fn sigprocmask(arm: bool) -> usize {
 
 /// A nonempty, page-rounded OS request. Only the constructor can mint one.
 /// The adapter supplies the actual page size and half-open critical text range.
+#[derive(Clone, Copy)]
 pub struct VerifiedProtect {
     addr: usize,
     size: usize,
@@ -322,6 +307,7 @@ pub struct VerifiedProtect {
 }
 
 impl VerifiedProtect {
+    #[inline(always)]
     pub fn new(
         at: usize,
         len: usize,
@@ -333,12 +319,8 @@ impl VerifiedProtect {
         let Ok((addr, size)) = super::layout::pages(at, len, page) else {
             return None;
         };
-        if lo >= hi || !matches!(flags, READ | RW | RX | RWX) {
-            return None;
-        }
-        if flags & 4 == 0 && addr < hi && lo < addr + size {
-            return None;
-        }
+        reject_if!(lo >= hi || !matches!(flags, READ | RW | RX | RWX));
+        reject_if!(flags & 4 == 0 && addr < hi && lo < addr + size);
         Some(Self { addr, size, flags })
     }
 

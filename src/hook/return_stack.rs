@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! Shared reservation operations for the fixed TLS return stack.
 pub const CAPACITY: usize = 22;
 
@@ -118,9 +119,7 @@ impl Frames {
 
     #[inline(always)]
     pub fn peek_top(&self, depth: usize) -> Option<(u16, usize)> {
-        if depth == 0 || depth > CAPACITY {
-            return None;
-        }
+        reject_if!(depth == 0 || depth > CAPACITY);
         let idx = depth - 1;
         Some((self.indices[idx], self.stack[idx]))
     }
@@ -133,9 +132,7 @@ impl Frames {
         returning: bool,
         owns: bool,
     ) -> Option<(Record, bool)> {
-        if depth == 0 || depth > CAPACITY {
-            return None;
-        }
+        reject_if!(depth == 0 || depth > CAPACITY);
         let idx = depth - 1;
         let saved = self.stack[idx];
         let resume = match action(saved, sp, returning, owns) {

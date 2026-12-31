@@ -25,6 +25,7 @@ resolver = "2"
 [workspace.lints.rust]
 unsafe_code = "deny"
 unsafe_op_in_unsafe_fn = "deny"
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(ih_runtime)'] }
 unused_unsafe = "warn"
 missing_abi = "warn"
 non_ascii_idents = "deny"

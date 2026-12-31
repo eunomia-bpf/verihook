@@ -30,7 +30,7 @@ noncomputable section
 namespace inline_hook_core
 
 /-- [inline_hook_core::aarch64::landing]: loop body 0:
-    Source: 'src/engine/aarch64.rs', lines 6:4-15:1
+    Source: 'src/arch/aarch64.rs', lines 7:4-16:1
     Visibility: public -/
 @[rust_loop_body]
 def aarch64.landing_loop.body
@@ -63,7 +63,7 @@ def aarch64.landing_loop.body
     | _ => ok (done (core.result.Result.Ok (skip, pac)))
 
 /-- [inline_hook_core::aarch64::landing]: loop 0:
-    Source: 'src/engine/aarch64.rs', lines 6:4-15:1
+    Source: 'src/arch/aarch64.rs', lines 7:4-16:1
     Visibility: public -/
 @[rust_loop]
 def aarch64.landing_loop
@@ -76,7 +76,7 @@ def aarch64.landing_loop
     (iter, pac)
 
 /-- [inline_hook_core::aarch64::landing]:
-    Source: 'src/engine/aarch64.rs', lines 4:0-15:1
+    Source: 'src/arch/aarch64.rs', lines 5:0-16:1
     Visibility: public -/
 def aarch64.landing
   (words : Array Std.U32 3#usize) :
@@ -91,7 +91,7 @@ def aarch64.landing
   aarch64.landing_loop iter false
 
 /-- [inline_hook_core::aarch64::signed]:
-    Source: 'src/engine/aarch64.rs', lines 17:0-19:1 -/
+    Source: 'src/arch/aarch64.rs', lines 18:0-20:1 -/
 def aarch64.signed (value : Std.U32) (bits : Std.U32) : RustM Std.I64 := do
   let i ← lift (UScalar.hcast .I64 value)
   let i1 ← 64#u32 - bits
@@ -99,7 +99,7 @@ def aarch64.signed (value : Std.U32) (bits : Std.U32) : RustM Std.I64 := do
   i2 >>> i1
 
 /-- [inline_hook_core::aarch64::class]:
-    Source: 'src/engine/aarch64.rs', lines 22:0-35:1 -/
+    Source: 'src/arch/aarch64.rs', lines 23:0-36:1 -/
 def aarch64.class
   (word : Std.U32) :
   RustM (core.option.Option (Std.U32 × Std.U32 × Std.U32 × Std.U32))
@@ -126,7 +126,7 @@ def aarch64.class
           else ok core.option.Option.None
 
 /-- [inline_hook_core::aarch64::target::{impl core::ops::function::FnOnce<((u32, u32, u32, u32),), u64> for inline_hook_core::aarch64::target::{closure}<'_0, '_1>}::call_once]:
-    Source: 'src/engine/aarch64.rs', lines 46:24-48:9 -/
+    Source: 'src/arch/aarch64.rs', lines 47:24-49:9 -/
 def
   aarch64.target.closure.Insts.CoreOpsFunctionFnOnceTupleTupleU32U32U32U32U64.call_once
   (c : aarch64.target.closure)
@@ -143,7 +143,7 @@ def
   core.num.U64.wrapping_add i i6
 
 /-- Trait implementation: [inline_hook_core::aarch64::target::{impl core::ops::function::FnOnce<((u32, u32, u32, u32),), u64> for inline_hook_core::aarch64::target::{closure}<'_0, '_1>}]
-    Source: 'src/engine/aarch64.rs', lines 46:24-48:9 -/
+    Source: 'src/arch/aarch64.rs', lines 47:24-49:9 -/
 @[reducible]
 def aarch64.target.closure.Insts.CoreOpsFunctionFnOnceTupleTupleU32U32U32U32U64
   : core.ops.function.FnOnce aarch64.target.closure (Std.U32 × Std.U32 ×
@@ -153,7 +153,7 @@ def aarch64.target.closure.Insts.CoreOpsFunctionFnOnceTupleTupleU32U32U32U32U64
 }
 
 /-- [inline_hook_core::aarch64::target]:
-    Source: 'src/engine/aarch64.rs', lines 37:0-50:1
+    Source: 'src/arch/aarch64.rs', lines 38:0-51:1
     Visibility: public -/
 def aarch64.target
   (word : Std.U32) (pc : Std.U64) : RustM (core.option.Option Std.U64) := do
@@ -188,7 +188,7 @@ def aarch64.target
       o (pc, word)
 
 /-- [inline_hook_core::delta]:
-    Source: 'src/engine/mod.rs', lines 23:0-33:1
+    Source: 'src/lib.rs', lines 76:0-86:1
     Visibility: public -/
 def delta
   (target : Std.U64) (next : Std.U64) (bits : Std.U32) :
@@ -217,7 +217,7 @@ def delta
           ok (core.result.Result.Ok i6)
 
 /-- [inline_hook_core::aarch64::relocate]:
-    Source: 'src/engine/aarch64.rs', lines 52:0-79:1
+    Source: 'src/arch/aarch64.rs', lines 53:0-80:1
     Visibility: public -/
 def aarch64.relocate
   (word : Std.U32) (pc : Std.U64) (dst : Std.U64) :
@@ -322,7 +322,7 @@ def aarch64.relocate
               Std.U32 (core.convert.From.Blanket Error) residual
 
 /-- [inline_hook_core::aarch64::validate::{impl core::ops::function::FnOnce<((u32, u32, u32, u32),), u32> for inline_hook_core::aarch64::validate::{closure}}::call_once]:
-    Source: 'src/engine/aarch64.rs', lines 88:23-88:36 -/
+    Source: 'src/arch/aarch64.rs', lines 89:23-89:36 -/
 def
   aarch64.validate.closure.Insts.CoreOpsFunctionFnOnceTupleTupleU32U32U32U32U32.call_once
   (c : aarch64.validate.closure)
@@ -333,7 +333,7 @@ def
   ok i
 
 /-- Trait implementation: [inline_hook_core::aarch64::validate::{impl core::ops::function::FnOnce<((u32, u32, u32, u32),), u32> for inline_hook_core::aarch64::validate::{closure}}]
-    Source: 'src/engine/aarch64.rs', lines 88:23-88:36 -/
+    Source: 'src/arch/aarch64.rs', lines 89:23-89:36 -/
 @[reducible]
 def
   aarch64.validate.closure.Insts.CoreOpsFunctionFnOnceTupleTupleU32U32U32U32U32
@@ -344,7 +344,7 @@ def
 }
 
 /-- [inline_hook_core::aarch64::validate]:
-    Source: 'src/engine/aarch64.rs', lines 81:0-94:1
+    Source: 'src/arch/aarch64.rs', lines 82:0-95:1
     Visibility: public -/
 def aarch64.validate
   (old : Std.U32) (new : Std.U32) (pc : Std.U64) (dst : Std.U64) :
@@ -393,7 +393,7 @@ def aarch64.validate
           else ok (core.result.Result.Ok ())
 
 /-- [inline_hook_core::aarch64::branch]:
-    Source: 'src/engine/aarch64.rs', lines 96:0-98:1
+    Source: 'src/arch/aarch64.rs', lines 97:0-99:1
     Visibility: public -/
 def aarch64.branch
   (pc : Std.U64) (dst : Std.U64) :
@@ -401,2382 +401,15 @@ def aarch64.branch
   := do
   aarch64.relocate 335544320#u32 dst pc
 
-/-- [inline_hook_core::abi::EBADF]
-    Source: 'src/engine/abi.rs', lines 11:0-11:26
-    Visibility: public -/
-@[global_simps, irreducible] def abi.EBADF : Std.I32 := (-9)#i32
-
-/-- [inline_hook_core::abi::ENOMEM]
-    Source: 'src/engine/abi.rs', lines 12:0-12:28
-    Visibility: public -/
-@[global_simps, irreducible] def abi.ENOMEM : Std.I32 := (-12)#i32
-
-/-- [inline_hook_core::abi::EACCES]
-    Source: 'src/engine/abi.rs', lines 13:0-13:28
-    Visibility: public -/
-@[global_simps, irreducible] def abi.EACCES : Std.I32 := (-13)#i32
-
-/-- [inline_hook_core::abi::EBUSY]
-    Source: 'src/engine/abi.rs', lines 14:0-14:27
-    Visibility: public -/
-@[global_simps, irreducible] def abi.EBUSY : Std.I32 := (-16)#i32
-
-/-- [inline_hook_core::abi::EEXIST]
-    Source: 'src/engine/abi.rs', lines 15:0-15:28
-    Visibility: public -/
-@[global_simps, irreducible] def abi.EEXIST : Std.I32 := (-17)#i32
-
-/-- [inline_hook_core::abi::EINVAL]
-    Source: 'src/engine/abi.rs', lines 16:0-16:28
-    Visibility: public -/
-@[global_simps, irreducible] def abi.EINVAL : Std.I32 := (-22)#i32
-
-/-- [inline_hook_core::abi::ENOSPC]
-    Source: 'src/engine/abi.rs', lines 17:0-17:28
-    Visibility: public -/
-@[global_simps, irreducible] def abi.ENOSPC : Std.I32 := (-28)#i32
-
-/-- [inline_hook_core::abi::ERANGE]
-    Source: 'src/engine/abi.rs', lines 18:0-18:28
-    Visibility: public -/
-@[global_simps, irreducible] def abi.ERANGE : Std.I32 := (-34)#i32
-
-/-- [inline_hook_core::abi::ENOSYS]
-    Source: 'src/engine/abi.rs', lines 19:0-19:28
-    Visibility: public -/
-@[global_simps, irreducible] def abi.ENOSYS : Std.I32 := (-38)#i32
-
-/-- [inline_hook_core::abi::EOPNOTSUPP]
-    Source: 'src/engine/abi.rs', lines 20:0-20:32
-    Visibility: public -/
-@[global_simps, irreducible] def abi.EOPNOTSUPP : Std.I32 := (-95)#i32
-
-/-- [inline_hook_core::abi::SYS_MMAP]
-    Source: 'src/engine/abi.rs', lines 25:0-25:30
-    Visibility: public -/
-@[global_simps, irreducible] def abi.SYS_MMAP : Std.Usize := 0#usize
-
-/-- [inline_hook_core::abi::SYS_MPROTECT]
-    Source: 'src/engine/abi.rs', lines 26:0-26:34
-    Visibility: public -/
-@[global_simps, irreducible] def abi.SYS_MPROTECT : Std.Usize := 1#usize
-
-/-- [inline_hook_core::abi::SYS_MUNMAP]
-    Source: 'src/engine/abi.rs', lines 27:0-27:32
-    Visibility: public -/
-@[global_simps, irreducible] def abi.SYS_MUNMAP : Std.Usize := 2#usize
-
-/-- [inline_hook_core::abi::SYS_OPENAT]
-    Source: 'src/engine/abi.rs', lines 28:0-28:32
-    Visibility: public -/
-@[global_simps, irreducible] def abi.SYS_OPENAT : Std.Usize := 3#usize
-
-/-- [inline_hook_core::abi::SYS_READ]
-    Source: 'src/engine/abi.rs', lines 29:0-29:30
-    Visibility: public -/
-@[global_simps, irreducible] def abi.SYS_READ : Std.Usize := 4#usize
-
-/-- [inline_hook_core::abi::SYS_CLOSE]
-    Source: 'src/engine/abi.rs', lines 30:0-30:31
-    Visibility: public -/
-@[global_simps, irreducible] def abi.SYS_CLOSE : Std.Usize := 5#usize
-
-/-- [inline_hook_core::abi::INTEL_NR]
-    Source: 'src/engine/abi.rs', lines 33:0-33:56
-    Visibility: public -/
-@[global_simps, irreducible]
-def abi.INTEL_NR : Array Std.Usize 6#usize :=
-  Array.make 6#usize [
-    9#usize, 10#usize, 11#usize, 257#usize, 0#usize, 3#usize
-    ]
-
-/-- [inline_hook_core::abi::ARM_NR]
-    Source: 'src/engine/abi.rs', lines 35:0-35:59
-    Visibility: public -/
-@[global_simps, irreducible]
-def abi.ARM_NR : Array Std.Usize 6#usize :=
-  Array.make 6#usize [
-    222#usize, 226#usize, 215#usize, 56#usize, 63#usize, 57#usize
-    ]
-
-/-- [inline_hook_core::abi::INTEL_SIGPROCMASK]
-    Source: 'src/engine/abi.rs', lines 37:0-37:40
-    Visibility: public -/
-@[global_simps, irreducible] def abi.INTEL_SIGPROCMASK : Std.Usize := 14#usize
-
-/-- [inline_hook_core::abi::ARM_SIGPROCMASK]
-    Source: 'src/engine/abi.rs', lines 38:0-38:39
-    Visibility: public -/
-@[global_simps, irreducible] def abi.ARM_SIGPROCMASK : Std.Usize := 135#usize
-
-/-- [inline_hook_core::abi::SIG_BLOCK]
-    Source: 'src/engine/abi.rs', lines 39:0-39:31
-    Visibility: public -/
-@[global_simps, irreducible] def abi.SIG_BLOCK : Std.Usize := 0#usize
-
-/-- [inline_hook_core::abi::SIG_SETMASK]
-    Source: 'src/engine/abi.rs', lines 40:0-40:33
-    Visibility: public -/
-@[global_simps, irreducible] def abi.SIG_SETMASK : Std.Usize := 2#usize
-
-/-- [inline_hook_core::abi::SIGSET_SIZE]
-    Source: 'src/engine/abi.rs', lines 41:0-41:33
-    Visibility: public -/
-@[global_simps, irreducible] def abi.SIGSET_SIZE : Std.Usize := 8#usize
-
-/-- [inline_hook_core::abi::ALL_SIGNALS]
-    Source: 'src/engine/abi.rs', lines 42:0-42:38
-    Visibility: public -/
-@[global_simps, irreducible] def abi.ALL_SIGNALS : Std.U64 := core.num.U64.MAX
-
-/-- [inline_hook_core::abi::ARCH_PRCTL]
-    Source: 'src/engine/abi.rs', lines 44:0-44:34
-    Visibility: public -/
-@[global_simps, irreducible] def abi.ARCH_PRCTL : Std.Usize := 158#usize
-
-/-- [inline_hook_core::abi::SHSTK_STATUS]
-    Source: 'src/engine/abi.rs', lines 45:0-45:39
-    Visibility: public -/
-@[global_simps, irreducible] def abi.SHSTK_STATUS : Std.Usize := 20485#usize
-
-/-- [inline_hook_core::abi::CLOEXEC]
-    Source: 'src/engine/abi.rs', lines 46:0-46:35
-    Visibility: public -/
-@[global_simps, irreducible] def abi.CLOEXEC : Std.Usize := 524288#usize
-
-/-- [inline_hook_core::abi::AT_FDCWD]
-    Source: 'src/engine/abi.rs', lines 47:0-47:49
-    Visibility: public -/
-@[global_simps, irreducible]
-def abi.AT_FDCWD : RustM Std.Usize := ok (IScalar.hcast .Usize (-100)#isize)
-
-/-- [inline_hook_core::abi::STDIO_FD_END]
-    Source: 'src/engine/abi.rs', lines 49:0-49:34
-    Visibility: public -/
-@[global_simps, irreducible] def abi.STDIO_FD_END : Std.Isize := 3#isize
-
-/-- [inline_hook_core::abi::AT_PAGESZ]
-    Source: 'src/engine/abi.rs', lines 52:0-52:31
-    Visibility: public -/
-@[global_simps, irreducible] def abi.AT_PAGESZ : Std.Usize := 6#usize
-
-/-- [inline_hook_core::abi::AT_HWCAP]
-    Source: 'src/engine/abi.rs', lines 53:0-53:31
-    Visibility: public -/
-@[global_simps, irreducible] def abi.AT_HWCAP : Std.Usize := 16#usize
-
-/-- [inline_hook_core::abi::HWCAP_PACA]
-    Source: 'src/engine/abi.rs', lines 54:0-54:38
-    Visibility: public -/
-@[global_simps, irreducible]
-def abi.HWCAP_PACA : RustM Std.Usize := 1#usize <<< 30#i32
-
-/-- [inline_hook_core::abi::EM_X86_64]
-    Source: 'src/engine/abi.rs', lines 59:0-59:30
-    Visibility: public -/
-@[global_simps, irreducible] def abi.EM_X86_64 : Std.U16 := 62#u16
-
-/-- [inline_hook_core::abi::EM_AARCH64]
-    Source: 'src/engine/abi.rs', lines 60:0-60:32
-    Visibility: public -/
-@[global_simps, irreducible] def abi.EM_AARCH64 : Std.U16 := 183#u16
-
-/-- [inline_hook_core::abi::PT_LOAD]
-    Source: 'src/engine/abi.rs', lines 61:0-61:27
-    Visibility: public -/
-@[global_simps, irreducible] def abi.PT_LOAD : Std.U32 := 1#u32
-
-/-- [inline_hook_core::abi::PT_DYNAMIC]
-    Source: 'src/engine/abi.rs', lines 62:0-62:30
-    Visibility: public -/
-@[global_simps, irreducible] def abi.PT_DYNAMIC : Std.U32 := 2#u32
-
-/-- [inline_hook_core::abi::PT_GNU_RELRO]
-    Source: 'src/engine/abi.rs', lines 63:0-63:41
-    Visibility: public -/
-@[global_simps, irreducible] def abi.PT_GNU_RELRO : Std.U32 := 1685382482#u32
-
-/-- [inline_hook_core::abi::READ]
-    Source: 'src/engine/abi.rs', lines 65:0-65:26
-    Visibility: public -/
-@[global_simps, irreducible] def abi.READ : Std.Usize := 1#usize
-
-/-- [inline_hook_core::abi::RW]
-    Source: 'src/engine/abi.rs', lines 66:0-66:24
-    Visibility: public -/
-@[global_simps, irreducible] def abi.RW : Std.Usize := 3#usize
-
-/-- [inline_hook_core::abi::RX]
-    Source: 'src/engine/abi.rs', lines 67:0-67:24
-    Visibility: public -/
-@[global_simps, irreducible] def abi.RX : Std.Usize := 5#usize
-
-/-- [inline_hook_core::abi::RWX]
-    Source: 'src/engine/abi.rs', lines 68:0-68:25
-    Visibility: public -/
-@[global_simps, irreducible] def abi.RWX : Std.Usize := 7#usize
-
-/-- [inline_hook_core::abi::VM_PROT_COPY]
-    Source: 'src/engine/abi.rs', lines 69:0-69:35
-    Visibility: public -/
-@[global_simps, irreducible] def abi.VM_PROT_COPY : Std.Usize := 16#usize
-
-/-- [inline_hook_core::abi::DARWIN_MAP_PRIVATE_ANON]
-    Source: 'src/engine/abi.rs', lines 72:0-72:48
-    Visibility: public -/
-@[global_simps, irreducible]
-def abi.DARWIN_MAP_PRIVATE_ANON : Std.I32 := 4098#i32
-
-/-- [inline_hook_core::abi::SITE_ORIGINAL_OFFSET]
-    Source: 'src/engine/abi.rs', lines 75:0-75:43
-    Visibility: public -/
-@[global_simps, irreducible]
-def abi.SITE_ORIGINAL_OFFSET : Std.Usize := 40#usize
-
-/-- [inline_hook_core::abi::map_flags]:
-    Source: 'src/engine/abi.rs', lines 77:0-83:1
-    Visibility: public -/
-def abi.map_flags (fixed : Bool) : RustM Std.Usize := do
-  if fixed
-  then ok 1048610#usize
-  else ok 34#usize
-
-/-- [inline_hook_core::abi::accepted_address]:
-    Source: 'src/engine/abi.rs', lines 85:0-87:1
-    Visibility: public -/
-def abi.accepted_address
-  (result : Std.Usize) (hint : Std.Usize) (exact : Bool) : RustM Bool := do
-  if result != 0#usize
-  then if exact
-       then ok (result = hint)
-       else ok true
-  else ok false
-
-/-- [inline_hook_core::abi::text_write]:
-    Source: 'src/engine/abi.rs', lines 91:0-97:1
-    Visibility: public -/
-def abi.text_write (live : Bool) (_restore : Bool) : RustM Std.Usize := do
-  if live
-  then ok abi.RWX
-  else ok abi.RW
-
-/-- [inline_hook_core::abi::slot_write]:
-    Source: 'src/engine/abi.rs', lines 99:0-105:1
-    Visibility: public -/
-def abi.slot_write
-  (permissions : Std.Usize) : RustM (core.result.Result Bool Error) := do
-  match permissions.val with
-  | 1 => ok (core.result.Result.Ok true)
-  | 3 => ok (core.result.Result.Ok false)
-  | _ => ok (core.result.Result.Err Error.Unsupported)
-
-/-- [inline_hook_core::abi::mach_protection]:
-    Source: 'src/engine/abi.rs', lines 107:0-113:1
-    Visibility: public -/
-def abi.mach_protection
-  (flags : Std.Usize) (copy : Bool) : RustM Std.Usize := do
-  if copy
-  then
-    let i ← lift (flags &&& 2#usize)
-    if i != 0#usize
-    then ok (flags ||| abi.VM_PROT_COPY)
-    else ok flags
-  else ok flags
-
-/-- [inline_hook_core::abi::revert]:
-    Source: 'src/engine/abi.rs', lines 115:0-123:1
-    Visibility: public -/
-def abi.revert
-  (flags : Std.Usize) (observed : Std.Usize) :
-  RustM (core.option.Option Std.Usize)
-  := do
-  if flags = observed
-  then ok core.option.Option.None
-  else
-    if flags = abi.RWX
-    then ok (core.option.Option.Some abi.RX)
-    else
-      if flags = abi.RX
-      then ok (core.option.Option.Some abi.RX)
-      else ok (core.option.Option.Some abi.READ)
-
-/-- [inline_hook_core::abi::check_leave]:
-    Source: 'src/engine/abi.rs', lines 125:0-133:1
-    Visibility: public -/
-def abi.check_leave
-  (rc : Std.Isize) (status : Std.Usize) :
-  RustM (core.result.Result Unit Std.I32)
-  := do
-  if rc = 0#isize
-  then
-    let i ← lift (status &&& 1#usize)
-    if i != 0#usize
-    then ok (core.result.Result.Err (-95)#i32)
-    else
-      if rc < 0#isize
-      then
-        if rc != (-22)#isize
-        then
-          if rc != (-38)#isize
-          then
-            let i1 ← lift (IScalar.cast .I32 rc)
-            ok (core.result.Result.Err i1)
-          else ok (core.result.Result.Ok ())
-        else ok (core.result.Result.Ok ())
-      else ok (core.result.Result.Ok ())
-  else
-    if rc < 0#isize
-    then
-      if rc != (-22)#isize
-      then
-        if rc != (-38)#isize
-        then
-          let i ← lift (IScalar.cast .I32 rc)
-          ok (core.result.Result.Err i)
-        else ok (core.result.Result.Ok ())
-      else ok (core.result.Result.Ok ())
-    else ok (core.result.Result.Ok ())
-
-/-- [inline_hook_core::abi::osxsave]:
-    Source: 'src/engine/abi.rs', lines 135:0-137:1
-    Visibility: public -/
-def abi.osxsave (ecx : Std.U32) : RustM Bool := do
-  let i ← lift (ecx &&& 134217728#u32)
-  ok (i != 0#u32)
-
-/-- [inline_hook_core::abi::xsave_mask]:
-    Source: 'src/engine/abi.rs', lines 139:0-145:1
-    Visibility: public -/
-def abi.xsave_mask (ecx : Std.U32) (xcr0 : Std.U32) : RustM Std.U32 := do
-  let b ← abi.osxsave ecx
-  if b
-  then ok (xcr0 &&& 231#u32)
-  else ok 0#u32
-
-/-- [inline_hook_core::abi::FRAME_X86]
-    Source: 'src/engine/abi.rs', lines 160:0-160:33
-    Visibility: public -/
-@[global_simps, irreducible] def abi.FRAME_X86 : Std.Usize := 256#usize
-
-/-- [inline_hook_core::abi::FRAME_ARM]
-    Source: 'src/engine/abi.rs', lines 161:0-161:33
-    Visibility: public -/
-@[global_simps, irreducible] def abi.FRAME_ARM : Std.Usize := 800#usize
-
-/-- [inline_hook_core::abi::RETURN_PC]
-    Source: 'src/engine/abi.rs', lines 162:0-162:31
-    Visibility: public -/
-@[global_simps, irreducible] def abi.RETURN_PC : Std.Usize := 4#usize
-
-/-- [inline_hook_core::abi::STACK_RETURN]
-    Source: 'src/engine/abi.rs', lines 163:0-163:34
-    Visibility: public -/
-@[global_simps, irreducible] def abi.STACK_RETURN : Std.Usize := 1#usize
-
-/-- [inline_hook_core::abi::STACK_FRAME_BYTES]
-    Source: 'src/engine/abi.rs', lines 164:0-164:40
-    Visibility: public -/
-@[global_simps, irreducible] def abi.STACK_FRAME_BYTES : Std.Usize := 16#usize
-
-/-- [inline_hook_core::abi::is_return]:
-    Source: 'src/engine/abi.rs', lines 167:0-169:1
-    Visibility: public -/
-def abi.is_return (site : Std.Usize) : RustM Bool := do
-  ok (site <= abi.STACK_RETURN)
-
-/-- [inline_hook_core::abi::is_stack_return]:
-    Source: 'src/engine/abi.rs', lines 172:0-174:1
-    Visibility: public -/
-def abi.is_stack_return (site : Std.Usize) : RustM Bool := do
-  ok (site = abi.STACK_RETURN)
-
-/-- [inline_hook_core::abi::fast_frame]:
-    Source: 'src/engine/abi.rs', lines 195:0-220:1
-    Visibility: public -/
-def abi.fast_frame
-  (arm : Bool) (entry : Bool) (vector : Bool) :
-  RustM (Std.Usize × Std.Usize × Std.Usize)
-  := do
-  let args ←
-    if entry
-    then if arm
-         then ok 8#usize
-         else ok 6#usize
-    else ok 0#usize
-  let result ←
-    if arm
-    then ok 0#usize
-    else if entry
-         then ok 6#usize
-         else ok 0#usize
-  if arm
-  then
-    if entry
-    then
-      if vector
-      then ok (args, result, 208#usize)
-      else ok (args, result, 80#usize)
-    else ok (args, result, 64#usize)
-  else
-    if entry
-    then ok (args, result, 72#usize)
-    else ok (args, result, 16#usize)
-
-/-- [inline_hook_core::abi::fast_sp_offset]:
-    Source: 'src/engine/abi.rs', lines 177:0-187:1
-    Visibility: public -/
-def abi.fast_sp_offset
-  (arm : Bool) (entry : Bool) (vector : Bool) (stack_return : Bool) :
-  RustM Std.Usize
-  := do
-  if stack_return
-  then if arm
-       then ok 80#usize
-       else ok 24#usize
-  else let (_, _, i) ← abi.fast_frame arm entry vector
-       ok i
-
-/-- [inline_hook_core::abi::FAST_LINK]
-    Source: 'src/engine/abi.rs', lines 188:0-188:31
-    Visibility: public -/
-@[global_simps, irreducible] def abi.FAST_LINK : Std.Usize := 9#usize
-
-/-- [inline_hook_core::abi::ARM_LINK]
-    Source: 'src/engine/abi.rs', lines 189:0-189:31
-    Visibility: public -/
-@[global_simps, irreducible] def abi.ARM_LINK : Std.Usize := 30#usize
-
-/-- [inline_hook_core::abi::ARM_CARRIER]
-    Source: 'src/engine/abi.rs', lines 190:0-190:34
-    Visibility: public -/
-@[global_simps, irreducible] def abi.ARM_CARRIER : Std.Usize := 28#usize
-
-/-- [inline_hook_core::abi::X86_CARRIER]
-    Source: 'src/engine/abi.rs', lines 191:0-191:33
-    Visibility: public -/
-@[global_simps, irreducible] def abi.X86_CARRIER : Std.Usize := 0#usize
-
-/-- [inline_hook_core::abi::X86_RESULT]
-    Source: 'src/engine/abi.rs', lines 192:0-192:33
-    Visibility: public -/
-@[global_simps, irreducible] def abi.X86_RESULT : Std.Usize := 13#usize
-
-/-- [inline_hook_core::abi::intel_context]:
-    Source: 'src/engine/abi.rs', lines 223:0-232:1
-    Visibility: public -/
-def abi.intel_context
-  (ctx : abi.Context) (regs : Array Std.U64 16#usize) (sp : Std.U64)
-  (returning : Bool) :
-  RustM abi.Context
-  := do
-  let r15 ← Array.index_usize regs 0#usize
-  let r14 ← Array.index_usize regs 1#usize
-  let r13 ← Array.index_usize regs 2#usize
-  let r12 ← Array.index_usize regs 3#usize
-  let r10 ← Array.index_usize regs 4#usize
-  let r9 ← Array.index_usize regs 5#usize
-  let r8 ← Array.index_usize regs 6#usize
-  let di ← Array.index_usize regs 7#usize
-  let si ← Array.index_usize regs 8#usize
-  let bp ← Array.index_usize regs 9#usize
-  let bx ← Array.index_usize regs 10#usize
-  let dx ← Array.index_usize regs 11#usize
-  let cx ← Array.index_usize regs 12#usize
-  let ax ← Array.index_usize regs 13#usize
-  let flags ← Array.index_usize regs 14#usize
-  let r11 ← Array.index_usize regs 15#usize
-  let sp1 ← if returning
-              then core.num.U64.wrapping_sub sp 8#u64
-              else ok sp
-  let (s, index_mut_back) ←
-    core.Array.Insts.CoreOpsIndexIndexMut.index_mut
-      (core.Slice.Insts.CoreOpsIndexIndexMut
-      (core.ops.range.RangeToUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
-      Std.U64)) ctx.gpr { «end» := 16#usize }
-  let s1 ←
-    core.array.Array.as_slice
-      (Array.make 16#usize [
-        ax, bx, cx, dx, si, di, bp, sp, r8, r9, r10, r11, r12, r13, r14, r15
-        ])
-  let s2 ←
-    core.slice.Slice.copy_from_slice core.U64.Insts.CoreMarkerCopy s s1
-  let a := index_mut_back s2
-  ok
-    {
-      ctx
-        with
-        args := (Array.make 8#usize [ di, si, dx, cx, r8, r9, 0#u64, 0#u64 ]),
-        retval := ax,
-        sp := sp1,
-        flags,
-        gpr := a
-    }
-
-/-- [inline_hook_core::abi::select]:
-    Source: 'src/engine/abi.rs', lines 236:0-242:1
-    Visibility: public -/
-def abi.select
-  (mode : Std.U64) (full : Std.Usize) (fast : Std.Usize) (integer : Std.Usize)
-  :
-  RustM Std.Usize
-  := do
-  match mode with
-  | 8#uscalar => ok fast
-  | 16#uscalar => ok integer
-  | _ => ok full
-
-/-- [inline_hook_core::abi::INTEL_ARGS]
-    Source: 'src/engine/abi.rs', lines 245:0-245:55
-    Visibility: public -/
-@[global_simps, irreducible]
-def abi.INTEL_ARGS : Array Std.Usize 6#usize :=
-  Array.make 6#usize [ 5#usize, 4#usize, 1#usize, 10#usize, 8#usize, 9#usize ]
-
-/-- [inline_hook_core::abi::ARM_ARGS]
-    Source: 'src/engine/abi.rs', lines 246:0-246:52
-    Visibility: public -/
-@[global_simps, irreducible]
-def abi.ARM_ARGS : Array Std.Usize 6#usize :=
-  Array.make 6#usize [ 0#usize, 1#usize, 2#usize, 3#usize, 4#usize, 5#usize ]
-
-/-- [inline_hook_core::abi::open_args]:
-    Source: 'src/engine/abi.rs', lines 248:0-250:1
-    Visibility: public -/
-def abi.open_args
-  («name» : Std.Usize) : RustM (Array Std.Usize 6#usize) := do
-  let i ← abi.AT_FDCWD
-  ok
-    (Array.make 6#usize [
-      i, «name», abi.CLOEXEC, 0#usize, 0#usize, 0#usize
-      ])
-
-/-- [inline_hook_core::abi::cache_lines]:
-    Source: 'src/engine/abi.rs', lines 252:0-256:1
-    Visibility: public -/
-def abi.cache_lines (ctr : Std.Usize) : RustM (Std.Usize × Std.Usize) := do
-  let i ← ctr >>> 16#i32
-  let data ← lift (i &&& 15#usize)
-  let instruction ← lift (ctr &&& 15#usize)
-  let i1 ← 4#usize <<< data
-  let i2 ← 4#usize <<< instruction
-  ok (i1, i2)
-
-/-- [inline_hook_core::abi::read_step]:
-    Source: 'src/engine/abi.rs', lines 278:0-292:1
-    Visibility: public -/
-def abi.read_step
-  («at» : Std.Usize) (capacity : Std.Usize) (result : Std.Isize) (all : Bool)
-  :
-  RustM abi.Read
-  := do
-  if result < 0#isize
-  then let i ← lift (IScalar.cast .I32 result)
-       ok (abi.Read.Failed i)
-  else
-    let i ← lift (IScalar.hcast .Usize result)
-    let o ← core.num.Usize.checked_add «at» i
-    match o with
-    | core.option.Option.None => ok (abi.Read.Failed (-28)#i32)
-    | core.option.Option.Some «end» =>
-      if «end» > capacity
-      then ok (abi.Read.Failed (-28)#i32)
-      else
-        if all
-        then
-          if «end» = capacity
-          then
-            if result != 0#isize
-            then ok (abi.Read.Failed (-28)#i32)
-            else
-              if result = 0#isize
-              then ok (abi.Read.Done «end»)
-              else if all
-                   then ok abi.Read.More
-                   else ok (abi.Read.Done «end»)
-          else
-            if result = 0#isize
-            then ok (abi.Read.Done «end»)
-            else if all
-                 then ok abi.Read.More
-                 else ok (abi.Read.Done «end»)
-        else
-          if result = 0#isize
-          then ok (abi.Read.Done «end»)
-          else if all
-               then ok abi.Read.More
-               else ok (abi.Read.Done «end»)
-
-/-- [inline_hook_core::abi::signal_args]:
-    Source: 'src/engine/abi.rs', lines 295:0-297:1
-    Visibility: public -/
-def abi.signal_args
-  (how : Std.Usize) (set : Std.Usize) (old : Std.Usize) :
-  RustM (Array Std.Usize 6#usize)
-  := do
-  ok (Array.make 6#usize [ how, set, old, abi.SIGSET_SIZE, 0#usize, 0#usize ])
-
-/-- [inline_hook_core::abi::fast_gpr]:
-    Source: 'src/engine/abi.rs', lines 300:0-306:1
-    Visibility: public -/
-def abi.fast_gpr (arm : Bool) : RustM (Std.Usize × Std.Usize) := do
-  if arm
-  then ok (29#usize, 31#usize)
-  else ok (6#usize, 7#usize)
-
-/-- [inline_hook_core::abi::sigprocmask]:
-    Source: 'src/engine/abi.rs', lines 308:0-314:1
-    Visibility: public -/
-def abi.sigprocmask (arm : Bool) : RustM Std.Usize := do
-  if arm
-  then ok abi.ARM_SIGPROCMASK
-  else ok abi.INTEL_SIGPROCMASK
-
-/-- [inline_hook_core::layout::valid_page]:
-    Source: 'src/engine/layout.rs', lines 75:0-77:1
-    Visibility: public -/
-def layout.valid_page (page : Std.Usize) : RustM Bool := do
-  if page >= 4096#usize
-  then let i ← page - 1#usize
-       let i1 ← lift (page &&& i)
-       ok (i1 = 0#usize)
-  else ok false
-
-/-- [inline_hook_core::layout::pages::{impl core::ops::function::FnOnce<(usize,), core::option::Option<usize>> for inline_hook_core::layout::pages::{closure}<'_0>}::call_once]:
-    Source: 'src/engine/layout.rs', lines 27:18-27:49 -/
-def
-  layout.pages.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeOptionUsize.call_once
-  (c : layout.pages.closure) (tupled_args : Std.Usize) :
-  RustM (core.option.Option Std.Usize)
-  := do
-  core.num.Usize.checked_add tupled_args c
-
-/-- Trait implementation: [inline_hook_core::layout::pages::{impl core::ops::function::FnOnce<(usize,), core::option::Option<usize>> for inline_hook_core::layout::pages::{closure}<'_0>}]
-    Source: 'src/engine/layout.rs', lines 27:18-27:49 -/
-@[reducible]
-def layout.pages.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeOptionUsize :
-  core.ops.function.FnOnce layout.pages.closure Std.Usize (core.option.Option
-  Std.Usize) := {
-  call_once :=
-    layout.pages.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeOptionUsize.call_once
-}
-
-/-- [inline_hook_core::layout::pages]:
-    Source: 'src/engine/layout.rs', lines 19:0-31:1
-    Visibility: public -/
-def layout.pages
-  («at» : Std.Usize) (len : Std.Usize) (page : Std.Usize) :
-  RustM (core.result.Result (Std.Usize × Std.Usize) Error)
-  := do
-  let b ← layout.valid_page page
-  if b
-  then
-    if len = 0#usize
-    then ok (core.result.Result.Err Error.Invalid)
-    else
-      let mask ← page - 1#usize
-      let i ← lift (~~~ mask)
-      let start ← lift («at» &&& i)
-      let o ← core.num.Usize.checked_add «at» len
-      let o1 ←
-        core.option.Option.and_then
-          layout.pages.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeOptionUsize
-          o mask
-      let r ← core.option.Option.ok_or o1 Error.Range
-      let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
-      match cf with
-      | core.ops.control_flow.ControlFlow.Continue val =>
-        let i1 ← lift (~~~ mask)
-        let «end» ← lift (val &&& i1)
-        let i2 ← «end» - start
-        ok (core.result.Result.Ok (start, i2))
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-          (Std.Usize × Std.Usize) (core.convert.From.Blanket Error) residual
-  else ok (core.result.Result.Err Error.Invalid)
-
-/-- [inline_hook_core::abi::{inline_hook_core::abi::VerifiedProtect}::new]:
-    Source: 'src/engine/abi.rs', lines 325:4-343:5
-    Visibility: public -/
-def abi.VerifiedProtect.new
-  («at» : Std.Usize) (len : Std.Usize) (flags : Std.Usize) (lo : Std.Usize)
-  (hi : Std.Usize) (page : Std.Usize) :
-  RustM (core.option.Option abi.VerifiedProtect)
-  := do
-  let r ← layout.pages «at» len page
-  match r with
-  | core.result.Result.Ok p =>
-    let (addr, size) := p
-    if lo >= hi
-    then ok core.option.Option.None
-    else
-      let b ←
-        match flags.val with
-        | 1 => ok true
-        | 3 => ok true
-        | 5 => ok true
-        | 7 => ok true
-        | _ => ok false
-      if b
-      then
-        let i ← lift (flags &&& 4#usize)
-        if i = 0#usize
-        then
-          if addr < hi
-          then
-            let i1 ← addr + size
-            if lo < i1
-            then ok core.option.Option.None
-            else ok (core.option.Option.Some { addr, size, flags })
-          else ok (core.option.Option.Some { addr, size, flags })
-        else ok (core.option.Option.Some { addr, size, flags })
-      else ok core.option.Option.None
-  | core.result.Result.Err _ => ok core.option.Option.None
-
-/-- [inline_hook_core::abi::{inline_hook_core::abi::VerifiedProtect}::addr]:
-    Source: 'src/engine/abi.rs', lines 345:4-347:5
-    Visibility: public -/
-def abi.VerifiedProtect.impl.addr
-  (self : abi.VerifiedProtect) : RustM Std.Usize := do
-  ok self.addr
-
-/-- [inline_hook_core::abi::{inline_hook_core::abi::VerifiedProtect}::size]:
-    Source: 'src/engine/abi.rs', lines 348:4-350:5
-    Visibility: public -/
-def abi.VerifiedProtect.impl.size
-  (self : abi.VerifiedProtect) : RustM Std.Usize := do
-  ok self.size
-
-/-- [inline_hook_core::abi::{inline_hook_core::abi::VerifiedProtect}::flags]:
-    Source: 'src/engine/abi.rs', lines 351:4-353:5
-    Visibility: public -/
-def abi.VerifiedProtect.impl.flags
-  (self : abi.VerifiedProtect) : RustM Std.Usize := do
-  ok self.flags
-
-/-- [inline_hook_core::abi::page_disjoint]:
-    Source: 'src/engine/abi.rs', lines 357:0-359:1
-    Visibility: public -/
-def abi.page_disjoint
-  («at» : Std.Usize) (len : Std.Usize) (lo : Std.Usize) (hi : Std.Usize)
-  (page : Std.Usize) :
-  RustM Bool
-  := do
-  let o ← abi.VerifiedProtect.new «at» len abi.RW lo hi page
-  core.option.Option.is_some o
-
-/-- [inline_hook_core::abi::RT_SIGACTION]
-    Source: 'src/engine/abi.rs', lines 362:0-362:47
-    Visibility: public -/
-@[global_simps, irreducible]
-def abi.RT_SIGACTION : Array Std.Usize 2#usize :=
-  Array.make 2#usize [ 13#usize, 134#usize ]
-
-/-- [inline_hook_core::abi::GETPID]
-    Source: 'src/engine/abi.rs', lines 363:0-363:41
-    Visibility: public -/
-@[global_simps, irreducible]
-def abi.GETPID : Array Std.Usize 2#usize :=
-  Array.make 2#usize [ 39#usize, 172#usize ]
-
-/-- [inline_hook_core::abi::GETTID]
-    Source: 'src/engine/abi.rs', lines 364:0-364:42
-    Visibility: public -/
-@[global_simps, irreducible]
-def abi.GETTID : Array Std.Usize 2#usize :=
-  Array.make 2#usize [ 186#usize, 178#usize ]
-
-/-- [inline_hook_core::abi::GETDENTS64]
-    Source: 'src/engine/abi.rs', lines 365:0-365:45
-    Visibility: public -/
-@[global_simps, irreducible]
-def abi.GETDENTS64 : Array Std.Usize 2#usize :=
-  Array.make 2#usize [ 217#usize, 61#usize ]
-
-/-- [inline_hook_core::abi::TGKILL]
-    Source: 'src/engine/abi.rs', lines 366:0-366:42
-    Visibility: public -/
-@[global_simps, irreducible]
-def abi.TGKILL : Array Std.Usize 2#usize :=
-  Array.make 2#usize [ 234#usize, 131#usize ]
-
-/-- [inline_hook_core::abi::FUTEX]
-    Source: 'src/engine/abi.rs', lines 367:0-367:40
-    Visibility: public -/
-@[global_simps, irreducible]
-def abi.FUTEX : Array Std.Usize 2#usize :=
-  Array.make 2#usize [ 202#usize, 98#usize ]
-
-/-- [inline_hook_core::abi::CLOCK_GETTIME]
-    Source: 'src/engine/abi.rs', lines 368:0-368:49
-    Visibility: public -/
-@[global_simps, irreducible]
-def abi.CLOCK_GETTIME : Array Std.Usize 2#usize :=
-  Array.make 2#usize [ 228#usize, 113#usize ]
-
-/-- [inline_hook_core::abi::SCHED_YIELD]
-    Source: 'src/engine/abi.rs', lines 369:0-369:46
-    Visibility: public -/
-@[global_simps, irreducible]
-def abi.SCHED_YIELD : Array Std.Usize 2#usize :=
-  Array.make 2#usize [ 24#usize, 124#usize ]
-
-/-- [inline_hook_core::abi::SIGNAL_PC]
-    Source: 'src/engine/abi.rs', lines 371:0-371:45
-    Visibility: public -/
-@[global_simps, irreducible]
-def abi.SIGNAL_PC : Array Std.Usize 2#usize :=
-  Array.make 2#usize [ 168#usize, 440#usize ]
-
-/-- [inline_hook_core::abi::SA_SIGINFO]
-    Source: 'src/engine/abi.rs', lines 372:0-372:32
-    Visibility: public -/
-@[global_simps, irreducible] def abi.SA_SIGINFO : Std.Usize := 4#usize
-
-/-- [inline_hook_core::abi::SA_RESTART]
-    Source: 'src/engine/abi.rs', lines 373:0-373:41
-    Visibility: public -/
-@[global_simps, irreducible] def abi.SA_RESTART : Std.Usize := 268435456#usize
-
-/-- [inline_hook_core::abi::SA_RESTORER]
-    Source: 'src/engine/abi.rs', lines 374:0-374:42
-    Visibility: public -/
-@[global_simps, irreducible] def abi.SA_RESTORER : Std.Usize := 67108864#usize
-
-/-- [inline_hook_core::abi::FUTEX_WAIT_PRIVATE]
-    Source: 'src/engine/abi.rs', lines 375:0-375:42
-    Visibility: public -/
-@[global_simps, irreducible]
-def abi.FUTEX_WAIT_PRIVATE : Std.Usize := 128#usize
-
-/-- [inline_hook_core::abi::FUTEX_WAKE_PRIVATE]
-    Source: 'src/engine/abi.rs', lines 376:0-376:42
-    Visibility: public -/
-@[global_simps, irreducible]
-def abi.FUTEX_WAKE_PRIVATE : Std.Usize := 129#usize
-
-/-- [inline_hook_core::abi::ESRCH]
-    Source: 'src/engine/abi.rs', lines 377:0-377:28
-    Visibility: public -/
-@[global_simps, irreducible] def abi.ESRCH : Std.Isize := (-3)#isize
-
-/-- [inline_hook_core::abi::EINTR]
-    Source: 'src/engine/abi.rs', lines 378:0-378:28
-    Visibility: public -/
-@[global_simps, irreducible] def abi.EINTR : Std.Isize := (-4)#isize
-
-/-- [inline_hook_core::abi::AT_HWCAP2]
-    Source: 'src/engine/abi.rs', lines 379:0-379:32
-    Visibility: public -/
-@[global_simps, irreducible] def abi.AT_HWCAP2 : Std.Usize := 26#usize
-
-/-- [inline_hook_core::abi::HWCAP2_BTI]
-    Source: 'src/engine/abi.rs', lines 380:0-380:38
-    Visibility: public -/
-@[global_simps, irreducible]
-def abi.HWCAP2_BTI : RustM Std.Usize := 1#usize <<< 17#i32
-
-/-- [inline_hook_core::abi::PROT_BTI]
-    Source: 'src/engine/abi.rs', lines 381:0-381:33
-    Visibility: public -/
-@[global_simps, irreducible] def abi.PROT_BTI : Std.Usize := 16#usize
-
-/-- [inline_hook_core::abi::EIO]
-    Source: 'src/engine/abi.rs', lines 382:0-382:24
-    Visibility: public -/
-@[global_simps, irreducible] def abi.EIO : Std.I32 := (-5)#i32
-
-/-- [inline_hook_core::abi::linux_flags]:
-    Source: 'src/engine/abi.rs', lines 386:0-392:1
-    Visibility: public -/
-def abi.linux_flags
-  (flags : Std.Usize) (guarded : Bool) : RustM Std.Usize := do
-  if guarded
-  then
-    let b ←
-      match flags.val with
-      | 5 => ok true
-      | 7 => ok true
-      | _ => ok false
-    if b
-    then ok (flags ||| abi.PROT_BTI)
-    else ok flags
-  else ok flags
-
-/-- [inline_hook_core::abi::clock_ns]:
-    Source: 'src/engine/abi.rs', lines 394:0-396:1
-    Visibility: public -/
-def abi.clock_ns
-  (seconds : Std.Usize) (nanos : Std.Usize) : RustM Std.Usize := do
-  let i ← core.num.Usize.wrapping_mul seconds 1000000000#usize
-  core.num.Usize.wrapping_add i nanos
-
-/-- [inline_hook_core::sync::MAX_PID]
-    Source: 'src/engine/sync.rs', lines 13:0-13:37
-    Visibility: public -/
-@[global_simps, irreducible] def sync.MAX_PID : Std.U32 := 1073741822#u32
-
-/-- [inline_hook_core::abi::owner_pid]:
-    Source: 'src/engine/abi.rs', lines 398:0-404:1
-    Visibility: public -/
-def abi.owner_pid
-  (pid : Std.Isize) : RustM (core.result.Result Std.U32 Std.I32) := do
-  if pid > 0#isize
-  then
-    let i ← lift (UScalar.hcast .Isize sync.MAX_PID)
-    if pid <= i
-    then let i1 ← lift (IScalar.hcast .U32 pid)
-         ok (core.result.Result.Ok i1)
-    else ok (core.result.Result.Err abi.EOPNOTSUPP)
-  else ok (core.result.Result.Err abi.EOPNOTSUPP)
-
-/-- [inline_hook_core::abi::sign_sp]:
-    Source: 'src/engine/abi.rs', lines 406:0-408:1
-    Visibility: public -/
-def abi.sign_sp (stack : Bool) (sp : Std.Usize) : RustM Std.Usize := do
-  let i ← if stack
-            then ok abi.STACK_FRAME_BYTES
-            else ok 0#usize
-  core.num.Usize.wrapping_sub sp i
-
-/-- [inline_hook_core::abi::return_mode]:
-    Source: 'src/engine/abi.rs', lines 410:0-416:1
-    Visibility: public -/
-def abi.return_mode (site : Std.Usize) : RustM (core.option.Option Bool) := do
-  let b ← abi.is_return site
-  if b
-  then let b1 ← abi.is_stack_return site
-       ok (core.option.Option.Some b1)
-  else ok core.option.Option.None
-
-/-- [inline_hook_core::abi::original]:
-    Source: 'src/engine/abi.rs', lines 418:0-423:1
-    Visibility: public -/
-def abi.original
-  (overridden : Std.U64) (pc : Std.Usize) :
-  RustM (core.option.Option Std.Usize)
-  := do
-  match overridden with
-  | 0#uscalar => ok (core.option.Option.Some pc)
-  | _ => ok core.option.Option.None
-
-/-- [inline_hook_core::elf::{impl core::clone::Clone for inline_hook_core::elf::Segment<'a>}::clone]:
-    Source: 'src/engine/elf.rs', lines 4:9-4:14
-    Visibility: public -/
-def elf.Segment.Insts.CoreCloneClone.clone
-  (self : elf.Segment) : RustM elf.Segment := do
-  ok self
-
-/-- Trait implementation: [inline_hook_core::elf::{impl core::clone::Clone for inline_hook_core::elf::Segment<'a>}]
-    Source: 'src/engine/elf.rs', lines 4:9-4:14 -/
-@[reducible]
-impl_def elf.Segment.Insts.CoreCloneClone : core.clone.Clone elf.Segment := {
-  clone := elf.Segment.Insts.CoreCloneClone.clone
-  clone_from := core.clone.Clone.clone_from.default
-    elf.Segment.Insts.CoreCloneClone
-}
-
-/-- Trait implementation: [inline_hook_core::elf::{impl core::marker::Copy for inline_hook_core::elf::Segment<'a>}]
-    Source: 'src/engine/elf.rs', lines 4:16-4:20 -/
-@[reducible]
-def elf.Segment.Insts.CoreMarkerCopy : core.marker.Copy elf.Segment := {
-  cloneCloneInst := elf.Segment.Insts.CoreCloneClone
-}
-
-/-- [inline_hook_core::elf::{impl core::clone::Clone for inline_hook_core::elf::Image<'a, N>}::clone]:
-    Source: 'src/engine/elf.rs', lines 10:9-10:14
-    Visibility: public -/
-def elf.Image.Insts.CoreCloneClone.clone
-  {N : Std.Usize} (self : elf.Image N) : RustM (elf.Image N) := do
-  ok self
-
-/-- Trait implementation: [inline_hook_core::elf::{impl core::clone::Clone for inline_hook_core::elf::Image<'a, N>}]
-    Source: 'src/engine/elf.rs', lines 10:9-10:14 -/
-@[reducible]
-impl_def elf.Image.Insts.CoreCloneClone (N : Std.Usize) : core.clone.Clone
-  (elf.Image N) := {
-  clone := elf.Image.Insts.CoreCloneClone.clone
-  clone_from := core.clone.Clone.clone_from.default
-    (elf.Image.Insts.CoreCloneClone N)
-}
-
-/-- Trait implementation: [inline_hook_core::elf::{impl core::marker::Copy for inline_hook_core::elf::Image<'a, N>}]
-    Source: 'src/engine/elf.rs', lines 10:16-10:20 -/
-@[reducible]
-def elf.Image.Insts.CoreMarkerCopy (N : Std.Usize) : core.marker.Copy
-  (elf.Image N) := {
-  cloneCloneInst := elf.Image.Insts.CoreCloneClone N
-}
-
-/-- [inline_hook_core::window]:
-    Source: 'src/engine/mod.rs', lines 40:0-44:1
-    Visibility: public -/
-def window
-  (bytes : Slice Std.U8) (start : Std.Usize) (len : Std.Usize) :
-  RustM (core.result.Result (Slice Std.U8) Error)
-  := do
-  let o ← core.num.Usize.checked_add start len
-  let r ← core.option.Option.ok_or o Error.Range
-  let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
-  match cf with
-  | core.ops.control_flow.ControlFlow.Continue val =>
-    let o1 ←
-      core.slice.Slice.get
-        (core.ops.range.RangeUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
-        Std.U8) bytes { start, «end» := val }
-    core.option.Option.ok_or o1 Error.Invalid
-  | core.ops.control_flow.ControlFlow.Break residual =>
-    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-      (Slice Std.U8) (core.convert.From.Blanket Error) residual
-
-/-- [inline_hook_core::elf::u64at::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), inline_hook_core::Error> for inline_hook_core::elf::u64at::{closure}<'_0>}::call_once]:
-    Source: 'src/engine/elf.rs', lines 21:21-21:39 -/
-def
-  elf.u64at.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError.call_once
-  (c : elf.u64at.closure) (tupled_args : core.array.TryFromSliceError) :
-  RustM Error
-  := do
-  ok Error.Invalid
-
-/-- Trait implementation: [inline_hook_core::elf::u64at::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), inline_hook_core::Error> for inline_hook_core::elf::u64at::{closure}<'_0>}]
-    Source: 'src/engine/elf.rs', lines 21:21-21:39 -/
-@[reducible]
-def elf.u64at.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError :
-  core.ops.function.FnOnce elf.u64at.closure core.array.TryFromSliceError Error
-  := {
-  call_once :=
-    elf.u64at.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError.call_once
-}
-
-/-- [inline_hook_core::elf::u64at]:
-    Source: 'src/engine/elf.rs', lines 17:0-23:1 -/
-def elf.u64at
-  (bytes : Slice Std.U8) (pos : Std.Usize) :
-  RustM (core.result.Result Std.U64 Error)
-  := do
-  let r ← window bytes pos 8#usize
-  let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
-  match cf with
-  | core.ops.control_flow.ControlFlow.Continue val =>
-    let r1 ←
-      core.Array.Insts.CoreConvertTryFromShared0SliceTryFromSliceError.try_from
-        8#usize core.U8.Insts.CoreMarkerCopy val
-    let r2 ←
-      core.result.Result.map_err
-        elf.u64at.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError
-        r1 ()
-    let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r2
-    match cf1 with
-    | core.ops.control_flow.ControlFlow.Continue val1 =>
-      let i ← core.num.U64.from_le_bytes val1
-      ok (core.result.Result.Ok i)
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-        Std.U64 (core.convert.From.Blanket Error) residual
-  | core.ops.control_flow.ControlFlow.Break residual =>
-    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-      Std.U64 (core.convert.From.Blanket Error) residual
-
-/-- [inline_hook_core::elf::u32at::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), inline_hook_core::Error> for inline_hook_core::elf::u32at::{closure}<'_0>}::call_once]:
-    Source: 'src/engine/elf.rs', lines 29:21-29:39 -/
-def
-  elf.u32at.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError.call_once
-  (c : elf.u32at.closure) (tupled_args : core.array.TryFromSliceError) :
-  RustM Error
-  := do
-  ok Error.Invalid
-
-/-- Trait implementation: [inline_hook_core::elf::u32at::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), inline_hook_core::Error> for inline_hook_core::elf::u32at::{closure}<'_0>}]
-    Source: 'src/engine/elf.rs', lines 29:21-29:39 -/
-@[reducible]
-def elf.u32at.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError :
-  core.ops.function.FnOnce elf.u32at.closure core.array.TryFromSliceError Error
-  := {
-  call_once :=
-    elf.u32at.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError.call_once
-}
-
-/-- [inline_hook_core::elf::u32at]:
-    Source: 'src/engine/elf.rs', lines 25:0-31:1 -/
-def elf.u32at
-  (bytes : Slice Std.U8) (pos : Std.Usize) :
-  RustM (core.result.Result Std.U32 Error)
-  := do
-  let r ← window bytes pos 4#usize
-  let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
-  match cf with
-  | core.ops.control_flow.ControlFlow.Continue val =>
-    let r1 ←
-      core.Array.Insts.CoreConvertTryFromShared0SliceTryFromSliceError.try_from
-        4#usize core.U8.Insts.CoreMarkerCopy val
-    let r2 ←
-      core.result.Result.map_err
-        elf.u32at.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError
-        r1 ()
-    let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r2
-    match cf1 with
-    | core.ops.control_flow.ControlFlow.Continue val1 =>
-      let i ← core.num.U32.from_le_bytes val1
-      ok (core.result.Result.Ok i)
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-        Std.U32 (core.convert.From.Blanket Error) residual
-  | core.ops.control_flow.ControlFlow.Break residual =>
-    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-      Std.U32 (core.convert.From.Blanket Error) residual
-
-/-- [inline_hook_core::elf::segment::{impl core::ops::function::FnOnce<(core::num::error::TryFromIntError,), inline_hook_core::Error> for inline_hook_core::elf::segment::{closure}<'_0>}::call_once]:
-    Source: 'src/engine/elf.rs', lines 37:40-37:56 -/
-def
-  elf.segment.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromIntErrorError.call_once
-  (c : elf.segment.closure) (tupled_args : core.num.error.TryFromIntError) :
-  RustM Error
-  := do
-  ok Error.Range
-
-/-- Trait implementation: [inline_hook_core::elf::segment::{impl core::ops::function::FnOnce<(core::num::error::TryFromIntError,), inline_hook_core::Error> for inline_hook_core::elf::segment::{closure}<'_0>}]
-    Source: 'src/engine/elf.rs', lines 37:40-37:56 -/
-@[reducible]
-def elf.segment.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromIntErrorError :
-  core.ops.function.FnOnce elf.segment.closure core.num.error.TryFromIntError
-  Error := {
-  call_once :=
-    elf.segment.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromIntErrorError.call_once
-}
-
-/-- [inline_hook_core::elf::segment]:
-    Source: 'src/engine/elf.rs', lines 33:0-40:1 -/
-def elf.segment
-  (bytes : Slice Std.U8) (base : Std.U64) (address : Std.U64) (len : Std.Usize)
-  :
-  RustM (core.result.Result (Slice Std.U8) Error)
-  := do
-  let o ← core.num.U64.checked_sub address base
-  let r ← core.option.Option.ok_or o Error.Invalid
-  let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
-  match cf with
-  | core.ops.control_flow.ControlFlow.Continue val =>
-    let r1 ←
-      core.Usize.Insts.CoreConvertTryFromU64TryFromIntError.try_from val
-    let r2 ←
-      core.result.Result.map_err
-        elf.segment.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromIntErrorError
-        r1 ()
-    let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r2
-    match cf1 with
-    | core.ops.control_flow.ControlFlow.Continue val1 => window bytes val1 len
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-        (Slice Std.U8) (core.convert.From.Blanket Error) residual
-  | core.ops.control_flow.ControlFlow.Break residual =>
-    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-      (Slice Std.U8) (core.convert.From.Blanket Error) residual
-
-/-- [inline_hook_core::elf::loaded::{inline_hook_core::elf::Image<'a, N>}::part]:
-    Source: 'src/engine/elf.rs', lines 45:8-48:9 -/
-def elf.loaded.Image.part
-  {N : Std.Usize} (self : elf.Image N) (idx : Std.Usize) (address : Std.U64)
-  (len : Std.Usize) :
-  RustM (core.result.Result (Slice Std.U8) Error)
-  := do
-  let s ← Array.index_usize self.segments idx
-  elf.segment s.bytes s.address address len
-
-/-- [inline_hook_core::elf::loaded::{inline_hook_core::elf::Image<'a, N>}::read]: loop body 0:
-    Source: 'src/engine/elf.rs', lines 51:12-60:9
-    Visibility: public -/
-@[rust_loop_body]
-def elf.loaded.Image.read_loop.body
-  {N : Std.Usize} (i : Std.U64) (i1 : Std.U16) (a : Array elf.Segment N)
-  (address : Std.U64) (len : Std.Usize) (idx : Std.Usize) :
-  RustM (ControlFlow Std.Usize (core.result.Result (Slice Std.U8) Error))
-  := do
-  if idx >= N
-  then ok (done (core.result.Result.Err Error.Invalid))
-  else
-    let r ←
-      elf.loaded.Image.part { base := i, machine := i1, segments := a } idx
-        address len
-    match r with
-    | core.result.Result.Ok _ => ok (done r)
-    | core.result.Result.Err _ => let idx1 ← idx + 1#usize
-                                  ok (cont idx1)
-
-/-- [inline_hook_core::elf::loaded::{inline_hook_core::elf::Image<'a, N>}::read]: loop 0:
-    Source: 'src/engine/elf.rs', lines 51:12-60:9
-    Visibility: public -/
-@[rust_loop]
-def elf.loaded.Image.read_loop
-  {N : Std.Usize} (i : Std.U64) (i1 : Std.U16) (a : Array elf.Segment N)
-  (address : Std.U64) (len : Std.Usize) (idx : Std.Usize) :
-  RustM (core.result.Result (Slice Std.U8) Error)
-  := do
-  loop
-    (fun idx1 => elf.loaded.Image.read_loop.body i i1 a address len idx1)
-    idx
-
-/-- [inline_hook_core::elf::loaded::{inline_hook_core::elf::Image<'a, N>}::read]:
-    Source: 'src/engine/elf.rs', lines 49:8-60:9
-    Visibility: public -/
-@[reducible]
-def elf.loaded.Image.read
-  {N : Std.Usize} (self : elf.Image N) (address : Std.U64) (len : Std.Usize) :
-  RustM (core.result.Result (Slice Std.U8) Error)
-  := do
-  elf.loaded.Image.read_loop self.base self.machine self.segments address len
-    0#usize
-
-/-- [inline_hook_core::elf::loaded::{inline_hook_core::elf::Image<'a, N>}::pointer]:
-    Source: 'src/engine/elf.rs', lines 61:8-67:9 -/
-def elf.loaded.Image.pointer
-  {N : Std.Usize} (self : elf.Image N) (ptr : Std.U64) :
-  RustM (core.result.Result Std.U64 Error)
-  := do
-  let r ← elf.loaded.Image.read self ptr 1#usize
-  let b ← core.result.Result.is_ok r
-  if b
-  then ok (core.result.Result.Ok ptr)
-  else
-    let o ← core.num.U64.checked_add self.base ptr
-    core.option.Option.ok_or o Error.Range
-
-/-- [inline_hook_core::got::matches]: loop body 0:
-    Source: 'src/engine/got.rs', lines 41:4-46:5
-    Visibility: public -/
-@[rust_loop_body]
-def got.matches_loop.body
-  (strings : Slice Std.U8) («end» : Std.Usize) :
-  RustM (ControlFlow Std.Usize Std.Usize)
-  := do
-  let i ← core.slice.Slice.len strings
-  if «end» < i
-  then
-    let i1 ← Slice.index_usize strings «end»
-    if i1 = 0#u8
-    then ok (done «end»)
-    else let end1 ← «end» + 1#usize
-         ok (cont end1)
-  else ok (done «end»)
-
-/-- [inline_hook_core::got::matches]: loop 0:
-    Source: 'src/engine/got.rs', lines 41:4-46:5
-    Visibility: public -/
-@[rust_loop]
-def got.matches_loop
-  (strings : Slice Std.U8) («end» : Std.Usize) : RustM Std.Usize := do
-  loop
-    (fun end1 => got.matches_loop.body strings end1)
-    «end»
-
-/-- [inline_hook_core::got::matches]:
-    Source: 'src/engine/got.rs', lines 39:0-52:1
-    Visibility: public -/
-def got.matches
-  (strings : Slice Std.U8) (offset : Std.Usize) («name» : Slice Std.U8) :
-  RustM (core.result.Result Bool Error)
-  := do
-  let «end» ← got.matches_loop strings offset
-  let i ← core.slice.Slice.len strings
-  if «end» >= i
-  then ok (core.result.Result.Err Error.Invalid)
-  else
-    let i1 ← «end» - offset
-    let r ← window strings offset i1
-    let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
-    match cf with
-    | core.ops.control_flow.ControlFlow.Continue val =>
-      let b ←
-        core.Slice.Insts.CoreCmpPartialEqSlice.eq
-          core.U8.Insts.CoreCmpPartialEqU8 val «name»
-      ok (core.result.Result.Ok b)
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-        Bool (core.convert.From.Blanket Error) residual
-
-/-- [inline_hook_core::got::slot]:
-    Source: 'src/engine/got.rs', lines 12:0-18:1
-    Visibility: public -/
-def got.slot
-  (base : Std.U64) (offset : Std.U64) :
-  RustM (core.result.Result Std.U64 Error)
-  := do
-  let o ← core.num.U64.checked_add base offset
-  let r ← core.option.Option.ok_or o Error.Range
-  let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
-  match cf with
-  | core.ops.control_flow.ControlFlow.Continue val =>
-    let i ← lift (val &&& 7#u64)
-    if i != 0#u64
-    then ok (core.result.Result.Err Error.Invalid)
-    else ok (core.result.Result.Ok val)
-  | core.ops.control_flow.ControlFlow.Break residual =>
-    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-      Std.U64 (core.convert.From.Blanket Error) residual
-
-/-- [inline_hook_core::got::symbol]:
-    Source: 'src/engine/got.rs', lines 4:0-10:1
-    Visibility: public -/
-def got.symbol
-  (base : Std.U64) (index : Std.U64) (limit : Std.U64) :
-  RustM (core.result.Result Std.U64 Error)
-  := do
-  if index >= limit
-  then ok (core.result.Result.Err Error.Invalid)
-  else
-    let o ← core.num.U64.checked_mul index 24#u64
-    let r ← core.option.Option.ok_or o Error.Range
-    let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
-    match cf with
-    | core.ops.control_flow.ControlFlow.Continue val =>
-      let o1 ← core.num.U64.checked_add base val
-      core.option.Option.ok_or o1 Error.Range
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-        Std.U64 (core.convert.From.Blanket Error) residual
-
-/-- [inline_hook_core::elf::pointer_kind]:
-    Source: 'src/engine/elf.rs', lines 218:0-220:1 -/
-def elf.pointer_kind (machine : Std.U16) (kind : Std.U32) : RustM Bool := do
-  match machine with
-  | 62#uscalar =>
-    match kind with
-    | 6#uscalar => ok true
-    | 7#uscalar => ok true
-    | _ => ok false
-  | 183#uscalar =>
-    match kind with
-    | 1025#uscalar => ok true
-    | 1026#uscalar => ok true
-    | _ => ok false
-  | _ => ok false
-
-/-- [inline_hook_core::elf::table_size]:
-    Source: 'src/engine/elf.rs', lines 214:0-216:1 -/
-def elf.table_size (size : Std.Usize) : RustM Bool := do
-  let i ← size % 24#usize
-  if i = 0#usize
-  then let i1 ← 24#usize * 1048576#usize
-       ok (size <= i1)
-  else ok false
-
-/-- [inline_hook_core::elf::loaded::{inline_hook_core::elf::Image<'a, N>}::search]: loop body 0:
-    Source: 'src/engine/elf.rs', lines 145:12-160:13 -/
-@[rust_loop_body]
-def elf.loaded.Image.search_loop.body
-  {N : Std.Usize} (i : Std.U64) (i1 : Std.U16) (a : Array elf.Segment N)
-  (size : Std.Usize) (strings : Slice Std.U8) («name» : Slice Std.U8)
-  (sym : Std.U64) (limit : Std.U64) (table : Slice Std.U8) (pos : Std.Usize) :
-  RustM (ControlFlow Std.Usize (core.result.Result (core.option.Option Std.U64)
-    Error))
-  := do
-  if pos >= size
-  then ok (done (core.result.Result.Ok core.option.Option.None))
-  else
-    let r ← window table pos 24#usize
-    let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
-    match cf with
-    | core.ops.control_flow.ControlFlow.Continue val =>
-      let r1 ← elf.u64at val 8#usize
-      let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
-      match cf1 with
-      | core.ops.control_flow.ControlFlow.Continue val1 =>
-        let i2 ← lift (UScalar.cast .U32 val1)
-        let b ← elf.pointer_kind i1 i2
-        if b
-        then
-          let i3 ← val1 >>> 32#i32
-          let r2 ← got.symbol sym i3 limit
-          let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r2
-          match cf2 with
-          | core.ops.control_flow.ControlFlow.Continue val2 =>
-            let r3 ←
-              elf.loaded.Image.read { base := i, machine := i1, segments := a }
-                val2 24#usize
-            let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r3
-            match cf3 with
-            | core.ops.control_flow.ControlFlow.Continue val3 =>
-              let r4 ← elf.u32at val3 0#usize
-              let cf4 ←
-                core.result.Result.Insts.CoreOpsTry_traitTry.branch r4
-              match cf4 with
-              | core.ops.control_flow.ControlFlow.Continue val4 =>
-                let offset ← lift (UScalar.cast .Usize val4)
-                let r5 ← got.matches strings offset «name»
-                let cf5 ←
-                  core.result.Result.Insts.CoreOpsTry_traitTry.branch r5
-                match cf5 with
-                | core.ops.control_flow.ControlFlow.Continue val5 =>
-                  if val5
-                  then
-                    let r6 ← elf.u64at val 0#usize
-                    let cf6 ←
-                      core.result.Result.Insts.CoreOpsTry_traitTry.branch r6
-                    match cf6 with
-                    | core.ops.control_flow.ControlFlow.Continue val6 =>
-                      let r7 ← got.slot i val6
-                      let cf7 ←
-                        core.result.Result.Insts.CoreOpsTry_traitTry.branch r7
-                      match cf7 with
-                      | core.ops.control_flow.ControlFlow.Continue val7 =>
-                        ok (done (core.result.Result.Ok
-                          (core.option.Option.Some val7)))
-                      | core.ops.control_flow.ControlFlow.Break residual =>
-                        let r8 ←
-                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                            (core.option.Option Std.U64)
-                            (core.convert.From.Blanket Error) residual
-                        ok (done r8)
-                    | core.ops.control_flow.ControlFlow.Break residual =>
-                      let r7 ←
-                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                          (core.option.Option Std.U64)
-                          (core.convert.From.Blanket Error) residual
-                      ok (done r7)
-                  else let pos1 ← pos + 24#usize
-                       ok (cont pos1)
-                | core.ops.control_flow.ControlFlow.Break residual =>
-                  let r6 ←
-                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                      (core.option.Option Std.U64) (core.convert.From.Blanket
-                      Error) residual
-                  ok (done r6)
-              | core.ops.control_flow.ControlFlow.Break residual =>
-                let r5 ←
-                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                    (core.option.Option Std.U64) (core.convert.From.Blanket
-                    Error) residual
-                ok (done r5)
-            | core.ops.control_flow.ControlFlow.Break residual =>
-              let r4 ←
-                core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                  (core.option.Option Std.U64) (core.convert.From.Blanket
-                  Error) residual
-              ok (done r4)
-          | core.ops.control_flow.ControlFlow.Break residual =>
-            let r3 ←
-              core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                (core.option.Option Std.U64) (core.convert.From.Blanket Error)
-                residual
-            ok (done r3)
-        else let pos1 ← pos + 24#usize
-             ok (cont pos1)
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        let r2 ←
-          core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-            (core.option.Option Std.U64) (core.convert.From.Blanket Error)
-            residual
-        ok (done r2)
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      let r1 ←
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-          (core.option.Option Std.U64) (core.convert.From.Blanket Error)
-          residual
-      ok (done r1)
-
-/-- [inline_hook_core::elf::loaded::{inline_hook_core::elf::Image<'a, N>}::search]: loop 0:
-    Source: 'src/engine/elf.rs', lines 145:12-160:13 -/
-@[rust_loop]
-def elf.loaded.Image.search_loop
-  {N : Std.Usize} (i : Std.U64) (i1 : Std.U16) (a : Array elf.Segment N)
-  (size : Std.Usize) (strings : Slice Std.U8) («name» : Slice Std.U8)
-  (sym : Std.U64) (limit : Std.U64) (table : Slice Std.U8) (pos : Std.Usize) :
-  RustM (core.result.Result (core.option.Option Std.U64) Error)
-  := do
-  loop
-    (fun pos1 => elf.loaded.Image.search_loop.body i i1 a size strings «name»
-      sym limit table pos1)
-    pos
-
-/-- [inline_hook_core::elf::loaded::{inline_hook_core::elf::Image<'a, N>}::search]:
-    Source: 'src/engine/elf.rs', lines 130:8-161:9 -/
-def elf.loaded.Image.search
-  {N : Std.Usize} (self : elf.Image N) (address : Std.U64) (size : Std.Usize)
-  (query : (Std.U64 × Std.U64 × (Slice Std.U8) × (Slice Std.U8))) :
-  RustM (core.result.Result (core.option.Option Std.U64) Error)
-  := do
-  let (sym, limit, strings, «name») := query
-  if size = 0#usize
-  then ok (core.result.Result.Ok core.option.Option.None)
-  else
-    let b ← elf.table_size size
-    if b
-    then
-      let r ← elf.loaded.Image.read self address size
-      let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
-      match cf with
-      | core.ops.control_flow.ControlFlow.Continue val =>
-        elf.loaded.Image.search_loop self.base self.machine self.segments size
-          strings «name» sym limit val 0#usize
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-          (core.option.Option Std.U64) (core.convert.From.Blanket Error)
-          residual
-    else ok (core.result.Result.Err Error.Capacity)
-
-/-- [inline_hook_core::elf::loaded::{inline_hook_core::elf::Image<'a, N>}::lookup]:
-    Source: 'src/engine/elf.rs', lines 104:8-129:9 -/
-def elf.loaded.Image.lookup
-  {N : Std.Usize} (self : elf.Image N)
-  (t : (Std.U64 × Std.U64 × Std.Usize × Std.U64 × Std.U64 × Std.U64))
-  (t1 : (Std.U64 × Std.Usize × Std.U64 × Std.Usize))
-  («name» : Slice Std.U8) :
-  RustM (core.result.Result Std.U64 Error)
-  := do
-  let (sym, strtab, strsz, hash, gnu, pltrel) := t
-  let (jmp, jmpsz, rela, relasz) := t1
-  if sym = 0#u64
-  then ok (core.result.Result.Err Error.Invalid)
-  else
-    if strtab = 0#u64
-    then ok (core.result.Result.Err Error.Invalid)
-    else
-      if strsz = 0#usize
-      then ok (core.result.Result.Err Error.Invalid)
-      else
-        if pltrel != 7#u64
-        then ok (core.result.Result.Err Error.Invalid)
-        else
-          if hash != 0#u64
-          then
-            let r ← elf.loaded.Image.read self hash 8#usize
-            let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
-            match cf with
-            | core.ops.control_flow.ControlFlow.Continue val =>
-              let r1 ← elf.u32at val 4#usize
-              let cf1 ←
-                core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
-              match cf1 with
-              | core.ops.control_flow.ControlFlow.Continue val1 =>
-                let limit ← lift (UScalar.cast .U64 val1)
-                if gnu != 0#u64
-                then
-                  let r2 ← elf.loaded.Image.read self gnu 16#usize
-                  let cf2 ←
-                    core.result.Result.Insts.CoreOpsTry_traitTry.branch r2
-                  match cf2 with
-                  | core.ops.control_flow.ControlFlow.Continue val2 =>
-                    let r3 ← elf.u32at val2 0#usize
-                    let cf3 ←
-                      core.result.Result.Insts.CoreOpsTry_traitTry.branch r3
-                    match cf3 with
-                    | core.ops.control_flow.ControlFlow.Continue val3 =>
-                      if val3 = 0#u32
-                      then ok (core.result.Result.Err Error.Invalid)
-                      else
-                        let r4 ← elf.u32at val2 8#usize
-                        let cf4 ←
-                          core.result.Result.Insts.CoreOpsTry_traitTry.branch
-                            r4
-                        match cf4 with
-                        | core.ops.control_flow.ControlFlow.Continue val4 =>
-                          if val4 = 0#u32
-                          then ok (core.result.Result.Err Error.Invalid)
-                          else
-                            let r5 ← elf.loaded.Image.read self strtab strsz
-                            let cf5 ←
-                              core.result.Result.Insts.CoreOpsTry_traitTry.branch
-                                r5
-                            match cf5 with
-                            | core.ops.control_flow.ControlFlow.Continue val5
-                              =>
-                              let r6 ←
-                                elf.loaded.Image.search self jmp jmpsz (sym,
-                                  limit, val5, «name»)
-                              let cf6 ←
-                                core.result.Result.Insts.CoreOpsTry_traitTry.branch
-                                  r6
-                              match cf6 with
-                              | core.ops.control_flow.ControlFlow.Continue val6
-                                =>
-                                match val6 with
-                                | core.option.Option.None =>
-                                  let r7 ←
-                                    elf.loaded.Image.search self rela relasz
-                                      (sym, limit, val5, «name»)
-                                  let cf7 ←
-                                    core.result.Result.Insts.CoreOpsTry_traitTry.branch
-                                      r7
-                                  match cf7 with
-                                  | core.ops.control_flow.ControlFlow.Continue
-                                    val7 =>
-                                    core.option.Option.ok_or val7
-                                      Error.Unsupported
-                                  | core.ops.control_flow.ControlFlow.Break
-                                    residual =>
-                                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                                      Std.U64 (core.convert.From.Blanket Error)
-                                      residual
-                                | core.option.Option.Some slot =>
-                                  ok (core.result.Result.Ok slot)
-                              | core.ops.control_flow.ControlFlow.Break
-                                residual =>
-                                core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                                  Std.U64 (core.convert.From.Blanket Error)
-                                  residual
-                            | core.ops.control_flow.ControlFlow.Break residual
-                              =>
-                              core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                                Std.U64 (core.convert.From.Blanket Error)
-                                residual
-                        | core.ops.control_flow.ControlFlow.Break residual =>
-                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                            Std.U64 (core.convert.From.Blanket Error) residual
-                    | core.ops.control_flow.ControlFlow.Break residual =>
-                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                        Std.U64 (core.convert.From.Blanket Error) residual
-                  | core.ops.control_flow.ControlFlow.Break residual =>
-                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                      Std.U64 (core.convert.From.Blanket Error) residual
-                else
-                  let r2 ← elf.loaded.Image.read self strtab strsz
-                  let cf2 ←
-                    core.result.Result.Insts.CoreOpsTry_traitTry.branch r2
-                  match cf2 with
-                  | core.ops.control_flow.ControlFlow.Continue val2 =>
-                    let r3 ←
-                      elf.loaded.Image.search self jmp jmpsz (sym, limit, val2,
-                        «name»)
-                    let cf3 ←
-                      core.result.Result.Insts.CoreOpsTry_traitTry.branch r3
-                    match cf3 with
-                    | core.ops.control_flow.ControlFlow.Continue val3 =>
-                      match val3 with
-                      | core.option.Option.None =>
-                        let r4 ←
-                          elf.loaded.Image.search self rela relasz (sym, limit,
-                            val2, «name»)
-                        let cf4 ←
-                          core.result.Result.Insts.CoreOpsTry_traitTry.branch
-                            r4
-                        match cf4 with
-                        | core.ops.control_flow.ControlFlow.Continue val4 =>
-                          core.option.Option.ok_or val4 Error.Unsupported
-                        | core.ops.control_flow.ControlFlow.Break residual =>
-                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                            Std.U64 (core.convert.From.Blanket Error) residual
-                      | core.option.Option.Some slot =>
-                        ok (core.result.Result.Ok slot)
-                    | core.ops.control_flow.ControlFlow.Break residual =>
-                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                        Std.U64 (core.convert.From.Blanket Error) residual
-                  | core.ops.control_flow.ControlFlow.Break residual =>
-                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                      Std.U64 (core.convert.From.Blanket Error) residual
-              | core.ops.control_flow.ControlFlow.Break residual =>
-                core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                  Std.U64 (core.convert.From.Blanket Error) residual
-            | core.ops.control_flow.ControlFlow.Break residual =>
-              core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                Std.U64 (core.convert.From.Blanket Error) residual
-          else
-            if gnu != 0#u64
-            then
-              let r ← elf.loaded.Image.read self gnu 16#usize
-              let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
-              match cf with
-              | core.ops.control_flow.ControlFlow.Continue val =>
-                let r1 ← elf.u32at val 0#usize
-                let cf1 ←
-                  core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
-                match cf1 with
-                | core.ops.control_flow.ControlFlow.Continue val1 =>
-                  if val1 = 0#u32
-                  then ok (core.result.Result.Err Error.Invalid)
-                  else
-                    let r2 ← elf.u32at val 8#usize
-                    let cf2 ←
-                      core.result.Result.Insts.CoreOpsTry_traitTry.branch r2
-                    match cf2 with
-                    | core.ops.control_flow.ControlFlow.Continue val2 =>
-                      if val2 = 0#u32
-                      then ok (core.result.Result.Err Error.Invalid)
-                      else
-                        let r3 ← elf.loaded.Image.read self strtab strsz
-                        let cf3 ←
-                          core.result.Result.Insts.CoreOpsTry_traitTry.branch
-                            r3
-                        match cf3 with
-                        | core.ops.control_flow.ControlFlow.Continue val3 =>
-                          let r4 ←
-                            elf.loaded.Image.search self jmp jmpsz (sym,
-                              core.num.U64.MAX, val3, «name»)
-                          let cf4 ←
-                            core.result.Result.Insts.CoreOpsTry_traitTry.branch
-                              r4
-                          match cf4 with
-                          | core.ops.control_flow.ControlFlow.Continue val4 =>
-                            match val4 with
-                            | core.option.Option.None =>
-                              let r5 ←
-                                elf.loaded.Image.search self rela relasz (sym,
-                                  core.num.U64.MAX, val3, «name»)
-                              let cf5 ←
-                                core.result.Result.Insts.CoreOpsTry_traitTry.branch
-                                  r5
-                              match cf5 with
-                              | core.ops.control_flow.ControlFlow.Continue val5
-                                =>
-                                core.option.Option.ok_or val5 Error.Unsupported
-                              | core.ops.control_flow.ControlFlow.Break
-                                residual =>
-                                core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                                  Std.U64 (core.convert.From.Blanket Error)
-                                  residual
-                            | core.option.Option.Some slot =>
-                              ok (core.result.Result.Ok slot)
-                          | core.ops.control_flow.ControlFlow.Break residual =>
-                            core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                              Std.U64 (core.convert.From.Blanket Error)
-                              residual
-                        | core.ops.control_flow.ControlFlow.Break residual =>
-                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                            Std.U64 (core.convert.From.Blanket Error) residual
-                    | core.ops.control_flow.ControlFlow.Break residual =>
-                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                        Std.U64 (core.convert.From.Blanket Error) residual
-                | core.ops.control_flow.ControlFlow.Break residual =>
-                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                    Std.U64 (core.convert.From.Blanket Error) residual
-              | core.ops.control_flow.ControlFlow.Break residual =>
-                core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                  Std.U64 (core.convert.From.Blanket Error) residual
-            else
-              let r ← elf.loaded.Image.read self strtab strsz
-              let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
-              match cf with
-              | core.ops.control_flow.ControlFlow.Continue val =>
-                let r1 ←
-                  elf.loaded.Image.search self jmp jmpsz (sym,
-                    core.num.U64.MAX, val, «name»)
-                let cf1 ←
-                  core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
-                match cf1 with
-                | core.ops.control_flow.ControlFlow.Continue val1 =>
-                  match val1 with
-                  | core.option.Option.None =>
-                    let r2 ←
-                      elf.loaded.Image.search self rela relasz (sym,
-                        core.num.U64.MAX, val, «name»)
-                    let cf2 ←
-                      core.result.Result.Insts.CoreOpsTry_traitTry.branch r2
-                    match cf2 with
-                    | core.ops.control_flow.ControlFlow.Continue val2 =>
-                      core.option.Option.ok_or val2 Error.Unsupported
-                    | core.ops.control_flow.ControlFlow.Break residual =>
-                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                        Std.U64 (core.convert.From.Blanket Error) residual
-                  | core.option.Option.Some slot =>
-                    ok (core.result.Result.Ok slot)
-                | core.ops.control_flow.ControlFlow.Break residual =>
-                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                    Std.U64 (core.convert.From.Blanket Error) residual
-              | core.ops.control_flow.ControlFlow.Break residual =>
-                core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                  Std.U64 (core.convert.From.Blanket Error) residual
-
-/-- [inline_hook_core::elf::loaded::{inline_hook_core::elf::Image<'a, N>}::find]: loop body 0:
-    Source: 'src/engine/elf.rs', lines 74:12-103:9
-    Visibility: public -/
-@[rust_loop_body]
-def elf.loaded.Image.find_loop.body
-  {N : Std.Usize} (i : Std.U64) (i1 : Std.U16) (a : Array elf.Segment N)
-  (dynamic : Slice Std.U8) («name» : Slice Std.U8) (sym : Std.U64)
-  (strtab : Std.U64) (strsz : Std.Usize) (rela : Std.U64) (relasz : Std.Usize)
-  (jmp : Std.U64) (jmpsz : Std.Usize) (hash : Std.U64) (gnu : Std.U64)
-  (pltrel : Std.U64) (pos : Std.Usize) :
-  RustM (ControlFlow (Std.U64 × Std.U64 × Std.Usize × Std.U64 × Std.Usize
-    × Std.U64 × Std.Usize × Std.U64 × Std.U64 × Std.U64 × Std.Usize)
-    (core.result.Result Std.U64 Error))
-  := do
-  let i2 ← 4096#usize * 16#usize
-  if pos >= i2
-  then ok (done (core.result.Result.Err Error.Invalid))
-  else
-    let r ← window dynamic pos 16#usize
-    let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
-    match cf with
-    | core.ops.control_flow.ControlFlow.Continue val =>
-      let r1 ← elf.u64at val 8#usize
-      let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
-      match cf1 with
-      | core.ops.control_flow.ControlFlow.Continue val1 =>
-        let r2 ← elf.u64at val 0#usize
-        let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r2
-        match cf2 with
-        | core.ops.control_flow.ControlFlow.Continue val2 =>
-          match val2 with
-          | 0#uscalar =>
-            let r3 ←
-              elf.loaded.Image.lookup
-                { base := i, machine := i1, segments := a } (sym, strtab,
-                strsz, hash, gnu, pltrel) (jmp, jmpsz, rela, relasz) «name»
-            ok (done r3)
-          | 2#uscalar =>
-            let jmpsz1 ← lift (UScalar.cast .Usize val1)
-            let pos1 ← pos + 16#usize
-            ok (cont (sym, strtab, strsz, rela, relasz, jmp, jmpsz1, hash, gnu,
-              pltrel, pos1))
-          | 4#uscalar =>
-            let r3 ←
-              elf.loaded.Image.pointer
-                { base := i, machine := i1, segments := a } val1
-            let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r3
-            match cf3 with
-            | core.ops.control_flow.ControlFlow.Continue val3 =>
-              let pos1 ← pos + 16#usize
-              ok (cont (sym, strtab, strsz, rela, relasz, jmp, jmpsz, val3,
-                gnu, pltrel, pos1))
-            | core.ops.control_flow.ControlFlow.Break residual =>
-              let r4 ←
-                core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                  Std.U64 (core.convert.From.Blanket Error) residual
-              ok (done r4)
-          | 5#uscalar =>
-            let r3 ←
-              elf.loaded.Image.pointer
-                { base := i, machine := i1, segments := a } val1
-            let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r3
-            match cf3 with
-            | core.ops.control_flow.ControlFlow.Continue val3 =>
-              let pos1 ← pos + 16#usize
-              ok (cont (sym, val3, strsz, rela, relasz, jmp, jmpsz, hash, gnu,
-                pltrel, pos1))
-            | core.ops.control_flow.ControlFlow.Break residual =>
-              let r4 ←
-                core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                  Std.U64 (core.convert.From.Blanket Error) residual
-              ok (done r4)
-          | 6#uscalar =>
-            let r3 ←
-              elf.loaded.Image.pointer
-                { base := i, machine := i1, segments := a } val1
-            let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r3
-            match cf3 with
-            | core.ops.control_flow.ControlFlow.Continue val3 =>
-              let pos1 ← pos + 16#usize
-              ok (cont (val3, strtab, strsz, rela, relasz, jmp, jmpsz, hash,
-                gnu, pltrel, pos1))
-            | core.ops.control_flow.ControlFlow.Break residual =>
-              let r4 ←
-                core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                  Std.U64 (core.convert.From.Blanket Error) residual
-              ok (done r4)
-          | 7#uscalar =>
-            let r3 ←
-              elf.loaded.Image.pointer
-                { base := i, machine := i1, segments := a } val1
-            let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r3
-            match cf3 with
-            | core.ops.control_flow.ControlFlow.Continue val3 =>
-              let pos1 ← pos + 16#usize
-              ok (cont (sym, strtab, strsz, val3, relasz, jmp, jmpsz, hash,
-                gnu, pltrel, pos1))
-            | core.ops.control_flow.ControlFlow.Break residual =>
-              let r4 ←
-                core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                  Std.U64 (core.convert.From.Blanket Error) residual
-              ok (done r4)
-          | 8#uscalar =>
-            let relasz1 ← lift (UScalar.cast .Usize val1)
-            let pos1 ← pos + 16#usize
-            ok (cont (sym, strtab, strsz, rela, relasz1, jmp, jmpsz, hash, gnu,
-              pltrel, pos1))
-          | 9#uscalar =>
-            if val1 != 24#u64
-            then ok (done (core.result.Result.Err Error.Unsupported))
-            else
-              let pos1 ← pos + 16#usize
-              ok (cont (sym, strtab, strsz, rela, relasz, jmp, jmpsz, hash,
-                gnu, pltrel, pos1))
-          | 11#uscalar =>
-            if val1 != 24#u64
-            then ok (done (core.result.Result.Err Error.Unsupported))
-            else
-              let pos1 ← pos + 16#usize
-              ok (cont (sym, strtab, strsz, rela, relasz, jmp, jmpsz, hash,
-                gnu, pltrel, pos1))
-          | 10#uscalar =>
-            let strsz1 ← lift (UScalar.cast .Usize val1)
-            let pos1 ← pos + 16#usize
-            ok (cont (sym, strtab, strsz1, rela, relasz, jmp, jmpsz, hash, gnu,
-              pltrel, pos1))
-          | 20#uscalar =>
-            let pos1 ← pos + 16#usize
-            ok (cont (sym, strtab, strsz, rela, relasz, jmp, jmpsz, hash, gnu,
-              val1, pos1))
-          | 23#uscalar =>
-            let r3 ←
-              elf.loaded.Image.pointer
-                { base := i, machine := i1, segments := a } val1
-            let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r3
-            match cf3 with
-            | core.ops.control_flow.ControlFlow.Continue val3 =>
-              let pos1 ← pos + 16#usize
-              ok (cont (sym, strtab, strsz, rela, relasz, val3, jmpsz, hash,
-                gnu, pltrel, pos1))
-            | core.ops.control_flow.ControlFlow.Break residual =>
-              let r4 ←
-                core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                  Std.U64 (core.convert.From.Blanket Error) residual
-              ok (done r4)
-          | 1879047925#uscalar =>
-            let r3 ←
-              elf.loaded.Image.pointer
-                { base := i, machine := i1, segments := a } val1
-            let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r3
-            match cf3 with
-            | core.ops.control_flow.ControlFlow.Continue val3 =>
-              let pos1 ← pos + 16#usize
-              ok (cont (sym, strtab, strsz, rela, relasz, jmp, jmpsz, hash,
-                val3, pltrel, pos1))
-            | core.ops.control_flow.ControlFlow.Break residual =>
-              let r4 ←
-                core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                  Std.U64 (core.convert.From.Blanket Error) residual
-              ok (done r4)
-          | _ =>
-            let pos1 ← pos + 16#usize
-            ok (cont (sym, strtab, strsz, rela, relasz, jmp, jmpsz, hash, gnu,
-              pltrel, pos1))
-        | core.ops.control_flow.ControlFlow.Break residual =>
-          let r3 ←
-            core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-              Std.U64 (core.convert.From.Blanket Error) residual
-          ok (done r3)
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        let r2 ←
-          core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-            Std.U64 (core.convert.From.Blanket Error) residual
-        ok (done r2)
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      let r1 ←
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-          Std.U64 (core.convert.From.Blanket Error) residual
-      ok (done r1)
-
-/-- [inline_hook_core::elf::loaded::{inline_hook_core::elf::Image<'a, N>}::find]: loop 0:
-    Source: 'src/engine/elf.rs', lines 74:12-103:9
-    Visibility: public -/
-@[rust_loop]
-def elf.loaded.Image.find_loop
-  {N : Std.Usize} (i : Std.U64) (i1 : Std.U16) (a : Array elf.Segment N)
-  (dynamic : Slice Std.U8) («name» : Slice Std.U8) (sym : Std.U64)
-  (strtab : Std.U64) (strsz : Std.Usize) (rela : Std.U64) (relasz : Std.Usize)
-  (jmp : Std.U64) (jmpsz : Std.Usize) (hash : Std.U64) (gnu : Std.U64)
-  (pltrel : Std.U64) (pos : Std.Usize) :
-  RustM (core.result.Result Std.U64 Error)
-  := do
-  loop
-    (fun (sym1, strtab1, strsz1, rela1, relasz1, jmp1, jmpsz1, hash1, gnu1,
-      pltrel1, pos1) => elf.loaded.Image.find_loop.body i i1 a dynamic «name»
-      sym1 strtab1 strsz1 rela1 relasz1 jmp1 jmpsz1 hash1 gnu1 pltrel1 pos1)
-    (sym, strtab, strsz, rela, relasz, jmp, jmpsz, hash, gnu, pltrel, pos)
-
-/-- [inline_hook_core::elf::loaded::{inline_hook_core::elf::Image<'a, N>}::find]:
-    Source: 'src/engine/elf.rs', lines 69:8-103:9
-    Visibility: public -/
-@[reducible]
-def elf.loaded.Image.find
-  {N : Std.Usize} (self : elf.Image N) (dynamic : Slice Std.U8)
-  («name» : Slice Std.U8) :
-  RustM (core.result.Result Std.U64 Error)
-  := do
-  elf.loaded.Image.find_loop self.base self.machine self.segments dynamic
-    «name» 0#u64 0#u64 0#usize 0#u64 0#usize 0#u64 0#usize 0#u64 0#u64 7#u64
-    0#usize
-
-/-- [inline_hook_core::elf::headers::{impl core::ops::function::FnOnce<(core::num::error::TryFromIntError,), inline_hook_core::Error> for inline_hook_core::elf::headers::{closure#1}<'_0>}::call_once]:
-    Source: 'src/engine/elf.rs', lines 171:58-171:74 -/
-def
-  elf.headers.closure_1.Insts.CoreOpsFunctionFnOnceTupleTryFromIntErrorError.call_once
-  (c : elf.headers.closure_1) (tupled_args : core.num.error.TryFromIntError) :
-  RustM Error
-  := do
-  ok Error.Range
-
-/-- Trait implementation: [inline_hook_core::elf::headers::{impl core::ops::function::FnOnce<(core::num::error::TryFromIntError,), inline_hook_core::Error> for inline_hook_core::elf::headers::{closure#1}<'_0>}]
-    Source: 'src/engine/elf.rs', lines 171:58-171:74 -/
-@[reducible]
-def elf.headers.closure_1.Insts.CoreOpsFunctionFnOnceTupleTryFromIntErrorError
-  : core.ops.function.FnOnce elf.headers.closure_1
-  core.num.error.TryFromIntError Error := {
-  call_once :=
-    elf.headers.closure_1.Insts.CoreOpsFunctionFnOnceTupleTryFromIntErrorError.call_once
-}
-
-/-- [inline_hook_core::elf::headers::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), inline_hook_core::Error> for inline_hook_core::elf::headers::{closure}<'_0>}::call_once]:
-    Source: 'src/engine/elf.rs', lines 170:74-170:92 -/
-def
-  elf.headers.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError.call_once
-  (c : elf.headers.closure) (tupled_args : core.array.TryFromSliceError) :
-  RustM Error
-  := do
-  ok Error.Invalid
-
-/-- Trait implementation: [inline_hook_core::elf::headers::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), inline_hook_core::Error> for inline_hook_core::elf::headers::{closure}<'_0>}]
-    Source: 'src/engine/elf.rs', lines 170:74-170:92 -/
-@[reducible]
-def elf.headers.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError
-  : core.ops.function.FnOnce elf.headers.closure core.array.TryFromSliceError
-  Error := {
-  call_once :=
-    elf.headers.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError.call_once
-}
-
-/-- [inline_hook_core::elf::headers]:
-    Source: 'src/engine/elf.rs', lines 166:0-176:1
-    Visibility: public -/
-def elf.headers
-  (hdr : Slice Std.U8) :
-  RustM (core.result.Result (Std.Usize × Std.U16) Error)
-  := do
-  let o ←
-    core.slice.Slice.get
-      (core.ops.range.RangeToUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
-      Std.U8) hdr { «end» := 6#usize }
-  let s ←
-    core.array.Array.as_slice
-      (Array.make 6#usize [ 127#u8, 69#u8, 76#u8, 70#u8, 2#u8, 1#u8 ])
-  let b ←
-    core.cmp.PartialEq.ne.default
-      (core.option.Option.Insts.CoreCmpPartialEqOption
-      (core.Shared1A.Insts.CoreCmpPartialEqShared0B
-      (core.Slice.Insts.CoreCmpPartialEqSlice
-      core.U8.Insts.CoreCmpPartialEqU8))) o (core.option.Option.Some s)
-  if b
-  then ok (core.result.Result.Err Error.Unsupported)
-  else
-    let r ← window hdr 54#usize 2#usize
-    let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
-    match cf with
-    | core.ops.control_flow.ControlFlow.Continue val =>
-      let b1 ←
-        core.Shared0Slice.Insts.CoreCmpPartialEqArray.ne
-          core.U8.Insts.CoreCmpPartialEqU8 val
-          (Array.make 2#usize [ 56#u8, 0#u8 ])
-      if b1
-      then ok (core.result.Result.Err Error.Unsupported)
-      else
-        let r1 ← window hdr 56#usize 2#usize
-        let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
-        match cf1 with
-        | core.ops.control_flow.ControlFlow.Continue val1 =>
-          let r2 ←
-            core.Array.Insts.CoreConvertTryFromShared0SliceTryFromSliceError.try_from
-              2#usize core.U8.Insts.CoreMarkerCopy val1
-          let r3 ←
-            core.result.Result.map_err
-              elf.headers.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError
-              r2 ()
-          let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r3
-          match cf2 with
-          | core.ops.control_flow.ControlFlow.Continue val2 =>
-            let count ← core.num.U16.from_le_bytes val2
-            let r4 ← elf.u64at hdr 32#usize
-            let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r4
-            match cf3 with
-            | core.ops.control_flow.ControlFlow.Continue val3 =>
-              let r5 ←
-                core.Usize.Insts.CoreConvertTryFromU64TryFromIntError.try_from
-                  val3
-              let r6 ←
-                core.result.Result.map_err
-                  elf.headers.closure_1.Insts.CoreOpsFunctionFnOnceTupleTryFromIntErrorError
-                  r5 ()
-              let cf4 ←
-                core.result.Result.Insts.CoreOpsTry_traitTry.branch r6
-              match cf4 with
-              | core.ops.control_flow.ControlFlow.Continue val4 =>
-                if count > 32#u16
-                then ok (core.result.Result.Err Error.Capacity)
-                else
-                  if count = 0#u16
-                  then ok (core.result.Result.Err Error.Capacity)
-                  else
-                    let i ← lift (val4 &&& 7#usize)
-                    if i != 0#usize
-                    then ok (core.result.Result.Err Error.Capacity)
-                    else
-                      if val4 > 1048576#usize
-                      then ok (core.result.Result.Err Error.Capacity)
-                      else ok (core.result.Result.Ok (val4, count))
-              | core.ops.control_flow.ControlFlow.Break residual =>
-                core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                  (Std.Usize × Std.U16) (core.convert.From.Blanket Error)
-                  residual
-            | core.ops.control_flow.ControlFlow.Break residual =>
-              core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                (Std.Usize × Std.U16) (core.convert.From.Blanket Error)
-                residual
-          | core.ops.control_flow.ControlFlow.Break residual =>
-            core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-              (Std.Usize × Std.U16) (core.convert.From.Blanket Error) residual
-        | core.ops.control_flow.ControlFlow.Break residual =>
-          core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-            (Std.Usize × Std.U16) (core.convert.From.Blanket Error) residual
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-        (Std.Usize × Std.U16) (core.convert.From.Blanket Error) residual
-
-/-- [inline_hook_core::elf::{inline_hook_core::elf::Phdr}::address]:
-    Source: 'src/engine/elf.rs', lines 192:4-196:5
-    Visibility: public -/
-def elf.Phdr.address
-  (self : elf.Phdr) (base : Std.Usize) :
-  RustM (core.option.Option Std.Usize)
-  := do
-  let i ← lift (UScalar.cast .Usize self.vaddr)
-  let o ← core.num.Usize.checked_add base i
-  let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-  match cf with
-  | core.ops.control_flow.ControlFlow.Continue val =>
-    let i1 ← lift (UScalar.cast .Usize self.memsz)
-    let o1 ← core.num.Usize.checked_add val i1
-    let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
-    match cf1 with
-    | core.ops.control_flow.ControlFlow.Continue _ =>
-      ok (core.option.Option.Some val)
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-        Std.Usize residual
-  | core.ops.control_flow.ControlFlow.Break residual =>
-    core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-      Std.Usize residual
-
-/-- [inline_hook_core::elf::{inline_hook_core::elf::Phdr}::metadata]:
-    Source: 'src/engine/elf.rs', lines 198:4-200:5
-    Visibility: public -/
-def elf.Phdr.metadata (self : elf.Phdr) : RustM Bool := do
-  if self.kind = 1#u32
-  then
-    let i ← lift (self.flags &&& 6#u32)
-    if i = 4#u32
-    then ok true
-    else ok (self.kind = 1685382482#u32)
-  else ok (self.kind = 1685382482#u32)
-
-/-- [inline_hook_core::got::contains]:
-    Source: 'src/engine/got.rs', lines 20:0-28:1
-    Visibility: public -/
-def got.contains
-  (start : Std.U64) (size : Std.U64) (ptr : Std.U64) : RustM Bool := do
-  let o ← core.num.U64.checked_add start size
-  match o with
-  | core.option.Option.None => ok false
-  | core.option.Option.Some «end» =>
-    let o1 ← core.num.U64.checked_add ptr 8#u64
-    match o1 with
-    | core.option.Option.None => ok false
-    | core.option.Option.Some last =>
-      if start <= ptr
-      then ok (last <= «end»)
-      else ok false
-
-/-- [inline_hook_core::elf::{inline_hook_core::elf::Phdr}::readable_slot]:
-    Source: 'src/engine/elf.rs', lines 202:4-210:5
-    Visibility: public -/
-def elf.Phdr.readable_slot
-  (self : elf.Phdr) (base : Std.Usize) (slot : Std.U64) : RustM Bool := do
-  if self.kind != 1#u32
-  then ok false
-  else
-    let i ← lift (self.flags &&& 4#u32)
-    if i = 0#u32
-    then ok false
-    else
-      let i1 ← lift (UScalar.cast .U64 base)
-      let o ← core.num.U64.checked_add i1 self.vaddr
-      match o with
-      | core.option.Option.None => ok false
-      | core.option.Option.Some «at» => got.contains «at» self.memsz slot
-
-/-- [inline_hook_core::elf::EMPTY_SEGMENT]
-    Source: 'src/engine/elf.rs', lines 241:0-244:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def elf.EMPTY_SEGMENT : RustM elf.Segment := do
-  let s ← core.array.Array.as_slice (Std.Array.empty Std.U8)
-  ok { address := 0#u64, bytes := s }
-
-/-- [inline_hook_core::got::PHDR_LIMIT]
-    Source: 'src/engine/got.rs', lines 55:0-55:33
-    Visibility: public -/
-@[global_simps, irreducible] def got.PHDR_LIMIT : Std.Usize := 32#usize
-
-/-- [inline_hook_core::elf::loaded_slot]: loop body 0:
-    Source: 'src/engine/elf.rs', lines 249:4-256:1
-    Visibility: public -/
-@[rust_loop_body]
-def elf.loaded_slot_loop.body
-  (headers : Slice elf.Phdr) (base : Std.Usize) (slot : Std.U64)
-  (idx : Std.Usize) :
-  RustM (ControlFlow Std.Usize (core.option.Option Std.Usize))
-  := do
-  let i ← core.slice.Slice.len headers
-  if idx < i
-  then
-    if idx < got.PHDR_LIMIT
-    then
-      let p ← Slice.index_usize headers idx
-      let b ← elf.Phdr.readable_slot p base slot
-      if b
-      then
-        let i1 ← lift (UScalar.cast .Usize slot)
-        ok (done (core.option.Option.Some i1))
-      else let idx1 ← idx + 1#usize
-           ok (cont idx1)
-    else ok (done core.option.Option.None)
-  else ok (done core.option.Option.None)
-
-/-- [inline_hook_core::elf::loaded_slot]: loop 0:
-    Source: 'src/engine/elf.rs', lines 249:4-256:1
-    Visibility: public -/
-@[rust_loop]
-def elf.loaded_slot_loop
-  (headers : Slice elf.Phdr) (base : Std.Usize) (slot : Std.U64)
-  (idx : Std.Usize) :
-  RustM (core.option.Option Std.Usize)
-  := do
-  loop
-    (fun idx1 => elf.loaded_slot_loop.body headers base slot idx1)
-    idx
-
-/-- [inline_hook_core::elf::loaded_slot]:
-    Source: 'src/engine/elf.rs', lines 247:0-256:1
-    Visibility: public -/
-@[reducible]
-def elf.loaded_slot
-  (headers : Slice elf.Phdr) (base : Std.Usize) (slot : Std.U64) :
-  RustM (core.option.Option Std.Usize)
-  := do
-  elf.loaded_slot_loop headers base slot 0#usize
-
-/-- [inline_hook_core::got::exchange]:
-    Source: 'src/engine/got.rs', lines 30:0-36:1
-    Visibility: public -/
-def got.exchange
-  (original : Std.Usize) (stub : Std.Usize) (restore : Bool) :
-  RustM (Std.Usize × Std.Usize)
-  := do
-  if restore
-  then ok (stub, original)
-  else ok (original, stub)
-
-/-- [inline_hook_core::got::WALK_LIMIT]
-    Source: 'src/engine/got.rs', lines 54:0-54:35
-    Visibility: public -/
-@[global_simps, irreducible] def got.WALK_LIMIT : Std.Usize := 1024#usize
-
-/-- [inline_hook_core::got::HEADER_SIZE]
-    Source: 'src/engine/got.rs', lines 56:0-56:34
-    Visibility: public -/
-@[global_simps, irreducible] def got.HEADER_SIZE : Std.Usize := 64#usize
-
-/-- [inline_hook_core::got::DARWIN_FIND]
-    Source: 'src/engine/got.rs', lines 57:0-57:33
-    Visibility: public -/
-@[global_simps, irreducible] def got.DARWIN_FIND : Std.I32 := (-95)#i32
-
-/-- [inline_hook_core::got::module_matches]:
-    Source: 'src/engine/got.rs', lines 59:0-61:1
-    Visibility: public -/
-def got.module_matches
-  (base : Std.Usize) («name» : Slice Std.U8) (requested : Slice Std.U8) :
-  RustM Bool
-  := do
-  if base != 0#usize
-  then
-    core.Slice.Insts.CoreCmpPartialEqSlice.eq core.U8.Insts.CoreCmpPartialEqU8
-      «name» requested
-  else ok false
-
-/-- [inline_hook_core::got::valid_slot]:
-    Source: 'src/engine/got.rs', lines 63:0-65:1
-    Visibility: public -/
-def got.valid_slot (addr : Std.Usize) : RustM Bool := do
-  if addr != 0#usize
-  then let i ← lift (addr &&& 7#usize)
-       ok (i = 0#usize)
-  else ok false
-
-/-- [inline_hook_core::got::header_address]:
-    Source: 'src/engine/got.rs', lines 67:0-74:1
-    Visibility: public -/
-def got.header_address
-  (base : Std.Usize) (offset : Std.Usize) (count : Std.U16) :
-  RustM (core.option.Option Std.Usize)
-  := do
-  if count = 0#u16
-  then ok core.option.Option.None
-  else
-    if count > 32#u16
-    then ok core.option.Option.None
-    else
-      if offset < got.HEADER_SIZE
-      then ok core.option.Option.None
-      else
-        let i ← lift (offset &&& 7#usize)
-        if i != 0#usize
-        then ok core.option.Option.None
-        else
-          let o ← core.num.Usize.checked_add base offset
-          let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-          match cf with
-          | core.ops.control_flow.ControlFlow.Continue val =>
-            let i1 ← lift (UScalar.cast .Usize count)
-            let i2 ← i1 * 56#usize
-            let o1 ← core.num.Usize.checked_add val i2
-            let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
-            match cf1 with
-            | core.ops.control_flow.ControlFlow.Continue _ =>
-              ok (core.option.Option.Some val)
-            | core.ops.control_flow.ControlFlow.Break residual =>
-              core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                Std.Usize residual
-          | core.ops.control_flow.ControlFlow.Break residual =>
-            core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-              Std.Usize residual
-
-/-- [inline_hook_core::got::slot_action]:
-    Source: 'src/engine/got.rs', lines 84:0-92:1
-    Visibility: public -/
-def got.slot_action
-  (current : Std.Usize) (expected : Std.Usize) (replacement : Std.Usize)
-  (retry : Bool) :
-  RustM got.SlotAction
-  := do
-  if current = expected
-  then ok got.SlotAction.Exchange
-  else
-    if retry
-    then
-      if current = replacement
-      then ok got.SlotAction.RestoreOnly
-      else ok got.SlotAction.Reject
-    else ok got.SlotAction.Reject
-
-/-- [inline_hook_core::got::exchange_result]:
-    Source: 'src/engine/got.rs', lines 94:0-102:1
-    Visibility: public -/
-def got.exchange_result
-  (written : Bool) (protection : Std.I32) :
-  RustM (core.result.Result Std.I32 Std.I32)
-  := do
-  if written
-  then ok (core.result.Result.Ok protection)
-  else
-    if protection < 0#i32
-    then ok (core.result.Result.Err protection)
-    else ok (core.result.Result.Err (-17)#i32)
-
 /-- [inline_hook_core::hotpatch::JUMP]
-    Source: 'src/engine/hotpatch.rs', lines 3:0-3:55
+    Source: 'src/arch/hotpatch.rs', lines 4:0-4:55
     Visibility: public -/
 @[global_simps, irreducible]
 def hotpatch.JUMP : RustM Std.U16 :=
   core.num.U16.from_le_bytes (Array.make 2#usize [ 235#u8, 249#u8 ])
 
 /-- [inline_hook_core::x86::byte]:
-    Source: 'src/engine/x86.rs', lines 59:0-64:1 -/
+    Source: 'src/arch/x86.rs', lines 60:0-65:1 -/
 def x86.byte
   (bytes : Slice Std.U8) (pos : Std.Usize) :
   RustM ((core.result.Result Std.U8 Error) × Std.Usize)
@@ -2800,7 +433,7 @@ def x86.byte
   else ok (core.result.Result.Err Error.Unsupported, pos)
 
 /-- [inline_hook_core::x86::addressing]:
-    Source: 'src/engine/x86.rs', lines 451:0-508:1 -/
+    Source: 'src/arch/x86.rs', lines 452:0-509:1 -/
 def x86.addressing
   (bytes : Slice Std.U8) (pos : Std.Usize) (p : (Std.U8 × Std.U8))
   (p1 : (Std.Usize × Bool)) (insn : x86.Instruction) (imm : Std.Usize) :
@@ -3175,7 +808,7 @@ def x86.addressing
     ok (r1, pos1)
 
 /-- [inline_hook_core::x86::prefixes]: loop body 0:
-    Source: 'src/engine/x86.rs', lines 427:4-448:1 -/
+    Source: 'src/arch/x86.rs', lines 428:4-449:1 -/
 @[rust_loop_body]
 def x86.prefixes_loop.body
   (bytes : Slice Std.U8) (allow_lock : Bool) (pos : Std.Usize) (seen : Std.U8)
@@ -3344,7 +977,7 @@ def x86.prefixes_loop.body
     ok (done (r1, pos1))
 
 /-- [inline_hook_core::x86::prefixes]: loop 0:
-    Source: 'src/engine/x86.rs', lines 427:4-448:1 -/
+    Source: 'src/arch/x86.rs', lines 428:4-449:1 -/
 @[rust_loop]
 def x86.prefixes_loop
   (bytes : Slice Std.U8) (pos : Std.Usize) (allow_lock : Bool) (seen : Std.U8)
@@ -3357,7 +990,7 @@ def x86.prefixes_loop
     (pos, seen, rex)
 
 /-- [inline_hook_core::x86::prefixes]:
-    Source: 'src/engine/x86.rs', lines 425:0-448:1 -/
+    Source: 'src/arch/x86.rs', lines 426:0-449:1 -/
 @[reducible]
 def x86.prefixes
   (bytes : Slice Std.U8) (pos : Std.Usize) (allow_lock : Bool) :
@@ -3366,7 +999,7 @@ def x86.prefixes
   x86.prefixes_loop bytes pos allow_lock 0#u8 0#u8
 
 /-- [inline_hook_core::x86::extended]:
-    Source: 'src/engine/x86.rs', lines 514:0-516:1 -/
+    Source: 'src/arch/x86.rs', lines 515:0-517:1 -/
 def x86.extended (op : Std.U8) : RustM Bool := do
   let b ←
     if 16#u8 <= op
@@ -3419,7 +1052,7 @@ def x86.extended (op : Std.U8) : RustM Bool := do
   ok (((((((b || b1) || b2) || b3) || b4) || b5) || b6) || b7)
 
 /-- [inline_hook_core::x86::plain]:
-    Source: 'src/engine/x86.rs', lines 510:0-512:1 -/
+    Source: 'src/arch/x86.rs', lines 511:0-513:1 -/
 def x86.plain (op : Std.U8) : RustM Bool := do
   let b ←
     if 80#u8 <= op
@@ -3469,7 +1102,7 @@ def x86.plain (op : Std.U8) : RustM Bool := do
   ok (((((((((b || b1) || b2) || b3) || b4) || b5) || b6) || b7) || b8) || b9)
 
 /-- [inline_hook_core::x86::operands]:
-    Source: 'src/engine/x86.rs', lines 195:0-270:1 -/
+    Source: 'src/arch/x86.rs', lines 196:0-271:1 -/
 def x86.operands
   (op : Std.U8) (map : Std.U8) (os : Std.Usize) (addr32 : Bool) (rexw : Bool)
   (vector : Bool) (broadcast : Bool) :
@@ -9485,7 +7118,7 @@ def x86.operands
           else ok (core.result.Result.Err Error.Unsupported)
 
 /-- [inline_hook_core::x86::finish]:
-    Source: 'src/engine/x86.rs', lines 172:0-193:1 -/
+    Source: 'src/arch/x86.rs', lines 173:0-194:1 -/
 def x86.finish
   (insn : x86.Instruction) (pos : Std.Usize) (imm : Std.Usize) (map : Std.U8)
   (available : Std.Usize) :
@@ -9539,7 +7172,7 @@ def x86.finish
     else ok (core.result.Result.Err Error.Unsupported)
 
 /-- [inline_hook_core::x86::read_disp]:
-    Source: 'src/engine/x86.rs', lines 66:0-78:1 -/
+    Source: 'src/arch/x86.rs', lines 67:0-79:1 -/
 def x86.read_disp
   (bytes : Slice Std.U8) (off : Std.Usize) (len : Std.Usize) :
   RustM (core.result.Result Std.I32 Error)
@@ -9621,7 +7254,7 @@ def x86.read_disp
           Std.I32 (core.convert.From.Blanket Error) residual
 
 /-- [inline_hook_core::x86::decode_meta]:
-    Source: 'src/engine/x86.rs', lines 85:0-170:1 -/
+    Source: 'src/arch/x86.rs', lines 86:0-171:1 -/
 def x86.decode_meta
   (bytes : Slice Std.U8) (allow_lock : Bool) :
   RustM (core.result.Result x86.Meta Error)
@@ -10385,7 +8018,7 @@ def x86.decode_meta
       x86.Meta (core.convert.From.Blanket Error) residual
 
 /-- [inline_hook_core::x86::decode]:
-    Source: 'src/engine/x86.rs', lines 81:0-83:1
+    Source: 'src/arch/x86.rs', lines 82:0-84:1
     Visibility: public -/
 def x86.decode
   (bytes : Slice Std.U8) :
@@ -10401,7 +8034,7 @@ def x86.decode
       x86.Instruction (core.convert.From.Blanket Error) residual
 
 /-- [inline_hook_core::hotpatch::validate::{impl core::ops::function::FnMut<(&'_2 u8,), bool> for inline_hook_core::hotpatch::validate::{closure}<'_0, '_1, '_2>}::call_mut]:
-    Source: 'src/engine/hotpatch.rs', lines 7:30-7:64 -/
+    Source: 'src/arch/hotpatch.rs', lines 8:30-8:64 -/
 def
   hotpatch.validate.closure.Insts.CoreOpsFunctionFnMutTupleShared2U8Bool.call_mut
   (c : hotpatch.validate.closure) (tupled_args : Std.U8) :
@@ -10413,7 +8046,7 @@ def
   | _ => ok (false, ())
 
 /-- [inline_hook_core::hotpatch::validate::{impl core::ops::function::FnOnce<(&'_2 u8,), bool> for inline_hook_core::hotpatch::validate::{closure}<'_0, '_1, '_2>}::call_once]:
-    Source: 'src/engine/hotpatch.rs', lines 7:30-7:64 -/
+    Source: 'src/arch/hotpatch.rs', lines 8:30-8:64 -/
 def
   hotpatch.validate.closure.Insts.CoreOpsFunctionFnOnceTupleShared2U8Bool.call_once
   (c : hotpatch.validate.closure) (i : Std.U8) : RustM Bool := do
@@ -10423,7 +8056,7 @@ def
   ok b
 
 /-- Trait implementation: [inline_hook_core::hotpatch::validate::{impl core::ops::function::FnOnce<(&'_2 u8,), bool> for inline_hook_core::hotpatch::validate::{closure}<'_0, '_1, '_2>}]
-    Source: 'src/engine/hotpatch.rs', lines 7:30-7:64 -/
+    Source: 'src/arch/hotpatch.rs', lines 8:30-8:64 -/
 @[reducible]
 def hotpatch.validate.closure.Insts.CoreOpsFunctionFnOnceTupleShared2U8Bool :
   core.ops.function.FnOnce hotpatch.validate.closure Std.U8 Bool := {
@@ -10432,7 +8065,7 @@ def hotpatch.validate.closure.Insts.CoreOpsFunctionFnOnceTupleShared2U8Bool :
 }
 
 /-- Trait implementation: [inline_hook_core::hotpatch::validate::{impl core::ops::function::FnMut<(&'_2 u8,), bool> for inline_hook_core::hotpatch::validate::{closure}<'_0, '_1, '_2>}]
-    Source: 'src/engine/hotpatch.rs', lines 7:30-7:64 -/
+    Source: 'src/arch/hotpatch.rs', lines 8:30-8:64 -/
 @[reducible]
 def hotpatch.validate.closure.Insts.CoreOpsFunctionFnMutTupleShared2U8Bool :
   core.ops.function.FnMut hotpatch.validate.closure Std.U8 Bool := {
@@ -10443,7 +8076,7 @@ def hotpatch.validate.closure.Insts.CoreOpsFunctionFnMutTupleShared2U8Bool :
 }
 
 /-- [inline_hook_core::hotpatch::validate]:
-    Source: 'src/engine/hotpatch.rs', lines 5:0-15:1
+    Source: 'src/arch/hotpatch.rs', lines 6:0-16:1
     Visibility: public -/
 def hotpatch.validate
   (before : Slice Std.U8) (entry : Slice Std.U8) (pc : Std.U64) :
@@ -10491,2362 +8124,2473 @@ def hotpatch.validate
               Unit (core.convert.From.Blanket Error) residual
     else ok (core.result.Result.Err Error.Unsupported)
 
-/-- [inline_hook_core::layout::slot]:
-    Source: 'src/engine/layout.rs', lines 6:0-15:1
+/-- [inline_hook_core::stack_args::{impl core::clone::Clone for inline_hook_core::stack_args::St}::clone]:
+    Source: 'src/arch/stack_args.rs', lines 17:9-17:14
     Visibility: public -/
-def layout.slot
-  (page : Std.Usize) (index : Std.Usize) :
-  RustM (core.result.Result (Std.Usize × Std.Usize) Error)
-  := do
-  if index >= 2#usize
-  then ok (core.result.Result.Err Error.Capacity)
-  else
-    if page < 4096#usize
-    then ok (core.result.Result.Err Error.Capacity)
-    else
-      if index = 0#usize
-      then ok (core.result.Result.Ok (0#usize, 128#usize))
-      else ok (core.result.Result.Ok (128#usize, 512#usize))
+def stack_args.St.Insts.CoreCloneClone.clone
+  (self : stack_args.St) : RustM stack_args.St := do
+  ok self
 
-/-- [inline_hook_core::layout::reachable]:
-    Source: 'src/engine/layout.rs', lines 34:0-41:1
-    Visibility: public -/
-def layout.reachable
-  (pc : Std.U64) («to» : Std.U64) (arm : Bool) : RustM Bool := do
-  let i ← lift (UScalar.hcast .I128 «to»)
-  let i1 ← lift (UScalar.hcast .I128 pc)
-  let diff ← i - i1
-  if arm
-  then
-    let i2 ← lift (pc ||| «to»)
-    let i3 ← lift (i2 &&& 3#u64)
-    if i3 = 0#u64
-    then
-      core.ops.range.Range.contains core.I128.Insts.CoreCmpPartialOrdI128
-        core.I128.Insts.CoreCmpPartialOrdI128
-        core.I128.Insts.CoreCmpPartialOrdI128
-        { start := (-134217728)#i128, «end» := 134217728#i128 } diff
-    else ok false
-  else
-    let i2 ← core.num.U64.MAX - 5#u64
-    if pc <= i2
-    then
-      core.ops.range.Range.contains core.I128.Insts.CoreCmpPartialOrdI128
-        core.I128.Insts.CoreCmpPartialOrdI128
-        core.I128.Insts.CoreCmpPartialOrdI128
-        { start := (-2147483643)#i128, «end» := 2147483653#i128 } diff
-    else ok false
-
-/-- [inline_hook_core::layout::smaller]:
-    Source: 'src/engine/layout.rs', lines 88:0-94:1 -/
-def layout.smaller
-  (left : Std.Usize) (right : Std.Usize) : RustM Std.Usize := do
-  if left < right
-  then ok left
-  else ok right
-
-/-- [inline_hook_core::layout::larger]:
-    Source: 'src/engine/layout.rs', lines 80:0-86:1 -/
-def layout.larger
-  (left : Std.Usize) (right : Std.Usize) : RustM Std.Usize := do
-  if left > right
-  then ok left
-  else ok right
-
-/-- [inline_hook_core::layout::hole]:
-    Source: 'src/engine/layout.rs', lines 45:0-61:1
-    Visibility: public -/
-def layout.hole
-  (low : Std.Usize) (high : Std.Usize) (pc : Std.Usize) (page : Std.Usize)
-  (arm : Bool) :
-  RustM (core.option.Option Std.Usize)
-  := do
-  let b ← layout.valid_page page
-  if b
-  then
-    let mask ← page - 1#usize
-    let i ← layout.larger low page
-    let o ← core.num.Usize.checked_add i mask
-    let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-    match cf with
-    | core.ops.control_flow.ControlFlow.Continue val =>
-      let i1 ← lift (~~~ mask)
-      let first ← lift (val &&& i1)
-      let o1 ← core.num.Usize.checked_sub high page
-      let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
-      match cf1 with
-      | core.ops.control_flow.ControlFlow.Continue val1 =>
-        let i2 ← lift (~~~ mask)
-        let last ← lift (val1 &&& i2)
-        if first > last
-        then ok core.option.Option.None
-        else
-          let i3 ← lift (~~~ mask)
-          let i4 ← lift (pc &&& i3)
-          let i5 ← layout.larger i4 first
-          let «at» ← layout.smaller i5 last
-          let i6 ← lift (UScalar.cast .U64 pc)
-          let i7 ← lift (UScalar.cast .U64 «at»)
-          let b1 ← layout.reachable i6 i7 arm
-          if b1
-          then ok (core.option.Option.Some «at»)
-          else ok core.option.Option.None
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-          Std.Usize residual
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-        Std.Usize residual
-  else ok core.option.Option.None
-
-/-- [inline_hook_core::layout::aux]: loop body 0:
-    Source: 'src/engine/layout.rs', lines 66:4-73:1
-    Visibility: public -/
-@[rust_loop_body]
-def layout.aux_loop.body
-  (data : Slice Std.Usize) (key : Std.Usize) (idx : Std.Usize) :
-  RustM (ControlFlow Std.Usize (core.result.Result Std.Usize Error))
-  := do
-  let i ← idx + 1#usize
-  let i1 ← core.slice.Slice.len data
-  if i < i1
-  then
-    let i2 ← Slice.index_usize data idx
-    if i2 = key
-    then
-      let i3 ← Slice.index_usize data i
-      ok (done (core.result.Result.Ok i3))
-    else let idx1 ← idx + 2#usize
-         ok (cont idx1)
-  else ok (done (core.result.Result.Err Error.Unsupported))
-
-/-- [inline_hook_core::layout::aux]: loop 0:
-    Source: 'src/engine/layout.rs', lines 66:4-73:1
-    Visibility: public -/
-@[rust_loop]
-def layout.aux_loop
-  (data : Slice Std.Usize) (key : Std.Usize) (idx : Std.Usize) :
-  RustM (core.result.Result Std.Usize Error)
-  := do
-  loop
-    (fun idx1 => layout.aux_loop.body data key idx1)
-    idx
-
-/-- [inline_hook_core::layout::aux]:
-    Source: 'src/engine/layout.rs', lines 64:0-73:1
-    Visibility: public -/
+/-- Trait implementation: [inline_hook_core::stack_args::{impl core::clone::Clone for inline_hook_core::stack_args::St}]
+    Source: 'src/arch/stack_args.rs', lines 17:9-17:14 -/
 @[reducible]
-def layout.aux
-  (data : Slice Std.Usize) (key : Std.Usize) :
-  RustM (core.result.Result Std.Usize Error)
-  := do
-  layout.aux_loop data key 0#usize
+impl_def stack_args.St.Insts.CoreCloneClone : core.clone.Clone stack_args.St
+  := {
+  clone := stack_args.St.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    stack_args.St.Insts.CoreCloneClone
+}
 
-/-- [inline_hook_core::layout::search]:
-    Source: 'src/engine/layout.rs', lines 96:0-99:1
+/-- Trait implementation: [inline_hook_core::stack_args::{impl core::marker::Copy for inline_hook_core::stack_args::St}]
+    Source: 'src/arch/stack_args.rs', lines 17:16-17:20 -/
+@[reducible]
+def stack_args.St.Insts.CoreMarkerCopy : core.marker.Copy stack_args.St := {
+  cloneCloneInst := stack_args.St.Insts.CoreCloneClone
+}
+
+/-- [inline_hook_core::stack_args::{impl core::cmp::PartialEq<inline_hook_core::stack_args::St> for inline_hook_core::stack_args::St}::eq]:
+    Source: 'src/arch/stack_args.rs', lines 17:22-17:31
     Visibility: public -/
-def layout.search
-  (pc : Std.Usize) (arm : Bool) : RustM (Std.Usize × Std.Usize) := do
-  let range ← if arm
-                then 1#usize <<< 27#i32
-                else 1#usize <<< 31#i32
-  let i ← core.num.Usize.saturating_sub pc range
-  let i1 ← core.num.Usize.saturating_add pc range
-  ok (i, i1)
-
-/-- [inline_hook_core::maps::distance]:
-    Source: 'src/engine/maps.rs', lines 107:0-113:1 -/
-def maps.distance
-  (left : Std.Usize) (right : Std.Usize) : RustM Std.Usize := do
-  if left >= right
-  then left - right
-  else right - left
-
-/-- [inline_hook_core::maps::rank]: loop body 0:
-    Source: 'src/engine/maps.rs', lines 90:4-95:5
-    Visibility: public -/
-@[rust_loop_body]
-def maps.rank_loop.body
-  (pc : Std.Usize) (addr : Std.Usize) (out : Array Std.Usize 64#usize)
-  (idx : Std.Usize) :
-  RustM (ControlFlow ((Array Std.Usize 64#usize) × Std.Usize) ((Array
-    Std.Usize 64#usize) × Std.Usize))
-  := do
-  if idx > 0#usize
+def stack_args.St.Insts.CoreCmpPartialEqSt.eq
+  (self : stack_args.St) (other : stack_args.St) : RustM Bool := do
+  if self.sp = other.sp
   then
-    if idx <= 64#usize
+    if self.fp = other.fp
     then
-      let i ← idx - 1#usize
-      let i1 ← Array.index_usize out i
-      let i2 ← maps.distance i1 pc
-      let i3 ← maps.distance addr pc
-      if i2 > i3
+      if self.saved = other.saved
       then
-        if idx < 64#usize
-        then
-          let i4 ← Array.index_usize out i
-          let a ← Array.update out idx i4
-          ok (cont (a, i))
-        else ok (cont (out, i))
-      else ok (done (out, idx))
-    else ok (done (out, idx))
-  else ok (done (out, idx))
+        if self.called = other.called
+        then ok (self.pos = other.pos)
+        else ok false
+      else ok false
+    else ok false
+  else ok false
 
-/-- [inline_hook_core::maps::rank]: loop 0:
-    Source: 'src/engine/maps.rs', lines 90:4-95:5
+/-- Trait implementation: [inline_hook_core::stack_args::{impl core::cmp::PartialEq<inline_hook_core::stack_args::St> for inline_hook_core::stack_args::St}]
+    Source: 'src/arch/stack_args.rs', lines 17:22-17:31 -/
+@[reducible]
+impl_def stack_args.St.Insts.CoreCmpPartialEqSt : core.cmp.PartialEq
+  stack_args.St stack_args.St := {
+  eq := stack_args.St.Insts.CoreCmpPartialEqSt.eq
+  ne := core.cmp.PartialEq.ne.default stack_args.St.Insts.CoreCmpPartialEqSt
+}
+
+/-- Trait implementation: [inline_hook_core::stack_args::{impl core::marker::StructuralPartialEq for inline_hook_core::stack_args::St}]
+    Source: 'src/arch/stack_args.rs', lines 17:22-17:31 -/
+@[reducible]
+def stack_args.St.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq stack_args.St := {
+}
+
+/-- Trait implementation: [inline_hook_core::stack_args::{impl core::cmp::Eq for inline_hook_core::stack_args::St}]
+    Source: 'src/arch/stack_args.rs', lines 17:33-17:35 -/
+@[reducible]
+def stack_args.St.Insts.CoreCmpEq : core.cmp.Eq stack_args.St := {
+  PartialEqInst := stack_args.St.Insts.CoreCmpPartialEqSt
+}
+
+/-- [inline_hook_core::stack_args::{inline_hook_core::stack_args::St}::with_sp]:
+    Source: 'src/arch/stack_args.rs', lines 27:4-32:5
     Visibility: public -/
-@[rust_loop]
-def maps.rank_loop
-  (out : Array Std.Usize 64#usize) (pc : Std.Usize) (addr : Std.Usize)
-  (idx : Std.Usize) :
-  RustM ((Array Std.Usize 64#usize) × Std.Usize)
+def stack_args.St.with_sp
+  (self : stack_args.St) (sp_val : core.option.Option Std.I32) :
+  RustM (core.option.Option stack_args.St)
   := do
-  loop
-    (fun (out1, idx1) => maps.rank_loop.body pc addr out1 idx1)
-    (out, idx)
+  match sp_val with
+  | core.option.Option.None => ok core.option.Option.None
+  | core.option.Option.Some sp =>
+    if sp <= 0#i32
+    then ok (core.option.Option.Some { self with sp })
+    else ok core.option.Option.None
 
-/-- [inline_hook_core::maps::rank]:
-    Source: 'src/engine/maps.rs', lines 88:0-101:1
+/-- [inline_hook_core::stack_args::{inline_hook_core::stack_args::St}::with_fp]:
+    Source: 'src/arch/stack_args.rs', lines 33:4-35:5
     Visibility: public -/
-def maps.rank
-  (out : Array Std.Usize 64#usize) (count : Std.Usize) (pc : Std.Usize)
-  (addr : Std.Usize) :
-  RustM (Std.Usize × (Array Std.Usize 64#usize))
+def stack_args.St.with_fp
+  (self : stack_args.St) (fp : Std.I32) : RustM stack_args.St := do
+  ok { self with fp }
+
+/-- [inline_hook_core::stack_args::overlap]:
+    Source: 'src/arch/stack_args.rs', lines 38:0-40:1
+    Visibility: public -/
+def stack_args.overlap
+  (a_lo : Std.I32) (a_hi : Std.I32) (b_lo : Std.I32) (b_hi : Std.I32) :
+  RustM Bool
   := do
-  let (out1, idx) ← maps.rank_loop out pc addr count
-  if idx < 64#usize
-  then
-    let out2 ← Array.update out1 idx addr
-    let i ← count + 1#usize
-    let count1 ← layout.smaller i 64#usize
-    ok (count1, out2)
-  else ok (count, out1)
+  ok ((a_lo < b_hi) && (b_lo < a_hi))
 
-/-- [inline_hook_core::layout::candidate]:
-    Source: 'src/engine/layout.rs', lines 102:0-115:1
+/-- [inline_hook_core::stack_args::hits_saved]:
+    Source: 'src/arch/stack_args.rs', lines 42:0-48:1 -/
+def stack_args.hits_saved
+  (st : stack_args.St) (lo : Std.I32) (hi : Std.I32) : RustM Bool := do
+  if (lo < hi) && (st.saved < 0#i32)
+  then let i ← st.saved + 8#i32
+       stack_args.overlap lo hi st.saved i
+  else ok false
+
+/-- [inline_hook_core::stack_args::range_ok]:
+    Source: 'src/arch/stack_args.rs', lines 50:0-58:1
     Visibility: public -/
-def layout.candidate
-  (out : Array Std.Usize 64#usize) (count : Std.Usize) (pc : Std.Usize)
-  (page : Std.Usize) (arm : Bool) (low : Std.Usize) (high : Std.Usize) :
-  RustM (Std.Usize × (Array Std.Usize 64#usize))
+def stack_args.range_ok
+  (base : Std.I32) (disp : Std.I32) (width : Std.I32) (min_off : Std.I32) :
+  RustM (core.option.Option (Std.I32 × Std.I32))
   := do
-  let o ← layout.hole low high pc page arm
-  match o with
-  | core.option.Option.None => ok (count, out)
-  | core.option.Option.Some «at» => maps.rank out count pc «at»
-
-/-- [inline_hook_core::lifecycle::{impl core::clone::Clone for inline_hook_core::lifecycle::State}::clone]:
-    Source: 'src/engine/lifecycle.rs', lines 4:9-4:14
-    Visibility: public -/
-def lifecycle.State.Insts.CoreCloneClone.clone
-  (self : lifecycle.State) : RustM lifecycle.State := do
-  ok self
-
-/-- Trait implementation: [inline_hook_core::lifecycle::{impl core::clone::Clone for inline_hook_core::lifecycle::State}]
-    Source: 'src/engine/lifecycle.rs', lines 4:9-4:14 -/
-@[reducible]
-impl_def lifecycle.State.Insts.CoreCloneClone : core.clone.Clone
-  lifecycle.State := {
-  clone := lifecycle.State.Insts.CoreCloneClone.clone
-  clone_from := core.clone.Clone.clone_from.default
-    lifecycle.State.Insts.CoreCloneClone
-}
-
-/-- Trait implementation: [inline_hook_core::lifecycle::{impl core::marker::Copy for inline_hook_core::lifecycle::State}]
-    Source: 'src/engine/lifecycle.rs', lines 4:16-4:20 -/
-@[reducible]
-def lifecycle.State.Insts.CoreMarkerCopy : core.marker.Copy lifecycle.State
-  := {
-  cloneCloneInst := lifecycle.State.Insts.CoreCloneClone
-}
-
-/-- [inline_hook_core::lifecycle::{impl core::cmp::PartialEq<inline_hook_core::lifecycle::State> for inline_hook_core::lifecycle::State}::eq]:
-    Source: 'src/engine/lifecycle.rs', lines 4:29-4:38
-    Visibility: public -/
-def lifecycle.State.Insts.CoreCmpPartialEqState.eq
-  (self : lifecycle.State) (other : lifecycle.State) : RustM Bool := do
-  let self1 := read_discriminant self
-  let other1 := read_discriminant other
-  ok (self1 = other1)
-
-/-- Trait implementation: [inline_hook_core::lifecycle::{impl core::cmp::PartialEq<inline_hook_core::lifecycle::State> for inline_hook_core::lifecycle::State}]
-    Source: 'src/engine/lifecycle.rs', lines 4:29-4:38 -/
-@[reducible]
-impl_def lifecycle.State.Insts.CoreCmpPartialEqState : core.cmp.PartialEq
-  lifecycle.State lifecycle.State := {
-  eq := lifecycle.State.Insts.CoreCmpPartialEqState.eq
-  ne := core.cmp.PartialEq.ne.default
-    lifecycle.State.Insts.CoreCmpPartialEqState
-}
-
-/-- Trait implementation: [inline_hook_core::lifecycle::{impl core::marker::StructuralPartialEq for inline_hook_core::lifecycle::State}]
-    Source: 'src/engine/lifecycle.rs', lines 4:29-4:38 -/
-@[reducible]
-def lifecycle.State.Insts.CoreMarkerStructuralPartialEq :
-  core.marker.StructuralPartialEq lifecycle.State := {
-}
-
-/-- Trait implementation: [inline_hook_core::lifecycle::{impl core::cmp::Eq for inline_hook_core::lifecycle::State}]
-    Source: 'src/engine/lifecycle.rs', lines 4:40-4:42 -/
-@[reducible]
-impl_def lifecycle.State.Insts.CoreCmpEq : core.cmp.Eq lifecycle.State := {
-  PartialEqInst := lifecycle.State.Insts.CoreCmpPartialEqState
-}
-
-/-- [inline_hook_core::lifecycle::{impl core::clone::Clone for inline_hook_core::lifecycle::Event}::clone]:
-    Source: 'src/engine/lifecycle.rs', lines 13:9-13:14
-    Visibility: public -/
-def lifecycle.Event.Insts.CoreCloneClone.clone
-  (self : lifecycle.Event) : RustM lifecycle.Event := do
-  ok self
-
-/-- Trait implementation: [inline_hook_core::lifecycle::{impl core::clone::Clone for inline_hook_core::lifecycle::Event}]
-    Source: 'src/engine/lifecycle.rs', lines 13:9-13:14 -/
-@[reducible]
-impl_def lifecycle.Event.Insts.CoreCloneClone : core.clone.Clone
-  lifecycle.Event := {
-  clone := lifecycle.Event.Insts.CoreCloneClone.clone
-  clone_from := core.clone.Clone.clone_from.default
-    lifecycle.Event.Insts.CoreCloneClone
-}
-
-/-- Trait implementation: [inline_hook_core::lifecycle::{impl core::marker::Copy for inline_hook_core::lifecycle::Event}]
-    Source: 'src/engine/lifecycle.rs', lines 13:16-13:20 -/
-@[reducible]
-def lifecycle.Event.Insts.CoreMarkerCopy : core.marker.Copy lifecycle.Event
-  := {
-  cloneCloneInst := lifecycle.Event.Insts.CoreCloneClone
-}
-
-/-- [inline_hook_core::lifecycle::transition]:
-    Source: 'src/engine/lifecycle.rs', lines 21:0-35:1
-    Visibility: public -/
-def lifecycle.transition
-  (state : lifecycle.State) (event : lifecycle.Event) :
-  RustM (core.result.Result lifecycle.State Error)
-  := do
-  match state with
-  | lifecycle.State.Prepared =>
-    match event with
-    | lifecycle.Event.Publish =>
-      ok (core.result.Result.Ok lifecycle.State.Enabled)
-    | lifecycle.Event.Disable => ok (core.result.Result.Err Error.Invalid)
-    | lifecycle.Event.Enable => ok (core.result.Result.Err Error.Invalid)
-    | lifecycle.Event.Reclaim _ _ => ok (core.result.Result.Err Error.Invalid)
-  | lifecycle.State.Enabled =>
-    match event with
-    | lifecycle.Event.Publish => ok (core.result.Result.Err Error.Invalid)
-    | lifecycle.Event.Disable =>
-      ok (core.result.Result.Ok lifecycle.State.Disabled)
-    | lifecycle.Event.Enable =>
-      ok (core.result.Result.Ok lifecycle.State.Enabled)
-    | lifecycle.Event.Reclaim _ _ => ok (core.result.Result.Err Error.Invalid)
-  | lifecycle.State.Disabled =>
-    match event with
-    | lifecycle.Event.Publish => ok (core.result.Result.Err Error.Invalid)
-    | lifecycle.Event.Disable =>
-      ok (core.result.Result.Ok lifecycle.State.Disabled)
-    | lifecycle.Event.Enable =>
-      ok (core.result.Result.Ok lifecycle.State.Enabled)
-    | lifecycle.Event.Reclaim b i =>
-      if b
-      then
-        match i.val with
-        | 0 => ok (core.result.Result.Ok lifecycle.State.Reclaimed)
-        | _ => ok (core.result.Result.Err Error.Invalid)
-      else ok (core.result.Result.Err Error.Invalid)
-  | lifecycle.State.Reclaimed =>
-    match event with
-    | lifecycle.Event.Publish => ok (core.result.Result.Err Error.Invalid)
-    | lifecycle.Event.Disable => ok (core.result.Result.Err Error.Invalid)
-    | lifecycle.Event.Enable => ok (core.result.Result.Err Error.Invalid)
-    | lifecycle.Event.Reclaim _ _ => ok (core.result.Result.Err Error.Invalid)
-
-/-- [inline_hook_core::lifecycle::decode]:
-    Source: 'src/engine/lifecycle.rs', lines 37:0-45:1
-    Visibility: public -/
-def lifecycle.decode
-  (value : Std.Usize) : RustM (core.result.Result lifecycle.State Error) := do
-  match value.val with
-  | 0 => ok (core.result.Result.Ok lifecycle.State.Prepared)
-  | 1 => ok (core.result.Result.Ok lifecycle.State.Enabled)
-  | 2 => ok (core.result.Result.Ok lifecycle.State.Disabled)
-  | 3 => ok (core.result.Result.Ok lifecycle.State.Reclaimed)
-  | _ => ok (core.result.Result.Err Error.Invalid)
-
-/-- [inline_hook_core::lifecycle::IH_QUIESCENT]
-    Source: 'src/engine/lifecycle.rs', lines 47:0-47:32
-    Visibility: public -/
-@[global_simps, irreducible] def lifecycle.IH_QUIESCENT : Std.U64 := 1#u64
-
-/-- [inline_hook_core::lifecycle::IH_LIVE]
-    Source: 'src/engine/lifecycle.rs', lines 48:0-48:27
-    Visibility: public -/
-@[global_simps, irreducible] def lifecycle.IH_LIVE : Std.U64 := 2#u64
-
-/-- [inline_hook_core::lifecycle::IH_HOTPATCH]
-    Source: 'src/engine/lifecycle.rs', lines 49:0-49:31
-    Visibility: public -/
-@[global_simps, irreducible] def lifecycle.IH_HOTPATCH : Std.U64 := 4#u64
-
-/-- [inline_hook_core::lifecycle::IH_FAST_ABI]
-    Source: 'src/engine/lifecycle.rs', lines 50:0-50:31
-    Visibility: public -/
-@[global_simps, irreducible] def lifecycle.IH_FAST_ABI : Std.U64 := 8#u64
-
-/-- [inline_hook_core::lifecycle::IH_INT_ONLY]
-    Source: 'src/engine/lifecycle.rs', lines 51:0-51:32
-    Visibility: public -/
-@[global_simps, irreducible] def lifecycle.IH_INT_ONLY : Std.U64 := 16#u64
-
-/-- [inline_hook_core::lifecycle::IH_STACK_FRAME]
-    Source: 'src/engine/lifecycle.rs', lines 52:0-52:35
-    Visibility: public -/
-@[global_simps, irreducible] def lifecycle.IH_STACK_FRAME : Std.U64 := 32#u64
-
-/-- [inline_hook_core::lifecycle::{impl core::clone::Clone for inline_hook_core::lifecycle::Plan}::clone]:
-    Source: 'src/engine/lifecycle.rs', lines 55:9-55:14
-    Visibility: public -/
-def lifecycle.Plan.Insts.CoreCloneClone.clone
-  (self : lifecycle.Plan) : RustM lifecycle.Plan := do
-  ok self
-
-/-- Trait implementation: [inline_hook_core::lifecycle::{impl core::clone::Clone for inline_hook_core::lifecycle::Plan}]
-    Source: 'src/engine/lifecycle.rs', lines 55:9-55:14 -/
-@[reducible]
-impl_def lifecycle.Plan.Insts.CoreCloneClone : core.clone.Clone lifecycle.Plan
-  := {
-  clone := lifecycle.Plan.Insts.CoreCloneClone.clone
-  clone_from := core.clone.Clone.clone_from.default
-    lifecycle.Plan.Insts.CoreCloneClone
-}
-
-/-- Trait implementation: [inline_hook_core::lifecycle::{impl core::marker::Copy for inline_hook_core::lifecycle::Plan}]
-    Source: 'src/engine/lifecycle.rs', lines 55:16-55:20 -/
-@[reducible]
-def lifecycle.Plan.Insts.CoreMarkerCopy : core.marker.Copy lifecycle.Plan := {
-  cloneCloneInst := lifecycle.Plan.Insts.CoreCloneClone
-}
-
-/-- [inline_hook_core::lifecycle::permitted]:
-    Source: 'src/engine/lifecycle.rs', lines 68:0-75:1
-    Visibility: public -/
-def lifecycle.permitted
-  (policy : Std.U64) (got1 : Bool) (arm : Bool) : RustM Bool := do
-  match policy with
-  | 1#uscalar => ok (¬ got1)
-  | 2#uscalar => ok true
-  | 6#uscalar => if got1
-                 then ok false
-                 else ok (¬ arm)
-  | _ => ok false
-
-/-- [inline_hook_core::thunk::mode]:
-    Source: 'src/engine/thunk.rs', lines 97:0-102:1
-    Visibility: public -/
-def thunk.mode
-  (flags : Std.U64) : RustM (core.result.Result Std.U64 Error) := do
-  if flags > 63#u64
-  then ok (core.result.Result.Err Error.Invalid)
-  else
-    let i ← lift (flags &&& 24#u64)
-    if i = 24#u64
-    then ok (core.result.Result.Err Error.Invalid)
-    else
-      let i1 ← lift (flags &&& 3#u64)
-      if i1 = 3#u64
-      then ok (core.result.Result.Err Error.Invalid)
-      else
-        let i2 ← lift (flags &&& 7#u64)
-        if i2 = 5#u64
-        then ok (core.result.Result.Err Error.Invalid)
-        else let i3 ← lift (flags &&& 24#u64)
-             ok (core.result.Result.Ok i3)
-
-/-- [inline_hook_core::lifecycle::plan]:
-    Source: 'src/engine/lifecycle.rs', lines 77:0-102:1
-    Visibility: public -/
-def lifecycle.plan
-  (target : Std.Usize) (flags : Std.U64) (got1 : Bool) (arm : Bool) :
-  RustM (core.result.Result lifecycle.Plan Error)
-  := do
-  let r ← thunk.mode flags
-  let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+  let o ← core.num.I32.checked_add base disp
+  let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
   match cf with
   | core.ops.control_flow.ControlFlow.Continue val =>
-    let i ← lift (flags &&& 7#u64)
-    let b ← lifecycle.permitted i got1 arm
-    if b
-    then
-      let i1 ← lift (flags &&& lifecycle.IH_HOTPATCH)
-      let pad ← if i1 != 0#u64
-                  then ok 5#usize
-                  else ok 0#usize
-      let o ← core.num.Usize.checked_sub target pad
-      let r1 ← core.option.Option.ok_or o Error.Unsupported
-      let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
-      match cf1 with
-      | core.ops.control_flow.ControlFlow.Continue val1 =>
-        let i2 ← lift (flags &&& lifecycle.IH_STACK_FRAME)
-        let i3 ← lift (flags &&& lifecycle.IH_LIVE)
-        let i4 ← if got1
-                   then ok 1#usize
-                   else 32#usize + pad
-        if arm
-        then
-          ok (core.result.Result.Ok
-            {
-              live := (i3 != 0#u64),
-              hotpatch := (i1 != 0#u64),
-              quiescent_live := false,
-              overwrite_landing := false,
-              stack_frame := (i2 != 0#u64),
-              mode := val,
-              start := val1,
-              window := i4,
-              continuation := 64#usize
-            })
-        else
-          if val = 0#u64
-          then
-            ok (core.result.Result.Ok
-              {
-                live := (i3 != 0#u64),
-                hotpatch := (i1 != 0#u64),
-                quiescent_live := false,
-                overwrite_landing := false,
-                stack_frame := (i2 != 0#u64),
-                mode := val,
-                start := val1,
-                window := i4,
-                continuation := 116#usize
-              })
-          else
-            ok (core.result.Result.Ok
-              {
-                live := (i3 != 0#u64),
-                hotpatch := (i1 != 0#u64),
-                quiescent_live := false,
-                overwrite_landing := false,
-                stack_frame := (i2 != 0#u64),
-                mode := val,
-                start := val1,
-                window := i4,
-                continuation := 128#usize
-              })
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-          lifecycle.Plan (core.convert.From.Blanket Error) residual
-    else ok (core.result.Result.Err Error.Unsupported)
+    let o1 ← core.num.I32.checked_add val width
+    let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      if ((width > 0#i32) && (val >= min_off)) && (val1 <= 0#i32)
+      then ok (core.option.Option.Some (val, val1))
+      else ok core.option.Option.None
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+        (Std.I32 × Std.I32) residual
   | core.ops.control_flow.ControlFlow.Break residual =>
-    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-      lifecycle.Plan (core.convert.From.Blanket Error) residual
+    core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+      (Std.I32 × Std.I32) residual
 
-/-- [inline_hook_core::lifecycle::can_overwrite_landing]:
-    Source: 'src/engine/lifecycle.rs', lines 104:0-113:1
+/-- [inline_hook_core::stack_args::mem_access]:
+    Source: 'src/arch/stack_args.rs', lines 60:0-93:1
     Visibility: public -/
-def lifecycle.can_overwrite_landing
-  (machine : Std.U16) (live : Bool) (quiescent_live : Bool) (hotpatch1 : Bool)
-  (got1 : Bool) (tried : Bool) :
-  RustM Bool
+def stack_args.mem_access
+  (st : stack_args.St) (base : core.option.Option Std.U8)
+  (index : core.option.Option Std.U8) (disp : Std.I32) (width : Std.I32)
+  (sp_reg : Std.U8) (fp_reg : Std.U8) (min_off : Std.I32) (seg : Bool) :
+  RustM (core.option.Option (Std.I32 × Std.I32))
   := do
-  if machine = 62#u16
-  then
-    if got1
-    then ok false
-    else
-      if hotpatch1
-      then ok false
-      else
-        if tried
-        then ok false
-        else if live
-             then ok quiescent_live
-             else ok true
-  else ok false
-
-/-- [inline_hook_core::lifecycle::published]:
-    Source: 'src/engine/lifecycle.rs', lines 117:0-125:1
-    Visibility: public -/
-def lifecycle.published
-  (written : Bool) (restored : Bool) :
-  RustM (core.option.Option lifecycle.State)
-  := do
-  if written
-  then
-    if restored
-    then ok (core.option.Option.Some lifecycle.State.Enabled)
-    else ok (core.option.Option.Some lifecycle.State.Disabled)
-  else ok core.option.Option.None
-
-/-- [inline_hook_core::lifecycle::toggle]:
-    Source: 'src/engine/lifecycle.rs', lines 127:0-150:1
-    Visibility: public -/
-def lifecycle.toggle
-  (value : Std.Usize) (request : core.option.Option lifecycle.Event)
-  (active : Std.Usize) :
-  RustM (core.result.Result lifecycle.State Std.I32)
-  := do
-  let event ←
-    match request with
-    | core.option.Option.None => ok (lifecycle.Event.Reclaim true active)
-    | core.option.Option.Some ev => ok ev
-  let r ← lifecycle.decode value
-  let next ←
-    match r with
-    | core.result.Result.Ok current => lifecycle.transition current event
-    | core.result.Result.Err _ => ok r
-  match next with
-  | core.result.Result.Ok state => ok (core.result.Result.Ok state)
-  | core.result.Result.Err _ =>
-    match event with
-    | lifecycle.Event.Publish => ok (core.result.Result.Err (-22)#i32)
-    | lifecycle.Event.Disable => ok (core.result.Result.Err (-22)#i32)
-    | lifecycle.Event.Enable => ok (core.result.Result.Err (-22)#i32)
-    | lifecycle.Event.Reclaim _ _ => ok (core.result.Result.Err (-16)#i32)
-
-/-- [inline_hook_core::lifecycle::live_quiescent]:
-    Source: 'src/engine/lifecycle.rs', lines 154:0-156:1
-    Visibility: public -/
-def lifecycle.live_quiescent
-  (live : Bool) (exclusive : Bool) (signals_masked : Bool) : RustM Bool := do
-  if live
-  then if exclusive
-       then ok signals_masked
-       else ok false
-  else ok true
-
-/-- [inline_hook_core::lifecycle::pc_disjoint]:
-    Source: 'src/engine/lifecycle.rs', lines 160:0-162:1
-    Visibility: public -/
-def lifecycle.pc_disjoint
-  (pc : Std.Usize) (start : Std.Usize) («end» : Std.Usize) : RustM Bool := do
-  if pc < start
-  then ok true
-  else ok (pc >= «end»)
-
-/-- [inline_hook_core::lifecycle::snapshot]:
-    Source: 'src/engine/lifecycle.rs', lines 165:0-167:1
-    Visibility: public -/
-def lifecycle.snapshot
-  (parked : Std.Usize) (used : Std.Usize) (seen : Std.Usize)
-  (before : Std.Usize) (after : Std.Usize) :
-  RustM Bool
-  := do
-  if parked = used
-  then
-    if seen = parked
-    then
-      let i ← parked + 1#usize
-      if before = i
-      then ok (after = before)
-      else ok false
-    else ok false
-  else ok false
-
-/-- [inline_hook_core::lifecycle::drained]:
-    Source: 'src/engine/lifecycle.rs', lines 171:0-173:1
-    Visibility: public -/
-def lifecycle.drained
-  (dead : Bool) (leaving : Bool) (unmasked : Bool) : RustM Bool := do
-  if dead
-  then ok true
-  else if leaving
-       then ok unmasked
-       else ok false
-
-/-- [inline_hook_core::lifecycle::finish]:
-    Source: 'src/engine/lifecycle.rs', lines 176:0-187:1
-    Visibility: public -/
-def lifecycle.finish
-  (clean : Bool) (result : core.result.Result Std.I32 Std.I32) :
-  RustM (Bool × (core.result.Result Std.I32 Std.I32))
-  := do
-  let status ←
-    if clean
-    then ok result
-    else
-      match result with
-      | core.result.Result.Ok i =>
-        match i with
-        | 0#iscalar => ok (core.result.Result.Ok abi.EIO)
-        | _ => ok result
-      | core.result.Result.Err _ => ok (core.result.Result.Err abi.EIO)
-  ok (¬ clean, status)
-
-/-- [inline_hook_core::lifecycle::LEAVING_BIT]
-    Source: 'src/engine/lifecycle.rs', lines 190:0-190:39
-    Visibility: public -/
-@[global_simps, irreducible]
-def lifecycle.LEAVING_BIT : RustM Std.Usize := 1#usize <<< 31#i32
-
-/-- [inline_hook_core::lifecycle::slot_parked_outside]:
-    Source: 'src/engine/lifecycle.rs', lines 194:0-196:1
-    Visibility: public -/
-def lifecycle.slot_parked_outside
-  (state : Std.Usize) (pc : Std.Usize) (start : Std.Usize)
-  («end» : Std.Usize) :
-  RustM Bool
-  := do
-  if state != 0#usize
-  then
-    let i ← lifecycle.LEAVING_BIT
-    let i1 ← lift (state &&& i)
-    if i1 = 0#usize
-    then
-      if pc != 0#usize
-      then lifecycle.pc_disjoint pc start «end»
-      else ok false
-    else ok false
-  else ok false
-
-/-- [inline_hook_core::lifecycle::slot_invite_action]:
-    Source: 'src/engine/lifecycle.rs', lines 202:0-210:1
-    Visibility: public -/
-def lifecycle.slot_invite_action
-  (state : Std.Usize) (tid : Std.Usize) : RustM Std.I32 := do
-  let i ← lifecycle.LEAVING_BIT
-  let i1 ← lift (~~~ i)
-  let i2 ← lift (state &&& i1)
-  if i2 != tid
-  then ok 0#i32
+  if width <= 0#i32
+  then ok core.option.Option.None
   else
-    let i3 ← lift (state &&& i)
-    if i3 != 0#usize
-    then ok abi.EBUSY
-    else ok 1#i32
-
-/-- [inline_hook_core::lifecycle::retry]:
-    Source: 'src/engine/lifecycle.rs', lines 219:0-228:1
-    Visibility: public -/
-def lifecycle.retry
-  (p : lifecycle.Plan) (machine : Std.U16) (got1 : Bool) (linux : Bool) :
-  RustM lifecycle.Retry
-  := do
-  if linux
-  then
-    if p.live
-    then
-      if p.quiescent_live
-      then
-        let b ←
-          lifecycle.can_overwrite_landing machine p.live p.quiescent_live
-            p.hotpatch got1 p.overwrite_landing
-        if b
-        then ok lifecycle.Retry.CheckLanding
-        else ok lifecycle.Retry.Stop
-      else
-        if p.hotpatch
-        then
-          let b ←
-            lifecycle.can_overwrite_landing machine p.live p.quiescent_live
-              p.hotpatch got1 p.overwrite_landing
-          if b
-          then ok lifecycle.Retry.CheckLanding
-          else ok lifecycle.Retry.Stop
-        else
-          if got1
-          then
-            let b ←
-              lifecycle.can_overwrite_landing machine p.live p.quiescent_live
-                p.hotpatch got1 p.overwrite_landing
-            if b
-            then ok lifecycle.Retry.CheckLanding
-            else ok lifecycle.Retry.Stop
-          else ok lifecycle.Retry.Quiesce
-    else
+    match index with
+    | core.option.Option.None =>
       let b ←
-        lifecycle.can_overwrite_landing machine p.live p.quiescent_live
-          p.hotpatch got1 p.overwrite_landing
+        core.option.Option.Insts.CoreCmpPartialEqOption.eq
+          core.U8.Insts.CoreCmpPartialEqU8 base (core.option.Option.Some
+          sp_reg)
       if b
-      then ok lifecycle.Retry.CheckLanding
-      else ok lifecycle.Retry.Stop
-  else
-    let b ←
-      lifecycle.can_overwrite_landing machine p.live p.quiescent_live
-        p.hotpatch got1 p.overwrite_landing
-    if b
-    then ok lifecycle.Retry.CheckLanding
-    else ok lifecycle.Retry.Stop
-
-/-- [inline_hook_core::maps::hex]: loop body 0:
-    Source: 'src/engine/maps.rs', lines 7:4-21:1 -/
-@[rust_loop_body]
-def maps.hex_loop.body
-  (bytes : Slice Std.U8) (sep : Std.U8) (start : Std.Usize) (pos : Std.Usize)
-  (acc : Std.Usize) :
-  RustM (ControlFlow (Std.Usize × Std.Usize) ((core.option.Option Std.Usize)
-    × Std.Usize))
-  := do
-  let i ← core.slice.Slice.len bytes
-  if pos < i
-  then
-    let ch ← Slice.index_usize bytes pos
-    let pos1 ← pos + 1#usize
-    if ch = sep
-    then
-      let i1 ← start + 1#usize
-      if pos1 > i1
-      then ok (done (core.option.Option.Some acc, pos1))
+      then
+        if seg || false
+        then ok core.option.Option.None
+        else stack_args.range_ok st.sp disp width min_off
       else
-        if 48#u8 <= ch
+        let b1 ←
+          core.option.Option.Insts.CoreCmpPartialEqOption.eq
+            core.U8.Insts.CoreCmpPartialEqU8 base (core.option.Option.Some
+            fp_reg)
+        if b1
         then
-          if ch <= 57#u8
+          if st.fp = 2#i32
+          then ok (core.option.Option.Some (0#i32, 0#i32))
+          else
+            if (seg || (st.fp > 0#i32)) || false
+            then ok core.option.Option.None
+            else stack_args.range_ok st.fp disp width min_off
+        else ok (core.option.Option.Some (0#i32, 0#i32))
+    | core.option.Option.Some idx =>
+      if (idx = sp_reg) || ((idx = fp_reg) && (st.fp != 2#i32))
+      then ok core.option.Option.None
+      else
+        let b ←
+          core.option.Option.Insts.CoreCmpPartialEqOption.eq
+            core.U8.Insts.CoreCmpPartialEqU8 base (core.option.Option.Some
+            sp_reg)
+        if b
+        then
+          if seg || true
+          then ok core.option.Option.None
+          else stack_args.range_ok st.sp disp width min_off
+        else
+          let b1 ←
+            core.option.Option.Insts.CoreCmpPartialEqOption.eq
+              core.U8.Insts.CoreCmpPartialEqU8 base (core.option.Option.Some
+              fp_reg)
+          if b1
           then
-            let digit ← ch - 48#u8
-            let o ← core.num.Usize.checked_mul acc 16#usize
+            if st.fp = 2#i32
+            then ok (core.option.Option.Some (0#i32, 0#i32))
+            else
+              if (seg || (st.fp > 0#i32)) || true
+              then ok core.option.Option.None
+              else stack_args.range_ok st.fp disp width min_off
+          else ok (core.option.Option.Some (0#i32, 0#i32))
+
+/-- [inline_hook_core::stack_args::mem_load]:
+    Source: 'src/arch/stack_args.rs', lines 95:0-118:1
+    Visibility: public -/
+def stack_args.mem_load
+  (st : stack_args.St) (lo : Std.I32) (hi : Std.I32) (is_fp : Bool)
+  (full : Bool) :
+  RustM (core.option.Option stack_args.St)
+  := do
+  if lo < hi
+  then
+    let hit ← stack_args.hits_saved st lo hi
+    if is_fp
+    then
+      let o ← core.num.I32.checked_add lo 8#i32
+      let b ←
+        core.cmp.PartialEq.ne.default
+          (core.option.Option.Insts.CoreCmpPartialEqOption
+          core.I32.Insts.CoreCmpPartialEqI32) o (core.option.Option.Some hi)
+      if (¬ full) || (hit && ((lo != st.saved) || b))
+      then ok core.option.Option.None
+      else
+        let s ← stack_args.St.with_fp st 1#i32
+        ok (core.option.Option.Some s)
+    else
+      if hit
+      then ok core.option.Option.None
+      else ok (core.option.Option.Some st)
+  else
+    if is_fp
+    then
+      if full
+      then
+        let s ← stack_args.St.with_fp st 2#i32
+        ok (core.option.Option.Some s)
+      else ok core.option.Option.None
+    else ok (core.option.Option.Some st)
+
+/-- [inline_hook_core::stack_args::mem_store]:
+    Source: 'src/arch/stack_args.rs', lines 120:0-141:1
+    Visibility: public -/
+def stack_args.mem_store
+  (st : stack_args.St) (lo : Std.I32) (hi : Std.I32) (is_fp : Bool) (w8 : Bool)
+  :
+  RustM (core.option.Option stack_args.St)
+  := do
+  if is_fp && (st.fp != 2#i32)
+  then
+    let o ← core.num.I32.checked_add lo 8#i32
+    let b ←
+      core.option.Option.Insts.CoreCmpPartialEqOption.eq
+        core.I32.Insts.CoreCmpPartialEqI32 o (core.option.Option.Some hi)
+    if ((((st.fp = 1#i32) && w8) && (lo < hi)) && b) && ((st.saved = 0#i32) ||
+      (st.saved = lo))
+    then ok (core.option.Option.Some { st with saved := lo })
+    else ok core.option.Option.None
+  else
+    let b ← stack_args.hits_saved st lo hi
+    if b
+    then
+      let i ← st.saved + 8#i32
+      if (lo <= st.saved) && (i <= hi)
+      then ok (core.option.Option.Some { st with saved := 0#i32 })
+      else ok core.option.Option.None
+    else ok (core.option.Option.Some st)
+
+/-- [inline_hook_core::stack_args::read_u32]:
+    Source: 'src/arch/stack_args.rs', lines 143:0-149:1 -/
+def stack_args.read_u32
+  (bytes : Slice Std.U8) (off : Std.Usize) :
+  RustM (core.option.Option Std.U32)
+  := do
+  let o ←
+    core.slice.Slice.get (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT
+      Std.U8) bytes off
+  let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let b0 ← lift (UScalar.cast .U32 val)
+    let o1 ← core.num.Usize.checked_add off 1#usize
+    let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let o2 ←
+        core.slice.Slice.get (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT
+          Std.U8) bytes val1
+      let cf2 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o2
+      match cf2 with
+      | core.ops.control_flow.ControlFlow.Continue val2 =>
+        let b1 ← lift (UScalar.cast .U32 val2)
+        let o3 ← core.num.Usize.checked_add off 2#usize
+        let cf3 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o3
+        match cf3 with
+        | core.ops.control_flow.ControlFlow.Continue val3 =>
+          let o4 ←
+            core.slice.Slice.get
+              (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.U8) bytes
+              val3
+          let cf4 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o4
+          match cf4 with
+          | core.ops.control_flow.ControlFlow.Continue val4 =>
+            let b2 ← lift (UScalar.cast .U32 val4)
+            let o5 ← core.num.Usize.checked_add off 3#usize
+            let cf5 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o5
+            match cf5 with
+            | core.ops.control_flow.ControlFlow.Continue val5 =>
+              let o6 ←
+                core.slice.Slice.get
+                  (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.U8)
+                  bytes val5
+              let cf6 ←
+                core.option.Option.Insts.CoreOpsTry_traitTry.branch o6
+              match cf6 with
+              | core.ops.control_flow.ControlFlow.Continue val6 =>
+                let b3 ← lift (UScalar.cast .U32 val6)
+                let i ← b1 <<< 8#i32
+                let i1 ← lift (b0 ||| i)
+                let i2 ← b2 <<< 16#i32
+                let i3 ← lift (i1 ||| i2)
+                let i4 ← b3 <<< 24#i32
+                let i5 ← lift (i3 ||| i4)
+                ok (core.option.Option.Some i5)
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                  Std.U32 residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                Std.U32 residual
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+              Std.U32 residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+            Std.U32 residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+          Std.U32 residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+        Std.U32 residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+      Std.U32 residual
+
+/-- [inline_hook_core::stack_args::is_x86_grp]:
+    Source: 'src/arch/stack_args.rs', lines 156:0-160:1 -/
+def stack_args.is_x86_grp (op : Std.U8) : RustM Bool := do
+  ok (((((((((op = 128#u8) || (op = 129#u8)) || (op = 131#u8)) || (op =
+    192#u8)) || (op = 193#u8)) || (op = 198#u8)) || (op = 199#u8)) || ((op >=
+    208#u8) && (op <= 211#u8))) || (((op = 246#u8) || (op = 247#u8)) || (op =
+    254#u8)))
+
+/-- [inline_hook_core::stack_args::is_x86_vec]:
+    Source: 'src/arch/stack_args.rs', lines 162:0-170:1 -/
+def stack_args.is_x86_vec (op : Std.U8) : RustM Bool := do
+  ok ((((((((op >= 16#u8) && (op <= 24#u8)) || (((((op = 40#u8) || (op =
+    41#u8)) || (op = 43#u8)) || (op = 46#u8)) || (op = 47#u8))) || ((op >=
+    81#u8) && (op <= 109#u8))) || ((op >= 111#u8) && (op <= 118#u8))) || (((op
+    = 127#u8) || (op = 194#u8)) || (op = 198#u8))) || ((op >= 208#u8) && (op <=
+    214#u8))) || (op >= 216#u8))
+
+/-- [inline_hook_core::stack_args::is_x86_noop]:
+    Source: 'src/arch/stack_args.rs', lines 172:0-176:1 -/
+def stack_args.is_x86_noop (op : Std.U8) : RustM Bool := do
+  let i ← lift (op &&& 7#u8)
+  let i1 ← lift (op &&& 7#u8)
+  ok ((((((((op = 144#u8) || (op = 152#u8)) || (op = 153#u8)) || (op = 168#u8))
+    || (op = 169#u8)) || (op = 245#u8)) || ((op >= 248#u8) && (op <= 253#u8)))
+    || ((op < 64#u8) && ((i = 4#u8) || (i1 = 5#u8))))
+
+/-- [inline_hook_core::stack_args::is_x86_byte_op]:
+    Source: 'src/arch/stack_args.rs', lines 178:0-180:1 -/
+def stack_args.is_x86_byte_op (op : Std.U8) : RustM Bool := do
+  let i ← lift (op &&& 1#u8)
+  ok (((op <= 63#u8) && (i = 0#u8)) || (((((((op = 128#u8) || (op = 132#u8)) ||
+    (op = 136#u8)) || (op = 138#u8)) || (op = 198#u8)) || (op = 246#u8)) || (op
+    = 254#u8)))
+
+/-- [inline_hook_core::stack_args::x86_access_width]:
+    Source: 'src/arch/stack_args.rs', lines 182:0-227:1
+    Visibility: public -/
+def stack_args.x86_access_width
+  (map : Std.U8) (op : Std.U8) (rex : Std.U8) (op16 : Bool) (vex : Std.U8) :
+  RustM Std.I32
+  := do
+  if vex = 2#u8
+  then ok 64#i32
+  else
+    if vex = 1#u8
+    then ok 32#i32
+    else
+      let i ← lift (rex &&& 8#u8)
+      let gpr ←
+        if i != 0#u8
+        then ok 8#i32
+        else if op16
+             then ok 2#i32
+             else ok 4#i32
+      if map = 0#u8
+      then
+        let b ← stack_args.is_x86_byte_op op
+        if b
+        then ok 1#i32
+        else
+          if op = 255#u8
+          then ok 8#i32
+          else if op = 99#u8
+               then ok 4#i32
+               else ok gpr
+      else
+        if map = 1#u8
+        then
+          if (((((((op = 174#u8) || (op = 163#u8)) || (op = 171#u8)) || (op =
+            178#u8)) || (op = 179#u8)) || (op = 180#u8)) || (op = 181#u8)) ||
+            (op = 187#u8)
+          then ok 0#i32
+          else
+            if ((op >= 144#u8) && (op <= 159#u8)) || ((((op = 176#u8) || (op =
+              182#u8)) || (op = 190#u8)) || (op = 192#u8))
+            then ok 1#i32
+            else
+              if (op = 183#u8) || (op = 191#u8)
+              then ok 2#i32
+              else
+                if (((op >= 64#u8) && (op <= 79#u8)) || ((op >= 164#u8) && (op
+                  <= 175#u8))) || (((((op = 177#u8) || (op = 186#u8)) || (op =
+                  188#u8)) || (op = 189#u8)) || (op = 193#u8))
+                then ok gpr
+                else ok 16#i32
+        else ok 16#i32
+
+/-- [inline_hook_core::stack_args::x86_sib]:
+    Source: 'src/arch/stack_args.rs', lines 229:0-245:1 -/
+def stack_args.x86_sib
+  (md : Std.U8) (rmf : Std.U8) (rm : Std.U8) (sib : Std.U8) (rex : Std.U8) :
+  RustM ((core.option.Option Std.U8) × (core.option.Option Std.U8))
+  := do
+  if md = 3#u8
+  then ok (core.option.Option.None, core.option.Option.None)
+  else
+    if rmf = 4#u8
+    then
+      let i ← lift (sib &&& 7#u8)
+      let base ←
+        if (md = 0#u8) && (i = 5#u8)
+        then ok core.option.Option.None
+        else
+          do
+          let i1 ← lift (sib &&& 7#u8)
+          let i2 ← lift (rex &&& 1#u8)
+          let i3 ← i2 <<< 3#i32
+          let i4 ← lift (i1 ||| i3)
+          ok (core.option.Option.Some i4)
+      let i1 ← sib >>> 3#i32
+      let i2 ← lift (i1 &&& 7#u8)
+      let i3 ← lift (rex &&& 2#u8)
+      let i4 ← i3 <<< 2#i32
+      let ix ← lift (i2 ||| i4)
+      if ix = 4#u8
+      then ok (base, core.option.Option.None)
+      else ok (base, core.option.Option.Some ix)
+    else
+      if (md = 0#u8) && (rmf = 5#u8)
+      then ok (core.option.Option.None, core.option.Option.None)
+      else ok (core.option.Option.Some rm, core.option.Option.None)
+
+/-- [inline_hook_core::stack_args::x86_lea]:
+    Source: 'src/arch/stack_args.rs', lines 247:0-291:1 -/
+def stack_args.x86_lea
+  (st : stack_args.St) (reg : Std.U8) (base : core.option.Option Std.U8)
+  (index : core.option.Option Std.U8) (disp : Std.I32) (rw : Bool)
+  (op16 : Bool) :
+  RustM (core.option.Option stack_args.St)
+  := do
+  let b ←
+    core.option.Option.Insts.CoreCmpPartialEqOption.eq
+      core.U8.Insts.CoreCmpPartialEqU8 base (core.option.Option.Some 4#u8)
+  let b1 ←
+    core.option.Option.Insts.CoreCmpPartialEqOption.eq
+      core.U8.Insts.CoreCmpPartialEqU8 index (core.option.Option.Some 4#u8)
+  let b2 ←
+    core.option.Option.Insts.CoreCmpPartialEqOption.eq
+      core.U8.Insts.CoreCmpPartialEqU8 base (core.option.Option.Some 5#u8)
+  let b3 ←
+    core.option.Option.Insts.CoreCmpPartialEqOption.eq
+      core.U8.Insts.CoreCmpPartialEqU8 index (core.option.Option.Some 5#u8)
+  if (b || b1) || ((st.fp != 2#i32) && (b2 || b3))
+  then
+    let has_idx ←
+      match index with
+      | core.option.Option.None => ok false
+      | core.option.Option.Some _ => ok true
+    if (¬ rw) || has_idx
+    then ok core.option.Option.None
+    else
+      if b
+      then
+        let o ← core.num.I32.checked_add st.sp disp
+        let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+        match cf with
+        | core.ops.control_flow.ControlFlow.Continue val =>
+          if val > 0#i32
+          then ok core.option.Option.None
+          else
+            if reg = 4#u8
+            then stack_args.St.with_sp st (core.option.Option.Some val)
+            else
+              if reg = 5#u8
+              then
+                let s ← stack_args.St.with_fp st val
+                ok (core.option.Option.Some s)
+              else ok core.option.Option.None
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+            stack_args.St residual
+      else
+        if b2 && (st.fp <= 0#i32)
+        then
+          let o ← core.num.I32.checked_add st.fp disp
+          let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+          match cf with
+          | core.ops.control_flow.ControlFlow.Continue val =>
+            if val > 0#i32
+            then ok core.option.Option.None
+            else
+              if reg = 4#u8
+              then stack_args.St.with_sp st (core.option.Option.Some val)
+              else
+                if reg = 5#u8
+                then
+                  let s ← stack_args.St.with_fp st val
+                  ok (core.option.Option.Some s)
+                else ok core.option.Option.None
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+              stack_args.St residual
+        else ok core.option.Option.None
+  else
+    if reg = 4#u8
+    then ok core.option.Option.None
+    else
+      if reg = 5#u8
+      then
+        if op16 && (st.fp != 2#i32)
+        then ok core.option.Option.None
+        else
+          let s ← stack_args.St.with_fp st 2#i32
+          ok (core.option.Option.Some s)
+      else ok (core.option.Option.Some st)
+
+/-- [inline_hook_core::stack_args::x86_mov_rr]:
+    Source: 'src/arch/stack_args.rs', lines 293:0-325:1 -/
+def stack_args.x86_mov_rr
+  (st : stack_args.St) (dst : Std.U8) (src : Std.U8) (rw : Bool) (op16 : Bool)
+  :
+  RustM (core.option.Option stack_args.St)
+  := do
+  if src = 4#u8
+  then
+    if rw
+    then
+      if dst = 4#u8
+      then ok (core.option.Option.Some st)
+      else
+        if dst = 5#u8
+        then
+          let s ← stack_args.St.with_fp st st.sp
+          ok (core.option.Option.Some s)
+        else ok core.option.Option.None
+    else ok core.option.Option.None
+  else
+    if (src = 5#u8) && (st.fp != 2#i32)
+    then
+      if rw
+      then
+        if dst = 5#u8
+        then ok (core.option.Option.Some st)
+        else
+          if (dst = 4#u8) && (st.fp <= 0#i32)
+          then stack_args.St.with_sp st (core.option.Option.Some st.fp)
+          else ok core.option.Option.None
+      else ok core.option.Option.None
+    else
+      if dst = 4#u8
+      then ok core.option.Option.None
+      else
+        if dst = 5#u8
+        then
+          if op16 && (st.fp != 2#i32)
+          then ok core.option.Option.None
+          else
+            let s ← stack_args.St.with_fp st 2#i32
+            ok (core.option.Option.Some s)
+        else ok (core.option.Option.Some st)
+
+/-- [inline_hook_core::stack_args::x86_nomodrm]:
+    Source: 'src/arch/stack_args.rs', lines 327:0-386:1 -/
+def stack_args.x86_nomodrm
+  (st : stack_args.St) («meta» : x86.Meta) (min_off : Std.I32) :
+  RustM (core.option.Option (stack_args.St × Bool × (core.option.Option
+    Std.Usize)))
+  := do
+  let i ← lift («meta».flags &&& 4#u8)
+  let i1 ← lift («meta».flags &&& 64#u8)
+  if i1 != 0#u8
+  then ok core.option.Option.None
+  else
+    if ((«meta».map = 0#u8) && («meta».vex = 0#u8)) && («meta».op =
+      195#u8)
+    then
+      if ((¬ (i != 0#u8)) && (st.sp = 0#i32)) && (st.fp = 1#i32)
+      then ok (core.option.Option.Some (st, false, core.option.Option.None))
+      else ok core.option.Option.None
+    else
+      let i2 ← lift («meta».op &&& 7#u8)
+      let i3 ← lift («meta».rex &&& 1#u8)
+      let i4 ← i3 <<< 3#i32
+      let reg ← lift (i2 ||| i4)
+      if («meta».map = 0#u8) && («meta».vex = 0#u8)
+      then
+        if (((«meta».op >= 80#u8) && («meta».op <= 87#u8)) || («meta».op
+          = 104#u8)) || («meta».op = 106#u8)
+        then
+          if (i != 0#u8) || ((«meta».op < 104#u8) && (reg = 4#u8))
+          then ok core.option.Option.None
+          else
+            let o ← core.num.I32.checked_add st.sp (-8)#i32
             let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
             match cf with
             | core.ops.control_flow.ControlFlow.Continue val =>
-              let i2 ← lift (UScalar.cast .Usize digit)
-              let o1 ← core.num.Usize.checked_add val i2
+              let o1 ←
+                stack_args.mem_store st val st.sp ((«meta».op < 104#u8) &&
+                  (reg = 5#u8)) true
               let cf1 ←
                 core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
               match cf1 with
               | core.ops.control_flow.ControlFlow.Continue val1 =>
-                ok (cont (pos1, val1))
-              | core.ops.control_flow.ControlFlow.Break residual =>
                 let o2 ←
+                  stack_args.St.with_sp val1 (core.option.Option.Some val)
+                let cf2 ←
+                  core.option.Option.Insts.CoreOpsTry_traitTry.branch o2
+                match cf2 with
+                | core.ops.control_flow.ControlFlow.Continue val2 =>
+                  ok (core.option.Option.Some (val2, true,
+                    core.option.Option.None))
+                | core.ops.control_flow.ControlFlow.Break residual =>
                   core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                    Std.Usize residual
-                ok (done (o2, pos1))
-            | core.ops.control_flow.ControlFlow.Break residual =>
-              let o1 ←
+                    (stack_args.St × Bool × (core.option.Option Std.Usize))
+                    residual
+              | core.ops.control_flow.ControlFlow.Break residual =>
                 core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                  Std.Usize residual
-              ok (done (o1, pos1))
-          else
-            if 97#u8 <= ch
-            then
-              if ch <= 102#u8
-              then
-                let i2 ← ch - 97#u8
-                let digit ← i2 + 10#u8
-                let o ← core.num.Usize.checked_mul acc 16#usize
-                let cf ←
-                  core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-                match cf with
-                | core.ops.control_flow.ControlFlow.Continue val =>
-                  let i3 ← lift (UScalar.cast .Usize digit)
-                  let o1 ← core.num.Usize.checked_add val i3
+                  (stack_args.St × Bool × (core.option.Option Std.Usize))
+                  residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                (stack_args.St × Bool × (core.option.Option Std.Usize))
+                residual
+        else
+          if («meta».op >= 88#u8) && («meta».op <= 95#u8)
+          then
+            if (i != 0#u8) || (reg = 4#u8)
+            then ok core.option.Option.None
+            else
+              let o ← core.num.I32.checked_add st.sp 8#i32
+              let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+              match cf with
+              | core.ops.control_flow.ControlFlow.Continue val =>
+                if val > 0#i32
+                then ok core.option.Option.None
+                else
+                  let o1 ← stack_args.mem_load st st.sp val (reg = 5#u8) true
                   let cf1 ←
                     core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
                   match cf1 with
                   | core.ops.control_flow.ControlFlow.Continue val1 =>
-                    ok (cont (pos1, val1))
-                  | core.ops.control_flow.ControlFlow.Break residual =>
                     let o2 ←
+                      stack_args.St.with_sp val1 (core.option.Option.Some val)
+                    let cf2 ←
+                      core.option.Option.Insts.CoreOpsTry_traitTry.branch o2
+                    match cf2 with
+                    | core.ops.control_flow.ControlFlow.Continue val2 =>
+                      ok (core.option.Option.Some (val2, true,
+                        core.option.Option.None))
+                    | core.ops.control_flow.ControlFlow.Break residual =>
                       core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                        Std.Usize residual
-                    ok (done (o2, pos1))
-                | core.ops.control_flow.ControlFlow.Break residual =>
-                  let o1 ←
+                        (stack_args.St × Bool × (core.option.Option
+                        Std.Usize)) residual
+                  | core.ops.control_flow.ControlFlow.Break residual =>
                     core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                      Std.Usize residual
-                  ok (done (o1, pos1))
-              else ok (done (core.option.Option.None, pos1))
-            else ok (done (core.option.Option.None, pos1))
-        else
-          if 97#u8 <= ch
-          then
-            if ch <= 102#u8
-            then
-              let i2 ← ch - 97#u8
-              let digit ← i2 + 10#u8
-              let o ← core.num.Usize.checked_mul acc 16#usize
-              let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-              match cf with
-              | core.ops.control_flow.ControlFlow.Continue val =>
-                let i3 ← lift (UScalar.cast .Usize digit)
-                let o1 ← core.num.Usize.checked_add val i3
-                let cf1 ←
-                  core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
-                match cf1 with
-                | core.ops.control_flow.ControlFlow.Continue val1 =>
-                  ok (cont (pos1, val1))
-                | core.ops.control_flow.ControlFlow.Break residual =>
-                  let o2 ←
-                    core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                      Std.Usize residual
-                  ok (done (o2, pos1))
+                      (stack_args.St × Bool × (core.option.Option Std.Usize))
+                      residual
               | core.ops.control_flow.ControlFlow.Break residual =>
-                let o1 ←
+                core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                  (stack_args.St × Bool × (core.option.Option Std.Usize))
+                  residual
+          else
+            if «meta».op = 201#u8
+            then
+              if ((i != 0#u8) || (st.fp > (-8)#i32)) || (st.fp < min_off)
+              then ok core.option.Option.None
+              else
+                let nsp ← st.fp + 8#i32
+                let o ← stack_args.mem_load st st.fp nsp true true
+                let cf ←
+                  core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+                match cf with
+                | core.ops.control_flow.ControlFlow.Continue val =>
+                  let o1 ←
+                    stack_args.St.with_sp val (core.option.Option.Some nsp)
+                  let cf1 ←
+                    core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
+                  match cf1 with
+                  | core.ops.control_flow.ControlFlow.Continue val1 =>
+                    ok (core.option.Option.Some (val1, true,
+                      core.option.Option.None))
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                      (stack_args.St × Bool × (core.option.Option Std.Usize))
+                      residual
+                | core.ops.control_flow.ControlFlow.Break residual =>
                   core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                    Std.Usize residual
-                ok (done (o1, pos1))
-            else ok (done (core.option.Option.None, pos1))
-          else ok (done (core.option.Option.None, pos1))
-    else
-      if 48#u8 <= ch
+                    (stack_args.St × Bool × (core.option.Option Std.Usize))
+                    residual
+            else
+              if («meta».op >= 176#u8) && («meta».op <= 191#u8)
+              then
+                if reg = 4#u8
+                then ok core.option.Option.None
+                else
+                  if reg = 5#u8
+                  then
+                    if ((«meta».op >= 184#u8) && (¬ (i != 0#u8))) || (
+                      st.fp = 2#i32)
+                    then
+                      let s ← stack_args.St.with_fp st 2#i32
+                      ok (core.option.Option.Some (s, true,
+                        core.option.Option.None))
+                    else ok core.option.Option.None
+                  else
+                    ok (core.option.Option.Some (st, true,
+                      core.option.Option.None))
+              else
+                let b ← stack_args.is_x86_noop «meta».op
+                if b
+                then
+                  ok (core.option.Option.Some (st, true,
+                    core.option.Option.None))
+                else ok core.option.Option.None
+      else
+        if («meta».map != 1#u8) || («meta».vex != 0#u8)
+        then ok core.option.Option.None
+        else
+          if ((((«meta».op >= 49#u8) && («meta».op <= 51#u8)) ||
+            («meta».op = 119#u8)) || («meta».op = 162#u8)) ||
+            ((((«meta».op >= 200#u8) && («meta».op <= 207#u8)) && (reg !=
+            4#u8)) && ((reg != 5#u8) || (st.fp = 2#i32)))
+          then ok (core.option.Option.Some (st, true, core.option.Option.None))
+          else ok core.option.Option.None
+
+/-- [inline_hook_core::stack_args::x86_plain_modrm]:
+    Source: 'src/arch/stack_args.rs', lines 388:0-492:1 -/
+def stack_args.x86_plain_modrm
+  (st : stack_args.St) («meta» : x86.Meta) (mm : x86.ModRm)
+  (tail : Slice Std.U8) (lo : Std.I32) (hi : Std.I32) :
+  RustM (core.option.Option stack_args.St)
+  := do
+  let i ← lift («meta».rex &&& 8#u8)
+  let i1 ← lift («meta».flags &&& 4#u8)
+  let i2 ← lift («meta».flags &&& 64#u8)
+  let md ← mm.mb >>> 6#i32
+  let i3 ← mm.mb >>> 3#i32
+  let rf ← lift (i3 &&& 7#u8)
+  let rmf ← lift (mm.mb &&& 7#u8)
+  let i4 ← lift («meta».rex &&& 4#u8)
+  let i5 ← i4 <<< 1#i32
+  let reg ← lift (rf ||| i5)
+  let i6 ← lift («meta».rex &&& 1#u8)
+  let i7 ← i6 <<< 3#i32
+  let rm ← lift (rmf ||| i7)
+  if «meta».op = 143#u8
+  then ok core.option.Option.None
+  else
+    if «meta».op = 255#u8
+    then
+      if rf <= 1#u8
       then
-        if ch <= 57#u8
+        if md = 3#u8
         then
-          let digit ← ch - 48#u8
-          let o ← core.num.Usize.checked_mul acc 16#usize
+          if (rm != 4#u8) && ((rm != 5#u8) || (st.fp = 2#i32))
+          then ok (core.option.Option.Some st)
+          else ok core.option.Option.None
+        else
+          let b ← stack_args.hits_saved st lo hi
+          if b
+          then ok core.option.Option.None
+          else ok (core.option.Option.Some st)
+      else
+        if ((rf != 6#u8) || (i2 != 0#u8)) || (i1 != 0#u8)
+        then ok core.option.Option.None
+        else
+          let o ← core.num.I32.checked_add st.sp (-8)#i32
           let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
           match cf with
           | core.ops.control_flow.ControlFlow.Continue val =>
-            let i1 ← lift (UScalar.cast .Usize digit)
-            let o1 ← core.num.Usize.checked_add val i1
-            let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
-            match cf1 with
-            | core.ops.control_flow.ControlFlow.Continue val1 =>
-              ok (cont (pos1, val1))
-            | core.ops.control_flow.ControlFlow.Break residual =>
-              let o2 ←
-                core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                  Std.Usize residual
-              ok (done (o2, pos1))
-          | core.ops.control_flow.ControlFlow.Break residual =>
-            let o1 ←
-              core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                Std.Usize residual
-            ok (done (o1, pos1))
-        else
-          if 97#u8 <= ch
-          then
-            if ch <= 102#u8
+            if md = 3#u8
             then
-              let i1 ← ch - 97#u8
-              let digit ← i1 + 10#u8
-              let o ← core.num.Usize.checked_mul acc 16#usize
-              let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-              match cf with
-              | core.ops.control_flow.ControlFlow.Continue val =>
-                let i2 ← lift (UScalar.cast .Usize digit)
-                let o1 ← core.num.Usize.checked_add val i2
+              if rm = 4#u8
+              then ok core.option.Option.None
+              else
+                let o1 ← stack_args.mem_store st val st.sp (rm = 5#u8) true
                 let cf1 ←
                   core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
                 match cf1 with
                 | core.ops.control_flow.ControlFlow.Continue val1 =>
-                  ok (cont (pos1, val1))
+                  stack_args.St.with_sp val1 (core.option.Option.Some val)
                 | core.ops.control_flow.ControlFlow.Break residual =>
-                  let o2 ←
-                    core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                      Std.Usize residual
-                  ok (done (o2, pos1))
-              | core.ops.control_flow.ControlFlow.Break residual =>
-                let o1 ←
                   core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                    Std.Usize residual
-                ok (done (o1, pos1))
-            else ok (done (core.option.Option.None, pos1))
-          else ok (done (core.option.Option.None, pos1))
-      else
-        if 97#u8 <= ch
-        then
-          if ch <= 102#u8
-          then
-            let i1 ← ch - 97#u8
-            let digit ← i1 + 10#u8
-            let o ← core.num.Usize.checked_mul acc 16#usize
-            let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-            match cf with
-            | core.ops.control_flow.ControlFlow.Continue val =>
-              let i2 ← lift (UScalar.cast .Usize digit)
-              let o1 ← core.num.Usize.checked_add val i2
+                    stack_args.St residual
+            else
+              let o1 ← stack_args.mem_load st lo hi false true
               let cf1 ←
                 core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
               match cf1 with
               | core.ops.control_flow.ControlFlow.Continue val1 =>
-                ok (cont (pos1, val1))
-              | core.ops.control_flow.ControlFlow.Break residual =>
-                let o2 ←
+                let o2 ← stack_args.mem_store val1 val val1.sp false true
+                let cf2 ←
+                  core.option.Option.Insts.CoreOpsTry_traitTry.branch o2
+                match cf2 with
+                | core.ops.control_flow.ControlFlow.Continue val2 =>
+                  stack_args.St.with_sp val2 (core.option.Option.Some val)
+                | core.ops.control_flow.ControlFlow.Break residual =>
                   core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                    Std.Usize residual
-                ok (done (o2, pos1))
-            | core.ops.control_flow.ControlFlow.Break residual =>
-              let o1 ←
+                    stack_args.St residual
+              | core.ops.control_flow.ControlFlow.Break residual =>
                 core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                  Std.Usize residual
-              ok (done (o1, pos1))
-          else ok (done (core.option.Option.None, pos1))
-        else ok (done (core.option.Option.None, pos1))
-  else ok (done (core.option.Option.None, pos))
+                  stack_args.St residual
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+              stack_args.St residual
+    else
+      if (((«meta».op = 129#u8) || («meta».op = 131#u8)) && (md = 3#u8)) &&
+        (rm = 4#u8)
+      then
+        if (¬ (i != 0#u8)) || ((rf != 0#u8) && (rf != 5#u8))
+        then ok core.option.Option.None
+        else
+          if «meta».op = 131#u8
+          then
+            let o ←
+              core.slice.Slice.get
+                (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.U8) tail
+                mm.ioff
+            let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+            match cf with
+            | core.ops.control_flow.ControlFlow.Continue val =>
+              let i8 ← lift (UScalar.hcast .I8 val)
+              let imm ← lift (IScalar.cast .I32 i8)
+              if rf = 0#u8
+              then
+                let o1 ← core.num.I32.checked_add st.sp imm
+                stack_args.St.with_sp st o1
+              else
+                let o1 ← core.num.I32.checked_sub 0#i32 imm
+                let cf1 ←
+                  core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
+                match cf1 with
+                | core.ops.control_flow.ControlFlow.Continue val1 =>
+                  let o2 ← core.num.I32.checked_add st.sp val1
+                  stack_args.St.with_sp st o2
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                    stack_args.St residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                stack_args.St residual
+          else
+            let o ← stack_args.read_u32 tail mm.ioff
+            let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+            match cf with
+            | core.ops.control_flow.ControlFlow.Continue val =>
+              let imm ← lift (UScalar.hcast .I32 val)
+              if rf = 0#u8
+              then
+                let o1 ← core.num.I32.checked_add st.sp imm
+                stack_args.St.with_sp st o1
+              else
+                let o1 ← core.num.I32.checked_sub 0#i32 imm
+                let cf1 ←
+                  core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
+                match cf1 with
+                | core.ops.control_flow.ControlFlow.Continue val1 =>
+                  let o2 ← core.num.I32.checked_add st.sp val1
+                  stack_args.St.with_sp st o2
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                    stack_args.St residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                stack_args.St residual
+      else
+        if («meta».op = 137#u8) || («meta».op = 139#u8)
+        then
+          if i2 != 0#u8
+          then ok core.option.Option.None
+          else
+            if md = 3#u8
+            then
+              let (dst, src) ←
+                if «meta».op = 137#u8
+                then ok (rm, reg)
+                else ok (reg, rm)
+              stack_args.x86_mov_rr st dst src (i != 0#u8) (i1 != 0#u8)
+            else
+              if reg = 4#u8
+              then ok core.option.Option.None
+              else
+                if «meta».op = 137#u8
+                then stack_args.mem_store st lo hi (reg = 5#u8) (i != 0#u8)
+                else
+                  stack_args.mem_load st lo hi (reg = 5#u8) ((¬ (i1 != 0#u8))
+                    || (st.fp = 2#i32))
+        else
+          if ((((((«meta».op = 41#u8) || («meta».op = 43#u8)) ||
+            («meta».op = 49#u8)) || («meta».op = 51#u8)) && (md = 3#u8)) &&
+            (reg = 5#u8)) && (rm = 5#u8)
+          then
+            if (i1 != 0#u8) && (st.fp != 2#i32)
+            then ok core.option.Option.None
+            else
+              let s ← stack_args.St.with_fp st 2#i32
+              ok (core.option.Option.Some s)
+          else
+            let b ← stack_args.hits_saved st lo hi
+            if b
+            then ok core.option.Option.None
+            else
+              let b1 ← stack_args.is_x86_grp «meta».op
+              if b1
+              then
+                if md != 3#u8
+                then ok (core.option.Option.Some st)
+                else
+                  if rm = 4#u8
+                  then ok core.option.Option.None
+                  else
+                    if rm = 5#u8
+                    then
+                      if ((«meta».op = 199#u8) && (rf = 0#u8)) && (¬ (i1 !=
+                        0#u8))
+                      then
+                        let s ← stack_args.St.with_fp st 2#i32
+                        ok (core.option.Option.Some s)
+                      else
+                        if st.fp = 2#i32
+                        then ok (core.option.Option.Some st)
+                        else ok core.option.Option.None
+                    else ok (core.option.Option.Some st)
+              else
+                if (reg = 4#u8) || ((md = 3#u8) && (rm = 4#u8))
+                then ok core.option.Option.None
+                else
+                  if (reg = 5#u8) || ((md = 3#u8) && (rm = 5#u8))
+                  then
+                    if ((((((«meta».op = 99#u8) || («meta».op = 105#u8)) ||
+                      («meta».op = 107#u8)) && (reg = 5#u8)) && (lo >= hi))
+                      && (((md != 3#u8) || (rm != 5#u8)) || (st.fp = 2#i32)))
+                      && (¬ (i1 != 0#u8))
+                    then
+                      let s ← stack_args.St.with_fp st 2#i32
+                      ok (core.option.Option.Some s)
+                    else
+                      if st.fp = 2#i32
+                      then ok (core.option.Option.Some st)
+                      else ok core.option.Option.None
+                  else ok (core.option.Option.Some st)
 
-/-- [inline_hook_core::maps::hex]: loop 0:
-    Source: 'src/engine/maps.rs', lines 7:4-21:1 -/
-@[rust_loop]
-def maps.hex_loop
-  (bytes : Slice Std.U8) (pos : Std.Usize) (sep : Std.U8) (acc : Std.Usize)
-  (start : Std.Usize) :
-  RustM ((core.option.Option Std.Usize) × Std.Usize)
+/-- [inline_hook_core::stack_args::x86_ext_modrm]:
+    Source: 'src/arch/stack_args.rs', lines 494:0-519:1 -/
+def stack_args.x86_ext_modrm
+  (st : stack_args.St) («meta» : x86.Meta) (md : Std.U8) (reg : Std.U8)
+  (rm : Std.U8) (lo : Std.I32) (hi : Std.I32) :
+  RustM (core.option.Option stack_args.St)
   := do
-  loop
-    (fun (pos1, acc1) => maps.hex_loop.body bytes sep start pos1 acc1)
-    (pos, acc)
+  let i ← lift («meta».flags &&& 4#u8)
+  let b ← stack_args.hits_saved st lo hi
+  if b
+  then ok core.option.Option.None
+  else
+    let b1 ← stack_args.is_x86_vec «meta».op
+    if («meta».map = 1#u8) && b1
+    then ok (core.option.Option.Some st)
+    else
+      if (((«meta».vex != 0#u8) && ((«meta».vvvv = 4#u8) || ((«meta».vvvv
+        = 5#u8) && (st.fp != 2#i32)))) || (reg = 4#u8)) || ((md = 3#u8) && (rm
+        = 4#u8))
+      then ok core.option.Option.None
+      else
+        if (reg = 5#u8) || ((md = 3#u8) && (rm = 5#u8))
+        then
+          if ((((((«meta».map = 1#u8) && («meta».vex = 0#u8)) &&
+            ((((«meta».op = 182#u8) || («meta».op = 183#u8)) ||
+            («meta».op = 190#u8)) || («meta».op = 191#u8))) && (reg =
+            5#u8)) && (lo >= hi)) && (((md != 3#u8) || (rm != 5#u8)) || (
+            st.fp = 2#i32))) && (¬ (i != 0#u8))
+          then
+            let s ← stack_args.St.with_fp st 2#i32
+            ok (core.option.Option.Some s)
+          else
+            if st.fp = 2#i32
+            then ok (core.option.Option.Some st)
+            else ok core.option.Option.None
+        else ok (core.option.Option.Some st)
 
-/-- [inline_hook_core::maps::hex]:
-    Source: 'src/engine/maps.rs', lines 4:0-21:1 -/
-@[reducible]
-def maps.hex
-  (bytes : Slice Std.U8) (pos : Std.Usize) (sep : Std.U8) :
-  RustM ((core.option.Option Std.Usize) × Std.Usize)
-  := do
-  maps.hex_loop bytes pos sep 0#usize pos
-
-/-- [inline_hook_core::maps::permissions]:
-    Source: 'src/engine/maps.rs', lines 115:0-122:1 -/
-def maps.permissions
-  (bytes : Slice Std.U8) (pos : Std.Usize) :
-  RustM (core.option.Option Std.Usize)
-  := do
-  let r ← window bytes pos 3#usize
-  let o ← core.result.Result.ok r
+/-- [inline_hook_core::stack_args::x86_is_trap]:
+    Source: 'src/arch/stack_args.rs', lines 521:0-533:1 -/
+def stack_args.x86_is_trap
+  (tail : Slice Std.U8) : RustM (core.option.Option Bool) := do
+  let o ← core.slice.Slice.first tail
   let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
   match cf with
   | core.ops.control_flow.ControlFlow.Continue val =>
-    let r1 ←
-      core.Array.Insts.CoreConvertTryFromShared0SliceTryFromSliceError.try_from
-        3#usize core.U8.Insts.CoreMarkerCopy val
-    let o1 ← core.result.Result.ok r1
-    let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
-    match cf1 with
-    | core.ops.control_flow.ControlFlow.Continue val1 =>
-      let i ← Array.index_usize val1 0#usize
-      let i1 ← lift (UScalar.cast_fromBool .Usize (i = 114#u8))
-      let i2 ← Array.index_usize val1 1#usize
-      let i3 ← lift (UScalar.cast_fromBool .Usize (i2 = 119#u8))
-      let i4 ← i3 * 2#usize
-      let i5 ← lift (i1 ||| i4)
-      let i6 ← Array.index_usize val1 2#usize
-      let i7 ← lift (UScalar.cast_fromBool .Usize (i6 = 120#u8))
-      let i8 ← i7 * 4#usize
-      let i9 ← lift (i5 ||| i8)
-      ok (core.option.Option.Some i9)
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-        Std.Usize residual
+    if val = 244#u8
+    then ok (core.option.Option.Some true)
+    else
+      if val = 15#u8
+      then
+        let o1 ←
+          core.slice.Slice.get (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT
+            Std.U8) tail 1#usize
+        match o1 with
+        | core.option.Option.None => ok (core.option.Option.Some false)
+        | core.option.Option.Some second =>
+          ok (core.option.Option.Some (second = 11#u8))
+      else ok (core.option.Option.Some false)
   | core.ops.control_flow.ControlFlow.Break residual =>
     core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-      Std.Usize residual
+      Bool residual
 
-/-- [inline_hook_core::maps::region]: loop body 0:
-    Source: 'src/engine/maps.rs', lines 27:4-32:5 -/
-@[rust_loop_body]
-def maps.region_loop.body
-  (bytes : Slice Std.U8) (pos : Std.Usize) :
-  RustM (ControlFlow Std.Usize Std.Usize)
+/-- [inline_hook_core::stack_args::x86_min_off]:
+    Source: 'src/arch/stack_args.rs', lines 535:0-541:1 -/
+def stack_args.x86_min_off (st : stack_args.St) : RustM Std.I32 := do
+  if st.called || (st.sp < (-2000000000)#i32)
+  then ok st.sp
+  else st.sp - 128#i32
+
+/-- [inline_hook_core::x86::target::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), inline_hook_core::Error> for inline_hook_core::x86::target::{closure}<'_0>}::call_once]:
+    Source: 'src/arch/x86.rs', lines 287:62-287:80 -/
+def
+  x86.target.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError.call_once
+  (c : x86.target.closure) (tupled_args : core.array.TryFromSliceError) :
+  RustM Error
   := do
-  let i ← core.slice.Slice.len bytes
-  if pos < i
-  then
-    let pos1 ← pos + 1#usize
-    let i1 ← pos1 - 1#usize
-    let i2 ← Slice.index_usize bytes i1
-    if i2 = 10#u8
-    then ok (done pos1)
-    else ok (cont pos1)
-  else ok (done pos)
+  ok Error.Invalid
 
-/-- [inline_hook_core::maps::region]: loop 0:
-    Source: 'src/engine/maps.rs', lines 27:4-32:5 -/
-@[rust_loop]
-def maps.region_loop
-  (bytes : Slice Std.U8) (pos : Std.Usize) : RustM Std.Usize := do
-  loop
-    (fun pos1 => maps.region_loop.body bytes pos1)
-    pos
-
-/-- [inline_hook_core::maps::region]:
-    Source: 'src/engine/maps.rs', lines 23:0-34:1 -/
-def maps.region
-  (bytes : Slice Std.U8) (pos : Std.Usize) :
-  RustM ((core.option.Option (Std.Usize × Std.Usize × Std.Usize)) ×
-    Std.Usize)
-  := do
-  let (o, pos1) ← maps.hex bytes pos 45#u8
-  let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-  match cf with
-  | core.ops.control_flow.ControlFlow.Continue val =>
-    let (o1, pos2) ← maps.hex bytes pos1 32#u8
-    let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
-    match cf1 with
-    | core.ops.control_flow.ControlFlow.Continue val1 =>
-      let o2 ← maps.permissions bytes pos2
-      let cf2 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o2
-      match cf2 with
-      | core.ops.control_flow.ControlFlow.Continue val2 =>
-        let pos3 ← maps.region_loop bytes pos2
-        ok (core.option.Option.Some (val, val1, val2), pos3)
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        let o3 ←
-          core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-            (Std.Usize × Std.Usize × Std.Usize) residual
-        ok (o3, pos2)
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      let o2 ←
-        core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-          (Std.Usize × Std.Usize × Std.Usize) residual
-      ok (o2, pos2)
-  | core.ops.control_flow.ControlFlow.Break residual =>
-    let o1 ←
-      core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-        (Std.Usize × Std.Usize × Std.Usize) residual
-    ok (o1, pos1)
-
-/-- [inline_hook_core::maps::parse_line]:
-    Source: 'src/engine/maps.rs', lines 37:0-39:1
-    Visibility: public -/
-def maps.parse_line
-  (bytes : Slice Std.U8) :
-  RustM (core.option.Option (Std.Usize × Std.Usize × Std.Usize))
-  := do
-  let (o, _) ← maps.region bytes 0#usize
-  ok o
-
-/-- [inline_hook_core::maps::cover]:
-    Source: 'src/engine/maps.rs', lines 42:0-55:1
-    Visibility: public -/
-def maps.cover
-  (cov : Std.Usize) («end» : Std.Usize) (start : Std.Usize)
-  (limit : Std.Usize) (perms : Std.Usize) (want : Std.Usize) :
-  RustM Std.Usize
-  := do
-  if cov < «end»
-  then
-    if perms = want
-    then
-      if start <= cov
-      then if cov < limit
-           then layout.smaller limit «end»
-           else ok cov
-      else ok cov
-    else ok cov
-  else ok cov
-
-/-- [inline_hook_core::maps::push_line]: loop body 0:
-    Source: 'src/engine/maps.rs', lines 60:4-74:1
-    Visibility: public -/
-@[rust_loop_body]
-def maps.push_line_loop.body
-  (part : Slice Std.U8) (line : Array Std.U8 512#usize) (used : Std.Usize)
-  (trunc : Bool) (idx : Std.Usize) :
-  RustM (ControlFlow ((Array Std.U8 512#usize) × Std.Usize × Bool ×
-    Std.Usize) (Bool × (Array Std.U8 512#usize) × Std.Usize × Bool))
-  := do
-  let i ← core.slice.Slice.len part
-  if idx < i
-  then
-    let byte ← Slice.index_usize part idx
-    let i1 ← idx + 1#usize
-    if i1 = i
-    then
-      if byte = 10#u8
-      then ok (done (true, line, used, trunc))
-      else
-        let (line1, used1, trunc1) ←
-          if used < 512#usize
-          then
-            do
-            let a ← Array.update line used byte
-            let used2 ← used + 1#usize
-            ok (a, used2, trunc)
-          else ok (line, used, true)
-        ok (cont (line1, used1, trunc1, i1))
-    else
-      let (line1, used1, trunc1) ←
-        if used < 512#usize
-        then
-          do
-          let a ← Array.update line used byte
-          let used2 ← used + 1#usize
-          ok (a, used2, trunc)
-        else ok (line, used, true)
-      ok (cont (line1, used1, trunc1, i1))
-  else ok (done (false, line, used, trunc))
-
-/-- [inline_hook_core::maps::push_line]: loop 0:
-    Source: 'src/engine/maps.rs', lines 60:4-74:1
-    Visibility: public -/
-@[rust_loop]
-def maps.push_line_loop
-  (line : Array Std.U8 512#usize) (used : Std.Usize) (trunc : Bool)
-  (part : Slice Std.U8) (idx : Std.Usize) :
-  RustM (Bool × (Array Std.U8 512#usize) × Std.Usize × Bool)
-  := do
-  loop
-    (fun (line1, used1, trunc1, idx1) => maps.push_line_loop.body part line1
-      used1 trunc1 idx1)
-    (line, used, trunc, idx)
-
-/-- [inline_hook_core::maps::push_line]:
-    Source: 'src/engine/maps.rs', lines 58:0-74:1
-    Visibility: public -/
+/-- Trait implementation: [inline_hook_core::x86::target::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), inline_hook_core::Error> for inline_hook_core::x86::target::{closure}<'_0>}]
+    Source: 'src/arch/x86.rs', lines 287:62-287:80 -/
 @[reducible]
-def maps.push_line
-  (line : Array Std.U8 512#usize) (used : Std.Usize) (trunc : Bool)
-  (part : Slice Std.U8) :
-  RustM (Bool × (Array Std.U8 512#usize) × Std.Usize × Bool)
-  := do
-  maps.push_line_loop line used trunc part 0#usize
+def x86.target.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError :
+  core.ops.function.FnOnce x86.target.closure core.array.TryFromSliceError
+  Error := {
+  call_once :=
+    x86.target.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError.call_once
+}
 
-/-- [inline_hook_core::maps::lookup]: loop body 0:
-    Source: 'src/engine/maps.rs', lines 79:4-85:1
+/-- [inline_hook_core::x86::target]:
+    Source: 'src/arch/x86.rs', lines 275:0-291:1
     Visibility: public -/
-@[rust_loop_body]
-def maps.lookup_loop.body
-  (bytes : Slice Std.U8) (addr : Std.Usize) («end» : Std.Usize)
-  (pos : Std.Usize) :
-  RustM (ControlFlow Std.Usize (core.result.Result Std.Usize Error))
+def x86.target
+  (bytes : Slice Std.U8) (pc : Std.U64) (insn : x86.Instruction) :
+  RustM (core.result.Result Std.U64 Error)
   := do
-  let (o, pos1) ← maps.region bytes pos
-  match o with
-  | core.option.Option.None =>
-    ok (done (core.result.Result.Err Error.Unsupported))
-  | core.option.Option.Some t =>
-    let (lo, hi, perms) := t
-    if lo <= addr
-    then
-      if «end» <= hi
-      then ok (done (core.result.Result.Ok perms))
-      else ok (cont pos1)
-    else ok (cont pos1)
-
-/-- [inline_hook_core::maps::lookup]: loop 0:
-    Source: 'src/engine/maps.rs', lines 79:4-85:1
-    Visibility: public -/
-@[rust_loop]
-def maps.lookup_loop
-  (pos : Std.Usize) (bytes : Slice Std.U8) (addr : Std.Usize)
-  («end» : Std.Usize) :
-  RustM (core.result.Result Std.Usize Error)
-  := do
-  loop
-    (fun pos1 => maps.lookup_loop.body bytes addr «end» pos1)
-    pos
-
-/-- [inline_hook_core::maps::lookup]:
-    Source: 'src/engine/maps.rs', lines 76:0-85:1
-    Visibility: public -/
-def maps.lookup
-  (bytes : Slice Std.U8) (addr : Std.Usize) (len : Std.Usize) :
-  RustM (core.result.Result Std.Usize Error)
-  := do
-  let o ← core.num.Usize.checked_add addr len
+  let o ← core.num.Usize.checked_add insn.displacement insn.width
   let r ← core.option.Option.ok_or o Error.Range
   let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
   match cf with
   | core.ops.control_flow.ControlFlow.Continue val =>
-    maps.lookup_loop 0#usize bytes addr val
+    let o1 ←
+      core.slice.Slice.get
+        (core.ops.range.RangeUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+        Std.U8) bytes { start := insn.displacement, «end» := val }
+    let r1 ← core.option.Option.ok_or o1 Error.Invalid
+    let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      match insn.width.val with
+      | 1 =>
+        let o2 ← core.slice.Slice.first val1
+        let r2 ← core.option.Option.ok_or o2 Error.Invalid
+        let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          let i ← lift (UScalar.hcast .I8 val2)
+          let value ← lift (IScalar.cast .I64 i)
+          let i1 ← lift (UScalar.cast .U64 insn.len)
+          let i2 ← core.num.U64.wrapping_add pc i1
+          let i3 ← lift (IScalar.hcast .U64 value)
+          let i4 ← core.num.U64.wrapping_add i2 i3
+          ok (core.result.Result.Ok i4)
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+            Std.U64 (core.convert.From.Blanket Error) residual
+      | 4 =>
+        let r2 ←
+          core.Array.Insts.CoreConvertTryFromShared0SliceTryFromSliceError.try_from
+            4#usize core.U8.Insts.CoreMarkerCopy val1
+        let r3 ←
+          core.result.Result.map_err
+            x86.target.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError
+            r2 ()
+        let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r3
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          let i ← core.num.I32.from_le_bytes val2
+          let value ← lift (IScalar.cast .I64 i)
+          let i1 ← lift (UScalar.cast .U64 insn.len)
+          let i2 ← core.num.U64.wrapping_add pc i1
+          let i3 ← lift (IScalar.hcast .U64 value)
+          let i4 ← core.num.U64.wrapping_add i2 i3
+          ok (core.result.Result.Ok i4)
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+            Std.U64 (core.convert.From.Blanket Error) residual
+      | _ => ok (core.result.Result.Err Error.Invalid)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+        Std.U64 (core.convert.From.Blanket Error) residual
   | core.ops.control_flow.ControlFlow.Break residual =>
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-      Std.Usize (core.convert.From.Blanket Error) residual
+      Std.U64 (core.convert.From.Blanket Error) residual
 
-/-- [inline_hook_core::{impl core::cmp::PartialEq<inline_hook_core::Error> for inline_hook_core::Error}::eq]:
-    Source: 'src/engine/mod.rs', lines 8:29-8:38
+/-- [inline_hook_core::x86::{impl core::cmp::PartialEq<inline_hook_core::x86::Relative> for inline_hook_core::x86::Relative}::eq]:
+    Source: 'src/arch/x86.rs', lines 19:29-19:38
     Visibility: public -/
-def Error.Insts.CoreCmpPartialEqError.eq
-  (self : Error) (other : Error) : RustM Bool := do
+def x86.Relative.Insts.CoreCmpPartialEqRelative.eq
+  (self : x86.Relative) (other : x86.Relative) : RustM Bool := do
   let self1 := read_discriminant self
   let other1 := read_discriminant other
-  ok (self1 = other1)
-
-/-- Trait implementation: [inline_hook_core::{impl core::cmp::PartialEq<inline_hook_core::Error> for inline_hook_core::Error}]
-    Source: 'src/engine/mod.rs', lines 8:29-8:38 -/
-@[reducible]
-impl_def Error.Insts.CoreCmpPartialEqError : core.cmp.PartialEq Error Error
-  := {
-  eq := Error.Insts.CoreCmpPartialEqError.eq
-  ne := core.cmp.PartialEq.ne.default Error.Insts.CoreCmpPartialEqError
-}
-
-/-- [inline_hook_core::maps::threads_header]:
-    Source: 'src/engine/maps.rs', lines 124:0-126:1 -/
-def maps.threads_header
-  (status : Slice Std.U8) (start : Std.Usize) : RustM Bool := do
-  let r ← window status start 8#usize
-  let s ←
-    core.array.Array.as_slice
-      (Array.make 8#usize [
-        84#u8, 104#u8, 114#u8, 101#u8, 97#u8, 100#u8, 115#u8, 58#u8
-        ])
-  core.result.Result.Insts.CoreCmpPartialEqResult.eq
-    (core.Shared1A.Insts.CoreCmpPartialEqShared0B
-    (core.Slice.Insts.CoreCmpPartialEqSlice core.U8.Insts.CoreCmpPartialEqU8))
-    Error.Insts.CoreCmpPartialEqError r (core.result.Result.Ok s)
-
-/-- [inline_hook_core::maps::line_end]:
-    Source: 'src/engine/maps.rs', lines 128:0-130:1 -/
-def maps.line_end
-  (status : Slice Std.U8) («end» : Std.Usize) : RustM Bool := do
-  let i ← core.slice.Slice.len status
-  if «end» = i
-  then ok true
-  else
-    if «end» < i
-    then let i1 ← Slice.index_usize status «end»
-         ok (i1 = 10#u8)
-    else ok false
-
-/-- [inline_hook_core::maps::threads_value]: loop body 0:
-    Source: 'src/engine/maps.rs', lines 137:4-139:5 -/
-@[rust_loop_body]
-def maps.threads_value_loop.body
-  (status : Slice Std.U8) («end» : Std.Usize) (idx : Std.Usize) :
-  RustM (ControlFlow Std.Usize Std.Usize)
-  := do
-  if idx < «end»
+  if self1 = other1
   then
-    let i ← core.slice.Slice.len status
-    if idx < i
-    then
-      let i1 ← Slice.index_usize status idx
-      if i1 = 32#u8
-      then let idx1 ← idx + 1#usize
-           ok (cont idx1)
-      else
-        if i1 = 9#u8
-        then let idx1 ← idx + 1#usize
-             ok (cont idx1)
-        else ok (done idx)
-    else ok (done idx)
-  else ok (done idx)
-
-/-- [inline_hook_core::maps::threads_value]: loop 0:
-    Source: 'src/engine/maps.rs', lines 137:4-139:5 -/
-@[rust_loop]
-def maps.threads_value_loop
-  (status : Slice Std.U8) («end» : Std.Usize) (idx : Std.Usize) :
-  RustM Std.Usize
-  := do
-  loop
-    (fun idx1 => maps.threads_value_loop.body status «end» idx1)
-    idx
-
-/-- [inline_hook_core::maps::threads_value]:
-    Source: 'src/engine/maps.rs', lines 132:0-148:1 -/
-def maps.threads_value
-  (status : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
-  RustM Bool
-  := do
-  if start >= «end»
-  then ok false
-  else
-    let i ← core.slice.Slice.len status
-    if «end» > i
-    then ok false
-    else
-      let idx ← maps.threads_value_loop status «end» start
-      if idx = start
-      then ok false
-      else
-        if idx >= «end»
-        then ok false
-        else
-          let i1 ← core.slice.Slice.len status
-          if idx >= i1
-          then ok false
-          else
-            let i2 ← Slice.index_usize status idx
-            if i2 != 49#u8
-            then ok false
-            else
-              let idx1 ← idx + 1#usize
-              let idx2 ←
-                if idx1 < «end»
-                then
-                  if idx1 < i1
-                  then
-                    do
-                    let i3 ← Slice.index_usize status idx1
-                    if i3 = 13#u8
-                    then idx1 + 1#usize
-                    else ok idx1
-                  else ok idx1
-                else ok idx1
-              if idx2 = «end»
-              then ok («end» <= i1)
-              else ok false
-
-/-- [inline_hook_core::maps::single_threaded]: loop body 0:
-    Source: 'src/engine/maps.rs', lines 153:4-169:1
-    Visibility: public -/
-@[rust_loop_body]
-def maps.single_threaded_loop.body
-  (status : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize)
-  (found : Bool) :
-  RustM (ControlFlow (Std.Usize × Std.Usize × Bool) Bool)
-  := do
-  let i ← core.slice.Slice.len status
-  if «end» <= i
-  then
-    let b ← maps.line_end status «end»
-    if b
-    then
-      let i1 ← «end» - start
-      if i1 >= 8#usize
-      then
-        let b1 ← maps.threads_header status start
-        if b1
-        then
-          if found
-          then ok (done false)
-          else
-            let i2 ← start + 8#usize
-            let b2 ← maps.threads_value status i2 «end»
-            if b2
-            then
-              if «end» = i
-              then ok (done true)
-              else
-                let start1 ← «end» + 1#usize
-                ok (cont (start1, start1, true))
-            else ok (done false)
-        else
-          if «end» = i
-          then ok (done found)
-          else
-            let start1 ← «end» + 1#usize
-            ok (cont (start1, start1, found))
-      else
-        if «end» = i
-        then ok (done found)
-        else let start1 ← «end» + 1#usize
-             ok (cont (start1, start1, found))
-    else let end1 ← «end» + 1#usize
-         ok (cont (start, end1, found))
-  else ok (done false)
-
-/-- [inline_hook_core::maps::single_threaded]: loop 0:
-    Source: 'src/engine/maps.rs', lines 153:4-169:1
-    Visibility: public -/
-@[rust_loop]
-def maps.single_threaded_loop
-  (status : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize)
-  (found : Bool) :
-  RustM Bool
-  := do
-  loop
-    (fun (start1, end1, found1) => maps.single_threaded_loop.body status start1
-      end1 found1)
-    (start, «end», found)
-
-/-- [inline_hook_core::maps::single_threaded]:
-    Source: 'src/engine/maps.rs', lines 151:0-169:1
-    Visibility: public -/
-@[reducible]
-def maps.single_threaded (status : Slice Std.U8) : RustM Bool := do
-  maps.single_threaded_loop status 0#usize 0#usize false
-
-/-- [inline_hook_core::maps::ibt_token]:
-    Source: 'src/engine/maps.rs', lines 171:0-173:1 -/
-def maps.ibt_token
-  (line : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
-  RustM Bool
-  := do
-  let i ← «end» - start
-  if i = 3#usize
-  then
-    let r ← window line start 3#usize
-    let s ←
-      core.array.Array.as_slice (Array.make 3#usize [ 105#u8, 98#u8, 116#u8 ])
-    core.result.Result.Insts.CoreCmpPartialEqResult.eq
-      (core.Shared1A.Insts.CoreCmpPartialEqShared0B
-      (core.Slice.Insts.CoreCmpPartialEqSlice
-      core.U8.Insts.CoreCmpPartialEqU8)) Error.Insts.CoreCmpPartialEqError r
-      (core.result.Result.Ok s)
+    match self with
+    | x86.Relative.None => ok true
+    | x86.Relative.Rip => ok true
+    | x86.Relative.Call => ok true
+    | x86.Relative.Jump => ok true
+    | x86.Relative.Cond __self_0 =>
+      match other with
+      | x86.Relative.None => ok true
+      | x86.Relative.Rip => ok true
+      | x86.Relative.Call => ok true
+      | x86.Relative.Jump => ok true
+      | x86.Relative.Cond __arg1_0 =>
+        core.U8.Insts.CoreCmpPartialEqU8.eq __self_0 __arg1_0
   else ok false
 
-/-- [inline_hook_core::maps::ibt_active]: loop body 0:
-    Source: 'src/engine/maps.rs', lines 182:4-195:1
+/-- [inline_hook_core::stack_args::step_x86]:
+    Source: 'src/arch/stack_args.rs', lines 543:0-605:1
     Visibility: public -/
-@[rust_loop_body]
-def maps.ibt_active_loop.body
-  (line : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
-  RustM (ControlFlow (Std.Usize × Std.Usize) Bool)
+def stack_args.step_x86
+  (tail : Slice Std.U8) (st : stack_args.St) :
+  RustM (core.option.Option (stack_args.St × Bool × (core.option.Option
+    Std.Usize)))
   := do
-  let i ← core.slice.Slice.len line
-  if «end» <= i
-  then
-    if «end» = i
-    then
-      let b ← maps.ibt_token line start «end»
-      if b
-      then ok (done true)
-      else
-        if «end» = i
-        then ok (done false)
-        else let start1 ← «end» + 1#usize
-             ok (cont (start1, start1))
-    else
-      let i1 ← Slice.index_usize line «end»
-      let b ←
-        match i1 with
-        | 32#uscalar => ok true
-        | _ =>
-          if 9#u8 <= i1
-          then if i1 <= 13#u8
-               then ok true
-               else ok false
-          else ok false
-      if b
-      then
-        let b1 ← maps.ibt_token line start «end»
-        if b1
-        then ok (done true)
-        else
-          if «end» = i
-          then ok (done false)
-          else let start1 ← «end» + 1#usize
-               ok (cont (start1, start1))
-      else let end1 ← «end» + 1#usize
-           ok (cont (start, end1))
-  else ok (done false)
-
-/-- [inline_hook_core::maps::ibt_active]: loop 0:
-    Source: 'src/engine/maps.rs', lines 182:4-195:1
-    Visibility: public -/
-@[rust_loop]
-def maps.ibt_active_loop
-  (line : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
-  RustM Bool
-  := do
-  loop
-    (fun (start1, end1) => maps.ibt_active_loop.body line start1 end1)
-    (start, «end»)
-
-/-- [inline_hook_core::maps::ibt_active]:
-    Source: 'src/engine/maps.rs', lines 176:0-195:1
-    Visibility: public -/
-def maps.ibt_active (line : Slice Std.U8) : RustM Bool := do
-  let s ←
-    core.array.Array.as_slice
-      (Array.make 20#usize [
-        120#u8, 56#u8, 54#u8, 95#u8, 84#u8, 104#u8, 114#u8, 101#u8, 97#u8,
-        100#u8, 95#u8, 102#u8, 101#u8, 97#u8, 116#u8, 117#u8, 114#u8, 101#u8,
-        115#u8, 58#u8
-        ])
-  let b ←
-    core.slice.Slice.starts_with core.U8.Insts.CoreCmpPartialEqU8 line s
-  if b
-  then maps.ibt_active_loop line 0#usize 0#usize
-  else ok false
-
-/-- [inline_hook_core::maps::ibt_line]:
-    Source: 'src/engine/maps.rs', lines 198:0-204:1
-    Visibility: public -/
-def maps.ibt_line
-  (line : Slice Std.U8) (truncated : Bool) :
-  RustM (core.result.Result Bool Std.I32)
-  := do
-  if truncated
-  then
-    let s ←
-      core.array.Array.as_slice
-        (Array.make 20#usize [
-          120#u8, 56#u8, 54#u8, 95#u8, 84#u8, 104#u8, 114#u8, 101#u8, 97#u8,
-          100#u8, 95#u8, 102#u8, 101#u8, 97#u8, 116#u8, 117#u8, 114#u8, 101#u8,
-          115#u8, 58#u8
-          ])
-    let b ←
-      core.slice.Slice.starts_with core.U8.Insts.CoreCmpPartialEqU8 line s
-    if b
-    then ok (core.result.Result.Err abi.EOPNOTSUPP)
-    else
-      let b1 ← maps.ibt_active line
-      if b1
-      then ok (core.result.Result.Err abi.EOPNOTSUPP)
-      else ok (core.result.Result.Ok false)
-  else
-    let b ← maps.ibt_active line
-    if b
-    then ok (core.result.Result.Err abi.EOPNOTSUPP)
-    else ok (core.result.Result.Ok false)
-
-/-- [inline_hook_core::maps::bti_token]:
-    Source: 'src/engine/maps.rs', lines 207:0-209:1
-    Visibility: public -/
-def maps.bti_token (token : Slice Std.U8) : RustM Bool := do
-  let i ← core.slice.Slice.len token
-  if i = 2#usize
-  then
-    let i1 ← Slice.index_usize token 0#usize
-    if i1 = 98#u8
-    then let i2 ← Slice.index_usize token 1#usize
-         ok (i2 = 116#u8)
-    else ok false
-  else ok false
-
-/-- [inline_hook_core::maps::next_vma]:
-    Source: 'src/engine/maps.rs', lines 212:0-218:1
-    Visibility: public -/
-def maps.next_vma
-  (pending : Bool) (hit : Bool) : RustM (core.result.Result Bool Std.I32) := do
-  if pending
-  then ok (core.result.Result.Err abi.EOPNOTSUPP)
-  else ok (core.result.Result.Ok hit)
-
-/-- [inline_hook_core::maps::unique_field]:
-    Source: 'src/engine/maps.rs', lines 221:0-226:1
-    Visibility: public -/
-def maps.unique_field
-  (first : core.option.Option (Slice Std.U8)) (duplicate : Bool) :
-  RustM (core.result.Result (Slice Std.U8) Std.I32)
-  := do
-  match first with
-  | core.option.Option.None => ok (core.result.Result.Err abi.EBUSY)
-  | core.option.Option.Some bytes =>
-    if duplicate
-    then ok (core.result.Result.Err abi.EBUSY)
-    else ok (core.result.Result.Ok bytes)
-
-/-- [inline_hook_core::maps::parse_dirent64]: loop body 0:
-    Source: 'src/engine/maps.rs', lines 240:4-247:1
-    Visibility: public -/
-@[rust_loop_body]
-def maps.parse_dirent64_loop.body
-  (data : Slice Std.U8) (rec_len : Std.Usize) (name_area : Slice Std.U8)
-  («end» : Std.Usize) :
-  RustM (ControlFlow Std.Usize (core.option.Option ((Slice Std.U8) × (Slice
-    Std.U8))))
-  := do
-  let i ← core.slice.Slice.len name_area
-  if «end» < i
-  then
-    let i1 ← Slice.index_usize name_area «end»
-    if i1 = 0#u8
-    then
-      let o ←
-        core.slice.Slice.get
-          (core.ops.range.RangeToUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
-          Std.U8) name_area { «end» }
-      let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-      match cf with
-      | core.ops.control_flow.ControlFlow.Continue val =>
-        let o1 ←
-          core.slice.Slice.get
-            (core.ops.range.RangeFromUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
-            Std.U8) data { start := rec_len }
-        let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
-        match cf1 with
-        | core.ops.control_flow.ControlFlow.Continue val1 =>
-          ok (done (core.option.Option.Some (val, val1)))
-        | core.ops.control_flow.ControlFlow.Break residual =>
-          let o2 ←
-            core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-              ((Slice Std.U8) × (Slice Std.U8)) residual
-          ok (done o2)
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        let o1 ←
-          core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-            ((Slice Std.U8) × (Slice Std.U8)) residual
-        ok (done o1)
-    else let end1 ← «end» + 1#usize
-         ok (cont end1)
-  else ok (done core.option.Option.None)
-
-/-- [inline_hook_core::maps::parse_dirent64]: loop 0:
-    Source: 'src/engine/maps.rs', lines 240:4-247:1
-    Visibility: public -/
-@[rust_loop]
-def maps.parse_dirent64_loop
-  (data : Slice Std.U8) (rec_len : Std.Usize) (name_area : Slice Std.U8)
-  («end» : Std.Usize) :
-  RustM (core.option.Option ((Slice Std.U8) × (Slice Std.U8)))
-  := do
-  loop
-    (fun end1 => maps.parse_dirent64_loop.body data rec_len name_area end1)
-    «end»
-
-/-- [inline_hook_core::maps::parse_dirent64]:
-    Source: 'src/engine/maps.rs', lines 230:0-247:1
-    Visibility: public -/
-def maps.parse_dirent64
-  (data : Slice Std.U8) :
-  RustM (core.option.Option ((Slice Std.U8) × (Slice Std.U8)))
-  := do
-  let i ← core.slice.Slice.len data
-  if i < 20#usize
-  then ok core.option.Option.None
-  else
-    let i1 ← Slice.index_usize data 16#usize
-    let i2 ← lift (UScalar.cast .Usize i1)
-    let i3 ← Slice.index_usize data 17#usize
-    let i4 ← lift (UScalar.cast .Usize i3)
-    let i5 ← i4 <<< 8#i32
-    let rec_len ← lift (i2 ||| i5)
-    if rec_len < 20#usize
-    then ok core.option.Option.None
-    else
-      if rec_len > i
-      then ok core.option.Option.None
-      else
-        let o ←
-          core.slice.Slice.get
-            (core.ops.range.RangeUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
-            Std.U8) data { start := 19#usize, «end» := rec_len }
-        let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-        match cf with
-        | core.ops.control_flow.ControlFlow.Continue val =>
-          maps.parse_dirent64_loop data rec_len val 0#usize
-        | core.ops.control_flow.ControlFlow.Break residual =>
-          core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-            ((Slice Std.U8) × (Slice Std.U8)) residual
-
-/-- [inline_hook_core::maps::parse_uint]: loop body 0:
-    Source: 'src/engine/maps.rs', lines 257:4-276:1
-    Visibility: public -/
-@[rust_loop_body]
-def maps.parse_uint_loop0.body
-  (bytes : Slice Std.U8) (radix : Std.U32) (base : Std.Usize) (acc : Std.Usize)
-  (idx : Std.Usize) :
-  RustM (ControlFlow (Std.Usize × Std.Usize) (core.result.Result Std.Usize
-    Std.I32))
-  := do
-  let i ← core.slice.Slice.len bytes
-  if idx < i
-  then
-    let ch ← Slice.index_usize bytes idx
-    if 48#u8 <= ch
-    then
-      if ch <= 57#u8
-      then
-        let i1 ← ch - 48#u8
-        let digit ← lift (UScalar.cast .Usize i1)
-        let o ← core.num.Usize.checked_mul acc base
-        match o with
-        | core.option.Option.None =>
-          ok (done (core.result.Result.Err abi.EBUSY))
-        | core.option.Option.Some val =>
-          let o1 ← core.num.Usize.checked_add val digit
-          match o1 with
-          | core.option.Option.None =>
-            ok (done (core.result.Result.Err abi.EBUSY))
-          | core.option.Option.Some val1 =>
-            let idx1 ← idx + 1#usize
-            ok (cont (val1, idx1))
-      else
-        if 97#u8 <= ch
-        then
-          if ch <= 102#u8
-          then
-            if radix = 16#u32
-            then
-              let i1 ← ch - 97#u8
-              let i2 ← i1 + 10#u8
-              let digit ← lift (UScalar.cast .Usize i2)
-              let o ← core.num.Usize.checked_mul acc base
-              match o with
-              | core.option.Option.None =>
-                ok (done (core.result.Result.Err abi.EBUSY))
-              | core.option.Option.Some val =>
-                let o1 ← core.num.Usize.checked_add val digit
-                match o1 with
-                | core.option.Option.None =>
-                  ok (done (core.result.Result.Err abi.EBUSY))
-                | core.option.Option.Some val1 =>
-                  let idx1 ← idx + 1#usize
-                  ok (cont (val1, idx1))
-            else ok (done (core.result.Result.Err abi.EBUSY))
-          else
-            if 65#u8 <= ch
-            then
-              if ch <= 70#u8
-              then
-                if radix = 16#u32
-                then
-                  let i1 ← ch - 65#u8
-                  let i2 ← i1 + 10#u8
-                  let digit ← lift (UScalar.cast .Usize i2)
-                  let o ← core.num.Usize.checked_mul acc base
-                  match o with
-                  | core.option.Option.None =>
-                    ok (done (core.result.Result.Err abi.EBUSY))
-                  | core.option.Option.Some val =>
-                    let o1 ← core.num.Usize.checked_add val digit
-                    match o1 with
-                    | core.option.Option.None =>
-                      ok (done (core.result.Result.Err abi.EBUSY))
-                    | core.option.Option.Some val1 =>
-                      let idx1 ← idx + 1#usize
-                      ok (cont (val1, idx1))
-                else ok (done (core.result.Result.Err abi.EBUSY))
-              else ok (done (core.result.Result.Err abi.EBUSY))
-            else ok (done (core.result.Result.Err abi.EBUSY))
-        else
-          if 65#u8 <= ch
-          then
-            if ch <= 70#u8
-            then
-              if radix = 16#u32
-              then
-                let i1 ← ch - 65#u8
-                let i2 ← i1 + 10#u8
-                let digit ← lift (UScalar.cast .Usize i2)
-                let o ← core.num.Usize.checked_mul acc base
-                match o with
-                | core.option.Option.None =>
-                  ok (done (core.result.Result.Err abi.EBUSY))
-                | core.option.Option.Some val =>
-                  let o1 ← core.num.Usize.checked_add val digit
-                  match o1 with
-                  | core.option.Option.None =>
-                    ok (done (core.result.Result.Err abi.EBUSY))
-                  | core.option.Option.Some val1 =>
-                    let idx1 ← idx + 1#usize
-                    ok (cont (val1, idx1))
-              else ok (done (core.result.Result.Err abi.EBUSY))
-            else ok (done (core.result.Result.Err abi.EBUSY))
-          else ok (done (core.result.Result.Err abi.EBUSY))
-    else
-      if 97#u8 <= ch
-      then
-        if ch <= 102#u8
-        then
-          if radix = 16#u32
-          then
-            let i1 ← ch - 97#u8
-            let i2 ← i1 + 10#u8
-            let digit ← lift (UScalar.cast .Usize i2)
-            let o ← core.num.Usize.checked_mul acc base
-            match o with
-            | core.option.Option.None =>
-              ok (done (core.result.Result.Err abi.EBUSY))
-            | core.option.Option.Some val =>
-              let o1 ← core.num.Usize.checked_add val digit
-              match o1 with
-              | core.option.Option.None =>
-                ok (done (core.result.Result.Err abi.EBUSY))
-              | core.option.Option.Some val1 =>
-                let idx1 ← idx + 1#usize
-                ok (cont (val1, idx1))
-          else ok (done (core.result.Result.Err abi.EBUSY))
-        else
-          if 65#u8 <= ch
-          then
-            if ch <= 70#u8
-            then
-              if radix = 16#u32
-              then
-                let i1 ← ch - 65#u8
-                let i2 ← i1 + 10#u8
-                let digit ← lift (UScalar.cast .Usize i2)
-                let o ← core.num.Usize.checked_mul acc base
-                match o with
-                | core.option.Option.None =>
-                  ok (done (core.result.Result.Err abi.EBUSY))
-                | core.option.Option.Some val =>
-                  let o1 ← core.num.Usize.checked_add val digit
-                  match o1 with
-                  | core.option.Option.None =>
-                    ok (done (core.result.Result.Err abi.EBUSY))
-                  | core.option.Option.Some val1 =>
-                    let idx1 ← idx + 1#usize
-                    ok (cont (val1, idx1))
-              else ok (done (core.result.Result.Err abi.EBUSY))
-            else ok (done (core.result.Result.Err abi.EBUSY))
-          else ok (done (core.result.Result.Err abi.EBUSY))
-      else
-        if 65#u8 <= ch
-        then
-          if ch <= 70#u8
-          then
-            if radix = 16#u32
-            then
-              let i1 ← ch - 65#u8
-              let i2 ← i1 + 10#u8
-              let digit ← lift (UScalar.cast .Usize i2)
-              let o ← core.num.Usize.checked_mul acc base
-              match o with
-              | core.option.Option.None =>
-                ok (done (core.result.Result.Err abi.EBUSY))
-              | core.option.Option.Some val =>
-                let o1 ← core.num.Usize.checked_add val digit
-                match o1 with
-                | core.option.Option.None =>
-                  ok (done (core.result.Result.Err abi.EBUSY))
-                | core.option.Option.Some val1 =>
-                  let idx1 ← idx + 1#usize
-                  ok (cont (val1, idx1))
-            else ok (done (core.result.Result.Err abi.EBUSY))
-          else ok (done (core.result.Result.Err abi.EBUSY))
-        else ok (done (core.result.Result.Err abi.EBUSY))
-  else ok (done (core.result.Result.Ok acc))
-
-/-- [inline_hook_core::maps::parse_uint]: loop 0:
-    Source: 'src/engine/maps.rs', lines 257:4-276:1
-    Visibility: public -/
-@[rust_loop]
-def maps.parse_uint_loop0
-  (bytes : Slice Std.U8) (radix : Std.U32) (base : Std.Usize) (acc : Std.Usize)
-  (idx : Std.Usize) :
-  RustM (core.result.Result Std.Usize Std.I32)
-  := do
-  loop
-    (fun (acc1, idx1) => maps.parse_uint_loop0.body bytes radix base acc1 idx1)
-    (acc, idx)
-
-/-- [inline_hook_core::maps::parse_uint]: loop body 1:
-    Source: 'src/engine/maps.rs', lines 257:4-276:1
-    Visibility: public -/
-@[rust_loop_body]
-def maps.parse_uint_loop1.body
-  (bytes : Slice Std.U8) (radix : Std.U32) (base : Std.Usize) (acc : Std.Usize)
-  (idx : Std.Usize) :
-  RustM (ControlFlow (Std.Usize × Std.Usize) (core.result.Result Std.Usize
-    Std.I32))
-  := do
-  let i ← core.slice.Slice.len bytes
-  if idx < i
-  then
-    let ch ← Slice.index_usize bytes idx
-    if 48#u8 <= ch
-    then
-      if ch <= 57#u8
-      then
-        let i1 ← ch - 48#u8
-        let digit ← lift (UScalar.cast .Usize i1)
-        let o ← core.num.Usize.checked_mul acc base
-        match o with
-        | core.option.Option.None =>
-          ok (done (core.result.Result.Err abi.EBUSY))
-        | core.option.Option.Some val =>
-          let o1 ← core.num.Usize.checked_add val digit
-          match o1 with
-          | core.option.Option.None =>
-            ok (done (core.result.Result.Err abi.EBUSY))
-          | core.option.Option.Some val1 =>
-            let idx1 ← idx + 1#usize
-            ok (cont (val1, idx1))
-      else
-        if 97#u8 <= ch
-        then
-          if ch <= 102#u8
-          then
-            if radix = 16#u32
-            then
-              let i1 ← ch - 97#u8
-              let i2 ← i1 + 10#u8
-              let digit ← lift (UScalar.cast .Usize i2)
-              let o ← core.num.Usize.checked_mul acc base
-              match o with
-              | core.option.Option.None =>
-                ok (done (core.result.Result.Err abi.EBUSY))
-              | core.option.Option.Some val =>
-                let o1 ← core.num.Usize.checked_add val digit
-                match o1 with
-                | core.option.Option.None =>
-                  ok (done (core.result.Result.Err abi.EBUSY))
-                | core.option.Option.Some val1 =>
-                  let idx1 ← idx + 1#usize
-                  ok (cont (val1, idx1))
-            else ok (done (core.result.Result.Err abi.EBUSY))
-          else
-            if 65#u8 <= ch
-            then
-              if ch <= 70#u8
-              then
-                if radix = 16#u32
-                then
-                  let i1 ← ch - 65#u8
-                  let i2 ← i1 + 10#u8
-                  let digit ← lift (UScalar.cast .Usize i2)
-                  let o ← core.num.Usize.checked_mul acc base
-                  match o with
-                  | core.option.Option.None =>
-                    ok (done (core.result.Result.Err abi.EBUSY))
-                  | core.option.Option.Some val =>
-                    let o1 ← core.num.Usize.checked_add val digit
-                    match o1 with
-                    | core.option.Option.None =>
-                      ok (done (core.result.Result.Err abi.EBUSY))
-                    | core.option.Option.Some val1 =>
-                      let idx1 ← idx + 1#usize
-                      ok (cont (val1, idx1))
-                else ok (done (core.result.Result.Err abi.EBUSY))
-              else ok (done (core.result.Result.Err abi.EBUSY))
-            else ok (done (core.result.Result.Err abi.EBUSY))
-        else
-          if 65#u8 <= ch
-          then
-            if ch <= 70#u8
-            then
-              if radix = 16#u32
-              then
-                let i1 ← ch - 65#u8
-                let i2 ← i1 + 10#u8
-                let digit ← lift (UScalar.cast .Usize i2)
-                let o ← core.num.Usize.checked_mul acc base
-                match o with
-                | core.option.Option.None =>
-                  ok (done (core.result.Result.Err abi.EBUSY))
-                | core.option.Option.Some val =>
-                  let o1 ← core.num.Usize.checked_add val digit
-                  match o1 with
-                  | core.option.Option.None =>
-                    ok (done (core.result.Result.Err abi.EBUSY))
-                  | core.option.Option.Some val1 =>
-                    let idx1 ← idx + 1#usize
-                    ok (cont (val1, idx1))
-              else ok (done (core.result.Result.Err abi.EBUSY))
-            else ok (done (core.result.Result.Err abi.EBUSY))
-          else ok (done (core.result.Result.Err abi.EBUSY))
-    else
-      if 97#u8 <= ch
-      then
-        if ch <= 102#u8
-        then
-          if radix = 16#u32
-          then
-            let i1 ← ch - 97#u8
-            let i2 ← i1 + 10#u8
-            let digit ← lift (UScalar.cast .Usize i2)
-            let o ← core.num.Usize.checked_mul acc base
-            match o with
-            | core.option.Option.None =>
-              ok (done (core.result.Result.Err abi.EBUSY))
-            | core.option.Option.Some val =>
-              let o1 ← core.num.Usize.checked_add val digit
-              match o1 with
-              | core.option.Option.None =>
-                ok (done (core.result.Result.Err abi.EBUSY))
-              | core.option.Option.Some val1 =>
-                let idx1 ← idx + 1#usize
-                ok (cont (val1, idx1))
-          else ok (done (core.result.Result.Err abi.EBUSY))
-        else
-          if 65#u8 <= ch
-          then
-            if ch <= 70#u8
-            then
-              if radix = 16#u32
-              then
-                let i1 ← ch - 65#u8
-                let i2 ← i1 + 10#u8
-                let digit ← lift (UScalar.cast .Usize i2)
-                let o ← core.num.Usize.checked_mul acc base
-                match o with
-                | core.option.Option.None =>
-                  ok (done (core.result.Result.Err abi.EBUSY))
-                | core.option.Option.Some val =>
-                  let o1 ← core.num.Usize.checked_add val digit
-                  match o1 with
-                  | core.option.Option.None =>
-                    ok (done (core.result.Result.Err abi.EBUSY))
-                  | core.option.Option.Some val1 =>
-                    let idx1 ← idx + 1#usize
-                    ok (cont (val1, idx1))
-              else ok (done (core.result.Result.Err abi.EBUSY))
-            else ok (done (core.result.Result.Err abi.EBUSY))
-          else ok (done (core.result.Result.Err abi.EBUSY))
-      else
-        if 65#u8 <= ch
-        then
-          if ch <= 70#u8
-          then
-            if radix = 16#u32
-            then
-              let i1 ← ch - 65#u8
-              let i2 ← i1 + 10#u8
-              let digit ← lift (UScalar.cast .Usize i2)
-              let o ← core.num.Usize.checked_mul acc base
-              match o with
-              | core.option.Option.None =>
-                ok (done (core.result.Result.Err abi.EBUSY))
-              | core.option.Option.Some val =>
-                let o1 ← core.num.Usize.checked_add val digit
-                match o1 with
-                | core.option.Option.None =>
-                  ok (done (core.result.Result.Err abi.EBUSY))
-                | core.option.Option.Some val1 =>
-                  let idx1 ← idx + 1#usize
-                  ok (cont (val1, idx1))
-            else ok (done (core.result.Result.Err abi.EBUSY))
-          else ok (done (core.result.Result.Err abi.EBUSY))
-        else ok (done (core.result.Result.Err abi.EBUSY))
-  else ok (done (core.result.Result.Ok acc))
-
-/-- [inline_hook_core::maps::parse_uint]: loop 1:
-    Source: 'src/engine/maps.rs', lines 257:4-276:1
-    Visibility: public -/
-@[rust_loop]
-def maps.parse_uint_loop1
-  (bytes : Slice Std.U8) (radix : Std.U32) (base : Std.Usize) (acc : Std.Usize)
-  (idx : Std.Usize) :
-  RustM (core.result.Result Std.Usize Std.I32)
-  := do
-  loop
-    (fun (acc1, idx1) => maps.parse_uint_loop1.body bytes radix base acc1 idx1)
-    (acc, idx)
-
-/-- [inline_hook_core::maps::parse_uint]:
-    Source: 'src/engine/maps.rs', lines 250:0-276:1
-    Visibility: public -/
-def maps.parse_uint
-  (bytes : Slice Std.U8) (radix : Std.U32) :
-  RustM (core.result.Result Std.Usize Std.I32)
-  := do
-  let b ← core.slice.Slice.is_empty bytes
-  if b
-  then ok (core.result.Result.Err abi.EBUSY)
-  else
-    if radix != 10#u32
-    then
-      if radix != 16#u32
-      then ok (core.result.Result.Err abi.EBUSY)
-      else
-        let base ← lift (UScalar.cast .Usize radix)
-        maps.parse_uint_loop0 bytes radix base 0#usize 0#usize
-    else
-      let base ← lift (UScalar.cast .Usize radix)
-      maps.parse_uint_loop1 bytes radix base 0#usize 0#usize
-
-/-- [inline_hook_core::maps::format_proc_status]: loop body 0:
-    Source: 'src/engine/maps.rs', lines 286:8-290:9
-    Visibility: public -/
-@[rust_loop_body]
-def maps.format_proc_status_loop.body
-  (tid : Std.Usize) (path : Array Std.U8 24#usize) (pos : Std.Usize) :
-  RustM (ControlFlow (Std.Usize × (Array Std.U8 24#usize) × Std.Usize)
-    ((Array Std.U8 24#usize) × Std.Usize))
-  := do
-  if tid != 0#usize
-  then
-    if pos > 6#usize
-    then
-      let pos1 ← pos - 1#usize
-      let i ← tid % 10#usize
-      let i1 ← lift (UScalar.cast .U8 i)
-      let i2 ← 48#u8 + i1
-      let a ← Array.update path pos1 i2
-      let tid1 ← tid / 10#usize
-      ok (cont (tid1, a, pos1))
-    else ok (done (path, pos))
-  else ok (done (path, pos))
-
-/-- [inline_hook_core::maps::format_proc_status]: loop 0:
-    Source: 'src/engine/maps.rs', lines 286:8-290:9
-    Visibility: public -/
-@[rust_loop]
-def maps.format_proc_status_loop
-  (tid : Std.Usize) (path : Array Std.U8 24#usize) (pos : Std.Usize) :
-  RustM ((Array Std.U8 24#usize) × Std.Usize)
-  := do
-  loop
-    (fun (tid1, path1, pos1) => maps.format_proc_status_loop.body tid1 path1
-      pos1)
-    (tid, path, pos)
-
-/-- [inline_hook_core::maps::format_proc_status]:
-    Source: 'src/engine/maps.rs', lines 280:0-300:1
-    Visibility: public -/
-def maps.format_proc_status
-  (tid : Std.Usize) : RustM ((Array Std.U8 24#usize) × Std.Usize) := do
-  if tid = 0#usize
-  then
-    let start ← 15#usize - 6#usize
-    let path ←
-      Array.update
-        (Array.make 24#usize [
-           47#u8, 112#u8, 114#u8, 111#u8, 99#u8, 47#u8, 48#u8, 48#u8, 48#u8,
-           48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 47#u8, 115#u8,
-           116#u8, 97#u8, 116#u8, 117#u8, 115#u8, 0#u8
-           ] : Array Std.U8 24#usize) start 47#u8
-    let i ← start + 1#usize
-    let path1 ← Array.update path i 112#u8
-    let i1 ← start + 2#usize
-    let path2 ← Array.update path1 i1 114#u8
-    let i2 ← start + 3#usize
-    let path3 ← Array.update path2 i2 111#u8
-    let i3 ← start + 4#usize
-    let path4 ← Array.update path3 i3 99#u8
-    let i4 ← start + 5#usize
-    let path5 ← Array.update path4 i4 47#u8
-    ok (path5, start)
-  else
-    let (path, pos) ←
-      maps.format_proc_status_loop tid
-        (Array.make 24#usize [
-          47#u8, 112#u8, 114#u8, 111#u8, 99#u8, 47#u8, 48#u8, 48#u8, 48#u8,
-          48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 47#u8, 115#u8,
-          116#u8, 97#u8, 116#u8, 117#u8, 115#u8, 0#u8
-          ]) 16#usize
-    let start ← pos - 6#usize
-    let path1 ← Array.update path start 47#u8
-    let i ← start + 1#usize
-    let path2 ← Array.update path1 i 112#u8
-    let i1 ← start + 2#usize
-    let path3 ← Array.update path2 i1 114#u8
-    let i2 ← start + 3#usize
-    let path4 ← Array.update path3 i2 111#u8
-    let i3 ← start + 4#usize
-    let path5 ← Array.update path4 i3 99#u8
-    let i4 ← start + 5#usize
-    let path6 ← Array.update path5 i4 47#u8
-    ok (path6, start)
-
-/-- [inline_hook_core::maps::signal_is_blocked]:
-    Source: 'src/engine/maps.rs', lines 304:0-309:1
-    Visibility: public -/
-def maps.signal_is_blocked
-  (mask : Std.Usize) (sig : Std.Usize) : RustM Bool := do
-  if sig = 0#usize
-  then ok true
-  else
-    if sig > 64#usize
-    then ok true
-    else
-      let i ← sig - 1#usize
-      let i1 ← 1#usize <<< i
-      let i2 ← lift (mask &&& i1)
-      ok (i2 != 0#usize)
-
-/-- [inline_hook_core::maps::stat_field]: loop body 0:
-    Source: 'src/engine/maps.rs', lines 317:4-319:5 -/
-@[rust_loop_body]
-def maps.stat_field_loop0.body
-  (line : Slice Std.U8) (pos : Std.Usize) :
-  RustM (ControlFlow Std.Usize Std.Usize)
-  := do
-  if pos > 0#usize
-  then
-    let i ← pos - 1#usize
-    let i1 ← Slice.index_usize line i
-    if i1 != 41#u8
-    then ok (cont i)
-    else ok (done pos)
-  else ok (done pos)
-
-/-- [inline_hook_core::maps::stat_field]: loop 0:
-    Source: 'src/engine/maps.rs', lines 317:4-319:5 -/
-@[rust_loop]
-def maps.stat_field_loop0
-  (line : Slice Std.U8) (pos : Std.Usize) : RustM Std.Usize := do
-  loop
-    (fun pos1 => maps.stat_field_loop0.body line pos1)
-    pos
-
-/-- [inline_hook_core::maps::stat_field]: loop body 1:
-    Source: 'src/engine/maps.rs', lines 324:4-335:5 -/
-@[rust_loop_body]
-def maps.stat_field_loop1.body
-  (line : Slice Std.U8) (skip : Std.Usize) (pos : Std.Usize)
-  (start : Std.Usize) :
-  RustM (ControlFlow (Std.Usize × Std.Usize × Std.Usize) (Std.Usize ×
-    Std.Usize × Std.Usize))
-  := do
-  let i ← core.slice.Slice.len line
-  if pos < i
-  then
-    let i1 ← Slice.index_usize line pos
-    let b ←
-      match i1 with
-      | 32#uscalar => ok true
-      | _ =>
-        if 9#u8 <= i1
-        then if i1 <= 13#u8
-             then ok true
-             else ok false
-        else ok false
-    if b
-    then
-      if start < pos
-      then
-        if skip = 0#usize
-        then ok (done (skip, pos, start))
-        else
-          let skip1 ← skip - 1#usize
-          let start1 ← pos + 1#usize
-          ok (cont (skip1, start1, start1))
-      else let start1 ← pos + 1#usize
-           ok (cont (skip, start1, start1))
-    else let pos1 ← pos + 1#usize
-         ok (cont (skip, pos1, start))
-  else ok (done (skip, pos, start))
-
-/-- [inline_hook_core::maps::stat_field]: loop 1:
-    Source: 'src/engine/maps.rs', lines 324:4-335:5 -/
-@[rust_loop]
-def maps.stat_field_loop1
-  (line : Slice Std.U8) (skip : Std.Usize) (pos : Std.Usize)
-  (start : Std.Usize) :
-  RustM (Std.Usize × Std.Usize × Std.Usize)
-  := do
-  loop
-    (fun (skip1, pos1, start1) => maps.stat_field_loop1.body line skip1 pos1
-      start1)
-    (skip, pos, start)
-
-/-- [inline_hook_core::maps::stat_field]:
-    Source: 'src/engine/maps.rs', lines 312:0-340:1 -/
-def maps.stat_field
-  (line : Slice Std.U8) (skip : Std.Usize) :
-  RustM (core.option.Option (Slice Std.U8))
-  := do
-  let pos ← core.slice.Slice.len line
-  if pos = 0#usize
-  then ok core.option.Option.None
-  else
-    let i ← pos - 1#usize
-    let i1 ← Slice.index_usize line i
-    if i1 != 10#u8
-    then ok core.option.Option.None
-    else
-      let pos1 ← maps.stat_field_loop0 line pos
-      if pos1 = 0#usize
-      then ok core.option.Option.None
-      else
-        let (skip1, pos2, start) ← maps.stat_field_loop1 line skip pos1 pos1
-        if skip1 != 0#usize
-        then ok core.option.Option.None
-        else
-          core.slice.Slice.get
-            (core.ops.range.RangeUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
-            Std.U8) line { start, «end» := pos2 }
-
-/-- [inline_hook_core::maps::parse_stat_starttime]:
-    Source: 'src/engine/maps.rs', lines 343:0-345:1
-    Visibility: public -/
-def maps.parse_stat_starttime
-  (line : Slice Std.U8) : RustM (core.option.Option Std.Usize) := do
-  let o ← maps.stat_field line 19#usize
+  let o ← stack_args.x86_is_trap tail
   let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
   match cf with
   | core.ops.control_flow.ControlFlow.Continue val =>
-    let r ← maps.parse_uint val 10#u32
-    core.result.Result.ok r
+    if val
+    then ok (core.option.Option.Some (st, false, core.option.Option.None))
+    else
+      let r ← x86.decode_meta tail true
+      let o1 ← core.result.Result.ok r
+      let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let i ← lift (val1.flags &&& 4#u8)
+        let i1 ← lift (val1.flags &&& 8#u8)
+        let i2 ← lift (val1.flags &&& 2#u8)
+        let i3 ← lift (val1.flags &&& 64#u8)
+        if i1 != 0#u8
+        then ok core.option.Option.None
+        else
+          let min_off ← stack_args.x86_min_off st
+          let o2 ← core.num.Usize.checked_add st.pos val1.ins.len
+          let cf2 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o2
+          match cf2 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            let (r1, is_branch) ←
+              match val1.ins.relative with
+              | x86.Relative.None => ok (x86.Relative.None, false)
+              | x86.Relative.Rip => ok (x86.Relative.Rip, false)
+              | x86.Relative.Call => ok (x86.Relative.Call, true)
+              | x86.Relative.Jump => ok (x86.Relative.Jump, true)
+              | x86.Relative.Cond _ => ok (val1.ins.relative, true)
+            if is_branch
+            then
+              if i3 != 0#u8
+              then ok core.option.Option.None
+              else
+                let b ←
+                  x86.Relative.Insts.CoreCmpPartialEqRelative.eq r1
+                    x86.Relative.Call
+                if b
+                then ok core.option.Option.None
+                else
+                  let i4 ← lift (UScalar.cast .U64 st.pos)
+                  let r2 ←
+                    x86.target tail i4 { val1.ins with relative := r1 }
+                  let o3 ← core.result.Result.ok r2
+                  let cf3 ←
+                    core.option.Option.Insts.CoreOpsTry_traitTry.branch o3
+                  match cf3 with
+                  | core.ops.control_flow.ControlFlow.Continue val3 =>
+                    let tgt ← lift (UScalar.cast .Usize val3)
+                    ok (core.option.Option.Some ({ st with pos := val2 }, ¬
+                      val1.ins.terminal, core.option.Option.Some tgt))
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                      (stack_args.St × Bool × (core.option.Option Std.Usize))
+                      residual
+            else
+              match val1.modrm with
+              | core.option.Option.None =>
+                stack_args.x86_nomodrm { st with pos := val2 }
+                  { val1 with ins := { val1.ins with relative := r1 } } min_off
+              | core.option.Option.Some mm =>
+                let md ← mm.mb >>> 6#i32
+                let i4 ← mm.mb >>> 3#i32
+                let rf ← lift (i4 &&& 7#u8)
+                let rmf ← lift (mm.mb &&& 7#u8)
+                let i5 ← lift (val1.rex &&& 4#u8)
+                let i6 ← i5 <<< 1#i32
+                let reg ← lift (rf ||| i6)
+                let i7 ← lift (val1.rex &&& 1#u8)
+                let i8 ← i7 <<< 3#i32
+                let rm ← lift (rmf ||| i8)
+                if (i3 != 0#u8) && (md = 3#u8)
+                then ok core.option.Option.None
+                else
+                  if ((val1.map = 1#u8) && (val1.vex = 0#u8)) && (val1.op =
+                    31#u8)
+                  then
+                    if i3 != 0#u8
+                    then ok core.option.Option.None
+                    else
+                      ok (core.option.Option.Some ({ st with pos := val2 },
+                        true, core.option.Option.None))
+                  else
+                    let (base, index) ←
+                      stack_args.x86_sib md rmf rm mm.sib val1.rex
+                    if ((val1.map = 0#u8) && (val1.vex = 0#u8)) && (val1.op =
+                      141#u8)
+                    then
+                      if i3 != 0#u8
+                      then ok core.option.Option.None
+                      else
+                        let i9 ← lift (val1.rex &&& 8#u8)
+                        let o3 ←
+                          stack_args.x86_lea { st with pos := val2 } reg base
+                            index mm.disp (i9 != 0#u8) (i != 0#u8)
+                        let cf3 ←
+                          core.option.Option.Insts.CoreOpsTry_traitTry.branch
+                            o3
+                        match cf3 with
+                        | core.ops.control_flow.ControlFlow.Continue val3 =>
+                          ok (core.option.Option.Some (val3, true,
+                            core.option.Option.None))
+                        | core.ops.control_flow.ControlFlow.Break residual =>
+                          core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                            (stack_args.St × Bool × (core.option.Option
+                            Std.Usize)) residual
+                    else
+                      if md != 3#u8
+                      then
+                        if ((val1.vex = 2#u8) && (md = 1#u8)) || ((((
+                          val1.map = 1#u8) && (val1.vex = 0#u8)) && (
+                          val1.op = 199#u8)) && (rf != 1#u8))
+                        then ok core.option.Option.None
+                        else
+                          let width ←
+                            stack_args.x86_access_width val1.map val1.op
+                              val1.rex (i != 0#u8) val1.vex
+                          let o3 ←
+                            stack_args.mem_access { st with pos := val2 } base
+                              index mm.disp width 4#u8 5#u8 min_off (i2 !=
+                              0#u8)
+                          let cf3 ←
+                            core.option.Option.Insts.CoreOpsTry_traitTry.branch
+                              o3
+                          match cf3 with
+                          | core.ops.control_flow.ControlFlow.Continue val3 =>
+                            let (lo, hi) := val3
+                            if (val1.map = 0#u8) && (val1.vex = 0#u8)
+                            then
+                              let o4 ←
+                                stack_args.x86_plain_modrm
+                                  { st with pos := val2 }
+                                  {
+                                    val1
+                                      with
+                                      ins := { val1.ins with relative := r1 }
+                                  } mm tail lo hi
+                              let cf4 ←
+                                core.option.Option.Insts.CoreOpsTry_traitTry.branch
+                                  o4
+                              match cf4 with
+                              | core.ops.control_flow.ControlFlow.Continue val4
+                                =>
+                                ok (core.option.Option.Some (val4, true,
+                                  core.option.Option.None))
+                              | core.ops.control_flow.ControlFlow.Break
+                                residual =>
+                                core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                                  (stack_args.St × Bool × (core.option.Option
+                                  Std.Usize)) residual
+                            else
+                              let o4 ←
+                                stack_args.x86_ext_modrm
+                                  { st with pos := val2 }
+                                  {
+                                    val1
+                                      with
+                                      ins := { val1.ins with relative := r1 }
+                                  } md reg rm lo hi
+                              let cf4 ←
+                                core.option.Option.Insts.CoreOpsTry_traitTry.branch
+                                  o4
+                              match cf4 with
+                              | core.ops.control_flow.ControlFlow.Continue val4
+                                =>
+                                ok (core.option.Option.Some (val4, true,
+                                  core.option.Option.None))
+                              | core.ops.control_flow.ControlFlow.Break
+                                residual =>
+                                core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                                  (stack_args.St × Bool × (core.option.Option
+                                  Std.Usize)) residual
+                          | core.ops.control_flow.ControlFlow.Break residual =>
+                            core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                              (stack_args.St × Bool × (core.option.Option
+                              Std.Usize)) residual
+                      else
+                        if (val1.map = 0#u8) && (val1.vex = 0#u8)
+                        then
+                          let o3 ←
+                            stack_args.x86_plain_modrm { st with pos := val2 }
+                              {
+                                val1
+                                  with
+                                  ins := { val1.ins with relative := r1 }
+                              } mm tail 0#i32 0#i32
+                          let cf3 ←
+                            core.option.Option.Insts.CoreOpsTry_traitTry.branch
+                              o3
+                          match cf3 with
+                          | core.ops.control_flow.ControlFlow.Continue val3 =>
+                            ok (core.option.Option.Some (val3, true,
+                              core.option.Option.None))
+                          | core.ops.control_flow.ControlFlow.Break residual =>
+                            core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                              (stack_args.St × Bool × (core.option.Option
+                              Std.Usize)) residual
+                        else
+                          let o3 ←
+                            stack_args.x86_ext_modrm { st with pos := val2 }
+                              {
+                                val1
+                                  with
+                                  ins := { val1.ins with relative := r1 }
+                              } md reg rm 0#i32 0#i32
+                          let cf3 ←
+                            core.option.Option.Insts.CoreOpsTry_traitTry.branch
+                              o3
+                          match cf3 with
+                          | core.ops.control_flow.ControlFlow.Continue val3 =>
+                            ok (core.option.Option.Some (val3, true,
+                              core.option.Option.None))
+                          | core.ops.control_flow.ControlFlow.Break residual =>
+                            core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                              (stack_args.St × Bool × (core.option.Option
+                              Std.Usize)) residual
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+              (stack_args.St × Bool × (core.option.Option Std.Usize))
+              residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+          (stack_args.St × Bool × (core.option.Option Std.Usize)) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+      (stack_args.St × Bool × (core.option.Option Std.Usize)) residual
+
+/-- [inline_hook_core::stack_args::arm_pair_info]:
+    Source: 'src/arch/stack_args.rs', lines 607:0-629:1
+    Visibility: public -/
+def stack_args.arm_pair_info
+  (word : Std.U32) : RustM (Std.I32 × Std.I32 × Bool) := do
+  let i ← word >>> 30#i32
+  let opc ← lift (i &&& 3#u32)
+  let i1 ← word >>> 26#i32
+  let vec_bit ← lift (i1 &&& 1#u32)
+  let i2 ← word >>> 22#i32
+  let i3 ← lift (i2 &&& 1#u32)
+  let i4 ← word >>> 23#i32
+  let md ← lift (i4 &&& 3#u32)
+  if vec_bit = 0#u32
+  then
+    if opc = 0#u32
+    then
+      let i5 ← word >>> 15#i32
+      let i6 ← lift (i5 &&& 127#u32)
+      let i7 ← lift (UScalar.hcast .I32 i6)
+      let i8 ← i7 <<< 25#i32
+      let imm7 ← i8 >>> 25#i32
+      let i9 ← imm7 <<< 2#u32
+      let i10 ← 2#i32 <<< 2#u32
+      ok (i9, i10, true)
+    else
+      if ((opc = 1#u32) && (i3 != 0#u32)) && (md != 0#u32)
+      then
+        let i5 ← word >>> 15#i32
+        let i6 ← lift (i5 &&& 127#u32)
+        let i7 ← lift (UScalar.hcast .I32 i6)
+        let i8 ← i7 <<< 25#i32
+        let imm7 ← i8 >>> 25#i32
+        let i9 ← imm7 <<< 2#u32
+        let i10 ← 2#i32 <<< 2#u32
+        ok (i9, i10, true)
+      else
+        if opc = 2#u32
+        then
+          let i5 ← word >>> 15#i32
+          let i6 ← lift (i5 &&& 127#u32)
+          let i7 ← lift (UScalar.hcast .I32 i6)
+          let i8 ← i7 <<< 25#i32
+          let imm7 ← i8 >>> 25#i32
+          let i9 ← imm7 <<< 3#u32
+          let i10 ← 2#i32 <<< 3#u32
+          ok (i9, i10, true)
+        else ok (0#i32, 0#i32, false)
+  else
+    if opc <= 2#u32
+    then
+      let scale ← 2#u32 + opc
+      let i5 ← word >>> 15#i32
+      let i6 ← lift (i5 &&& 127#u32)
+      let i7 ← lift (UScalar.hcast .I32 i6)
+      let i8 ← i7 <<< 25#i32
+      let imm7 ← i8 >>> 25#i32
+      let i9 ← imm7 <<< scale
+      let i10 ← 2#i32 <<< scale
+      ok (i9, i10, true)
+    else ok (0#i32, 0#i32, false)
+
+/-- [inline_hook_core::stack_args::arm_single_info]:
+    Source: 'src/arch/stack_args.rs', lines 631:0-647:1
+    Visibility: public -/
+def stack_args.arm_single_info
+  (word : Std.U32) : RustM (Std.I32 × Std.I32 × Bool × Bool) := do
+  let i ← word >>> 30#i32
+  let size ← lift (i &&& 3#u32)
+  let i1 ← word >>> 26#i32
+  let vec_bit ← lift (i1 &&& 1#u32)
+  let i2 ← word >>> 22#i32
+  let opc ← lift (i2 &&& 3#u32)
+  if vec_bit = 0#u32
+  then
+    if (((size = 2#u32) || (size = 3#u32)) && (opc = 3#u32)) || ((size = 3#u32)
+      && (opc = 2#u32))
+    then ok (0#i32, 0#i32, false, false)
+    else
+      let i3 ← lift (UScalar.hcast .I32 size)
+      let i4 ← 1#i32 <<< size
+      ok (i3, i4, opc != 0#u32, true)
+  else
+    let i3 ← lift (opc &&& 2#u32)
+    if (size = 0#u32) && (i3 != 0#u32)
+    then let i4 ← lift (opc &&& 1#u32)
+         ok (4#i32, 16#i32, i4 != 0#u32, true)
+    else
+      let i4 ← lift (opc &&& 2#u32)
+      if i4 = 0#u32
+      then
+        let i5 ← lift (UScalar.hcast .I32 size)
+        let i6 ← 1#i32 <<< size
+        let i7 ← lift (opc &&& 1#u32)
+        ok (i5, i6, i7 != 0#u32, true)
+      else ok (0#i32, 0#i32, false, false)
+
+/-- [inline_hook_core::stack_args::arm_wb]:
+    Source: 'src/arch/stack_args.rs', lines 649:0-662:1 -/
+def stack_args.arm_wb
+  (st : stack_args.St) (rn : Std.U8) (md : Std.U32) (off : Std.I32)
+  (width : Std.I32) :
+  RustM (core.option.Option (Std.I32 × Std.I32 × Std.I32))
+  := do
+  if (rn = 31#u8) && ((md = 1#u32) || (md = 3#u32))
+  then
+    let o ← core.num.I32.checked_add st.sp off
+    let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      if val > 0#i32
+      then ok core.option.Option.None
+      else
+        let min ← if (rn = 31#u8) && (md = 3#u32)
+                    then ok val
+                    else ok st.sp
+        let disp ← if md = 1#u32
+                     then ok 0#i32
+                     else ok off
+        let o1 ←
+          stack_args.mem_access st (core.option.Option.Some rn)
+            core.option.Option.None disp width 31#u8 29#u8 min false
+        let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
+        match cf1 with
+        | core.ops.control_flow.ControlFlow.Continue val1 =>
+          let (lo, hi) := val1
+          ok (core.option.Option.Some (lo, hi, val))
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+            (Std.I32 × Std.I32 × Std.I32) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+        (Std.I32 × Std.I32 × Std.I32) residual
+  else
+    let min ← if (rn = 31#u8) && (md = 3#u32)
+                then ok st.sp
+                else ok st.sp
+    let disp ← if md = 1#u32
+                 then ok 0#i32
+                 else ok off
+    let o ←
+      stack_args.mem_access st (core.option.Option.Some rn)
+        core.option.Option.None disp width 31#u8 29#u8 min false
+    let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let (lo, hi) := val
+      ok (core.option.Option.Some (lo, hi, st.sp))
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+        (Std.I32 × Std.I32 × Std.I32) residual
+
+/-- [inline_hook_core::stack_args::arm_apply_wb]:
+    Source: 'src/arch/stack_args.rs', lines 664:0-677:1 -/
+def stack_args.arm_apply_wb
+  (st : stack_args.St) (rn : Std.U8) (wb : Bool) (old_fp : Std.I32)
+  (off : Std.I32) (nsp : Std.I32) :
+  RustM (core.option.Option stack_args.St)
+  := do
+  if (rn = 31#u8) && wb
+  then stack_args.St.with_sp st (core.option.Option.Some nsp)
+  else
+    if ((rn = 29#u8) && wb) && (old_fp != 2#i32)
+    then
+      let o ← core.num.I32.checked_add old_fp off
+      let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        if val <= 0#i32
+        then
+          let s ← stack_args.St.with_fp st val
+          ok (core.option.Option.Some s)
+        else ok core.option.Option.None
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+          stack_args.St residual
+    else ok (core.option.Option.Some st)
+
+/-- [inline_hook_core::stack_args::arm_add_imm]:
+    Source: 'src/arch/stack_args.rs', lines 679:0-733:1 -/
+def stack_args.arm_add_imm
+  (st : stack_args.St) (word : Std.U32) (rd : Std.U8) (rn : Std.U8) :
+  RustM (core.option.Option stack_args.St)
+  := do
+  let i ← word >>> 31#i32
+  let i1 ← lift (word &&& 1073741824#u32)
+  let i2 ← lift (word &&& 536870912#u32)
+  let i3 ← lift (word &&& 4194304#u32)
+  let shift ← if i3 != 0#u32
+                then ok 12#i32
+                else ok 0#i32
+  let i4 ← word >>> 10#i32
+  let i5 ← lift (i4 &&& 4095#u32)
+  let i6 ← i5 <<< shift
+  let imm ← lift (UScalar.hcast .I32 i6)
+  let delta1 ← if i1 != 0#u32
+                 then -. imm
+                 else ok imm
+  if i2 != 0#u32
+  then
+    if (rn = 31#u8) || ((rn = 29#u8) && (st.fp != 2#i32))
+    then ok core.option.Option.None
+    else
+      if rd = 29#u8
+      then
+        let s ← stack_args.St.with_fp st 2#i32
+        ok (core.option.Option.Some s)
+      else ok (core.option.Option.Some st)
+  else
+    if rn = 31#u8
+    then
+      if i != 0#u32
+      then
+        if rd = 31#u8
+        then
+          let o ← core.num.I32.checked_add st.sp delta1
+          stack_args.St.with_sp st o
+        else
+          if rd = 29#u8
+          then
+            let o ← core.num.I32.checked_add st.sp delta1
+            let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+            match cf with
+            | core.ops.control_flow.ControlFlow.Continue val =>
+              if val <= 0#i32
+              then
+                let s ← stack_args.St.with_fp st val
+                ok (core.option.Option.Some s)
+              else ok core.option.Option.None
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                stack_args.St residual
+          else ok core.option.Option.None
+      else ok core.option.Option.None
+    else
+      if rd = 31#u8
+      then
+        if ((i != 0#u32) && (rn = 29#u8)) && (st.fp <= 0#i32)
+        then
+          let o ← core.num.I32.checked_add st.fp delta1
+          stack_args.St.with_sp st o
+        else ok core.option.Option.None
+      else
+        if rn = 29#u8
+        then
+          if st.fp = 2#i32
+          then ok (core.option.Option.Some st)
+          else
+            if ((rd = 29#u8) && (i != 0#u32)) && (st.fp <= 0#i32)
+            then
+              let o ← core.num.I32.checked_add st.fp delta1
+              let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+              match cf with
+              | core.ops.control_flow.ControlFlow.Continue val =>
+                if val <= 0#i32
+                then
+                  let s ← stack_args.St.with_fp st val
+                  ok (core.option.Option.Some s)
+                else ok core.option.Option.None
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                  stack_args.St residual
+            else ok core.option.Option.None
+        else
+          if rd = 29#u8
+          then
+            let s ← stack_args.St.with_fp st 2#i32
+            ok (core.option.Option.Some s)
+          else ok (core.option.Option.Some st)
+
+/-- [inline_hook_core::stack_args::arm_pair_mem]:
+    Source: 'src/arch/stack_args.rs', lines 735:0-768:1 -/
+def stack_args.arm_pair_mem
+  (st : stack_args.St) (lo : Std.I32) (hi : Std.I32) (elem : Std.I32)
+  (ld : Bool) (has29 : Bool) (rd : Std.U8) (rt2 : Std.U8) :
+  RustM (core.option.Option stack_args.St)
+  := do
+  if ld
+  then
+    if has29
+    then
+      if lo >= hi
+      then
+        let s ← stack_args.St.with_fp st 2#i32
+        ok (core.option.Option.Some s)
+      else
+        if (rd = 29#u8) && (rt2 = 29#u8)
+        then ok core.option.Option.None
+        else
+          let (fp_off, other_off) ←
+            if rd = 29#u8
+            then do
+                 let i ← lo + elem
+                 ok (lo, i)
+            else do
+                 let i ← lo + elem
+                 ok (i, lo)
+          let i ← other_off + elem
+          let o ← stack_args.mem_load st other_off i false true
+          let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+          match cf with
+          | core.ops.control_flow.ControlFlow.Continue val =>
+            let i1 ← fp_off + elem
+            stack_args.mem_load val fp_off i1 true true
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+              stack_args.St residual
+    else stack_args.mem_load st lo hi false true
+  else
+    if has29 && (st.fp != 2#i32)
+    then
+      if ((elem != 8#i32) || (lo >= hi)) || ((rd = 29#u8) && (rt2 = 29#u8))
+      then ok core.option.Option.None
+      else
+        let (fp_off, other_off) ←
+          if rd = 29#u8
+          then do
+               let i ← lo + 8#i32
+               ok (lo, i)
+          else do
+               let i ← lo + 8#i32
+               ok (i, lo)
+        let i ← other_off + 8#i32
+        let o ← stack_args.mem_store st other_off i false true
+        let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+        match cf with
+        | core.ops.control_flow.ControlFlow.Continue val =>
+          let i1 ← fp_off + 8#i32
+          stack_args.mem_store val fp_off i1 true true
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+            stack_args.St residual
+    else stack_args.mem_store st lo hi false true
+
+/-- [inline_hook_core::stack_args::arm_pair_op]:
+    Source: 'src/arch/stack_args.rs', lines 770:0-782:1 -/
+def stack_args.arm_pair_op
+  (st : stack_args.St) (word : Std.U32) (rd : Std.U8) (rn : Std.U8)
+  (rt2 : Std.U8) :
+  RustM (core.option.Option stack_args.St)
+  := do
+  let (off, width, valid) ← stack_args.arm_pair_info word
+  let i ← word >>> 23#i32
+  let md ← lift (i &&& 3#u32)
+  let i1 ← word >>> 22#i32
+  let i2 ← lift (i1 &&& 1#u32)
+  let i3 ← word >>> 26#i32
+  let vec_bit ← lift (i3 &&& 1#u32)
+  if (¬ valid) || ((((md = 1#u32) || (md = 3#u32)) && (rn = 29#u8)) &&
+    ((vec_bit = 0#u32) && ((rd = 29#u8) || (rt2 = 29#u8))))
+  then ok core.option.Option.None
+  else
+    let o ← stack_args.arm_wb st rn md off width
+    let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let (lo, hi, nsp) := val
+      let i4 ← width / 2#i32
+      let o1 ←
+        stack_args.arm_pair_mem st lo hi i4 (i2 != 0#u32) ((vec_bit = 0#u32) &&
+          ((rd = 29#u8) || (rt2 = 29#u8))) rd rt2
+      let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        stack_args.arm_apply_wb val1 rn ((md = 1#u32) || (md = 3#u32))
+          st.fp off nsp
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+          stack_args.St residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+        stack_args.St residual
+
+/-- [inline_hook_core::stack_args::arm_single_op]:
+    Source: 'src/arch/stack_args.rs', lines 784:0-804:1 -/
+def stack_args.arm_single_op
+  (st : stack_args.St) (word : Std.U32) (rd : Std.U8) (rn : Std.U8)
+  (uimm : Bool) :
+  RustM (core.option.Option stack_args.St)
+  := do
+  let (scale, width, ld, valid) ← stack_args.arm_single_info word
+  let i ← word >>> 26#i32
+  let vec_bit ← lift (i &&& 1#u32)
+  let md ←
+    if uimm
+    then ok 0#u32
+    else do
+         let i1 ← word >>> 10#i32
+         ok (i1 &&& 3#u32)
+  if (¬ valid) || (((((md = 1#u32) || (md = 3#u32)) && (rn = 29#u8)) &&
+    (vec_bit = 0#u32)) && (rd = 29#u8))
+  then ok core.option.Option.None
+  else
+    let off ←
+      if uimm
+      then
+        do
+        let i1 ← word >>> 10#i32
+        let i2 ← lift (i1 &&& 4095#u32)
+        let i3 ← i2 <<< scale
+        ok (UScalar.hcast .I32 i3)
+      else
+        do
+        let i1 ← word >>> 12#i32
+        let i2 ← lift (i1 &&& 511#u32)
+        let i3 ← lift (UScalar.hcast .I32 i2)
+        let i4 ← i3 <<< 23#i32
+        i4 >>> 23#i32
+    let o ← stack_args.arm_wb st rn md off width
+    let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let (lo, hi, nsp) := val
+      if ld
+      then
+        let o1 ←
+          stack_args.mem_load st lo hi ((vec_bit = 0#u32) && (rd = 29#u8)) true
+        let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
+        match cf1 with
+        | core.ops.control_flow.ControlFlow.Continue val1 =>
+          stack_args.arm_apply_wb val1 rn ((md = 1#u32) || (md = 3#u32))
+            st.fp off nsp
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+            stack_args.St residual
+      else
+        let o1 ←
+          stack_args.mem_store st lo hi ((vec_bit = 0#u32) && (rd = 29#u8))
+            (width = 8#i32)
+        let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
+        match cf1 with
+        | core.ops.control_flow.ControlFlow.Continue val1 =>
+          stack_args.arm_apply_wb val1 rn ((md = 1#u32) || (md = 3#u32))
+            st.fp off nsp
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+            stack_args.St residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+        stack_args.St residual
+
+/-- [inline_hook_core::stack_args::is_arm_reg_alu]:
+    Source: 'src/arch/stack_args.rs', lines 806:0-819:1 -/
+def stack_args.is_arm_reg_alu (word : Std.U32) : RustM Bool := do
+  let i ← word >>> 10#i32
+  let op2 ← lift (i &&& 63#u32)
+  let i1 ← lift (word &&& 2145386496#u32)
+  let i2 ← lift (word &&& 2147418112#u32)
+  let i3 ← lift (word &&& 520093696#u32)
+  let i4 ← lift (word &&& 522190848#u32)
+  let i5 ← lift (word &&& 534838272#u32)
+  let i6 ← lift (word &&& 1071646720#u32)
+  let i7 ← lift (word &&& 2130706432#u32)
+  let i8 ← lift (word &&& 1071645712#u32)
+  ok ((((((((i3 = 167772160#u32) || (i4 = 184549376#u32)) || (i5 =
+    436207616#u32)) || (i6 = 444596224#u32)) || ((i1 = 448790528#u32) &&
+    ((((op2 = 2#u32) || (op2 = 3#u32)) || ((op2 >= 8#u32) && (op2 <= 11#u32)))
+    || ((op2 >= 16#u32) && (op2 <= 23#u32))))) || ((i2 = 1522532352#u32) &&
+    (op2 <= 8#u32))) || (i7 = 452984832#u32)) || (i8 = 977272832#u32))
+
+/-- [inline_hook_core::stack_args::arm_alu_op]:
+    Source: 'src/arch/stack_args.rs', lines 821:0-915:1 -/
+def stack_args.arm_alu_op
+  (st : stack_args.St) (word : Std.U32) (rd : Std.U8) (rn : Std.U8)
+  (rm : Std.U8) (rt2 : Std.U8) :
+  RustM (core.option.Option stack_args.St)
+  := do
+  let i ← lift (word &&& 991955968#u32)
+  let i1 ← lift (word &&& 16384#u32)
+  if (i = 941623296#u32) && (i1 != 0#u32)
+  then
+    let (_, _, ld, valid) ← stack_args.arm_single_info word
+    let i2 ← word >>> 26#i32
+    let i3 ← lift (i2 &&& 1#u32)
+    if ((¬ valid) || (rn = 31#u8)) || ((st.fp != 2#i32) && (((rn = 29#u8) ||
+      (rm = 29#u8)) || (((¬ ld) && (i3 = 0#u32)) && (rd = 29#u8))))
+    then ok core.option.Option.None
+    else
+      if (ld && (i3 = 0#u32)) && (rd = 29#u8)
+      then
+        let s ← stack_args.St.with_fp st 2#i32
+        ok (core.option.Option.Some s)
+      else ok (core.option.Option.Some st)
+  else
+    let i2 ← lift (word &&& 520093696#u32)
+    let i3 ← lift (word &&& 989855744#u32)
+    if (i2 = 268435456#u32) || (i3 = 402653184#u32)
+    then
+      let i4 ← lift (word &&& 520093696#u32)
+      let i5 ← word >>> 26#i32
+      let i6 ← lift (i5 &&& 1#u32)
+      let i7 ← word >>> 30#i32
+      let i8 ← lift (i7 &&& 3#u32)
+      let i9 ← lift (i5 &&& 1#u32)
+      if ((i4 = 268435456#u32) || ((i9 = 0#u32) && (¬ (((¬ (i4 =
+        268435456#u32)) && (i6 = 0#u32)) && (i8 = 3#u32))))) && (rd = 29#u8)
+      then
+        let st1 ← stack_args.St.with_fp st 2#i32
+        ok (core.option.Option.Some st1)
+      else ok (core.option.Option.Some st)
+    else
+      let i4 ← lift (word &&& 528482304#u32)
+      if i4 = 310378496#u32
+      then
+        let i5 ← word >>> 29#i32
+        let opc ← lift (i5 &&& 3#u32)
+        if (opc = 1#u32) || (((rd = 29#u8) && (opc = 3#u32)) && (st.fp !=
+          2#i32))
+        then ok core.option.Option.None
+        else
+          if rd = 29#u8
+          then
+            let s ← stack_args.St.with_fp st 2#i32
+            ok (core.option.Option.Some s)
+          else ok (core.option.Option.Some st)
+      else
+        let i5 ← lift (word &&& 528482304#u32)
+        if i5 = 301989888#u32
+        then
+          let i6 ← word >>> 29#i32
+          let i7 ← lift (i6 &&& 3#u32)
+          if ((i7 != 3#u32) && (rd = 31#u8)) || ((rn = 29#u8) && (st.fp !=
+            2#i32))
+          then ok core.option.Option.None
+          else
+            if rd = 29#u8
+            then
+              let s ← stack_args.St.with_fp st 2#i32
+              ok (core.option.Option.Some s)
+            else ok (core.option.Option.Some st)
+        else
+          let i6 ← lift (word &&& 520093696#u32)
+          if i6 = 318767104#u32
+          then
+            let i7 ← lift (word &&& 8388608#u32)
+            let i8 ← word >>> 29#i32
+            let i9 ← lift (i8 &&& 3#u32)
+            if (st.fp != 2#i32) && (((rn = 29#u8) || ((i7 != 0#u32) && (rm =
+              29#u8))) || (((¬ (i7 != 0#u32)) && (i9 = 1#u32)) && (rd =
+              29#u8)))
+            then ok core.option.Option.None
+            else
+              if rd = 29#u8
+              then
+                let s ← stack_args.St.with_fp st 2#i32
+                ok (core.option.Option.Some s)
+              else ok (core.option.Option.Some st)
+          else
+            let i7 ← lift (word &&& 534773760#u32)
+            if i7 = 186646528#u32
+            then
+              let i8 ← lift (word &&& 536870912#u32)
+              if ((rn = 31#u8) || ((i8 = 0#u32) && (rd = 31#u8))) || ((
+                st.fp != 2#i32) && ((rn = 29#u8) || (rm = 29#u8)))
+              then ok core.option.Option.None
+              else
+                if rd = 29#u8
+                then
+                  let s ← stack_args.St.with_fp st 2#i32
+                  ok (core.option.Option.Some s)
+                else ok (core.option.Option.Some st)
+            else
+              let b ← stack_args.is_arm_reg_alu word
+              if b
+              then
+                let i8 ← lift (word &&& 2147418112#u32)
+                let i9 ← lift (word &&& 2130706432#u32)
+                let i10 ← lift (word &&& 1071645712#u32)
+                if (st.fp != 2#i32) && (((rn = 29#u8) || ((¬ (i8 =
+                  1522532352#u32)) && (rm = 29#u8))) || ((i9 = 452984832#u32)
+                  && (rt2 = 29#u8)))
+                then ok core.option.Option.None
+                else
+                  if (¬ (i10 = 977272832#u32)) && (rd = 29#u8)
+                  then
+                    let s ← stack_args.St.with_fp st 2#i32
+                    ok (core.option.Option.Some s)
+                  else ok (core.option.Option.Some st)
+              else
+                let i8 ← lift (word &&& 2382364672#u32)
+                let i9 ← lift (word &&& 4278190080#u32)
+                let i10 ← lift (word &&& 4278190080#u32)
+                if ((i8 = 234881024#u32) || (i9 = 2650800128#u32)) || (i10 =
+                  3456106496#u32)
+                then
+                  if (st.fp = 2#i32) || ((rn != 29#u8) && (rd != 29#u8))
+                  then ok (core.option.Option.Some st)
+                  else ok core.option.Option.None
+                else
+                  let i11 ← lift (word &&& 1056964608#u32)
+                  let i12 ← lift (word &&& 3214934016#u32)
+                  let i13 ← lift (word &&& 1040187392#u32)
+                  let i14 ← lift (word &&& 1059064832#u32)
+                  let i15 ← word >>> 12#i32
+                  let i16 ← lift (i15 &&& 15#u32)
+                  let i17 ← lift (word &&& 16776192#u32)
+                  if (((i11 = 134217728#u32) && (i12 != 136314880#u32)) || (i13
+                    = 201326592#u32)) || ((i14 = 941621248#u32) && ((i16 <=
+                    8#u32) || (i17 = 10534912#u32)))
+                  then
+                    if (rn != 31#u8) && ((st.fp = 2#i32) || ((((rn != 29#u8) &&
+                      (rd != 29#u8)) && (rm != 29#u8)) && (rt2 != 29#u8)))
+                    then ok (core.option.Option.Some st)
+                    else ok core.option.Option.None
+                  else ok core.option.Option.None
+
+/-- [inline_hook_core::stack_args::step_arm]:
+    Source: 'src/arch/stack_args.rs', lines 917:0-962:1
+    Visibility: public -/
+def stack_args.step_arm
+  (tail : Slice Std.U8) (st : stack_args.St) :
+  RustM (core.option.Option (stack_args.St × Bool × (core.option.Option
+    Std.Usize)))
+  := do
+  let o ← stack_args.read_u32 tail 0#usize
+  let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    if ((val = 3596551104#u32) || (val = 3596553215#u32)) || (val =
+      3596554239#u32)
+    then
+      if (st.sp = 0#i32) && (st.fp = 1#i32)
+      then ok (core.option.Option.Some (st, false, core.option.Option.None))
+      else ok core.option.Option.None
+    else
+      let i ← lift (val &&& 4292870175#u32)
+      let i1 ← lift (val &&& 4294901760#u32)
+      if (i = 3558866944#u32) || (i1 = 0#u32)
+      then ok (core.option.Option.Some (st, false, core.option.Option.None))
+      else
+        let o1 ← core.num.Usize.checked_add st.pos 4#usize
+        let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
+        match cf1 with
+        | core.ops.control_flow.ControlFlow.Continue val1 =>
+          let i2 ← lift (val &&& 31#u32)
+          let rd ← lift (UScalar.cast .U8 i2)
+          let i3 ← val >>> 5#i32
+          let i4 ← lift (i3 &&& 31#u32)
+          let rn ← lift (UScalar.cast .U8 i4)
+          let i5 ← val >>> 16#i32
+          let i6 ← lift (i5 &&& 31#u32)
+          let rm ← lift (UScalar.cast .U8 i6)
+          let i7 ← val >>> 10#i32
+          let i8 ← lift (i7 &&& 31#u32)
+          let rt2 ← lift (UScalar.cast .U8 i8)
+          let i9 ← lift (val &&& 4227858432#u32)
+          if i9 = 335544320#u32
+          then
+            let i10 ← lift (UScalar.cast .U64 st.pos)
+            let o2 ← aarch64.target val i10
+            let cf2 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o2
+            match cf2 with
+            | core.ops.control_flow.ControlFlow.Continue val2 =>
+              let i11 ← lift (UScalar.cast .Usize val2)
+              ok (core.option.Option.Some ({ st with pos := val1 }, false,
+                core.option.Option.Some i11))
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                (stack_args.St × Bool × (core.option.Option Std.Usize))
+                residual
+          else
+            let i10 ← lift (val &&& 4227858432#u32)
+            if i10 = 2483027968#u32
+            then ok core.option.Option.None
+            else
+              let i11 ← lift (val &&& 2080374784#u32)
+              let i12 ← lift (val &&& 4278190096#u32)
+              if (i12 = 1409286144#u32) || (i11 = 872415232#u32)
+              then
+                if ((i11 = 872415232#u32) && (rd = 29#u8)) && (st.fp != 2#i32)
+                then ok core.option.Option.None
+                else
+                  let i13 ← lift (UScalar.cast .U64 st.pos)
+                  let o2 ← aarch64.target val i13
+                  let cf2 ←
+                    core.option.Option.Insts.CoreOpsTry_traitTry.branch o2
+                  match cf2 with
+                  | core.ops.control_flow.ControlFlow.Continue val2 =>
+                    let i14 ← lift (UScalar.cast .Usize val2)
+                    ok (core.option.Option.Some ({ st with pos := val1 }, true,
+                      core.option.Option.Some i14))
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                      (stack_args.St × Bool × (core.option.Option Std.Usize))
+                      residual
+              else
+                let i13 ← lift (val &&& 4294963231#u32)
+                let i14 ← lift (val &&& 4294963231#u32)
+                let o2 ←
+                  if (i13 = 3573751839#u32) || (i14 = 3573755935#u32)
+                  then ok (core.option.Option.Some { st with pos := val1 })
+                  else
+                    do
+                    let i15 ← lift (val &&& 528482304#u32)
+                    if i15 = 285212672#u32
+                    then
+                      stack_args.arm_add_imm { st with pos := val1 } val rd rn
+                    else
+                      let i16 ← lift (val &&& 973078528#u32)
+                      if i16 = 671088640#u32
+                      then
+                        stack_args.arm_pair_op { st with pos := val1 } val rd
+                          rn rt2
+                      else
+                        let i17 ← lift (val &&& 989855744#u32)
+                        if i17 = 956301312#u32
+                        then
+                          stack_args.arm_single_op { st with pos := val1 } val
+                            rd rn true
+                        else
+                          let i18 ← lift (val &&& 991952896#u32)
+                          let i19 ← lift (i7 &&& 3#u32)
+                          if (i18 = 939524096#u32) && (i19 != 2#u32)
+                          then
+                            stack_args.arm_single_op { st with pos := val1 }
+                              val rd rn false
+                          else
+                            stack_args.arm_alu_op { st with pos := val1 } val
+                              rd rn rm rt2
+                let cf2 ←
+                  core.option.Option.Insts.CoreOpsTry_traitTry.branch o2
+                match cf2 with
+                | core.ops.control_flow.ControlFlow.Continue val2 =>
+                  ok (core.option.Option.Some (val2, true,
+                    core.option.Option.None))
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                    (stack_args.St × Bool × (core.option.Option Std.Usize))
+                    residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+            (stack_args.St × Bool × (core.option.Option Std.Usize)) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+      (stack_args.St × Bool × (core.option.Option Std.Usize)) residual
+
+/-- [inline_hook_core::stack_args::push_target]: loop body 0:
+    Source: 'src/arch/stack_args.rs', lines 978:4-1010:1 -/
+@[rust_loop_body]
+def stack_args.push_target_loop.body
+  (pos : Std.Usize) (work : Array stack_args.St 32#usize) (wl : Std.Usize)
+  (sl : Std.Usize) (pos1 : Std.Usize) (i : Std.I32) (i1 : Std.I32)
+  (i2 : Std.I32) (b : Bool) (seen : Array stack_args.St 64#usize)
+  (idx : Std.Usize) :
+  RustM (ControlFlow ((Array stack_args.St 64#usize) × Std.Usize) (Bool ×
+    (Array stack_args.St 32#usize) × (Array stack_args.St 64#usize) ×
+    Std.Usize × Std.Usize))
+  := do
+  if idx < sl
+  then
+    let (s, as_mut_slice_back) ← core.array.Array.as_mut_slice seen
+    let (o, get_mut_back) ←
+      core.slice.Slice.get_mut (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT
+        stack_args.St) s idx
+    match o with
+    | core.option.Option.None =>
+      let s1 := get_mut_back core.option.Option.None
+      let seen1 := as_mut_slice_back s1
+      ok (done (false, work, seen1, wl, sl))
+    | core.option.Option.Some entry =>
+      if entry.pos = pos
+      then
+        if ((entry.sp != i) || (entry.fp != i1)) || (entry.saved != i2)
+        then
+          let s1 := get_mut_back o
+          let seen1 := as_mut_slice_back s1
+          ok (done (false, work, seen1, wl, sl))
+        else
+          if entry.called || (¬ b)
+          then
+            let s1 := get_mut_back o
+            let seen1 := as_mut_slice_back s1
+            ok (done (true, work, seen1, wl, sl))
+          else
+            let (s1, as_mut_slice_back1) ← core.array.Array.as_mut_slice work
+            let (o1, get_mut_back1) ←
+              core.slice.Slice.get_mut
+                (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT stack_args.St)
+                s1 wl
+            match o1 with
+            | core.option.Option.None =>
+              let s2 := get_mut_back1 core.option.Option.None
+              let work1 := as_mut_slice_back1 s2
+              let s3 :=
+                get_mut_back (core.option.Option.Some
+                  { entry with called := true })
+              let seen1 := as_mut_slice_back s3
+              ok (done (false, work1, seen1, wl, sl))
+            | core.option.Option.Some _ =>
+              let wl1 ← wl + 1#usize
+              let s2 :=
+                get_mut_back1 (core.option.Option.Some
+                  { pos := pos1, sp := i, fp := i1, saved := i2, called := b })
+              let work1 := as_mut_slice_back1 s2
+              let s3 :=
+                get_mut_back (core.option.Option.Some
+                  { entry with called := true })
+              let seen1 := as_mut_slice_back s3
+              ok (done (true, work1, seen1, wl1, sl))
+      else
+        let idx1 ← idx + 1#usize
+        let s1 := get_mut_back o
+        let seen1 := as_mut_slice_back s1
+        ok (cont (seen1, idx1))
+  else
+    let (s, as_mut_slice_back) ← core.array.Array.as_mut_slice seen
+    let (o, get_mut_back) ←
+      core.slice.Slice.get_mut (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT
+        stack_args.St) s sl
+    match o with
+    | core.option.Option.None =>
+      let s1 := get_mut_back core.option.Option.None
+      let seen1 := as_mut_slice_back s1
+      ok (done (false, work, seen1, wl, sl))
+    | core.option.Option.Some _ =>
+      let (s1, as_mut_slice_back1) ← core.array.Array.as_mut_slice work
+      let (o1, get_mut_back1) ←
+        core.slice.Slice.get_mut
+          (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT stack_args.St) s1 wl
+      match o1 with
+      | core.option.Option.None =>
+        let s2 := get_mut_back1 core.option.Option.None
+        let work1 := as_mut_slice_back1 s2
+        let s3 := get_mut_back o
+        let seen1 := as_mut_slice_back s3
+        ok (done (false, work1, seen1, wl, sl))
+      | core.option.Option.Some _ =>
+        let sl1 ← sl + 1#usize
+        let wl1 ← wl + 1#usize
+        let s2 :=
+          get_mut_back1 (core.option.Option.Some
+            { pos := pos1, sp := i, fp := i1, saved := i2, called := b })
+        let work1 := as_mut_slice_back1 s2
+        let s3 :=
+          get_mut_back (core.option.Option.Some
+            { pos := pos1, sp := i, fp := i1, saved := i2, called := b })
+        let seen1 := as_mut_slice_back s3
+        ok (done (true, work1, seen1, wl1, sl1))
+
+/-- [inline_hook_core::stack_args::push_target]: loop 0:
+    Source: 'src/arch/stack_args.rs', lines 978:4-1010:1 -/
+@[rust_loop]
+def stack_args.push_target_loop
+  (pos : Std.Usize) (work : Array stack_args.St 32#usize)
+  (seen : Array stack_args.St 64#usize) (wl : Std.Usize) (sl : Std.Usize)
+  (pos1 : Std.Usize) (i : Std.I32) (i1 : Std.I32) (i2 : Std.I32) (b : Bool)
+  (idx : Std.Usize) :
+  RustM (Bool × (Array stack_args.St 32#usize) × (Array stack_args.St
+    64#usize) × Std.Usize × Std.Usize)
+  := do
+  loop
+    (fun (seen1, idx1) => stack_args.push_target_loop.body pos work wl sl pos1
+      i i1 i2 b seen1 idx1)
+    (seen, idx)
+
+/-- [inline_hook_core::stack_args::push_target]:
+    Source: 'src/arch/stack_args.rs', lines 964:0-1010:1 -/
+def stack_args.push_target
+  (pos : Std.Usize) (st : stack_args.St) (code_len : Std.Usize)
+  (work : Array stack_args.St 32#usize) (seen : Array stack_args.St 64#usize)
+  (wl : Std.Usize) (sl : Std.Usize) :
+  RustM (Bool × (Array stack_args.St 32#usize) × (Array stack_args.St
+    64#usize) × Std.Usize × Std.Usize)
+  := do
+  if pos >= code_len
+  then ok (false, work, seen, wl, sl)
+  else
+    stack_args.push_target_loop pos work seen wl sl pos st.sp st.fp st.saved
+      st.called 0#usize
+
+/-- [inline_hook_core::stack_args::entry_start]:
+    Source: 'src/arch/stack_args.rs', lines 1012:0-1025:1 -/
+def stack_args.entry_start
+  (code : Slice Std.U8) (entry : Std.Usize) (arm : Bool) :
+  RustM (core.option.Option Std.Usize)
+  := do
+  let o ←
+    core.slice.Slice.get
+      (core.ops.range.RangeFromUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+      Std.U8) code { start := entry }
+  let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let b ← core.slice.Slice.is_empty val
+    if b
+    then ok core.option.Option.None
+    else
+      let skip ←
+        if arm
+        then ok 0#usize
+        else
+          do
+          let o1 ← stack_args.read_u32 val 0#usize
+          let b1 ←
+            core.option.Option.Insts.CoreCmpPartialEqOption.eq
+              core.U32.Insts.CoreCmpPartialEqU32 o1 (core.option.Option.Some
+              4196274163#u32)
+          if b1
+          then ok 4#usize
+          else ok 0#usize
+      core.num.Usize.checked_add entry skip
   | core.ops.control_flow.ControlFlow.Break residual =>
     core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
       Std.Usize residual
 
-/-- [inline_hook_core::{impl core::clone::Clone for inline_hook_core::Error}::clone]:
-    Source: 'src/engine/mod.rs', lines 8:9-8:14
+/-- [inline_hook_core::stack_args::step_one]:
+    Source: 'src/arch/stack_args.rs', lines 1027:0-1033:1 -/
+def stack_args.step_one
+  (tail : Slice Std.U8) (st : stack_args.St) (arm : Bool) :
+  RustM (core.option.Option (stack_args.St × Bool × (core.option.Option
+    Std.Usize)))
+  := do
+  if arm
+  then stack_args.step_arm tail st
+  else stack_args.step_x86 tail st
+
+/-- [inline_hook_core::stack_args::register_only]: loop body 0:
+    Source: 'src/arch/stack_args.rs', lines 1049:4-1080:5
     Visibility: public -/
-def Error.Insts.CoreCloneClone.clone (self : Error) : RustM Error := do
-  ok self
+@[rust_loop_body]
+def stack_args.register_only_loop.body
+  (code : Slice Std.U8) (arm : Bool) (work : Array stack_args.St 32#usize)
+  (seen : Array stack_args.St 64#usize) (wl : Std.Usize) (sl : Std.Usize)
+  (steps : Std.Usize) (st : stack_args.St) (cont1 : Bool) :
+  RustM (ControlFlow ((Array stack_args.St 32#usize) × (Array stack_args.St
+    64#usize) × Std.Usize × Std.Usize × Std.Usize × stack_args.St × Bool)
+    Bool)
+  := do
+  if cont1
+  then
+    if steps >= 256#usize
+    then ok (done false)
+    else
+      let steps1 ← steps + 1#usize
+      let o ←
+        core.slice.Slice.get
+          (core.ops.range.RangeFromUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+          Std.U8) code { start := st.pos }
+      match o with
+      | core.option.Option.None => ok (done false)
+      | core.option.Option.Some tail =>
+        let b ← core.slice.Slice.is_empty tail
+        if b
+        then ok (done false)
+        else
+          let o1 ← stack_args.step_one tail st arm
+          match o1 with
+          | core.option.Option.None => ok (done false)
+          | core.option.Option.Some t =>
+            let (next, keep_going, tgt) := t
+            match tgt with
+            | core.option.Option.None =>
+              ok (cont (work, seen, wl, sl, steps1, next, keep_going))
+            | core.option.Option.Some pos =>
+              let i ← core.slice.Slice.len code
+              let (b1, work1, seen1, wl1, sl1) ←
+                stack_args.push_target pos next i work seen wl sl
+              if b1
+              then ok (cont (work1, seen1, wl1, sl1, steps1, next, keep_going))
+              else ok (done false)
+  else
+    if wl = 0#usize
+    then ok (done true)
+    else
+      let wl1 ← wl - 1#usize
+      let s ← core.array.Array.as_slice work
+      let o ←
+        core.slice.Slice.get (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT
+          stack_args.St) s wl1
+      match o with
+      | core.option.Option.None => ok (done false)
+      | core.option.Option.Some init =>
+        if steps >= 256#usize
+        then ok (done false)
+        else
+          let steps1 ← steps + 1#usize
+          let o1 ←
+            core.slice.Slice.get
+              (core.ops.range.RangeFromUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+              Std.U8) code { start := init.pos }
+          match o1 with
+          | core.option.Option.None => ok (done false)
+          | core.option.Option.Some tail =>
+            let b ← core.slice.Slice.is_empty tail
+            if b
+            then ok (done false)
+            else
+              let o2 ← stack_args.step_one tail init arm
+              match o2 with
+              | core.option.Option.None => ok (done false)
+              | core.option.Option.Some t =>
+                let (next, keep_going, tgt) := t
+                match tgt with
+                | core.option.Option.None =>
+                  ok (cont (work, seen, wl1, sl, steps1, next, keep_going))
+                | core.option.Option.Some pos =>
+                  let i ← core.slice.Slice.len code
+                  let (b1, work1, seen1, wl2, sl1) ←
+                    stack_args.push_target pos next i work seen wl1 sl
+                  if b1
+                  then
+                    ok (cont (work1, seen1, wl2, sl1, steps1, next,
+                      keep_going))
+                  else ok (done false)
 
-/-- Trait implementation: [inline_hook_core::{impl core::clone::Clone for inline_hook_core::Error}]
-    Source: 'src/engine/mod.rs', lines 8:9-8:14 -/
-@[reducible]
-impl_def Error.Insts.CoreCloneClone : core.clone.Clone Error := {
-  clone := Error.Insts.CoreCloneClone.clone
-  clone_from := core.clone.Clone.clone_from.default Error.Insts.CoreCloneClone
-}
+/-- [inline_hook_core::stack_args::register_only]: loop 0:
+    Source: 'src/arch/stack_args.rs', lines 1049:4-1080:5
+    Visibility: public -/
+@[rust_loop]
+def stack_args.register_only_loop
+  (code : Slice Std.U8) (arm : Bool) (work : Array stack_args.St 32#usize)
+  (seen : Array stack_args.St 64#usize) (wl : Std.Usize) (sl : Std.Usize)
+  (steps : Std.Usize) (st : stack_args.St) (cont1 : Bool) :
+  RustM Bool
+  := do
+  loop
+    (fun (work1, seen1, wl1, sl1, steps1, st1, cont2) =>
+      stack_args.register_only_loop.body code arm work1 seen1 wl1 sl1 steps1
+      st1 cont2)
+    (work, seen, wl, sl, steps, st, cont1)
 
-/-- Trait implementation: [inline_hook_core::{impl core::marker::Copy for inline_hook_core::Error}]
-    Source: 'src/engine/mod.rs', lines 8:16-8:20 -/
-@[reducible]
-def Error.Insts.CoreMarkerCopy : core.marker.Copy Error := {
-  cloneCloneInst := Error.Insts.CoreCloneClone
-}
+/-- [inline_hook_core::stack_args::register_only]:
+    Source: 'src/arch/stack_args.rs', lines 1035:0-1081:1
+    Visibility: public -/
+def stack_args.register_only
+  (code : Slice Std.U8) (entry : Std.Usize) (arm : Bool) : RustM Bool := do
+  let o ← stack_args.entry_start code entry arm
+  match o with
+  | core.option.Option.None => ok false
+  | core.option.Option.Some start =>
+    let work ←
+      core.array.repeat 32#usize stack_args.St.Insts.CoreCloneClone
+        {
+          pos := start,
+          sp := 0#i32,
+          fp := 1#i32,
+          saved := 0#i32,
+          called := false
+        }
+    let seen ←
+      core.array.repeat 64#usize stack_args.St.Insts.CoreCloneClone
+        {
+          pos := start,
+          sp := 0#i32,
+          fp := 1#i32,
+          saved := 0#i32,
+          called := false
+        }
+    stack_args.register_only_loop code arm work seen 1#usize 1#usize 0#usize
+      { pos := start, sp := 0#i32, fp := 1#i32, saved := 0#i32, called := false
+      } false
 
-/-- Trait implementation: [inline_hook_core::{impl core::marker::StructuralPartialEq for inline_hook_core::Error}]
-    Source: 'src/engine/mod.rs', lines 8:29-8:38 -/
-@[reducible]
-def Error.Insts.CoreMarkerStructuralPartialEq : core.marker.StructuralPartialEq
-  Error := {
-}
+/-- [inline_hook_core::thunk::X86]
+    Source: 'src/arch/thunk.rs', lines 5:0-7:2 -/
+@[global_simps, irreducible]
+def thunk.X86 : Array Std.U8 16#usize :=
+  Array.make 16#usize [
+    243#u8, 15#u8, 30#u8, 250#u8, 72#u8, 141#u8, 164#u8, 36#u8, 128#u8, 255#u8,
+    255#u8, 255#u8, 65#u8, 83#u8, 73#u8, 187#u8
+    ]
 
-/-- Trait implementation: [inline_hook_core::{impl core::cmp::Eq for inline_hook_core::Error}]
-    Source: 'src/engine/mod.rs', lines 8:40-8:42 -/
-@[reducible]
-impl_def Error.Insts.CoreCmpEq : core.cmp.Eq Error := {
-  PartialEqInst := Error.Insts.CoreCmpPartialEqError
-}
+/-- [inline_hook_core::thunk::ARM]
+    Source: 'src/arch/thunk.rs', lines 10:0-18:22 -/
+@[global_simps, irreducible]
+def thunk.ARM : Array Std.U8 32#usize :=
+  Array.make 32#usize [
+    223#u8, 36#u8, 3#u8, 213#u8, 255#u8, 131#u8, 0#u8, 209#u8, 240#u8, 71#u8,
+    0#u8, 169#u8, 254#u8, 11#u8, 0#u8, 249#u8, 144#u8, 0#u8, 0#u8, 88#u8,
+    177#u8, 0#u8, 0#u8, 88#u8, 32#u8, 2#u8, 31#u8, 214#u8, 31#u8, 32#u8, 3#u8,
+    213#u8
+    ]
+
+/-- [inline_hook_core::thunk::TAIL]
+    Source: 'src/arch/thunk.rs', lines 19:0-19:76 -/
+@[global_simps, irreducible]
+def thunk.TAIL : Array Std.U8 12#usize :=
+  Array.make 12#usize [
+    223#u8, 36#u8, 3#u8, 213#u8, 240#u8, 71#u8, 64#u8, 169#u8, 255#u8, 131#u8,
+    0#u8, 145#u8
+    ]
 
 /-- [inline_hook_core::write]:
-    Source: 'src/engine/mod.rs', lines 46:0-53:1
+    Source: 'src/lib.rs', lines 95:0-102:1
     Visibility: public -/
 def write
   (bytes : Slice Std.U8) (start : Std.Usize) (data : Slice Std.U8) :
@@ -12877,79 +10621,77 @@ def write
         Unit (core.convert.From.Blanket Error) residual
     ok (r1, bytes)
 
-/-- [inline_hook_core::patch::length]:
-    Source: 'src/engine/patch.rs', lines 18:0-26:1
+/-- [inline_hook_core::window]:
+    Source: 'src/lib.rs', lines 89:0-93:1
     Visibility: public -/
-def patch.length
-  (decoded : Std.Usize) (needed : Std.Usize) (padding : Std.Usize) :
-  RustM (core.result.Result Std.Usize Error)
+def window
+  (bytes : Slice Std.U8) (start : Std.Usize) (len : Std.Usize) :
+  RustM (core.result.Result (Slice Std.U8) Error)
   := do
-  if decoded < needed
-  then ok (core.result.Result.Err Error.Unsupported)
-  else
-    if needed = 0#usize
-    then ok (core.result.Result.Err Error.Unsupported)
-    else
-      if decoded > 32#usize
-      then ok (core.result.Result.Err Error.Unsupported)
-      else
-        let i ← 32#usize - decoded
-        if padding > i
-        then ok (core.result.Result.Err Error.Unsupported)
-        else
-          if needed != 5#usize
-          then
-            if decoded != needed
-            then ok (core.result.Result.Err Error.Unsupported)
-            else let i1 ← decoded + padding
-                 ok (core.result.Result.Ok i1)
-          else let i1 ← decoded + padding
-               ok (core.result.Result.Ok i1)
-
-/-- [inline_hook_core::patch::continuation]:
-    Source: 'src/engine/patch.rs', lines 30:0-37:1
-    Visibility: public -/
-def patch.continuation
-  (code : Slice Std.U8) :
-  RustM ((core.result.Result Unit Error) × (Slice Std.U8))
-  := do
-  let s ←
-    core.array.Array.as_slice
-      (Array.make 12#usize [
-        243#u8, 15#u8, 30#u8, 250#u8, 72#u8, 141#u8, 164#u8, 36#u8, 136#u8,
-        0#u8, 0#u8, 0#u8
-        ])
-  let (r, code1) ← write code 116#usize s
+  let o ← core.num.Usize.checked_add start len
+  let r ← core.option.Option.ok_or o Error.Range
   let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
   match cf with
-  | core.ops.control_flow.ControlFlow.Continue _ =>
-    let r1 ← window code1 116#usize 12#usize
-    let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
-    match cf1 with
-    | core.ops.control_flow.ControlFlow.Continue val =>
-      let b ←
-        core.Shared0Slice.Insts.CoreCmpPartialEqArray.ne
-          core.U8.Insts.CoreCmpPartialEqU8 val
-          (Array.make 12#usize [
-            243#u8, 15#u8, 30#u8, 250#u8, 72#u8, 141#u8, 164#u8, 36#u8, 136#u8,
-            0#u8, 0#u8, 0#u8
-            ])
-      if b
-      then ok (core.result.Result.Err Error.Validation, code1)
-      else ok (core.result.Result.Ok (), code1)
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      let r2 ←
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-          Unit (core.convert.From.Blanket Error) residual
-      ok (r2, code1)
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let o1 ←
+      core.slice.Slice.get
+        (core.ops.range.RangeUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+        Std.U8) bytes { start, «end» := val }
+    core.option.Option.ok_or o1 Error.Invalid
   | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+      (Slice Std.U8) (core.convert.From.Blanket Error) residual
+
+/-- [inline_hook_core::elf::u32at::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), inline_hook_core::Error> for inline_hook_core::elf::u32at::{closure}<'_0>}::call_once]:
+    Source: 'src/hook/elf.rs', lines 30:21-30:39 -/
+def
+  elf.u32at.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError.call_once
+  (c : elf.u32at.closure) (tupled_args : core.array.TryFromSliceError) :
+  RustM Error
+  := do
+  ok Error.Invalid
+
+/-- Trait implementation: [inline_hook_core::elf::u32at::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), inline_hook_core::Error> for inline_hook_core::elf::u32at::{closure}<'_0>}]
+    Source: 'src/hook/elf.rs', lines 30:21-30:39 -/
+@[reducible]
+def elf.u32at.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError :
+  core.ops.function.FnOnce elf.u32at.closure core.array.TryFromSliceError Error
+  := {
+  call_once :=
+    elf.u32at.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError.call_once
+}
+
+/-- [inline_hook_core::elf::u32at]:
+    Source: 'src/hook/elf.rs', lines 26:0-32:1 -/
+def elf.u32at
+  (bytes : Slice Std.U8) (pos : Std.Usize) :
+  RustM (core.result.Result Std.U32 Error)
+  := do
+  let r ← window bytes pos 4#usize
+  let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
     let r1 ←
+      core.Array.Insts.CoreConvertTryFromShared0SliceTryFromSliceError.try_from
+        4#usize core.U8.Insts.CoreMarkerCopy val
+    let r2 ←
+      core.result.Result.map_err
+        elf.u32at.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError
+        r1 ()
+    let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r2
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let i ← core.num.U32.from_le_bytes val1
+      ok (core.result.Result.Ok i)
+    | core.ops.control_flow.ControlFlow.Break residual =>
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-        Unit (core.convert.From.Blanket Error) residual
-    ok (r1, code1)
+        Std.U32 (core.convert.From.Blanket Error) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+      Std.U32 (core.convert.From.Blanket Error) residual
 
 /-- [inline_hook_core::thunk::instructions]: loop body 0:
-    Source: 'src/engine/thunk.rs', lines 87:4-94:1 -/
+    Source: 'src/arch/thunk.rs', lines 88:4-95:1 -/
 @[rust_loop_body]
 def thunk.instructions_loop.body
   (bytes : Slice Std.U8) (iter : core.array.iter.IntoIter Std.Usize 5#usize)
@@ -12990,7 +10732,7 @@ def thunk.instructions_loop.body
       ok (done r1)
 
 /-- [inline_hook_core::thunk::instructions]: loop 0:
-    Source: 'src/engine/thunk.rs', lines 87:4-94:1 -/
+    Source: 'src/arch/thunk.rs', lines 88:4-95:1 -/
 @[rust_loop]
 def thunk.instructions_loop
   (iter : core.array.iter.IntoIter Std.Usize 5#usize) (bytes : Slice Std.U8)
@@ -13002,7 +10744,7 @@ def thunk.instructions_loop
     (iter, offset)
 
 /-- [inline_hook_core::thunk::instructions]:
-    Source: 'src/engine/thunk.rs', lines 85:0-94:1 -/
+    Source: 'src/arch/thunk.rs', lines 86:0-95:1 -/
 def thunk.instructions
   (bytes : Slice Std.U8) : RustM (core.result.Result Unit Error) := do
   let iter ←
@@ -13010,37 +10752,8 @@ def thunk.instructions
       (Array.make 5#usize [ 4#usize, 8#usize, 2#usize, 10#usize, 6#usize ])
   thunk.instructions_loop iter bytes 0#usize
 
-/-- [inline_hook_core::thunk::TAIL]
-    Source: 'src/engine/thunk.rs', lines 18:0-18:76 -/
-@[global_simps, irreducible]
-def thunk.TAIL : Array Std.U8 12#usize :=
-  Array.make 12#usize [
-    223#u8, 36#u8, 3#u8, 213#u8, 240#u8, 71#u8, 64#u8, 169#u8, 255#u8, 131#u8,
-    0#u8, 145#u8
-    ]
-
-/-- [inline_hook_core::thunk::ARM]
-    Source: 'src/engine/thunk.rs', lines 9:0-17:22 -/
-@[global_simps, irreducible]
-def thunk.ARM : Array Std.U8 32#usize :=
-  Array.make 32#usize [
-    223#u8, 36#u8, 3#u8, 213#u8, 255#u8, 131#u8, 0#u8, 209#u8, 240#u8, 71#u8,
-    0#u8, 169#u8, 254#u8, 11#u8, 0#u8, 249#u8, 144#u8, 0#u8, 0#u8, 88#u8,
-    177#u8, 0#u8, 0#u8, 88#u8, 32#u8, 2#u8, 31#u8, 214#u8, 31#u8, 32#u8, 3#u8,
-    213#u8
-    ]
-
-/-- [inline_hook_core::thunk::X86]
-    Source: 'src/engine/thunk.rs', lines 4:0-6:2 -/
-@[global_simps, irreducible]
-def thunk.X86 : Array Std.U8 16#usize :=
-  Array.make 16#usize [
-    243#u8, 15#u8, 30#u8, 250#u8, 72#u8, 141#u8, 164#u8, 36#u8, 128#u8, 255#u8,
-    255#u8, 255#u8, 65#u8, 83#u8, 73#u8, 187#u8
-    ]
-
 /-- [inline_hook_core::thunk::validate]:
-    Source: 'src/engine/thunk.rs', lines 48:0-83:1
+    Source: 'src/arch/thunk.rs', lines 49:0-84:1
     Visibility: public -/
 def thunk.validate
   (machine : Std.U16) (pc : Std.U64) (site : Std.U64) (dispatch : Std.U64)
@@ -13200,7 +10913,7 @@ def thunk.validate
     else ok (core.result.Result.Err Error.Unsupported)
 
 /-- [inline_hook_core::thunk::build]:
-    Source: 'src/engine/thunk.rs', lines 22:0-46:1
+    Source: 'src/arch/thunk.rs', lines 23:0-47:1
     Visibility: public -/
 def thunk.build
   (machine : Std.U16) (pc : Std.U64) (site : Std.U64) (dispatch : Std.U64)
@@ -13345,217 +11058,342 @@ def thunk.build
         (Array Std.U8 80#usize) (core.convert.From.Blanket Error) residual
   | _ => ok (core.result.Result.Err Error.Unsupported)
 
-/-- [inline_hook_core::patch::entry]:
-    Source: 'src/engine/patch.rs', lines 39:0-54:1
+/-- [inline_hook_core::thunk::mode]:
+    Source: 'src/arch/thunk.rs', lines 98:0-103:1
     Visibility: public -/
-def patch.entry
-  (code : Slice Std.U8) (pc : Std.U64) (site : Std.U64) (dispatch : Std.U64)
-  (machine : Std.U16) (target : Std.U64) :
-  RustM ((core.result.Result Unit Error) × (Slice Std.U8))
-  := do
-  let r ← thunk.build machine pc site dispatch target
-  let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
-  match cf with
-  | core.ops.control_flow.ControlFlow.Continue val =>
-    let s ← core.array.Array.as_slice val
-    let (r1, code1) ← write code 0#usize s
-    let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
-    match cf1 with
-    | core.ops.control_flow.ControlFlow.Continue _ =>
-      let r2 ← thunk.validate machine pc site dispatch target code1
-      let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r2
-      match cf2 with
-      | core.ops.control_flow.ControlFlow.Continue _ =>
-        if machine = 62#u16
-        then
-          let (r3, code2) ← patch.continuation code1
-          let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r3
-          match cf3 with
-          | core.ops.control_flow.ControlFlow.Continue _ =>
-            ok (core.result.Result.Ok (), code2)
-          | core.ops.control_flow.ControlFlow.Break residual =>
-            let r4 ←
-              core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                Unit (core.convert.From.Blanket Error) residual
-            ok (r4, code2)
-        else ok (core.result.Result.Ok (), code1)
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        let r3 ←
-          core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-            Unit (core.convert.From.Blanket Error) residual
-        ok (r3, code1)
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      let r2 ←
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-          Unit (core.convert.From.Blanket Error) residual
-      ok (r2, code1)
-  | core.ops.control_flow.ControlFlow.Break residual =>
-    let r1 ←
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-        Unit (core.convert.From.Blanket Error) residual
-    ok (r1, code)
+def thunk.mode
+  (flags : Std.U64) : RustM (core.result.Result Std.U64 Error) := do
+  if flags > 63#u64
+  then ok (core.result.Result.Err Error.Invalid)
+  else
+    let i ← lift (flags &&& 24#u64)
+    if i = 24#u64
+    then ok (core.result.Result.Err Error.Invalid)
+    else
+      let i1 ← lift (flags &&& 3#u64)
+      if i1 = 3#u64
+      then ok (core.result.Result.Err Error.Invalid)
+      else
+        let i2 ← lift (flags &&& 7#u64)
+        if i2 = 5#u64
+        then ok (core.result.Result.Err Error.Invalid)
+        else let i3 ← lift (flags &&& 24#u64)
+             ok (core.result.Result.Ok i3)
 
-/-- [inline_hook_core::patch::indirect]:
-    Source: 'src/engine/patch.rs', lines 56:0-64:1
-    Visibility: public -/
-def patch.indirect
-  (code : Slice Std.U8) (target : Std.U64) :
-  RustM ((core.result.Result Unit Error) × (Slice Std.U8))
-  := do
-  let s ←
-    core.array.Array.as_slice
-      (Array.make 6#usize [ 255#u8, 37#u8, 0#u8, 0#u8, 0#u8, 0#u8 ])
-  let (r, code1) ← write code 0#usize s
-  let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
-  match cf with
-  | core.ops.control_flow.ControlFlow.Continue _ =>
-    let a ← core.num.U64.to_le_bytes target
-    let s1 ← core.array.Array.as_slice a
-    let (r1, code2) ← write code1 6#usize s1
-    let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
-    match cf1 with
-    | core.ops.control_flow.ControlFlow.Continue _ =>
-      let r2 ← window code2 0#usize 6#usize
-      let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r2
-      match cf2 with
-      | core.ops.control_flow.ControlFlow.Continue val =>
-        let b ←
-          core.Shared0Slice.Insts.CoreCmpPartialEqArray.ne
-            core.U8.Insts.CoreCmpPartialEqU8 val
-            (Array.make 6#usize [ 255#u8, 37#u8, 0#u8, 0#u8, 0#u8, 0#u8 ])
-        if b
-        then ok (core.result.Result.Err Error.Validation, code2)
-        else
-          let r3 ← window code2 6#usize 8#usize
-          let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r3
-          match cf3 with
-          | core.ops.control_flow.ControlFlow.Continue val1 =>
-            let b1 ←
-              core.Shared0Slice.Insts.CoreCmpPartialEqArray.ne
-                core.U8.Insts.CoreCmpPartialEqU8 val1 a
-            if b1
-            then ok (core.result.Result.Err Error.Validation, code2)
-            else ok (core.result.Result.Ok (), code2)
-          | core.ops.control_flow.ControlFlow.Break residual =>
-            let r4 ←
-              core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                Unit (core.convert.From.Blanket Error) residual
-            ok (r4, code2)
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        let r3 ←
-          core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-            Unit (core.convert.From.Blanket Error) residual
-        ok (r3, code2)
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      let r2 ←
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-          Unit (core.convert.From.Blanket Error) residual
-      ok (r2, code2)
-  | core.ops.control_flow.ControlFlow.Break residual =>
-    let r1 ←
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-        Unit (core.convert.From.Blanket Error) residual
-    ok (r1, code1)
+/-- [inline_hook_core::thunk::FAST_X]
+    Source: 'src/arch/thunk.rs', lines 105:0-105:56 -/
+@[global_simps, irreducible]
+def thunk.FAST_X : Array Std.U8 6#usize :=
+  Array.make 6#usize [ 243#u8, 15#u8, 30#u8, 250#u8, 73#u8, 187#u8 ]
 
-/-- [inline_hook_core::patch::minimum]:
-    Source: 'src/engine/patch.rs', lines 66:0-86:1 -/
-def patch.minimum
-  (input : Slice Std.U8) (before : Slice Std.U8) (pc : Std.Usize)
-  (skip : Std.Usize) (live : Bool) :
-  RustM (core.result.Result Std.Usize Error)
+/-- [inline_hook_core::thunk::FAST_A]
+    Source: 'src/arch/thunk.rs', lines 106:0-106:86 -/
+@[global_simps, irreducible]
+def thunk.FAST_A : Array Std.U8 16#usize :=
+  Array.make 16#usize [
+    223#u8, 36#u8, 3#u8, 213#u8, 112#u8, 0#u8, 0#u8, 88#u8, 145#u8, 0#u8, 0#u8,
+    88#u8, 32#u8, 2#u8, 31#u8, 214#u8
+    ]
+
+/-- [inline_hook_core::thunk::check_fast]:
+    Source: 'src/arch/thunk.rs', lines 136:0-161:1 -/
+def thunk.check_fast
+  (machine : Std.U16) (pc : Std.U64) (site : Std.U64) (dispatch : Std.U64)
+  (target : Std.U64) (bytes : Slice Std.U8) :
+  RustM (core.result.Result Unit Error)
   := do
-  let pad ← core.slice.Slice.len before
-  if pad != 0#usize
+  if machine = 62#u16
   then
-    let i ← lift (UScalar.cast .U64 pc)
-    let r ← hotpatch.validate before input i
+    let r ← window bytes 0#usize 6#usize
+    let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let b ←
+        core.Shared0Slice.Insts.CoreCmpPartialEqArray.ne
+          core.U8.Insts.CoreCmpPartialEqU8 val thunk.FAST_X
+      if b
+      then ok (core.result.Result.Err Error.Validation)
+      else
+        let r1 ← window bytes 6#usize 8#usize
+        let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
+        match cf1 with
+        | core.ops.control_flow.ControlFlow.Continue val1 =>
+          let a ← core.num.U64.to_le_bytes site
+          let b1 ←
+            core.Shared0Slice.Insts.CoreCmpPartialEqArray.ne
+              core.U8.Insts.CoreCmpPartialEqU8 val1 a
+          if b1
+          then ok (core.result.Result.Err Error.Validation)
+          else
+            let r2 ← window bytes 14#usize 6#usize
+            let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r2
+            match cf2 with
+            | core.ops.control_flow.ControlFlow.Continue val2 =>
+              let b2 ←
+                core.Shared0Slice.Insts.CoreCmpPartialEqArray.ne
+                  core.U8.Insts.CoreCmpPartialEqU8 val2
+                  (Array.make 6#usize [
+                    255#u8, 37#u8, 0#u8, 0#u8, 0#u8, 0#u8
+                    ])
+              if b2
+              then ok (core.result.Result.Err Error.Validation)
+              else
+                let r3 ← window bytes 20#usize 8#usize
+                let cf3 ←
+                  core.result.Result.Insts.CoreOpsTry_traitTry.branch r3
+                match cf3 with
+                | core.ops.control_flow.ControlFlow.Continue val3 =>
+                  let a1 ← core.num.U64.to_le_bytes dispatch
+                  let b3 ←
+                    core.Shared0Slice.Insts.CoreCmpPartialEqArray.ne
+                      core.U8.Insts.CoreCmpPartialEqU8 val3 a1
+                  if b3
+                  then ok (core.result.Result.Err Error.Validation)
+                  else ok (core.result.Result.Ok ())
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                    Unit (core.convert.From.Blanket Error) residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                Unit (core.convert.From.Blanket Error) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+            Unit (core.convert.From.Blanket Error) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+        Unit (core.convert.From.Blanket Error) residual
+  else
+    let r ← window bytes 0#usize 16#usize
+    let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let b ←
+        core.Shared0Slice.Insts.CoreCmpPartialEqArray.ne
+          core.U8.Insts.CoreCmpPartialEqU8 val thunk.FAST_A
+      if b
+      then ok (core.result.Result.Err Error.Validation)
+      else
+        let r1 ← window bytes 16#usize 8#usize
+        let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
+        match cf1 with
+        | core.ops.control_flow.ControlFlow.Continue val1 =>
+          let a ← core.num.U64.to_le_bytes site
+          let b1 ←
+            core.Shared0Slice.Insts.CoreCmpPartialEqArray.ne
+              core.U8.Insts.CoreCmpPartialEqU8 val1 a
+          if b1
+          then ok (core.result.Result.Err Error.Validation)
+          else
+            let r2 ← window bytes 24#usize 8#usize
+            let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r2
+            match cf2 with
+            | core.ops.control_flow.ControlFlow.Continue val2 =>
+              let a1 ← core.num.U64.to_le_bytes dispatch
+              let b2 ←
+                core.Shared0Slice.Insts.CoreCmpPartialEqArray.ne
+                  core.U8.Insts.CoreCmpPartialEqU8 val2 a1
+              if b2
+              then ok (core.result.Result.Err Error.Validation)
+              else
+                let r3 ← window bytes 64#usize 4#usize
+                let cf3 ←
+                  core.result.Result.Insts.CoreOpsTry_traitTry.branch r3
+                match cf3 with
+                | core.ops.control_flow.ControlFlow.Continue val3 =>
+                  let b3 ←
+                    core.Shared0Slice.Insts.CoreCmpPartialEqArray.ne
+                      core.U8.Insts.CoreCmpPartialEqU8 val3
+                      (Array.make 4#usize [ 223#u8, 36#u8, 3#u8, 213#u8 ])
+                  if b3
+                  then ok (core.result.Result.Err Error.Validation)
+                  else
+                    let r4 ← window bytes 68#usize 4#usize
+                    let cf4 ←
+                      core.result.Result.Insts.CoreOpsTry_traitTry.branch r4
+                    match cf4 with
+                    | core.ops.control_flow.ControlFlow.Continue val4 =>
+                      let i ← core.num.U64.wrapping_add pc 68#u64
+                      let r5 ← aarch64.branch i target
+                      let cf5 ←
+                        core.result.Result.Insts.CoreOpsTry_traitTry.branch r5
+                      match cf5 with
+                      | core.ops.control_flow.ControlFlow.Continue val5 =>
+                        let a2 ← core.num.U32.to_le_bytes val5
+                        let b4 ←
+                          core.Shared0Slice.Insts.CoreCmpPartialEqArray.ne
+                            core.U8.Insts.CoreCmpPartialEqU8 val4 a2
+                        if b4
+                        then ok (core.result.Result.Err Error.Validation)
+                        else ok (core.result.Result.Ok ())
+                      | core.ops.control_flow.ControlFlow.Break residual =>
+                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                          Unit (core.convert.From.Blanket Error) residual
+                    | core.ops.control_flow.ControlFlow.Break residual =>
+                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                        Unit (core.convert.From.Blanket Error) residual
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                    Unit (core.convert.From.Blanket Error) residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                Unit (core.convert.From.Blanket Error) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+            Unit (core.convert.From.Blanket Error) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+        Unit (core.convert.From.Blanket Error) residual
+
+/-- [inline_hook_core::thunk::fast]:
+    Source: 'src/arch/thunk.rs', lines 110:0-134:1
+    Visibility: public -/
+def thunk.fast
+  (machine : Std.U16) (pc : Std.U64) (site : Std.U64) (dispatch : Std.U64)
+  (target : Std.U64) :
+  RustM (core.result.Result (Array Std.U8 80#usize) Error)
+  := do
+  let buf ← core.array.repeat 80#usize core.U8.Insts.CoreCloneClone 0#u8
+  match machine with
+  | 62#uscalar =>
+    let (s, as_mut_slice_back) ← core.array.Array.as_mut_slice buf
+    let s1 ← core.array.Array.as_slice thunk.FAST_X
+    let (r, s2) ← write s 0#usize s1
     let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
     match cf with
     | core.ops.control_flow.ControlFlow.Continue _ =>
-      if skip != 0#usize
-      then ok (core.result.Result.Err Error.Unsupported)
-      else ok (core.result.Result.Ok 2#usize)
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-        Std.Usize (core.convert.From.Blanket Error) residual
-  else
-    if live
-    then
-      let r ← x86.decode input
-      let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
-      match cf with
-      | core.ops.control_flow.ControlFlow.Continue val =>
-        if val.len < 5#usize
-        then ok (core.result.Result.Err Error.Unsupported)
-        else
-          if val.len > 8#usize
-          then ok (core.result.Result.Err Error.Unsupported)
-          else
-            let i ← lift (pc &&& 7#usize)
-            let i1 ← i + val.len
-            if i1 > 8#usize
-            then ok (core.result.Result.Err Error.Unsupported)
-            else ok (core.result.Result.Ok val.len)
+      let buf1 := as_mut_slice_back s2
+      let (s3, as_mut_slice_back1) ← core.array.Array.as_mut_slice buf1
+      let a ← core.num.U64.to_le_bytes site
+      let s4 ← core.array.Array.as_slice a
+      let (r1, s5) ← write s3 6#usize s4
+      let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue _ =>
+        let buf2 := as_mut_slice_back1 s5
+        let (s6, as_mut_slice_back2) ← core.array.Array.as_mut_slice buf2
+        let s7 ←
+          core.array.Array.as_slice
+            (Array.make 6#usize [ 255#u8, 37#u8, 0#u8, 0#u8, 0#u8, 0#u8 ])
+        let (r2, s8) ← write s6 14#usize s7
+        let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue _ =>
+          let buf3 := as_mut_slice_back2 s8
+          let (s9, as_mut_slice_back3) ← core.array.Array.as_mut_slice buf3
+          let a1 ← core.num.U64.to_le_bytes dispatch
+          let s10 ← core.array.Array.as_slice a1
+          let (r3, s11) ← write s9 20#usize s10
+          let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r3
+          match cf3 with
+          | core.ops.control_flow.ControlFlow.Continue _ =>
+            let buf4 := as_mut_slice_back3 s11
+            let s12 ← core.array.Array.as_slice buf4
+            let r4 ← thunk.check_fast machine pc site dispatch target s12
+            let cf4 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r4
+            match cf4 with
+            | core.ops.control_flow.ControlFlow.Continue _ =>
+              ok (core.result.Result.Ok buf4)
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                (Array Std.U8 80#usize) (core.convert.From.Blanket Error)
+                residual
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+              (Array Std.U8 80#usize) (core.convert.From.Blanket Error)
+              residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+            (Array Std.U8 80#usize) (core.convert.From.Blanket Error) residual
       | core.ops.control_flow.ControlFlow.Break residual =>
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-          Std.Usize (core.convert.From.Blanket Error) residual
-    else ok (core.result.Result.Ok 5#usize)
-
-/-- [inline_hook_core::patch::has_endbr64]:
-    Source: 'src/engine/patch.rs', lines 88:0-90:1
-    Visibility: public -/
-def patch.has_endbr64 (src : Slice Std.U8) : RustM Bool := do
-  let o ←
-    core.slice.Slice.get
-      (core.ops.range.RangeToUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
-      Std.U8) src { «end» := 4#usize }
-  let s ←
-    core.array.Array.as_slice
-      (Array.make 4#usize [ 243#u8, 15#u8, 30#u8, 250#u8 ])
-  core.option.Option.Insts.CoreCmpPartialEqOption.eq
-    (core.Shared1A.Insts.CoreCmpPartialEqShared0B
-    (core.Slice.Insts.CoreCmpPartialEqSlice core.U8.Insts.CoreCmpPartialEqU8))
-    o (core.option.Option.Some s)
-
-/-- [inline_hook_core::patch::landing]:
-    Source: 'src/engine/patch.rs', lines 92:0-97:1 -/
-def patch.landing
-  (src : Slice Std.U8) : RustM (core.result.Result Std.Usize Error) := do
-  let r ← window src 0#usize 4#usize
-  let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
-  match cf with
-  | core.ops.control_flow.ControlFlow.Continue val =>
-    let b ←
-      core.Shared0Slice.Insts.CoreCmpPartialEqArray.eq
-        core.U8.Insts.CoreCmpPartialEqU8 val
-        (Array.make 4#usize [ 243#u8, 15#u8, 30#u8, 250#u8 ])
-    if b
-    then ok (core.result.Result.Ok 4#usize)
-    else ok (core.result.Result.Ok 0#usize)
-  | core.ops.control_flow.ControlFlow.Break residual =>
-    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-      Std.Usize (core.convert.From.Blanket Error) residual
-
-/-- [inline_hook_core::patch::intel_skip]:
-    Source: 'src/engine/patch.rs', lines 99:0-105:1 -/
-def patch.intel_skip
-  (src : Slice Std.U8) (before : Slice Std.U8) (live : Bool)
-  (overwrite_landing : Bool) :
-  RustM (core.result.Result Std.Usize Error)
-  := do
-  if overwrite_landing
-  then
-    if live
-    then patch.landing src
-    else
-      let b ← core.slice.Slice.is_empty before
-      if b
-      then ok (core.result.Result.Ok 0#usize)
-      else patch.landing src
-  else patch.landing src
+          (Array Std.U8 80#usize) (core.convert.From.Blanket Error) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+        (Array Std.U8 80#usize) (core.convert.From.Blanket Error) residual
+  | 183#uscalar =>
+    let (s, as_mut_slice_back) ← core.array.Array.as_mut_slice buf
+    let s1 ← core.array.Array.as_slice thunk.FAST_A
+    let (r, s2) ← write s 0#usize s1
+    let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue _ =>
+      let buf1 := as_mut_slice_back s2
+      let (s3, as_mut_slice_back1) ← core.array.Array.as_mut_slice buf1
+      let a ← core.num.U64.to_le_bytes site
+      let s4 ← core.array.Array.as_slice a
+      let (r1, s5) ← write s3 16#usize s4
+      let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue _ =>
+        let buf2 := as_mut_slice_back1 s5
+        let (s6, as_mut_slice_back2) ← core.array.Array.as_mut_slice buf2
+        let a1 ← core.num.U64.to_le_bytes dispatch
+        let s7 ← core.array.Array.as_slice a1
+        let (r2, s8) ← write s6 24#usize s7
+        let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue _ =>
+          let buf3 := as_mut_slice_back2 s8
+          let (s9, as_mut_slice_back3) ← core.array.Array.as_mut_slice buf3
+          let s10 ←
+            core.array.Array.as_slice
+              (Array.make 4#usize [ 223#u8, 36#u8, 3#u8, 213#u8 ])
+          let (r3, s11) ← write s9 64#usize s10
+          let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r3
+          match cf3 with
+          | core.ops.control_flow.ControlFlow.Continue _ =>
+            let buf4 := as_mut_slice_back3 s11
+            let (s12, as_mut_slice_back4) ←
+              core.array.Array.as_mut_slice buf4
+            let i ← core.num.U64.wrapping_add pc 68#u64
+            let r4 ← aarch64.branch i target
+            let cf4 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r4
+            match cf4 with
+            | core.ops.control_flow.ControlFlow.Continue val =>
+              let a2 ← core.num.U32.to_le_bytes val
+              let s13 ← core.array.Array.as_slice a2
+              let (r5, s14) ← write s12 68#usize s13
+              let cf5 ←
+                core.result.Result.Insts.CoreOpsTry_traitTry.branch r5
+              match cf5 with
+              | core.ops.control_flow.ControlFlow.Continue _ =>
+                let buf5 := as_mut_slice_back4 s14
+                let s15 ← core.array.Array.as_slice buf5
+                let r6 ← thunk.check_fast machine pc site dispatch target s15
+                let cf6 ←
+                  core.result.Result.Insts.CoreOpsTry_traitTry.branch r6
+                match cf6 with
+                | core.ops.control_flow.ControlFlow.Continue _ =>
+                  ok (core.result.Result.Ok buf5)
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                    (Array Std.U8 80#usize) (core.convert.From.Blanket Error)
+                    residual
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                  (Array Std.U8 80#usize) (core.convert.From.Blanket Error)
+                  residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                (Array Std.U8 80#usize) (core.convert.From.Blanket Error)
+                residual
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+              (Array Std.U8 80#usize) (core.convert.From.Blanket Error)
+              residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+            (Array Std.U8 80#usize) (core.convert.From.Blanket Error) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+          (Array Std.U8 80#usize) (core.convert.From.Blanket Error) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+        (Array Std.U8 80#usize) (core.convert.From.Blanket Error) residual
+  | _ => ok (core.result.Result.Err Error.Unsupported)
 
 /-- [inline_hook_core::x86::expanded]:
-    Source: 'src/engine/x86.rs', lines 400:0-406:1 -/
+    Source: 'src/arch/x86.rs', lines 401:0-407:1 -/
 def x86.expanded (insn : x86.Instruction) : RustM Std.Usize := do
   match insn.relative with
   | x86.Relative.None => ok insn.len
@@ -13571,7 +11409,7 @@ def x86.expanded (insn : x86.Instruction) : RustM Std.Usize := do
     | _ => ok insn.len
 
 /-- [inline_hook_core::x86::layout]: loop body 0:
-    Source: 'src/engine/x86.rs', lines 410:4-421:1 -/
+    Source: 'src/arch/x86.rs', lines 411:4-422:1 -/
 @[rust_loop_body]
 def x86.layout_loop.body
   (src : Slice Std.U8) (minimum : Std.Usize) (plan : Array x86.Step 32#usize)
@@ -13626,7 +11464,7 @@ def x86.layout_loop.body
   else ok (done (core.result.Result.Err Error.Capacity, plan))
 
 /-- [inline_hook_core::x86::layout]: loop 0:
-    Source: 'src/engine/x86.rs', lines 410:4-421:1 -/
+    Source: 'src/arch/x86.rs', lines 411:4-422:1 -/
 @[rust_loop]
 def x86.layout_loop
   (src : Slice Std.U8) (minimum : Std.Usize) (plan : Array x86.Step 32#usize)
@@ -13640,7 +11478,7 @@ def x86.layout_loop
     (plan, count, pos, out)
 
 /-- [inline_hook_core::x86::layout]:
-    Source: 'src/engine/x86.rs', lines 408:0-421:1 -/
+    Source: 'src/arch/x86.rs', lines 409:0-422:1 -/
 @[reducible]
 def x86.layout
   (src : Slice Std.U8) (minimum : Std.Usize) (plan : Array x86.Step 32#usize) :
@@ -13650,7 +11488,7 @@ def x86.layout
   x86.layout_loop src minimum plan 0#usize 0#usize 0#usize
 
 /-- [inline_hook_core::x86::boundary]: loop body 0:
-    Source: 'src/engine/x86.rs', lines 342:4-348:1 -/
+    Source: 'src/arch/x86.rs', lines 343:4-349:1 -/
 @[rust_loop_body]
 def x86.boundary_loop.body
   (offset : Std.U64) (iter : core.slice.iter.Iter x86.Step) :
@@ -13670,7 +11508,7 @@ def x86.boundary_loop.body
     else ok (cont iter1)
 
 /-- [inline_hook_core::x86::boundary]: loop 0:
-    Source: 'src/engine/x86.rs', lines 342:4-348:1 -/
+    Source: 'src/arch/x86.rs', lines 343:4-349:1 -/
 @[rust_loop]
 def x86.boundary_loop
   (iter : core.slice.iter.Iter x86.Step) (offset : Std.U64) :
@@ -13681,7 +11519,7 @@ def x86.boundary_loop
     iter
 
 /-- [inline_hook_core::x86::boundary]:
-    Source: 'src/engine/x86.rs', lines 341:0-348:1 -/
+    Source: 'src/arch/x86.rs', lines 342:0-349:1 -/
 def x86.boundary
   (steps : Slice x86.Step) (offset : Std.U64) :
   RustM (core.result.Result Std.Usize Error)
@@ -13691,117 +11529,8 @@ def x86.boundary
       steps
   x86.boundary_loop iter offset
 
-/-- [inline_hook_core::x86::target::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), inline_hook_core::Error> for inline_hook_core::x86::target::{closure}<'_0>}::call_once]:
-    Source: 'src/engine/x86.rs', lines 286:62-286:80 -/
-def
-  x86.target.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError.call_once
-  (c : x86.target.closure) (tupled_args : core.array.TryFromSliceError) :
-  RustM Error
-  := do
-  ok Error.Invalid
-
-/-- Trait implementation: [inline_hook_core::x86::target::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), inline_hook_core::Error> for inline_hook_core::x86::target::{closure}<'_0>}]
-    Source: 'src/engine/x86.rs', lines 286:62-286:80 -/
-@[reducible]
-def x86.target.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError :
-  core.ops.function.FnOnce x86.target.closure core.array.TryFromSliceError
-  Error := {
-  call_once :=
-    x86.target.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError.call_once
-}
-
-/-- [inline_hook_core::x86::target]:
-    Source: 'src/engine/x86.rs', lines 274:0-290:1
-    Visibility: public -/
-def x86.target
-  (bytes : Slice Std.U8) (pc : Std.U64) (insn : x86.Instruction) :
-  RustM (core.result.Result Std.U64 Error)
-  := do
-  let o ← core.num.Usize.checked_add insn.displacement insn.width
-  let r ← core.option.Option.ok_or o Error.Range
-  let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
-  match cf with
-  | core.ops.control_flow.ControlFlow.Continue val =>
-    let o1 ←
-      core.slice.Slice.get
-        (core.ops.range.RangeUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
-        Std.U8) bytes { start := insn.displacement, «end» := val }
-    let r1 ← core.option.Option.ok_or o1 Error.Invalid
-    let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
-    match cf1 with
-    | core.ops.control_flow.ControlFlow.Continue val1 =>
-      match insn.width.val with
-      | 1 =>
-        let o2 ← core.slice.Slice.first val1
-        let r2 ← core.option.Option.ok_or o2 Error.Invalid
-        let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r2
-        match cf2 with
-        | core.ops.control_flow.ControlFlow.Continue val2 =>
-          let i ← lift (UScalar.hcast .I8 val2)
-          let value ← lift (IScalar.cast .I64 i)
-          let i1 ← lift (UScalar.cast .U64 insn.len)
-          let i2 ← core.num.U64.wrapping_add pc i1
-          let i3 ← lift (IScalar.hcast .U64 value)
-          let i4 ← core.num.U64.wrapping_add i2 i3
-          ok (core.result.Result.Ok i4)
-        | core.ops.control_flow.ControlFlow.Break residual =>
-          core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-            Std.U64 (core.convert.From.Blanket Error) residual
-      | 4 =>
-        let r2 ←
-          core.Array.Insts.CoreConvertTryFromShared0SliceTryFromSliceError.try_from
-            4#usize core.U8.Insts.CoreMarkerCopy val1
-        let r3 ←
-          core.result.Result.map_err
-            x86.target.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError
-            r2 ()
-        let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r3
-        match cf2 with
-        | core.ops.control_flow.ControlFlow.Continue val2 =>
-          let i ← core.num.I32.from_le_bytes val2
-          let value ← lift (IScalar.cast .I64 i)
-          let i1 ← lift (UScalar.cast .U64 insn.len)
-          let i2 ← core.num.U64.wrapping_add pc i1
-          let i3 ← lift (IScalar.hcast .U64 value)
-          let i4 ← core.num.U64.wrapping_add i2 i3
-          ok (core.result.Result.Ok i4)
-        | core.ops.control_flow.ControlFlow.Break residual =>
-          core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-            Std.U64 (core.convert.From.Blanket Error) residual
-      | _ => ok (core.result.Result.Err Error.Invalid)
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-        Std.U64 (core.convert.From.Blanket Error) residual
-  | core.ops.control_flow.ControlFlow.Break residual =>
-    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-      Std.U64 (core.convert.From.Blanket Error) residual
-
-/-- [inline_hook_core::x86::{impl core::cmp::PartialEq<inline_hook_core::x86::Relative> for inline_hook_core::x86::Relative}::eq]:
-    Source: 'src/engine/x86.rs', lines 18:29-18:38
-    Visibility: public -/
-def x86.Relative.Insts.CoreCmpPartialEqRelative.eq
-  (self : x86.Relative) (other : x86.Relative) : RustM Bool := do
-  let self1 := read_discriminant self
-  let other1 := read_discriminant other
-  if self1 = other1
-  then
-    match self with
-    | x86.Relative.None => ok true
-    | x86.Relative.Rip => ok true
-    | x86.Relative.Call => ok true
-    | x86.Relative.Jump => ok true
-    | x86.Relative.Cond __self_0 =>
-      match other with
-      | x86.Relative.None => ok true
-      | x86.Relative.Rip => ok true
-      | x86.Relative.Call => ok true
-      | x86.Relative.Jump => ok true
-      | x86.Relative.Cond __arg1_0 =>
-        core.U8.Insts.CoreCmpPartialEqU8.eq __self_0 __arg1_0
-  else ok false
-
 /-- Trait implementation: [inline_hook_core::x86::{impl core::cmp::PartialEq<inline_hook_core::x86::Relative> for inline_hook_core::x86::Relative}]
-    Source: 'src/engine/x86.rs', lines 18:29-18:38 -/
+    Source: 'src/arch/x86.rs', lines 19:29-19:38 -/
 @[reducible]
 impl_def x86.Relative.Insts.CoreCmpPartialEqRelative : core.cmp.PartialEq
   x86.Relative x86.Relative := {
@@ -13811,7 +11540,7 @@ impl_def x86.Relative.Insts.CoreCmpPartialEqRelative : core.cmp.PartialEq
 }
 
 /-- [inline_hook_core::x86::emit]:
-    Source: 'src/engine/x86.rs', lines 350:0-398:1 -/
+    Source: 'src/arch/x86.rs', lines 351:0-399:1 -/
 def x86.emit
   (src : Slice Std.U8) (pc : Std.U64) (dst : Std.U64) (block : x86.Block)
   (steps : Slice x86.Step) (s : x86.Step) :
@@ -14452,14 +12181,14 @@ def x86.emit
     ok (r1, block)
 
 /-- [inline_hook_core::x86::{impl core::clone::Clone for inline_hook_core::x86::Step}::clone]:
-    Source: 'src/engine/x86.rs', lines 302:9-302:14
+    Source: 'src/arch/x86.rs', lines 303:9-303:14
     Visibility: public -/
 def x86.Step.Insts.CoreCloneClone.clone
   (self : x86.Step) : RustM x86.Step := do
   ok self
 
 /-- Trait implementation: [inline_hook_core::x86::{impl core::clone::Clone for inline_hook_core::x86::Step}]
-    Source: 'src/engine/x86.rs', lines 302:9-302:14 -/
+    Source: 'src/arch/x86.rs', lines 303:9-303:14 -/
 @[reducible]
 impl_def x86.Step.Insts.CoreCloneClone : core.clone.Clone x86.Step := {
   clone := x86.Step.Insts.CoreCloneClone.clone
@@ -14468,7 +12197,7 @@ impl_def x86.Step.Insts.CoreCloneClone : core.clone.Clone x86.Step := {
 }
 
 /-- [inline_hook_core::x86::relocate]: loop body 0:
-    Source: 'src/engine/x86.rs', lines 325:4-338:5
+    Source: 'src/arch/x86.rs', lines 326:4-339:5
     Visibility: public -/
 @[rust_loop_body]
 def x86.relocate_loop.body
@@ -14504,7 +12233,7 @@ def x86.relocate_loop.body
     ok (done r1)
 
 /-- [inline_hook_core::x86::relocate]: loop 0:
-    Source: 'src/engine/x86.rs', lines 325:4-338:5
+    Source: 'src/arch/x86.rs', lines 326:4-339:5
     Visibility: public -/
 @[rust_loop]
 def x86.relocate_loop
@@ -14518,7 +12247,7 @@ def x86.relocate_loop
     (block, idx)
 
 /-- [inline_hook_core::x86::relocate]:
-    Source: 'src/engine/x86.rs', lines 306:0-339:1
+    Source: 'src/arch/x86.rs', lines 307:0-340:1
     Visibility: public -/
 def x86.relocate
   (src : Slice Std.U8) (pc : Std.U64) (dst : Std.U64) (minimum : Std.Usize) :
@@ -14561,7 +12290,7 @@ def x86.relocate
         x86.Block (core.convert.From.Blanket Error) residual
 
 /-- [inline_hook_core::validator::compare]:
-    Source: 'src/engine/validator.rs', lines 104:0-128:1 -/
+    Source: 'src/arch/validator.rs', lines 105:0-129:1 -/
 def validator.compare
   (src : Slice Std.U8) (block : x86.Block) (src_pos : Std.Usize)
   (dst_pos : Std.Usize) (orig : x86.Instruction) (reloc : x86.Instruction) :
@@ -14657,7 +12386,7 @@ def validator.compare
         else ok (core.result.Result.Err Error.Validation)
 
 /-- [inline_hook_core::validator::check_target]:
-    Source: 'src/engine/validator.rs', lines 97:0-102:1 -/
+    Source: 'src/arch/validator.rs', lines 98:0-103:1 -/
 def validator.check_target
   (new : Std.U64) (expected : Std.U64) (next : Std.U64) :
   RustM (core.result.Result Unit Error)
@@ -14672,7 +12401,7 @@ def validator.check_target
     else ok (core.result.Result.Ok ())
 
 /-- [inline_hook_core::validator::remap]: loop body 0:
-    Source: 'src/engine/validator.rs', lines 81:4-95:1 -/
+    Source: 'src/arch/validator.rs', lines 82:4-96:1 -/
 @[rust_loop_body]
 def validator.remap_loop.body
   (src : Slice Std.U8) (block : x86.Block) (pc : Std.U64) (dst : Std.U64)
@@ -14746,7 +12475,7 @@ def validator.remap_loop.body
         ok (done (core.result.Result.Ok i5))
 
 /-- [inline_hook_core::validator::remap]: loop 0:
-    Source: 'src/engine/validator.rs', lines 81:4-95:1 -/
+    Source: 'src/arch/validator.rs', lines 82:4-96:1 -/
 @[rust_loop]
 def validator.remap_loop
   (src : Slice Std.U8) (block : x86.Block) (pc : Std.U64) (dst : Std.U64)
@@ -14759,7 +12488,7 @@ def validator.remap_loop
     (src_pos, dst_pos)
 
 /-- [inline_hook_core::validator::remap]:
-    Source: 'src/engine/validator.rs', lines 79:0-95:1 -/
+    Source: 'src/arch/validator.rs', lines 80:0-96:1 -/
 @[reducible]
 def validator.remap
   (src : Slice Std.U8) (block : x86.Block) (pc : Std.U64) (dst : Std.U64)
@@ -14769,7 +12498,7 @@ def validator.remap
   validator.remap_loop src block pc dst old rip 0#usize 0#usize
 
 /-- [inline_hook_core::validator::stream]: loop body 0:
-    Source: 'src/engine/validator.rs', lines 34:4-77:1 -/
+    Source: 'src/arch/validator.rs', lines 35:4-78:1 -/
 @[rust_loop_body]
 def validator.stream_loop.body
   (src : Slice Std.U8) (pc : Std.U64) (dst : Std.U64) (block : x86.Block)
@@ -15688,7 +13417,7 @@ def validator.stream_loop.body
     ok (done r1)
 
 /-- [inline_hook_core::validator::stream]: loop 0:
-    Source: 'src/engine/validator.rs', lines 34:4-77:1 -/
+    Source: 'src/arch/validator.rs', lines 35:4-78:1 -/
 @[rust_loop]
 def validator.stream_loop
   (src : Slice Std.U8) (pc : Std.U64) (dst : Std.U64) (block : x86.Block)
@@ -15701,7 +13430,7 @@ def validator.stream_loop
     (src_pos, dst_pos)
 
 /-- [inline_hook_core::validator::stream]:
-    Source: 'src/engine/validator.rs', lines 32:0-77:1 -/
+    Source: 'src/arch/validator.rs', lines 33:0-78:1 -/
 @[reducible]
 def validator.stream
   (src : Slice Std.U8) (pc : Std.U64) (dst : Std.U64) (block : x86.Block) :
@@ -15710,7 +13439,7 @@ def validator.stream
   validator.stream_loop src pc dst block 0#usize 0#usize
 
 /-- [inline_hook_core::validator::x86]:
-    Source: 'src/engine/validator.rs', lines 8:0-30:1
+    Source: 'src/arch/validator.rs', lines 9:0-31:1
     Visibility: public -/
 def validator.x86
   (src : Slice Std.U8) (pc : Std.U64) (dst : Std.U64) (block : x86.Block) :
@@ -15781,8 +13510,2593 @@ def validator.x86
                 core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
                   Unit (core.convert.From.Blanket Error) residual
 
+/-- [inline_hook_core::x86::{impl core::clone::Clone for inline_hook_core::x86::Relative}::clone]:
+    Source: 'src/arch/x86.rs', lines 19:9-19:14
+    Visibility: public -/
+def x86.Relative.Insts.CoreCloneClone.clone
+  (self : x86.Relative) : RustM x86.Relative := do
+  ok self
+
+/-- Trait implementation: [inline_hook_core::x86::{impl core::clone::Clone for inline_hook_core::x86::Relative}]
+    Source: 'src/arch/x86.rs', lines 19:9-19:14 -/
+@[reducible]
+impl_def x86.Relative.Insts.CoreCloneClone : core.clone.Clone x86.Relative := {
+  clone := x86.Relative.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    x86.Relative.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [inline_hook_core::x86::{impl core::marker::Copy for inline_hook_core::x86::Relative}]
+    Source: 'src/arch/x86.rs', lines 19:16-19:20 -/
+@[reducible]
+def x86.Relative.Insts.CoreMarkerCopy : core.marker.Copy x86.Relative := {
+  cloneCloneInst := x86.Relative.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [inline_hook_core::x86::{impl core::marker::StructuralPartialEq for inline_hook_core::x86::Relative}]
+    Source: 'src/arch/x86.rs', lines 19:29-19:38 -/
+@[reducible]
+def x86.Relative.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq x86.Relative := {
+}
+
+/-- Trait implementation: [inline_hook_core::x86::{impl core::cmp::Eq for inline_hook_core::x86::Relative}]
+    Source: 'src/arch/x86.rs', lines 19:40-19:42 -/
+@[reducible]
+def x86.Relative.Insts.CoreCmpEq : core.cmp.Eq x86.Relative := {
+  PartialEqInst := x86.Relative.Insts.CoreCmpPartialEqRelative
+}
+
+/-- [inline_hook_core::x86::{impl core::clone::Clone for inline_hook_core::x86::Instruction}::clone]:
+    Source: 'src/arch/x86.rs', lines 28:9-28:14
+    Visibility: public -/
+def x86.Instruction.Insts.CoreCloneClone.clone
+  (self : x86.Instruction) : RustM x86.Instruction := do
+  ok self
+
+/-- Trait implementation: [inline_hook_core::x86::{impl core::clone::Clone for inline_hook_core::x86::Instruction}]
+    Source: 'src/arch/x86.rs', lines 28:9-28:14 -/
+@[reducible]
+impl_def x86.Instruction.Insts.CoreCloneClone : core.clone.Clone
+  x86.Instruction := {
+  clone := x86.Instruction.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    x86.Instruction.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [inline_hook_core::x86::{impl core::marker::Copy for inline_hook_core::x86::Instruction}]
+    Source: 'src/arch/x86.rs', lines 28:16-28:20 -/
+@[reducible]
+def x86.Instruction.Insts.CoreMarkerCopy : core.marker.Copy x86.Instruction
+  := {
+  cloneCloneInst := x86.Instruction.Insts.CoreCloneClone
+}
+
+/-- [inline_hook_core::x86::{impl core::clone::Clone for inline_hook_core::x86::ModRm}::clone]:
+    Source: 'src/arch/x86.rs', lines 40:9-40:14
+    Visibility: public -/
+def x86.ModRm.Insts.CoreCloneClone.clone
+  (self : x86.ModRm) : RustM x86.ModRm := do
+  ok self
+
+/-- Trait implementation: [inline_hook_core::x86::{impl core::clone::Clone for inline_hook_core::x86::ModRm}]
+    Source: 'src/arch/x86.rs', lines 40:9-40:14 -/
+@[reducible]
+impl_def x86.ModRm.Insts.CoreCloneClone : core.clone.Clone x86.ModRm := {
+  clone := x86.ModRm.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    x86.ModRm.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [inline_hook_core::x86::{impl core::marker::Copy for inline_hook_core::x86::ModRm}]
+    Source: 'src/arch/x86.rs', lines 40:16-40:20 -/
+@[reducible]
+def x86.ModRm.Insts.CoreMarkerCopy : core.marker.Copy x86.ModRm := {
+  cloneCloneInst := x86.ModRm.Insts.CoreCloneClone
+}
+
+/-- [inline_hook_core::x86::{impl core::clone::Clone for inline_hook_core::x86::Meta}::clone]:
+    Source: 'src/arch/x86.rs', lines 48:9-48:14
+    Visibility: public -/
+def x86.Meta.Insts.CoreCloneClone.clone
+  (self : x86.Meta) : RustM x86.Meta := do
+  ok self
+
+/-- Trait implementation: [inline_hook_core::x86::{impl core::clone::Clone for inline_hook_core::x86::Meta}]
+    Source: 'src/arch/x86.rs', lines 48:9-48:14 -/
+@[reducible]
+impl_def x86.Meta.Insts.CoreCloneClone : core.clone.Clone x86.Meta := {
+  clone := x86.Meta.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    x86.Meta.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [inline_hook_core::x86::{impl core::marker::Copy for inline_hook_core::x86::Meta}]
+    Source: 'src/arch/x86.rs', lines 48:16-48:20 -/
+@[reducible]
+def x86.Meta.Insts.CoreMarkerCopy : core.marker.Copy x86.Meta := {
+  cloneCloneInst := x86.Meta.Insts.CoreCloneClone
+}
+
+/-- [inline_hook_core::x86::{impl core::clone::Clone for inline_hook_core::x86::Block}::clone]:
+    Source: 'src/arch/x86.rs', lines 295:9-295:14
+    Visibility: public -/
+def x86.Block.Insts.CoreCloneClone.clone
+  (self : x86.Block) : RustM x86.Block := do
+  let a ←
+    core.Array.Insts.CoreCloneClone.clone core.U8.Insts.CoreCloneClone
+      self.bytes
+  let i ← core.Usize.Insts.CoreCloneClone.clone self.len
+  let i1 ← core.Usize.Insts.CoreCloneClone.clone self.consumed
+  ok { bytes := a, len := i, consumed := i1 }
+
+/-- Trait implementation: [inline_hook_core::x86::{impl core::clone::Clone for inline_hook_core::x86::Block}]
+    Source: 'src/arch/x86.rs', lines 295:9-295:14 -/
+@[reducible]
+impl_def x86.Block.Insts.CoreCloneClone : core.clone.Clone x86.Block := {
+  clone := x86.Block.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    x86.Block.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [inline_hook_core::x86::{impl core::marker::Copy for inline_hook_core::x86::Step}]
+    Source: 'src/arch/x86.rs', lines 303:16-303:20 -/
+@[reducible]
+def x86.Step.Insts.CoreMarkerCopy : core.marker.Copy x86.Step := {
+  cloneCloneInst := x86.Step.Insts.CoreCloneClone
+}
+
+/-- [inline_hook_core::elf::{impl core::clone::Clone for inline_hook_core::elf::Segment<'a>}::clone]:
+    Source: 'src/hook/elf.rs', lines 5:9-5:14
+    Visibility: public -/
+def elf.Segment.Insts.CoreCloneClone.clone
+  (self : elf.Segment) : RustM elf.Segment := do
+  ok self
+
+/-- Trait implementation: [inline_hook_core::elf::{impl core::clone::Clone for inline_hook_core::elf::Segment<'a>}]
+    Source: 'src/hook/elf.rs', lines 5:9-5:14 -/
+@[reducible]
+impl_def elf.Segment.Insts.CoreCloneClone : core.clone.Clone elf.Segment := {
+  clone := elf.Segment.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    elf.Segment.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [inline_hook_core::elf::{impl core::marker::Copy for inline_hook_core::elf::Segment<'a>}]
+    Source: 'src/hook/elf.rs', lines 5:16-5:20 -/
+@[reducible]
+def elf.Segment.Insts.CoreMarkerCopy : core.marker.Copy elf.Segment := {
+  cloneCloneInst := elf.Segment.Insts.CoreCloneClone
+}
+
+/-- [inline_hook_core::elf::{impl core::clone::Clone for inline_hook_core::elf::Image<'a, N>}::clone]:
+    Source: 'src/hook/elf.rs', lines 11:9-11:14
+    Visibility: public -/
+def elf.Image.Insts.CoreCloneClone.clone
+  {N : Std.Usize} (self : elf.Image N) : RustM (elf.Image N) := do
+  ok self
+
+/-- Trait implementation: [inline_hook_core::elf::{impl core::clone::Clone for inline_hook_core::elf::Image<'a, N>}]
+    Source: 'src/hook/elf.rs', lines 11:9-11:14 -/
+@[reducible]
+impl_def elf.Image.Insts.CoreCloneClone (N : Std.Usize) : core.clone.Clone
+  (elf.Image N) := {
+  clone := elf.Image.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    (elf.Image.Insts.CoreCloneClone N)
+}
+
+/-- Trait implementation: [inline_hook_core::elf::{impl core::marker::Copy for inline_hook_core::elf::Image<'a, N>}]
+    Source: 'src/hook/elf.rs', lines 11:16-11:20 -/
+@[reducible]
+def elf.Image.Insts.CoreMarkerCopy (N : Std.Usize) : core.marker.Copy
+  (elf.Image N) := {
+  cloneCloneInst := elf.Image.Insts.CoreCloneClone N
+}
+
+/-- [inline_hook_core::elf::u64at::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), inline_hook_core::Error> for inline_hook_core::elf::u64at::{closure}<'_0>}::call_once]:
+    Source: 'src/hook/elf.rs', lines 22:21-22:39 -/
+def
+  elf.u64at.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError.call_once
+  (c : elf.u64at.closure) (tupled_args : core.array.TryFromSliceError) :
+  RustM Error
+  := do
+  ok Error.Invalid
+
+/-- Trait implementation: [inline_hook_core::elf::u64at::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), inline_hook_core::Error> for inline_hook_core::elf::u64at::{closure}<'_0>}]
+    Source: 'src/hook/elf.rs', lines 22:21-22:39 -/
+@[reducible]
+def elf.u64at.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError :
+  core.ops.function.FnOnce elf.u64at.closure core.array.TryFromSliceError Error
+  := {
+  call_once :=
+    elf.u64at.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError.call_once
+}
+
+/-- [inline_hook_core::elf::u64at]:
+    Source: 'src/hook/elf.rs', lines 18:0-24:1 -/
+def elf.u64at
+  (bytes : Slice Std.U8) (pos : Std.Usize) :
+  RustM (core.result.Result Std.U64 Error)
+  := do
+  let r ← window bytes pos 8#usize
+  let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let r1 ←
+      core.Array.Insts.CoreConvertTryFromShared0SliceTryFromSliceError.try_from
+        8#usize core.U8.Insts.CoreMarkerCopy val
+    let r2 ←
+      core.result.Result.map_err
+        elf.u64at.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError
+        r1 ()
+    let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r2
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let i ← core.num.U64.from_le_bytes val1
+      ok (core.result.Result.Ok i)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+        Std.U64 (core.convert.From.Blanket Error) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+      Std.U64 (core.convert.From.Blanket Error) residual
+
+/-- [inline_hook_core::elf::segment::{impl core::ops::function::FnOnce<(core::num::error::TryFromIntError,), inline_hook_core::Error> for inline_hook_core::elf::segment::{closure}<'_0>}::call_once]:
+    Source: 'src/hook/elf.rs', lines 38:40-38:56 -/
+def
+  elf.segment.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromIntErrorError.call_once
+  (c : elf.segment.closure) (tupled_args : core.num.error.TryFromIntError) :
+  RustM Error
+  := do
+  ok Error.Range
+
+/-- Trait implementation: [inline_hook_core::elf::segment::{impl core::ops::function::FnOnce<(core::num::error::TryFromIntError,), inline_hook_core::Error> for inline_hook_core::elf::segment::{closure}<'_0>}]
+    Source: 'src/hook/elf.rs', lines 38:40-38:56 -/
+@[reducible]
+def elf.segment.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromIntErrorError :
+  core.ops.function.FnOnce elf.segment.closure core.num.error.TryFromIntError
+  Error := {
+  call_once :=
+    elf.segment.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromIntErrorError.call_once
+}
+
+/-- [inline_hook_core::elf::segment]:
+    Source: 'src/hook/elf.rs', lines 34:0-41:1 -/
+def elf.segment
+  (bytes : Slice Std.U8) (base : Std.U64) (address : Std.U64) (len : Std.Usize)
+  :
+  RustM (core.result.Result (Slice Std.U8) Error)
+  := do
+  let o ← core.num.U64.checked_sub address base
+  let r ← core.option.Option.ok_or o Error.Invalid
+  let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let r1 ←
+      core.Usize.Insts.CoreConvertTryFromU64TryFromIntError.try_from val
+    let r2 ←
+      core.result.Result.map_err
+        elf.segment.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromIntErrorError
+        r1 ()
+    let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r2
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 => window bytes val1 len
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+        (Slice Std.U8) (core.convert.From.Blanket Error) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+      (Slice Std.U8) (core.convert.From.Blanket Error) residual
+
+/-- [inline_hook_core::elf::loaded::{inline_hook_core::elf::Image<'a, N>}::part]:
+    Source: 'src/hook/elf.rs', lines 46:8-49:9 -/
+def elf.loaded.Image.part
+  {N : Std.Usize} (self : elf.Image N) (idx : Std.Usize) (address : Std.U64)
+  (len : Std.Usize) :
+  RustM (core.result.Result (Slice Std.U8) Error)
+  := do
+  let s ← Array.index_usize self.segments idx
+  elf.segment s.bytes s.address address len
+
+/-- [inline_hook_core::elf::loaded::{inline_hook_core::elf::Image<'a, N>}::read]: loop body 0:
+    Source: 'src/hook/elf.rs', lines 52:12-61:9
+    Visibility: public -/
+@[rust_loop_body]
+def elf.loaded.Image.read_loop.body
+  {N : Std.Usize} (i : Std.U64) (i1 : Std.U16) (a : Array elf.Segment N)
+  (address : Std.U64) (len : Std.Usize) (idx : Std.Usize) :
+  RustM (ControlFlow Std.Usize (core.result.Result (Slice Std.U8) Error))
+  := do
+  if idx >= N
+  then ok (done (core.result.Result.Err Error.Invalid))
+  else
+    let r ←
+      elf.loaded.Image.part { base := i, machine := i1, segments := a } idx
+        address len
+    match r with
+    | core.result.Result.Ok _ => ok (done r)
+    | core.result.Result.Err _ => let idx1 ← idx + 1#usize
+                                  ok (cont idx1)
+
+/-- [inline_hook_core::elf::loaded::{inline_hook_core::elf::Image<'a, N>}::read]: loop 0:
+    Source: 'src/hook/elf.rs', lines 52:12-61:9
+    Visibility: public -/
+@[rust_loop]
+def elf.loaded.Image.read_loop
+  {N : Std.Usize} (i : Std.U64) (i1 : Std.U16) (a : Array elf.Segment N)
+  (address : Std.U64) (len : Std.Usize) (idx : Std.Usize) :
+  RustM (core.result.Result (Slice Std.U8) Error)
+  := do
+  loop
+    (fun idx1 => elf.loaded.Image.read_loop.body i i1 a address len idx1)
+    idx
+
+/-- [inline_hook_core::elf::loaded::{inline_hook_core::elf::Image<'a, N>}::read]:
+    Source: 'src/hook/elf.rs', lines 50:8-61:9
+    Visibility: public -/
+@[reducible]
+def elf.loaded.Image.read
+  {N : Std.Usize} (self : elf.Image N) (address : Std.U64) (len : Std.Usize) :
+  RustM (core.result.Result (Slice Std.U8) Error)
+  := do
+  elf.loaded.Image.read_loop self.base self.machine self.segments address len
+    0#usize
+
+/-- [inline_hook_core::elf::loaded::{inline_hook_core::elf::Image<'a, N>}::pointer]:
+    Source: 'src/hook/elf.rs', lines 62:8-68:9 -/
+def elf.loaded.Image.pointer
+  {N : Std.Usize} (self : elf.Image N) (ptr : Std.U64) :
+  RustM (core.result.Result Std.U64 Error)
+  := do
+  let r ← elf.loaded.Image.read self ptr 1#usize
+  let b ← core.result.Result.is_ok r
+  if b
+  then ok (core.result.Result.Ok ptr)
+  else
+    let o ← core.num.U64.checked_add self.base ptr
+    core.option.Option.ok_or o Error.Range
+
+/-- [inline_hook_core::got::matches]: loop body 0:
+    Source: 'src/hook/got.rs', lines 42:4-47:5
+    Visibility: public -/
+@[rust_loop_body]
+def got.matches_loop.body
+  (strings : Slice Std.U8) («end» : Std.Usize) :
+  RustM (ControlFlow Std.Usize Std.Usize)
+  := do
+  let i ← core.slice.Slice.len strings
+  if «end» < i
+  then
+    let i1 ← Slice.index_usize strings «end»
+    if i1 = 0#u8
+    then ok (done «end»)
+    else let end1 ← «end» + 1#usize
+         ok (cont end1)
+  else ok (done «end»)
+
+/-- [inline_hook_core::got::matches]: loop 0:
+    Source: 'src/hook/got.rs', lines 42:4-47:5
+    Visibility: public -/
+@[rust_loop]
+def got.matches_loop
+  (strings : Slice Std.U8) («end» : Std.Usize) : RustM Std.Usize := do
+  loop
+    (fun end1 => got.matches_loop.body strings end1)
+    «end»
+
+/-- [inline_hook_core::got::matches]:
+    Source: 'src/hook/got.rs', lines 40:0-53:1
+    Visibility: public -/
+def got.matches
+  (strings : Slice Std.U8) (offset : Std.Usize) («name» : Slice Std.U8) :
+  RustM (core.result.Result Bool Error)
+  := do
+  let «end» ← got.matches_loop strings offset
+  let i ← core.slice.Slice.len strings
+  if «end» >= i
+  then ok (core.result.Result.Err Error.Invalid)
+  else
+    let i1 ← «end» - offset
+    let r ← window strings offset i1
+    let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let b ←
+        core.Slice.Insts.CoreCmpPartialEqSlice.eq
+          core.U8.Insts.CoreCmpPartialEqU8 val «name»
+      ok (core.result.Result.Ok b)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+        Bool (core.convert.From.Blanket Error) residual
+
+/-- [inline_hook_core::got::slot]:
+    Source: 'src/hook/got.rs', lines 13:0-19:1
+    Visibility: public -/
+def got.slot
+  (base : Std.U64) (offset : Std.U64) :
+  RustM (core.result.Result Std.U64 Error)
+  := do
+  let o ← core.num.U64.checked_add base offset
+  let r ← core.option.Option.ok_or o Error.Range
+  let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let i ← lift (val &&& 7#u64)
+    if i != 0#u64
+    then ok (core.result.Result.Err Error.Invalid)
+    else ok (core.result.Result.Ok val)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+      Std.U64 (core.convert.From.Blanket Error) residual
+
+/-- [inline_hook_core::got::symbol]:
+    Source: 'src/hook/got.rs', lines 5:0-11:1
+    Visibility: public -/
+def got.symbol
+  (base : Std.U64) (index : Std.U64) (limit : Std.U64) :
+  RustM (core.result.Result Std.U64 Error)
+  := do
+  if index >= limit
+  then ok (core.result.Result.Err Error.Invalid)
+  else
+    let o ← core.num.U64.checked_mul index 24#u64
+    let r ← core.option.Option.ok_or o Error.Range
+    let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let o1 ← core.num.U64.checked_add base val
+      core.option.Option.ok_or o1 Error.Range
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+        Std.U64 (core.convert.From.Blanket Error) residual
+
+/-- [inline_hook_core::elf::pointer_kind]:
+    Source: 'src/hook/elf.rs', lines 219:0-221:1 -/
+def elf.pointer_kind (machine : Std.U16) (kind : Std.U32) : RustM Bool := do
+  match machine with
+  | 62#uscalar =>
+    match kind with
+    | 6#uscalar => ok true
+    | 7#uscalar => ok true
+    | _ => ok false
+  | 183#uscalar =>
+    match kind with
+    | 1025#uscalar => ok true
+    | 1026#uscalar => ok true
+    | _ => ok false
+  | _ => ok false
+
+/-- [inline_hook_core::elf::table_size]:
+    Source: 'src/hook/elf.rs', lines 215:0-217:1 -/
+def elf.table_size (size : Std.Usize) : RustM Bool := do
+  let i ← size % 24#usize
+  if i = 0#usize
+  then let i1 ← 24#usize * 1048576#usize
+       ok (size <= i1)
+  else ok false
+
+/-- [inline_hook_core::elf::loaded::{inline_hook_core::elf::Image<'a, N>}::search]: loop body 0:
+    Source: 'src/hook/elf.rs', lines 146:12-161:13 -/
+@[rust_loop_body]
+def elf.loaded.Image.search_loop.body
+  {N : Std.Usize} (i : Std.U64) (i1 : Std.U16) (a : Array elf.Segment N)
+  (size : Std.Usize) (strings : Slice Std.U8) («name» : Slice Std.U8)
+  (sym : Std.U64) (limit : Std.U64) (table : Slice Std.U8) (pos : Std.Usize) :
+  RustM (ControlFlow Std.Usize (core.result.Result (core.option.Option Std.U64)
+    Error))
+  := do
+  if pos >= size
+  then ok (done (core.result.Result.Ok core.option.Option.None))
+  else
+    let r ← window table pos 24#usize
+    let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let r1 ← elf.u64at val 8#usize
+      let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let i2 ← lift (UScalar.cast .U32 val1)
+        let b ← elf.pointer_kind i1 i2
+        if b
+        then
+          let i3 ← val1 >>> 32#i32
+          let r2 ← got.symbol sym i3 limit
+          let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r2
+          match cf2 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            let r3 ←
+              elf.loaded.Image.read { base := i, machine := i1, segments := a }
+                val2 24#usize
+            let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              let r4 ← elf.u32at val3 0#usize
+              let cf4 ←
+                core.result.Result.Insts.CoreOpsTry_traitTry.branch r4
+              match cf4 with
+              | core.ops.control_flow.ControlFlow.Continue val4 =>
+                let offset ← lift (UScalar.cast .Usize val4)
+                let r5 ← got.matches strings offset «name»
+                let cf5 ←
+                  core.result.Result.Insts.CoreOpsTry_traitTry.branch r5
+                match cf5 with
+                | core.ops.control_flow.ControlFlow.Continue val5 =>
+                  if val5
+                  then
+                    let r6 ← elf.u64at val 0#usize
+                    let cf6 ←
+                      core.result.Result.Insts.CoreOpsTry_traitTry.branch r6
+                    match cf6 with
+                    | core.ops.control_flow.ControlFlow.Continue val6 =>
+                      let r7 ← got.slot i val6
+                      let cf7 ←
+                        core.result.Result.Insts.CoreOpsTry_traitTry.branch r7
+                      match cf7 with
+                      | core.ops.control_flow.ControlFlow.Continue val7 =>
+                        ok (done (core.result.Result.Ok
+                          (core.option.Option.Some val7)))
+                      | core.ops.control_flow.ControlFlow.Break residual =>
+                        let r8 ←
+                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                            (core.option.Option Std.U64)
+                            (core.convert.From.Blanket Error) residual
+                        ok (done r8)
+                    | core.ops.control_flow.ControlFlow.Break residual =>
+                      let r7 ←
+                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                          (core.option.Option Std.U64)
+                          (core.convert.From.Blanket Error) residual
+                      ok (done r7)
+                  else let pos1 ← pos + 24#usize
+                       ok (cont pos1)
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  let r6 ←
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                      (core.option.Option Std.U64) (core.convert.From.Blanket
+                      Error) residual
+                  ok (done r6)
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                let r5 ←
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                    (core.option.Option Std.U64) (core.convert.From.Blanket
+                    Error) residual
+                ok (done r5)
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              let r4 ←
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                  (core.option.Option Std.U64) (core.convert.From.Blanket
+                  Error) residual
+              ok (done r4)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let r3 ←
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                (core.option.Option Std.U64) (core.convert.From.Blanket Error)
+                residual
+            ok (done r3)
+        else let pos1 ← pos + 24#usize
+             ok (cont pos1)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r2 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+            (core.option.Option Std.U64) (core.convert.From.Blanket Error)
+            residual
+        ok (done r2)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r1 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+          (core.option.Option Std.U64) (core.convert.From.Blanket Error)
+          residual
+      ok (done r1)
+
+/-- [inline_hook_core::elf::loaded::{inline_hook_core::elf::Image<'a, N>}::search]: loop 0:
+    Source: 'src/hook/elf.rs', lines 146:12-161:13 -/
+@[rust_loop]
+def elf.loaded.Image.search_loop
+  {N : Std.Usize} (i : Std.U64) (i1 : Std.U16) (a : Array elf.Segment N)
+  (size : Std.Usize) (strings : Slice Std.U8) («name» : Slice Std.U8)
+  (sym : Std.U64) (limit : Std.U64) (table : Slice Std.U8) (pos : Std.Usize) :
+  RustM (core.result.Result (core.option.Option Std.U64) Error)
+  := do
+  loop
+    (fun pos1 => elf.loaded.Image.search_loop.body i i1 a size strings «name»
+      sym limit table pos1)
+    pos
+
+/-- [inline_hook_core::elf::loaded::{inline_hook_core::elf::Image<'a, N>}::search]:
+    Source: 'src/hook/elf.rs', lines 131:8-162:9 -/
+def elf.loaded.Image.search
+  {N : Std.Usize} (self : elf.Image N) (address : Std.U64) (size : Std.Usize)
+  (query : (Std.U64 × Std.U64 × (Slice Std.U8) × (Slice Std.U8))) :
+  RustM (core.result.Result (core.option.Option Std.U64) Error)
+  := do
+  let (sym, limit, strings, «name») := query
+  if size = 0#usize
+  then ok (core.result.Result.Ok core.option.Option.None)
+  else
+    let b ← elf.table_size size
+    if b
+    then
+      let r ← elf.loaded.Image.read self address size
+      let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        elf.loaded.Image.search_loop self.base self.machine self.segments size
+          strings «name» sym limit val 0#usize
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+          (core.option.Option Std.U64) (core.convert.From.Blanket Error)
+          residual
+    else ok (core.result.Result.Err Error.Capacity)
+
+/-- [inline_hook_core::elf::loaded::{inline_hook_core::elf::Image<'a, N>}::lookup]:
+    Source: 'src/hook/elf.rs', lines 105:8-130:9 -/
+def elf.loaded.Image.lookup
+  {N : Std.Usize} (self : elf.Image N)
+  (t : (Std.U64 × Std.U64 × Std.Usize × Std.U64 × Std.U64 × Std.U64))
+  (t1 : (Std.U64 × Std.Usize × Std.U64 × Std.Usize))
+  («name» : Slice Std.U8) :
+  RustM (core.result.Result Std.U64 Error)
+  := do
+  let (sym, strtab, strsz, hash, gnu, pltrel) := t
+  let (jmp, jmpsz, rela, relasz) := t1
+  if sym = 0#u64
+  then ok (core.result.Result.Err Error.Invalid)
+  else
+    if strtab = 0#u64
+    then ok (core.result.Result.Err Error.Invalid)
+    else
+      if strsz = 0#usize
+      then ok (core.result.Result.Err Error.Invalid)
+      else
+        if pltrel != 7#u64
+        then ok (core.result.Result.Err Error.Invalid)
+        else
+          if hash != 0#u64
+          then
+            let r ← elf.loaded.Image.read self hash 8#usize
+            let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+            match cf with
+            | core.ops.control_flow.ControlFlow.Continue val =>
+              let r1 ← elf.u32at val 4#usize
+              let cf1 ←
+                core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
+              match cf1 with
+              | core.ops.control_flow.ControlFlow.Continue val1 =>
+                let limit ← lift (UScalar.cast .U64 val1)
+                if gnu != 0#u64
+                then
+                  let r2 ← elf.loaded.Image.read self gnu 16#usize
+                  let cf2 ←
+                    core.result.Result.Insts.CoreOpsTry_traitTry.branch r2
+                  match cf2 with
+                  | core.ops.control_flow.ControlFlow.Continue val2 =>
+                    let r3 ← elf.u32at val2 0#usize
+                    let cf3 ←
+                      core.result.Result.Insts.CoreOpsTry_traitTry.branch r3
+                    match cf3 with
+                    | core.ops.control_flow.ControlFlow.Continue val3 =>
+                      if val3 = 0#u32
+                      then ok (core.result.Result.Err Error.Invalid)
+                      else
+                        let r4 ← elf.u32at val2 8#usize
+                        let cf4 ←
+                          core.result.Result.Insts.CoreOpsTry_traitTry.branch
+                            r4
+                        match cf4 with
+                        | core.ops.control_flow.ControlFlow.Continue val4 =>
+                          if val4 = 0#u32
+                          then ok (core.result.Result.Err Error.Invalid)
+                          else
+                            let r5 ← elf.loaded.Image.read self strtab strsz
+                            let cf5 ←
+                              core.result.Result.Insts.CoreOpsTry_traitTry.branch
+                                r5
+                            match cf5 with
+                            | core.ops.control_flow.ControlFlow.Continue val5
+                              =>
+                              let r6 ←
+                                elf.loaded.Image.search self jmp jmpsz (sym,
+                                  limit, val5, «name»)
+                              let cf6 ←
+                                core.result.Result.Insts.CoreOpsTry_traitTry.branch
+                                  r6
+                              match cf6 with
+                              | core.ops.control_flow.ControlFlow.Continue val6
+                                =>
+                                match val6 with
+                                | core.option.Option.None =>
+                                  let r7 ←
+                                    elf.loaded.Image.search self rela relasz
+                                      (sym, limit, val5, «name»)
+                                  let cf7 ←
+                                    core.result.Result.Insts.CoreOpsTry_traitTry.branch
+                                      r7
+                                  match cf7 with
+                                  | core.ops.control_flow.ControlFlow.Continue
+                                    val7 =>
+                                    core.option.Option.ok_or val7
+                                      Error.Unsupported
+                                  | core.ops.control_flow.ControlFlow.Break
+                                    residual =>
+                                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                                      Std.U64 (core.convert.From.Blanket Error)
+                                      residual
+                                | core.option.Option.Some slot =>
+                                  ok (core.result.Result.Ok slot)
+                              | core.ops.control_flow.ControlFlow.Break
+                                residual =>
+                                core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                                  Std.U64 (core.convert.From.Blanket Error)
+                                  residual
+                            | core.ops.control_flow.ControlFlow.Break residual
+                              =>
+                              core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                                Std.U64 (core.convert.From.Blanket Error)
+                                residual
+                        | core.ops.control_flow.ControlFlow.Break residual =>
+                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                            Std.U64 (core.convert.From.Blanket Error) residual
+                    | core.ops.control_flow.ControlFlow.Break residual =>
+                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                        Std.U64 (core.convert.From.Blanket Error) residual
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                      Std.U64 (core.convert.From.Blanket Error) residual
+                else
+                  let r2 ← elf.loaded.Image.read self strtab strsz
+                  let cf2 ←
+                    core.result.Result.Insts.CoreOpsTry_traitTry.branch r2
+                  match cf2 with
+                  | core.ops.control_flow.ControlFlow.Continue val2 =>
+                    let r3 ←
+                      elf.loaded.Image.search self jmp jmpsz (sym, limit, val2,
+                        «name»)
+                    let cf3 ←
+                      core.result.Result.Insts.CoreOpsTry_traitTry.branch r3
+                    match cf3 with
+                    | core.ops.control_flow.ControlFlow.Continue val3 =>
+                      match val3 with
+                      | core.option.Option.None =>
+                        let r4 ←
+                          elf.loaded.Image.search self rela relasz (sym, limit,
+                            val2, «name»)
+                        let cf4 ←
+                          core.result.Result.Insts.CoreOpsTry_traitTry.branch
+                            r4
+                        match cf4 with
+                        | core.ops.control_flow.ControlFlow.Continue val4 =>
+                          core.option.Option.ok_or val4 Error.Unsupported
+                        | core.ops.control_flow.ControlFlow.Break residual =>
+                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                            Std.U64 (core.convert.From.Blanket Error) residual
+                      | core.option.Option.Some slot =>
+                        ok (core.result.Result.Ok slot)
+                    | core.ops.control_flow.ControlFlow.Break residual =>
+                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                        Std.U64 (core.convert.From.Blanket Error) residual
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                      Std.U64 (core.convert.From.Blanket Error) residual
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                  Std.U64 (core.convert.From.Blanket Error) residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                Std.U64 (core.convert.From.Blanket Error) residual
+          else
+            if gnu != 0#u64
+            then
+              let r ← elf.loaded.Image.read self gnu 16#usize
+              let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+              match cf with
+              | core.ops.control_flow.ControlFlow.Continue val =>
+                let r1 ← elf.u32at val 0#usize
+                let cf1 ←
+                  core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
+                match cf1 with
+                | core.ops.control_flow.ControlFlow.Continue val1 =>
+                  if val1 = 0#u32
+                  then ok (core.result.Result.Err Error.Invalid)
+                  else
+                    let r2 ← elf.u32at val 8#usize
+                    let cf2 ←
+                      core.result.Result.Insts.CoreOpsTry_traitTry.branch r2
+                    match cf2 with
+                    | core.ops.control_flow.ControlFlow.Continue val2 =>
+                      if val2 = 0#u32
+                      then ok (core.result.Result.Err Error.Invalid)
+                      else
+                        let r3 ← elf.loaded.Image.read self strtab strsz
+                        let cf3 ←
+                          core.result.Result.Insts.CoreOpsTry_traitTry.branch
+                            r3
+                        match cf3 with
+                        | core.ops.control_flow.ControlFlow.Continue val3 =>
+                          let r4 ←
+                            elf.loaded.Image.search self jmp jmpsz (sym,
+                              core.num.U64.MAX, val3, «name»)
+                          let cf4 ←
+                            core.result.Result.Insts.CoreOpsTry_traitTry.branch
+                              r4
+                          match cf4 with
+                          | core.ops.control_flow.ControlFlow.Continue val4 =>
+                            match val4 with
+                            | core.option.Option.None =>
+                              let r5 ←
+                                elf.loaded.Image.search self rela relasz (sym,
+                                  core.num.U64.MAX, val3, «name»)
+                              let cf5 ←
+                                core.result.Result.Insts.CoreOpsTry_traitTry.branch
+                                  r5
+                              match cf5 with
+                              | core.ops.control_flow.ControlFlow.Continue val5
+                                =>
+                                core.option.Option.ok_or val5 Error.Unsupported
+                              | core.ops.control_flow.ControlFlow.Break
+                                residual =>
+                                core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                                  Std.U64 (core.convert.From.Blanket Error)
+                                  residual
+                            | core.option.Option.Some slot =>
+                              ok (core.result.Result.Ok slot)
+                          | core.ops.control_flow.ControlFlow.Break residual =>
+                            core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                              Std.U64 (core.convert.From.Blanket Error)
+                              residual
+                        | core.ops.control_flow.ControlFlow.Break residual =>
+                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                            Std.U64 (core.convert.From.Blanket Error) residual
+                    | core.ops.control_flow.ControlFlow.Break residual =>
+                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                        Std.U64 (core.convert.From.Blanket Error) residual
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                    Std.U64 (core.convert.From.Blanket Error) residual
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                  Std.U64 (core.convert.From.Blanket Error) residual
+            else
+              let r ← elf.loaded.Image.read self strtab strsz
+              let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+              match cf with
+              | core.ops.control_flow.ControlFlow.Continue val =>
+                let r1 ←
+                  elf.loaded.Image.search self jmp jmpsz (sym,
+                    core.num.U64.MAX, val, «name»)
+                let cf1 ←
+                  core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
+                match cf1 with
+                | core.ops.control_flow.ControlFlow.Continue val1 =>
+                  match val1 with
+                  | core.option.Option.None =>
+                    let r2 ←
+                      elf.loaded.Image.search self rela relasz (sym,
+                        core.num.U64.MAX, val, «name»)
+                    let cf2 ←
+                      core.result.Result.Insts.CoreOpsTry_traitTry.branch r2
+                    match cf2 with
+                    | core.ops.control_flow.ControlFlow.Continue val2 =>
+                      core.option.Option.ok_or val2 Error.Unsupported
+                    | core.ops.control_flow.ControlFlow.Break residual =>
+                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                        Std.U64 (core.convert.From.Blanket Error) residual
+                  | core.option.Option.Some slot =>
+                    ok (core.result.Result.Ok slot)
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                    Std.U64 (core.convert.From.Blanket Error) residual
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                  Std.U64 (core.convert.From.Blanket Error) residual
+
+/-- [inline_hook_core::elf::loaded::{inline_hook_core::elf::Image<'a, N>}::find]: loop body 0:
+    Source: 'src/hook/elf.rs', lines 75:12-104:9
+    Visibility: public -/
+@[rust_loop_body]
+def elf.loaded.Image.find_loop.body
+  {N : Std.Usize} (i : Std.U64) (i1 : Std.U16) (a : Array elf.Segment N)
+  (dynamic : Slice Std.U8) («name» : Slice Std.U8) (sym : Std.U64)
+  (strtab : Std.U64) (strsz : Std.Usize) (rela : Std.U64) (relasz : Std.Usize)
+  (jmp : Std.U64) (jmpsz : Std.Usize) (hash : Std.U64) (gnu : Std.U64)
+  (pltrel : Std.U64) (pos : Std.Usize) :
+  RustM (ControlFlow (Std.U64 × Std.U64 × Std.Usize × Std.U64 × Std.Usize
+    × Std.U64 × Std.Usize × Std.U64 × Std.U64 × Std.U64 × Std.Usize)
+    (core.result.Result Std.U64 Error))
+  := do
+  let i2 ← 4096#usize * 16#usize
+  if pos >= i2
+  then ok (done (core.result.Result.Err Error.Invalid))
+  else
+    let r ← window dynamic pos 16#usize
+    let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let r1 ← elf.u64at val 8#usize
+      let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let r2 ← elf.u64at val 0#usize
+        let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          match val2 with
+          | 0#uscalar =>
+            let r3 ←
+              elf.loaded.Image.lookup
+                { base := i, machine := i1, segments := a } (sym, strtab,
+                strsz, hash, gnu, pltrel) (jmp, jmpsz, rela, relasz) «name»
+            ok (done r3)
+          | 2#uscalar =>
+            let jmpsz1 ← lift (UScalar.cast .Usize val1)
+            let pos1 ← pos + 16#usize
+            ok (cont (sym, strtab, strsz, rela, relasz, jmp, jmpsz1, hash, gnu,
+              pltrel, pos1))
+          | 4#uscalar =>
+            let r3 ←
+              elf.loaded.Image.pointer
+                { base := i, machine := i1, segments := a } val1
+            let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              let pos1 ← pos + 16#usize
+              ok (cont (sym, strtab, strsz, rela, relasz, jmp, jmpsz, val3,
+                gnu, pltrel, pos1))
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              let r4 ←
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                  Std.U64 (core.convert.From.Blanket Error) residual
+              ok (done r4)
+          | 5#uscalar =>
+            let r3 ←
+              elf.loaded.Image.pointer
+                { base := i, machine := i1, segments := a } val1
+            let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              let pos1 ← pos + 16#usize
+              ok (cont (sym, val3, strsz, rela, relasz, jmp, jmpsz, hash, gnu,
+                pltrel, pos1))
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              let r4 ←
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                  Std.U64 (core.convert.From.Blanket Error) residual
+              ok (done r4)
+          | 6#uscalar =>
+            let r3 ←
+              elf.loaded.Image.pointer
+                { base := i, machine := i1, segments := a } val1
+            let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              let pos1 ← pos + 16#usize
+              ok (cont (val3, strtab, strsz, rela, relasz, jmp, jmpsz, hash,
+                gnu, pltrel, pos1))
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              let r4 ←
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                  Std.U64 (core.convert.From.Blanket Error) residual
+              ok (done r4)
+          | 7#uscalar =>
+            let r3 ←
+              elf.loaded.Image.pointer
+                { base := i, machine := i1, segments := a } val1
+            let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              let pos1 ← pos + 16#usize
+              ok (cont (sym, strtab, strsz, val3, relasz, jmp, jmpsz, hash,
+                gnu, pltrel, pos1))
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              let r4 ←
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                  Std.U64 (core.convert.From.Blanket Error) residual
+              ok (done r4)
+          | 8#uscalar =>
+            let relasz1 ← lift (UScalar.cast .Usize val1)
+            let pos1 ← pos + 16#usize
+            ok (cont (sym, strtab, strsz, rela, relasz1, jmp, jmpsz, hash, gnu,
+              pltrel, pos1))
+          | 9#uscalar =>
+            if val1 != 24#u64
+            then ok (done (core.result.Result.Err Error.Unsupported))
+            else
+              let pos1 ← pos + 16#usize
+              ok (cont (sym, strtab, strsz, rela, relasz, jmp, jmpsz, hash,
+                gnu, pltrel, pos1))
+          | 11#uscalar =>
+            if val1 != 24#u64
+            then ok (done (core.result.Result.Err Error.Unsupported))
+            else
+              let pos1 ← pos + 16#usize
+              ok (cont (sym, strtab, strsz, rela, relasz, jmp, jmpsz, hash,
+                gnu, pltrel, pos1))
+          | 10#uscalar =>
+            let strsz1 ← lift (UScalar.cast .Usize val1)
+            let pos1 ← pos + 16#usize
+            ok (cont (sym, strtab, strsz1, rela, relasz, jmp, jmpsz, hash, gnu,
+              pltrel, pos1))
+          | 20#uscalar =>
+            let pos1 ← pos + 16#usize
+            ok (cont (sym, strtab, strsz, rela, relasz, jmp, jmpsz, hash, gnu,
+              val1, pos1))
+          | 23#uscalar =>
+            let r3 ←
+              elf.loaded.Image.pointer
+                { base := i, machine := i1, segments := a } val1
+            let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              let pos1 ← pos + 16#usize
+              ok (cont (sym, strtab, strsz, rela, relasz, val3, jmpsz, hash,
+                gnu, pltrel, pos1))
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              let r4 ←
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                  Std.U64 (core.convert.From.Blanket Error) residual
+              ok (done r4)
+          | 1879047925#uscalar =>
+            let r3 ←
+              elf.loaded.Image.pointer
+                { base := i, machine := i1, segments := a } val1
+            let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              let pos1 ← pos + 16#usize
+              ok (cont (sym, strtab, strsz, rela, relasz, jmp, jmpsz, hash,
+                val3, pltrel, pos1))
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              let r4 ←
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                  Std.U64 (core.convert.From.Blanket Error) residual
+              ok (done r4)
+          | _ =>
+            let pos1 ← pos + 16#usize
+            ok (cont (sym, strtab, strsz, rela, relasz, jmp, jmpsz, hash, gnu,
+              pltrel, pos1))
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let r3 ←
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+              Std.U64 (core.convert.From.Blanket Error) residual
+          ok (done r3)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r2 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+            Std.U64 (core.convert.From.Blanket Error) residual
+        ok (done r2)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r1 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+          Std.U64 (core.convert.From.Blanket Error) residual
+      ok (done r1)
+
+/-- [inline_hook_core::elf::loaded::{inline_hook_core::elf::Image<'a, N>}::find]: loop 0:
+    Source: 'src/hook/elf.rs', lines 75:12-104:9
+    Visibility: public -/
+@[rust_loop]
+def elf.loaded.Image.find_loop
+  {N : Std.Usize} (i : Std.U64) (i1 : Std.U16) (a : Array elf.Segment N)
+  (dynamic : Slice Std.U8) («name» : Slice Std.U8) (sym : Std.U64)
+  (strtab : Std.U64) (strsz : Std.Usize) (rela : Std.U64) (relasz : Std.Usize)
+  (jmp : Std.U64) (jmpsz : Std.Usize) (hash : Std.U64) (gnu : Std.U64)
+  (pltrel : Std.U64) (pos : Std.Usize) :
+  RustM (core.result.Result Std.U64 Error)
+  := do
+  loop
+    (fun (sym1, strtab1, strsz1, rela1, relasz1, jmp1, jmpsz1, hash1, gnu1,
+      pltrel1, pos1) => elf.loaded.Image.find_loop.body i i1 a dynamic «name»
+      sym1 strtab1 strsz1 rela1 relasz1 jmp1 jmpsz1 hash1 gnu1 pltrel1 pos1)
+    (sym, strtab, strsz, rela, relasz, jmp, jmpsz, hash, gnu, pltrel, pos)
+
+/-- [inline_hook_core::elf::loaded::{inline_hook_core::elf::Image<'a, N>}::find]:
+    Source: 'src/hook/elf.rs', lines 70:8-104:9
+    Visibility: public -/
+@[reducible]
+def elf.loaded.Image.find
+  {N : Std.Usize} (self : elf.Image N) (dynamic : Slice Std.U8)
+  («name» : Slice Std.U8) :
+  RustM (core.result.Result Std.U64 Error)
+  := do
+  elf.loaded.Image.find_loop self.base self.machine self.segments dynamic
+    «name» 0#u64 0#u64 0#usize 0#u64 0#usize 0#u64 0#usize 0#u64 0#u64 7#u64
+    0#usize
+
+/-- [inline_hook_core::elf::headers::{impl core::ops::function::FnOnce<(core::num::error::TryFromIntError,), inline_hook_core::Error> for inline_hook_core::elf::headers::{closure#1}<'_0>}::call_once]:
+    Source: 'src/hook/elf.rs', lines 172:58-172:74 -/
+def
+  elf.headers.closure_1.Insts.CoreOpsFunctionFnOnceTupleTryFromIntErrorError.call_once
+  (c : elf.headers.closure_1) (tupled_args : core.num.error.TryFromIntError) :
+  RustM Error
+  := do
+  ok Error.Range
+
+/-- Trait implementation: [inline_hook_core::elf::headers::{impl core::ops::function::FnOnce<(core::num::error::TryFromIntError,), inline_hook_core::Error> for inline_hook_core::elf::headers::{closure#1}<'_0>}]
+    Source: 'src/hook/elf.rs', lines 172:58-172:74 -/
+@[reducible]
+def elf.headers.closure_1.Insts.CoreOpsFunctionFnOnceTupleTryFromIntErrorError
+  : core.ops.function.FnOnce elf.headers.closure_1
+  core.num.error.TryFromIntError Error := {
+  call_once :=
+    elf.headers.closure_1.Insts.CoreOpsFunctionFnOnceTupleTryFromIntErrorError.call_once
+}
+
+/-- [inline_hook_core::elf::headers::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), inline_hook_core::Error> for inline_hook_core::elf::headers::{closure}<'_0>}::call_once]:
+    Source: 'src/hook/elf.rs', lines 171:74-171:92 -/
+def
+  elf.headers.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError.call_once
+  (c : elf.headers.closure) (tupled_args : core.array.TryFromSliceError) :
+  RustM Error
+  := do
+  ok Error.Invalid
+
+/-- Trait implementation: [inline_hook_core::elf::headers::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), inline_hook_core::Error> for inline_hook_core::elf::headers::{closure}<'_0>}]
+    Source: 'src/hook/elf.rs', lines 171:74-171:92 -/
+@[reducible]
+def elf.headers.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError
+  : core.ops.function.FnOnce elf.headers.closure core.array.TryFromSliceError
+  Error := {
+  call_once :=
+    elf.headers.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError.call_once
+}
+
+/-- [inline_hook_core::elf::headers]:
+    Source: 'src/hook/elf.rs', lines 167:0-177:1
+    Visibility: public -/
+def elf.headers
+  (hdr : Slice Std.U8) :
+  RustM (core.result.Result (Std.Usize × Std.U16) Error)
+  := do
+  let o ←
+    core.slice.Slice.get
+      (core.ops.range.RangeToUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+      Std.U8) hdr { «end» := 6#usize }
+  let s ←
+    core.array.Array.as_slice
+      (Array.make 6#usize [ 127#u8, 69#u8, 76#u8, 70#u8, 2#u8, 1#u8 ])
+  let b ←
+    core.cmp.PartialEq.ne.default
+      (core.option.Option.Insts.CoreCmpPartialEqOption
+      (core.Shared1A.Insts.CoreCmpPartialEqShared0B
+      (core.Slice.Insts.CoreCmpPartialEqSlice
+      core.U8.Insts.CoreCmpPartialEqU8))) o (core.option.Option.Some s)
+  if b
+  then ok (core.result.Result.Err Error.Unsupported)
+  else
+    let r ← window hdr 54#usize 2#usize
+    let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let b1 ←
+        core.Shared0Slice.Insts.CoreCmpPartialEqArray.ne
+          core.U8.Insts.CoreCmpPartialEqU8 val
+          (Array.make 2#usize [ 56#u8, 0#u8 ])
+      if b1
+      then ok (core.result.Result.Err Error.Unsupported)
+      else
+        let r1 ← window hdr 56#usize 2#usize
+        let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
+        match cf1 with
+        | core.ops.control_flow.ControlFlow.Continue val1 =>
+          let r2 ←
+            core.Array.Insts.CoreConvertTryFromShared0SliceTryFromSliceError.try_from
+              2#usize core.U8.Insts.CoreMarkerCopy val1
+          let r3 ←
+            core.result.Result.map_err
+              elf.headers.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError
+              r2 ()
+          let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r3
+          match cf2 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            let count ← core.num.U16.from_le_bytes val2
+            let r4 ← elf.u64at hdr 32#usize
+            let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r4
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              let r5 ←
+                core.Usize.Insts.CoreConvertTryFromU64TryFromIntError.try_from
+                  val3
+              let r6 ←
+                core.result.Result.map_err
+                  elf.headers.closure_1.Insts.CoreOpsFunctionFnOnceTupleTryFromIntErrorError
+                  r5 ()
+              let cf4 ←
+                core.result.Result.Insts.CoreOpsTry_traitTry.branch r6
+              match cf4 with
+              | core.ops.control_flow.ControlFlow.Continue val4 =>
+                if count > 32#u16
+                then ok (core.result.Result.Err Error.Capacity)
+                else
+                  if count = 0#u16
+                  then ok (core.result.Result.Err Error.Capacity)
+                  else
+                    let i ← lift (val4 &&& 7#usize)
+                    if i != 0#usize
+                    then ok (core.result.Result.Err Error.Capacity)
+                    else
+                      if val4 > 1048576#usize
+                      then ok (core.result.Result.Err Error.Capacity)
+                      else ok (core.result.Result.Ok (val4, count))
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                  (Std.Usize × Std.U16) (core.convert.From.Blanket Error)
+                  residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                (Std.Usize × Std.U16) (core.convert.From.Blanket Error)
+                residual
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+              (Std.Usize × Std.U16) (core.convert.From.Blanket Error) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+            (Std.Usize × Std.U16) (core.convert.From.Blanket Error) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+        (Std.Usize × Std.U16) (core.convert.From.Blanket Error) residual
+
+/-- [inline_hook_core::elf::{inline_hook_core::elf::Phdr}::address]:
+    Source: 'src/hook/elf.rs', lines 193:4-197:5
+    Visibility: public -/
+def elf.Phdr.address
+  (self : elf.Phdr) (base : Std.Usize) :
+  RustM (core.option.Option Std.Usize)
+  := do
+  let i ← lift (UScalar.cast .Usize self.vaddr)
+  let o ← core.num.Usize.checked_add base i
+  let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let i1 ← lift (UScalar.cast .Usize self.memsz)
+    let o1 ← core.num.Usize.checked_add val i1
+    let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue _ =>
+      ok (core.option.Option.Some val)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+        Std.Usize residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+      Std.Usize residual
+
+/-- [inline_hook_core::elf::{inline_hook_core::elf::Phdr}::metadata]:
+    Source: 'src/hook/elf.rs', lines 199:4-201:5
+    Visibility: public -/
+def elf.Phdr.metadata (self : elf.Phdr) : RustM Bool := do
+  if self.kind = 1#u32
+  then
+    let i ← lift (self.flags &&& 6#u32)
+    if i = 4#u32
+    then ok true
+    else ok (self.kind = 1685382482#u32)
+  else ok (self.kind = 1685382482#u32)
+
+/-- [inline_hook_core::got::contains]:
+    Source: 'src/hook/got.rs', lines 21:0-29:1
+    Visibility: public -/
+def got.contains
+  (start : Std.U64) (size : Std.U64) (ptr : Std.U64) : RustM Bool := do
+  let o ← core.num.U64.checked_add start size
+  match o with
+  | core.option.Option.None => ok false
+  | core.option.Option.Some «end» =>
+    let o1 ← core.num.U64.checked_add ptr 8#u64
+    match o1 with
+    | core.option.Option.None => ok false
+    | core.option.Option.Some last =>
+      if start <= ptr
+      then ok (last <= «end»)
+      else ok false
+
+/-- [inline_hook_core::elf::{inline_hook_core::elf::Phdr}::readable_slot]:
+    Source: 'src/hook/elf.rs', lines 203:4-211:5
+    Visibility: public -/
+def elf.Phdr.readable_slot
+  (self : elf.Phdr) (base : Std.Usize) (slot : Std.U64) : RustM Bool := do
+  if self.kind != 1#u32
+  then ok false
+  else
+    let i ← lift (self.flags &&& 4#u32)
+    if i = 0#u32
+    then ok false
+    else
+      let i1 ← lift (UScalar.cast .U64 base)
+      let o ← core.num.U64.checked_add i1 self.vaddr
+      match o with
+      | core.option.Option.None => ok false
+      | core.option.Option.Some «at» => got.contains «at» self.memsz slot
+
+/-- [inline_hook_core::elf::EMPTY_SEGMENT]
+    Source: 'src/hook/elf.rs', lines 242:0-245:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def elf.EMPTY_SEGMENT : RustM elf.Segment := do
+  let s ← core.array.Array.as_slice (Std.Array.empty Std.U8)
+  ok { address := 0#u64, bytes := s }
+
+/-- [inline_hook_core::got::PHDR_LIMIT]
+    Source: 'src/hook/got.rs', lines 56:0-56:33
+    Visibility: public -/
+@[global_simps, irreducible] def got.PHDR_LIMIT : Std.Usize := 32#usize
+
+/-- [inline_hook_core::elf::loaded_slot]: loop body 0:
+    Source: 'src/hook/elf.rs', lines 250:4-257:1
+    Visibility: public -/
+@[rust_loop_body]
+def elf.loaded_slot_loop.body
+  (headers : Slice elf.Phdr) (base : Std.Usize) (slot : Std.U64)
+  (idx : Std.Usize) :
+  RustM (ControlFlow Std.Usize (core.option.Option Std.Usize))
+  := do
+  let i ← core.slice.Slice.len headers
+  if idx < i
+  then
+    if idx < got.PHDR_LIMIT
+    then
+      let p ← Slice.index_usize headers idx
+      let b ← elf.Phdr.readable_slot p base slot
+      if b
+      then
+        let i1 ← lift (UScalar.cast .Usize slot)
+        ok (done (core.option.Option.Some i1))
+      else let idx1 ← idx + 1#usize
+           ok (cont idx1)
+    else ok (done core.option.Option.None)
+  else ok (done core.option.Option.None)
+
+/-- [inline_hook_core::elf::loaded_slot]: loop 0:
+    Source: 'src/hook/elf.rs', lines 250:4-257:1
+    Visibility: public -/
+@[rust_loop]
+def elf.loaded_slot_loop
+  (headers : Slice elf.Phdr) (base : Std.Usize) (slot : Std.U64)
+  (idx : Std.Usize) :
+  RustM (core.option.Option Std.Usize)
+  := do
+  loop
+    (fun idx1 => elf.loaded_slot_loop.body headers base slot idx1)
+    idx
+
+/-- [inline_hook_core::elf::loaded_slot]:
+    Source: 'src/hook/elf.rs', lines 248:0-257:1
+    Visibility: public -/
+@[reducible]
+def elf.loaded_slot
+  (headers : Slice elf.Phdr) (base : Std.Usize) (slot : Std.U64) :
+  RustM (core.option.Option Std.Usize)
+  := do
+  elf.loaded_slot_loop headers base slot 0#usize
+
+/-- [inline_hook_core::got::exchange]:
+    Source: 'src/hook/got.rs', lines 31:0-37:1
+    Visibility: public -/
+def got.exchange
+  (original : Std.Usize) (stub : Std.Usize) (restore : Bool) :
+  RustM (Std.Usize × Std.Usize)
+  := do
+  if restore
+  then ok (stub, original)
+  else ok (original, stub)
+
+/-- [inline_hook_core::got::WALK_LIMIT]
+    Source: 'src/hook/got.rs', lines 55:0-55:35
+    Visibility: public -/
+@[global_simps, irreducible] def got.WALK_LIMIT : Std.Usize := 1024#usize
+
+/-- [inline_hook_core::got::HEADER_SIZE]
+    Source: 'src/hook/got.rs', lines 57:0-57:34
+    Visibility: public -/
+@[global_simps, irreducible] def got.HEADER_SIZE : Std.Usize := 64#usize
+
+/-- [inline_hook_core::got::DARWIN_FIND]
+    Source: 'src/hook/got.rs', lines 58:0-58:33
+    Visibility: public -/
+@[global_simps, irreducible] def got.DARWIN_FIND : Std.I32 := (-95)#i32
+
+/-- [inline_hook_core::got::module_matches]:
+    Source: 'src/hook/got.rs', lines 60:0-62:1
+    Visibility: public -/
+def got.module_matches
+  (base : Std.Usize) («name» : Slice Std.U8) (requested : Slice Std.U8) :
+  RustM Bool
+  := do
+  if base != 0#usize
+  then
+    core.Slice.Insts.CoreCmpPartialEqSlice.eq core.U8.Insts.CoreCmpPartialEqU8
+      «name» requested
+  else ok false
+
+/-- [inline_hook_core::got::valid_slot]:
+    Source: 'src/hook/got.rs', lines 64:0-66:1
+    Visibility: public -/
+def got.valid_slot (addr : Std.Usize) : RustM Bool := do
+  if addr != 0#usize
+  then let i ← lift (addr &&& 7#usize)
+       ok (i = 0#usize)
+  else ok false
+
+/-- [inline_hook_core::got::header_address]:
+    Source: 'src/hook/got.rs', lines 68:0-73:1
+    Visibility: public -/
+def got.header_address
+  (base : Std.Usize) (offset : Std.Usize) (count : Std.U16) :
+  RustM (core.option.Option Std.Usize)
+  := do
+  if count = 0#u16
+  then ok core.option.Option.None
+  else
+    if count > 32#u16
+    then ok core.option.Option.None
+    else
+      if offset < got.HEADER_SIZE
+      then ok core.option.Option.None
+      else
+        let i ← lift (offset &&& 7#usize)
+        if i != 0#usize
+        then ok core.option.Option.None
+        else
+          let o ← core.num.Usize.checked_add base offset
+          let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+          match cf with
+          | core.ops.control_flow.ControlFlow.Continue val =>
+            let i1 ← lift (UScalar.cast .Usize count)
+            let i2 ← i1 * 56#usize
+            let o1 ← core.num.Usize.checked_add val i2
+            let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
+            match cf1 with
+            | core.ops.control_flow.ControlFlow.Continue _ =>
+              ok (core.option.Option.Some val)
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                Std.Usize residual
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+              Std.Usize residual
+
+/-- [inline_hook_core::got::slot_action]:
+    Source: 'src/hook/got.rs', lines 83:0-91:1
+    Visibility: public -/
+def got.slot_action
+  (current : Std.Usize) (expected : Std.Usize) (replacement : Std.Usize)
+  (retry : Bool) :
+  RustM got.SlotAction
+  := do
+  if current = expected
+  then ok got.SlotAction.Exchange
+  else
+    if retry
+    then
+      if current = replacement
+      then ok got.SlotAction.RestoreOnly
+      else ok got.SlotAction.Reject
+    else ok got.SlotAction.Reject
+
+/-- [inline_hook_core::got::exchange_result]:
+    Source: 'src/hook/got.rs', lines 93:0-101:1
+    Visibility: public -/
+def got.exchange_result
+  (written : Bool) (protection : Std.I32) :
+  RustM (core.result.Result Std.I32 Std.I32)
+  := do
+  if written
+  then ok (core.result.Result.Ok protection)
+  else
+    if protection < 0#i32
+    then ok (core.result.Result.Err protection)
+    else ok (core.result.Result.Err (-17)#i32)
+
+/-- [inline_hook_core::layout::slot]:
+    Source: 'src/hook/layout.rs', lines 7:0-16:1
+    Visibility: public -/
+def layout.slot
+  (page : Std.Usize) (index : Std.Usize) :
+  RustM (core.result.Result (Std.Usize × Std.Usize) Error)
+  := do
+  if index >= 2#usize
+  then ok (core.result.Result.Err Error.Capacity)
+  else
+    if page < 4096#usize
+    then ok (core.result.Result.Err Error.Capacity)
+    else
+      if index = 0#usize
+      then ok (core.result.Result.Ok (0#usize, 128#usize))
+      else ok (core.result.Result.Ok (128#usize, 512#usize))
+
+/-- [inline_hook_core::layout::valid_page]:
+    Source: 'src/hook/layout.rs', lines 73:0-75:1
+    Visibility: public -/
+def layout.valid_page (page : Std.Usize) : RustM Bool := do
+  if page >= 4096#usize
+  then let i ← page - 1#usize
+       let i1 ← lift (page &&& i)
+       ok (i1 = 0#usize)
+  else ok false
+
+/-- [inline_hook_core::layout::pages::{impl core::ops::function::FnOnce<(usize,), core::option::Option<usize>> for inline_hook_core::layout::pages::{closure}<'_0>}::call_once]:
+    Source: 'src/hook/layout.rs', lines 29:18-29:49 -/
+def
+  layout.pages.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeOptionUsize.call_once
+  (c : layout.pages.closure) (tupled_args : Std.Usize) :
+  RustM (core.option.Option Std.Usize)
+  := do
+  core.num.Usize.checked_add tupled_args c
+
+/-- Trait implementation: [inline_hook_core::layout::pages::{impl core::ops::function::FnOnce<(usize,), core::option::Option<usize>> for inline_hook_core::layout::pages::{closure}<'_0>}]
+    Source: 'src/hook/layout.rs', lines 29:18-29:49 -/
+@[reducible]
+def layout.pages.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeOptionUsize :
+  core.ops.function.FnOnce layout.pages.closure Std.Usize (core.option.Option
+  Std.Usize) := {
+  call_once :=
+    layout.pages.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeOptionUsize.call_once
+}
+
+/-- [inline_hook_core::layout::pages]:
+    Source: 'src/hook/layout.rs', lines 21:0-33:1
+    Visibility: public -/
+def layout.pages
+  («at» : Std.Usize) (len : Std.Usize) (page : Std.Usize) :
+  RustM (core.result.Result (Std.Usize × Std.Usize) Error)
+  := do
+  let b ← layout.valid_page page
+  if b
+  then
+    if len = 0#usize
+    then ok (core.result.Result.Err Error.Invalid)
+    else
+      let mask ← page - 1#usize
+      let i ← lift (~~~ mask)
+      let start ← lift («at» &&& i)
+      let o ← core.num.Usize.checked_add «at» len
+      let o1 ←
+        core.option.Option.and_then
+          layout.pages.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeOptionUsize
+          o mask
+      let r ← core.option.Option.ok_or o1 Error.Range
+      let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        let i1 ← lift (~~~ mask)
+        let «end» ← lift (val &&& i1)
+        let i2 ← «end» - start
+        ok (core.result.Result.Ok (start, i2))
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+          (Std.Usize × Std.Usize) (core.convert.From.Blanket Error) residual
+  else ok (core.result.Result.Err Error.Invalid)
+
+/-- [inline_hook_core::layout::reachable]:
+    Source: 'src/hook/layout.rs', lines 36:0-43:1
+    Visibility: public -/
+def layout.reachable
+  (pc : Std.U64) («to» : Std.U64) (arm : Bool) : RustM Bool := do
+  let i ← lift (UScalar.hcast .I128 «to»)
+  let i1 ← lift (UScalar.hcast .I128 pc)
+  let diff ← i - i1
+  if arm
+  then
+    let i2 ← lift (pc ||| «to»)
+    let i3 ← lift (i2 &&& 3#u64)
+    if i3 = 0#u64
+    then
+      core.ops.range.Range.contains core.I128.Insts.CoreCmpPartialOrdI128
+        core.I128.Insts.CoreCmpPartialOrdI128
+        core.I128.Insts.CoreCmpPartialOrdI128
+        { start := (-134217728)#i128, «end» := 134217728#i128 } diff
+    else ok false
+  else
+    let i2 ← core.num.U64.MAX - 5#u64
+    if pc <= i2
+    then
+      core.ops.range.Range.contains core.I128.Insts.CoreCmpPartialOrdI128
+        core.I128.Insts.CoreCmpPartialOrdI128
+        core.I128.Insts.CoreCmpPartialOrdI128
+        { start := (-2147483643)#i128, «end» := 2147483653#i128 } diff
+    else ok false
+
+/-- [inline_hook_core::layout::smaller]:
+    Source: 'src/hook/layout.rs', lines 86:0-92:1 -/
+def layout.smaller
+  (left : Std.Usize) (right : Std.Usize) : RustM Std.Usize := do
+  if left < right
+  then ok left
+  else ok right
+
+/-- [inline_hook_core::layout::larger]:
+    Source: 'src/hook/layout.rs', lines 78:0-84:1 -/
+def layout.larger
+  (left : Std.Usize) (right : Std.Usize) : RustM Std.Usize := do
+  if left > right
+  then ok left
+  else ok right
+
+/-- [inline_hook_core::layout::hole]:
+    Source: 'src/hook/layout.rs', lines 47:0-59:1
+    Visibility: public -/
+def layout.hole
+  (low : Std.Usize) (high : Std.Usize) (pc : Std.Usize) (page : Std.Usize)
+  (arm : Bool) :
+  RustM (core.option.Option Std.Usize)
+  := do
+  let b ← layout.valid_page page
+  if b
+  then
+    let mask ← page - 1#usize
+    let i ← layout.larger low page
+    let o ← core.num.Usize.checked_add i mask
+    let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let i1 ← lift (~~~ mask)
+      let first ← lift (val &&& i1)
+      let o1 ← core.num.Usize.checked_sub high page
+      let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let i2 ← lift (~~~ mask)
+        let last ← lift (val1 &&& i2)
+        if first > last
+        then ok core.option.Option.None
+        else
+          let i3 ← lift (~~~ mask)
+          let i4 ← lift (pc &&& i3)
+          let i5 ← layout.larger i4 first
+          let «at» ← layout.smaller i5 last
+          let i6 ← lift (UScalar.cast .U64 pc)
+          let i7 ← lift (UScalar.cast .U64 «at»)
+          let b1 ← layout.reachable i6 i7 arm
+          if b1
+          then ok (core.option.Option.Some «at»)
+          else ok core.option.Option.None
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+          Std.Usize residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+        Std.Usize residual
+  else ok core.option.Option.None
+
+/-- [inline_hook_core::layout::aux]: loop body 0:
+    Source: 'src/hook/layout.rs', lines 64:4-71:1
+    Visibility: public -/
+@[rust_loop_body]
+def layout.aux_loop.body
+  (data : Slice Std.Usize) (key : Std.Usize) (idx : Std.Usize) :
+  RustM (ControlFlow Std.Usize (core.result.Result Std.Usize Error))
+  := do
+  let i ← idx + 1#usize
+  let i1 ← core.slice.Slice.len data
+  if i < i1
+  then
+    let i2 ← Slice.index_usize data idx
+    if i2 = key
+    then
+      let i3 ← Slice.index_usize data i
+      ok (done (core.result.Result.Ok i3))
+    else let idx1 ← idx + 2#usize
+         ok (cont idx1)
+  else ok (done (core.result.Result.Err Error.Unsupported))
+
+/-- [inline_hook_core::layout::aux]: loop 0:
+    Source: 'src/hook/layout.rs', lines 64:4-71:1
+    Visibility: public -/
+@[rust_loop]
+def layout.aux_loop
+  (data : Slice Std.Usize) (key : Std.Usize) (idx : Std.Usize) :
+  RustM (core.result.Result Std.Usize Error)
+  := do
+  loop
+    (fun idx1 => layout.aux_loop.body data key idx1)
+    idx
+
+/-- [inline_hook_core::layout::aux]:
+    Source: 'src/hook/layout.rs', lines 62:0-71:1
+    Visibility: public -/
+@[reducible]
+def layout.aux
+  (data : Slice Std.Usize) (key : Std.Usize) :
+  RustM (core.result.Result Std.Usize Error)
+  := do
+  layout.aux_loop data key 0#usize
+
+/-- [inline_hook_core::layout::search]:
+    Source: 'src/hook/layout.rs', lines 94:0-97:1
+    Visibility: public -/
+def layout.search
+  (pc : Std.Usize) (arm : Bool) : RustM (Std.Usize × Std.Usize) := do
+  let range ← if arm
+                then 1#usize <<< 27#i32
+                else 1#usize <<< 31#i32
+  let i ← core.num.Usize.saturating_sub pc range
+  let i1 ← core.num.Usize.saturating_add pc range
+  ok (i, i1)
+
+/-- [inline_hook_core::maps::distance]:
+    Source: 'src/runtime/maps.rs', lines 108:0-114:1 -/
+def maps.distance
+  (left : Std.Usize) (right : Std.Usize) : RustM Std.Usize := do
+  if left >= right
+  then left - right
+  else right - left
+
+/-- [inline_hook_core::maps::rank]: loop body 0:
+    Source: 'src/runtime/maps.rs', lines 91:4-96:5
+    Visibility: public -/
+@[rust_loop_body]
+def maps.rank_loop.body
+  (pc : Std.Usize) (addr : Std.Usize) (out : Array Std.Usize 64#usize)
+  (idx : Std.Usize) :
+  RustM (ControlFlow ((Array Std.Usize 64#usize) × Std.Usize) ((Array
+    Std.Usize 64#usize) × Std.Usize))
+  := do
+  if idx > 0#usize
+  then
+    if idx <= 64#usize
+    then
+      let i ← idx - 1#usize
+      let i1 ← Array.index_usize out i
+      let i2 ← maps.distance i1 pc
+      let i3 ← maps.distance addr pc
+      if i2 > i3
+      then
+        if idx < 64#usize
+        then
+          let i4 ← Array.index_usize out i
+          let a ← Array.update out idx i4
+          ok (cont (a, i))
+        else ok (cont (out, i))
+      else ok (done (out, idx))
+    else ok (done (out, idx))
+  else ok (done (out, idx))
+
+/-- [inline_hook_core::maps::rank]: loop 0:
+    Source: 'src/runtime/maps.rs', lines 91:4-96:5
+    Visibility: public -/
+@[rust_loop]
+def maps.rank_loop
+  (out : Array Std.Usize 64#usize) (pc : Std.Usize) (addr : Std.Usize)
+  (idx : Std.Usize) :
+  RustM ((Array Std.Usize 64#usize) × Std.Usize)
+  := do
+  loop
+    (fun (out1, idx1) => maps.rank_loop.body pc addr out1 idx1)
+    (out, idx)
+
+/-- [inline_hook_core::maps::rank]:
+    Source: 'src/runtime/maps.rs', lines 89:0-102:1
+    Visibility: public -/
+def maps.rank
+  (out : Array Std.Usize 64#usize) (count : Std.Usize) (pc : Std.Usize)
+  (addr : Std.Usize) :
+  RustM (Std.Usize × (Array Std.Usize 64#usize))
+  := do
+  let (out1, idx) ← maps.rank_loop out pc addr count
+  if idx < 64#usize
+  then
+    let out2 ← Array.update out1 idx addr
+    let i ← count + 1#usize
+    let count1 ← layout.smaller i 64#usize
+    ok (count1, out2)
+  else ok (count, out1)
+
+/-- [inline_hook_core::layout::candidate]:
+    Source: 'src/hook/layout.rs', lines 100:0-113:1
+    Visibility: public -/
+def layout.candidate
+  (out : Array Std.Usize 64#usize) (count : Std.Usize) (pc : Std.Usize)
+  (page : Std.Usize) (arm : Bool) (low : Std.Usize) (high : Std.Usize) :
+  RustM (Std.Usize × (Array Std.Usize 64#usize))
+  := do
+  let o ← layout.hole low high pc page arm
+  match o with
+  | core.option.Option.None => ok (count, out)
+  | core.option.Option.Some «at» => maps.rank out count pc «at»
+
+/-- [inline_hook_core::lifecycle::{impl core::clone::Clone for inline_hook_core::lifecycle::State}::clone]:
+    Source: 'src/hook/lifecycle.rs', lines 5:9-5:14
+    Visibility: public -/
+def lifecycle.State.Insts.CoreCloneClone.clone
+  (self : lifecycle.State) : RustM lifecycle.State := do
+  ok self
+
+/-- Trait implementation: [inline_hook_core::lifecycle::{impl core::clone::Clone for inline_hook_core::lifecycle::State}]
+    Source: 'src/hook/lifecycle.rs', lines 5:9-5:14 -/
+@[reducible]
+impl_def lifecycle.State.Insts.CoreCloneClone : core.clone.Clone
+  lifecycle.State := {
+  clone := lifecycle.State.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    lifecycle.State.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [inline_hook_core::lifecycle::{impl core::marker::Copy for inline_hook_core::lifecycle::State}]
+    Source: 'src/hook/lifecycle.rs', lines 5:16-5:20 -/
+@[reducible]
+def lifecycle.State.Insts.CoreMarkerCopy : core.marker.Copy lifecycle.State
+  := {
+  cloneCloneInst := lifecycle.State.Insts.CoreCloneClone
+}
+
+/-- [inline_hook_core::lifecycle::{impl core::cmp::PartialEq<inline_hook_core::lifecycle::State> for inline_hook_core::lifecycle::State}::eq]:
+    Source: 'src/hook/lifecycle.rs', lines 5:29-5:38
+    Visibility: public -/
+def lifecycle.State.Insts.CoreCmpPartialEqState.eq
+  (self : lifecycle.State) (other : lifecycle.State) : RustM Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [inline_hook_core::lifecycle::{impl core::cmp::PartialEq<inline_hook_core::lifecycle::State> for inline_hook_core::lifecycle::State}]
+    Source: 'src/hook/lifecycle.rs', lines 5:29-5:38 -/
+@[reducible]
+impl_def lifecycle.State.Insts.CoreCmpPartialEqState : core.cmp.PartialEq
+  lifecycle.State lifecycle.State := {
+  eq := lifecycle.State.Insts.CoreCmpPartialEqState.eq
+  ne := core.cmp.PartialEq.ne.default
+    lifecycle.State.Insts.CoreCmpPartialEqState
+}
+
+/-- Trait implementation: [inline_hook_core::lifecycle::{impl core::marker::StructuralPartialEq for inline_hook_core::lifecycle::State}]
+    Source: 'src/hook/lifecycle.rs', lines 5:29-5:38 -/
+@[reducible]
+def lifecycle.State.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq lifecycle.State := {
+}
+
+/-- Trait implementation: [inline_hook_core::lifecycle::{impl core::cmp::Eq for inline_hook_core::lifecycle::State}]
+    Source: 'src/hook/lifecycle.rs', lines 5:40-5:42 -/
+@[reducible]
+impl_def lifecycle.State.Insts.CoreCmpEq : core.cmp.Eq lifecycle.State := {
+  PartialEqInst := lifecycle.State.Insts.CoreCmpPartialEqState
+}
+
+/-- [inline_hook_core::lifecycle::{impl core::clone::Clone for inline_hook_core::lifecycle::Event}::clone]:
+    Source: 'src/hook/lifecycle.rs', lines 14:9-14:14
+    Visibility: public -/
+def lifecycle.Event.Insts.CoreCloneClone.clone
+  (self : lifecycle.Event) : RustM lifecycle.Event := do
+  ok self
+
+/-- Trait implementation: [inline_hook_core::lifecycle::{impl core::clone::Clone for inline_hook_core::lifecycle::Event}]
+    Source: 'src/hook/lifecycle.rs', lines 14:9-14:14 -/
+@[reducible]
+impl_def lifecycle.Event.Insts.CoreCloneClone : core.clone.Clone
+  lifecycle.Event := {
+  clone := lifecycle.Event.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    lifecycle.Event.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [inline_hook_core::lifecycle::{impl core::marker::Copy for inline_hook_core::lifecycle::Event}]
+    Source: 'src/hook/lifecycle.rs', lines 14:16-14:20 -/
+@[reducible]
+def lifecycle.Event.Insts.CoreMarkerCopy : core.marker.Copy lifecycle.Event
+  := {
+  cloneCloneInst := lifecycle.Event.Insts.CoreCloneClone
+}
+
+/-- [inline_hook_core::lifecycle::transition]:
+    Source: 'src/hook/lifecycle.rs', lines 22:0-36:1
+    Visibility: public -/
+def lifecycle.transition
+  (state : lifecycle.State) (event : lifecycle.Event) :
+  RustM (core.result.Result lifecycle.State Error)
+  := do
+  match state with
+  | lifecycle.State.Prepared =>
+    match event with
+    | lifecycle.Event.Publish =>
+      ok (core.result.Result.Ok lifecycle.State.Enabled)
+    | lifecycle.Event.Disable => ok (core.result.Result.Err Error.Invalid)
+    | lifecycle.Event.Enable => ok (core.result.Result.Err Error.Invalid)
+    | lifecycle.Event.Reclaim _ _ => ok (core.result.Result.Err Error.Invalid)
+  | lifecycle.State.Enabled =>
+    match event with
+    | lifecycle.Event.Publish => ok (core.result.Result.Err Error.Invalid)
+    | lifecycle.Event.Disable =>
+      ok (core.result.Result.Ok lifecycle.State.Disabled)
+    | lifecycle.Event.Enable =>
+      ok (core.result.Result.Ok lifecycle.State.Enabled)
+    | lifecycle.Event.Reclaim _ _ => ok (core.result.Result.Err Error.Invalid)
+  | lifecycle.State.Disabled =>
+    match event with
+    | lifecycle.Event.Publish => ok (core.result.Result.Err Error.Invalid)
+    | lifecycle.Event.Disable =>
+      ok (core.result.Result.Ok lifecycle.State.Disabled)
+    | lifecycle.Event.Enable =>
+      ok (core.result.Result.Ok lifecycle.State.Enabled)
+    | lifecycle.Event.Reclaim b i =>
+      if b
+      then
+        match i.val with
+        | 0 => ok (core.result.Result.Ok lifecycle.State.Reclaimed)
+        | _ => ok (core.result.Result.Err Error.Invalid)
+      else ok (core.result.Result.Err Error.Invalid)
+  | lifecycle.State.Reclaimed =>
+    match event with
+    | lifecycle.Event.Publish => ok (core.result.Result.Err Error.Invalid)
+    | lifecycle.Event.Disable => ok (core.result.Result.Err Error.Invalid)
+    | lifecycle.Event.Enable => ok (core.result.Result.Err Error.Invalid)
+    | lifecycle.Event.Reclaim _ _ => ok (core.result.Result.Err Error.Invalid)
+
+/-- [inline_hook_core::lifecycle::decode]:
+    Source: 'src/hook/lifecycle.rs', lines 38:0-46:1
+    Visibility: public -/
+def lifecycle.decode
+  (value : Std.Usize) : RustM (core.result.Result lifecycle.State Error) := do
+  match value.val with
+  | 0 => ok (core.result.Result.Ok lifecycle.State.Prepared)
+  | 1 => ok (core.result.Result.Ok lifecycle.State.Enabled)
+  | 2 => ok (core.result.Result.Ok lifecycle.State.Disabled)
+  | 3 => ok (core.result.Result.Ok lifecycle.State.Reclaimed)
+  | _ => ok (core.result.Result.Err Error.Invalid)
+
+/-- [inline_hook_core::lifecycle::IH_QUIESCENT]
+    Source: 'src/hook/lifecycle.rs', lines 48:0-48:32
+    Visibility: public -/
+@[global_simps, irreducible] def lifecycle.IH_QUIESCENT : Std.U64 := 1#u64
+
+/-- [inline_hook_core::lifecycle::IH_LIVE]
+    Source: 'src/hook/lifecycle.rs', lines 49:0-49:27
+    Visibility: public -/
+@[global_simps, irreducible] def lifecycle.IH_LIVE : Std.U64 := 2#u64
+
+/-- [inline_hook_core::lifecycle::IH_HOTPATCH]
+    Source: 'src/hook/lifecycle.rs', lines 50:0-50:31
+    Visibility: public -/
+@[global_simps, irreducible] def lifecycle.IH_HOTPATCH : Std.U64 := 4#u64
+
+/-- [inline_hook_core::lifecycle::IH_FAST_ABI]
+    Source: 'src/hook/lifecycle.rs', lines 51:0-51:31
+    Visibility: public -/
+@[global_simps, irreducible] def lifecycle.IH_FAST_ABI : Std.U64 := 8#u64
+
+/-- [inline_hook_core::lifecycle::IH_INT_ONLY]
+    Source: 'src/hook/lifecycle.rs', lines 52:0-52:32
+    Visibility: public -/
+@[global_simps, irreducible] def lifecycle.IH_INT_ONLY : Std.U64 := 16#u64
+
+/-- [inline_hook_core::lifecycle::IH_STACK_FRAME]
+    Source: 'src/hook/lifecycle.rs', lines 53:0-53:35
+    Visibility: public -/
+@[global_simps, irreducible] def lifecycle.IH_STACK_FRAME : Std.U64 := 32#u64
+
+/-- [inline_hook_core::lifecycle::{impl core::clone::Clone for inline_hook_core::lifecycle::Plan}::clone]:
+    Source: 'src/hook/lifecycle.rs', lines 56:9-56:14
+    Visibility: public -/
+def lifecycle.Plan.Insts.CoreCloneClone.clone
+  (self : lifecycle.Plan) : RustM lifecycle.Plan := do
+  ok self
+
+/-- Trait implementation: [inline_hook_core::lifecycle::{impl core::clone::Clone for inline_hook_core::lifecycle::Plan}]
+    Source: 'src/hook/lifecycle.rs', lines 56:9-56:14 -/
+@[reducible]
+impl_def lifecycle.Plan.Insts.CoreCloneClone : core.clone.Clone lifecycle.Plan
+  := {
+  clone := lifecycle.Plan.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    lifecycle.Plan.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [inline_hook_core::lifecycle::{impl core::marker::Copy for inline_hook_core::lifecycle::Plan}]
+    Source: 'src/hook/lifecycle.rs', lines 56:16-56:20 -/
+@[reducible]
+def lifecycle.Plan.Insts.CoreMarkerCopy : core.marker.Copy lifecycle.Plan := {
+  cloneCloneInst := lifecycle.Plan.Insts.CoreCloneClone
+}
+
+/-- [inline_hook_core::lifecycle::permitted]:
+    Source: 'src/hook/lifecycle.rs', lines 69:0-76:1
+    Visibility: public -/
+def lifecycle.permitted
+  (policy : Std.U64) (got1 : Bool) (arm : Bool) : RustM Bool := do
+  match policy with
+  | 1#uscalar => ok (¬ got1)
+  | 2#uscalar => ok true
+  | 6#uscalar => if got1
+                 then ok false
+                 else ok (¬ arm)
+  | _ => ok false
+
+/-- [inline_hook_core::lifecycle::plan]:
+    Source: 'src/hook/lifecycle.rs', lines 78:0-103:1
+    Visibility: public -/
+def lifecycle.plan
+  (target : Std.Usize) (flags : Std.U64) (got1 : Bool) (arm : Bool) :
+  RustM (core.result.Result lifecycle.Plan Error)
+  := do
+  let r ← thunk.mode flags
+  let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let i ← lift (flags &&& 7#u64)
+    let b ← lifecycle.permitted i got1 arm
+    if b
+    then
+      let i1 ← lift (flags &&& lifecycle.IH_HOTPATCH)
+      let pad ← if i1 != 0#u64
+                  then ok 5#usize
+                  else ok 0#usize
+      let o ← core.num.Usize.checked_sub target pad
+      let r1 ← core.option.Option.ok_or o Error.Unsupported
+      let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let i2 ← lift (flags &&& lifecycle.IH_STACK_FRAME)
+        let i3 ← lift (flags &&& lifecycle.IH_LIVE)
+        let i4 ← if got1
+                   then ok 1#usize
+                   else 32#usize + pad
+        if arm
+        then
+          ok (core.result.Result.Ok
+            {
+              live := (i3 != 0#u64),
+              hotpatch := (i1 != 0#u64),
+              quiescent_live := false,
+              overwrite_landing := false,
+              stack_frame := (i2 != 0#u64),
+              mode := val,
+              start := val1,
+              window := i4,
+              continuation := 64#usize
+            })
+        else
+          if val = 0#u64
+          then
+            ok (core.result.Result.Ok
+              {
+                live := (i3 != 0#u64),
+                hotpatch := (i1 != 0#u64),
+                quiescent_live := false,
+                overwrite_landing := false,
+                stack_frame := (i2 != 0#u64),
+                mode := val,
+                start := val1,
+                window := i4,
+                continuation := 116#usize
+              })
+          else
+            ok (core.result.Result.Ok
+              {
+                live := (i3 != 0#u64),
+                hotpatch := (i1 != 0#u64),
+                quiescent_live := false,
+                overwrite_landing := false,
+                stack_frame := (i2 != 0#u64),
+                mode := val,
+                start := val1,
+                window := i4,
+                continuation := 128#usize
+              })
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+          lifecycle.Plan (core.convert.From.Blanket Error) residual
+    else ok (core.result.Result.Err Error.Unsupported)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+      lifecycle.Plan (core.convert.From.Blanket Error) residual
+
+/-- [inline_hook_core::lifecycle::can_overwrite_landing]:
+    Source: 'src/hook/lifecycle.rs', lines 105:0-114:1
+    Visibility: public -/
+def lifecycle.can_overwrite_landing
+  (machine : Std.U16) (live : Bool) (quiescent_live : Bool) (hotpatch1 : Bool)
+  (got1 : Bool) (tried : Bool) :
+  RustM Bool
+  := do
+  if machine = 62#u16
+  then
+    if got1
+    then ok false
+    else
+      if hotpatch1
+      then ok false
+      else
+        if tried
+        then ok false
+        else if live
+             then ok quiescent_live
+             else ok true
+  else ok false
+
+/-- [inline_hook_core::lifecycle::published]:
+    Source: 'src/hook/lifecycle.rs', lines 118:0-126:1
+    Visibility: public -/
+def lifecycle.published
+  (written : Bool) (restored : Bool) :
+  RustM (core.option.Option lifecycle.State)
+  := do
+  if written
+  then
+    if restored
+    then ok (core.option.Option.Some lifecycle.State.Enabled)
+    else ok (core.option.Option.Some lifecycle.State.Disabled)
+  else ok core.option.Option.None
+
+/-- [inline_hook_core::lifecycle::toggle]:
+    Source: 'src/hook/lifecycle.rs', lines 128:0-151:1
+    Visibility: public -/
+def lifecycle.toggle
+  (value : Std.Usize) (request : core.option.Option lifecycle.Event)
+  (active : Std.Usize) :
+  RustM (core.result.Result lifecycle.State Std.I32)
+  := do
+  let event ←
+    match request with
+    | core.option.Option.None => ok (lifecycle.Event.Reclaim true active)
+    | core.option.Option.Some ev => ok ev
+  let r ← lifecycle.decode value
+  let next ←
+    match r with
+    | core.result.Result.Ok current => lifecycle.transition current event
+    | core.result.Result.Err _ => ok r
+  match next with
+  | core.result.Result.Ok state => ok (core.result.Result.Ok state)
+  | core.result.Result.Err _ =>
+    match event with
+    | lifecycle.Event.Publish => ok (core.result.Result.Err (-22)#i32)
+    | lifecycle.Event.Disable => ok (core.result.Result.Err (-22)#i32)
+    | lifecycle.Event.Enable => ok (core.result.Result.Err (-22)#i32)
+    | lifecycle.Event.Reclaim _ _ => ok (core.result.Result.Err (-16)#i32)
+
+/-- [inline_hook_core::lifecycle::live_quiescent]:
+    Source: 'src/hook/lifecycle.rs', lines 155:0-157:1
+    Visibility: public -/
+def lifecycle.live_quiescent
+  (live : Bool) (exclusive : Bool) (signals_masked : Bool) : RustM Bool := do
+  if live
+  then if exclusive
+       then ok signals_masked
+       else ok false
+  else ok true
+
+/-- [inline_hook_core::lifecycle::pc_disjoint]:
+    Source: 'src/hook/lifecycle.rs', lines 161:0-163:1
+    Visibility: public -/
+def lifecycle.pc_disjoint
+  (pc : Std.Usize) (start : Std.Usize) («end» : Std.Usize) : RustM Bool := do
+  if pc < start
+  then ok true
+  else ok (pc >= «end»)
+
+/-- [inline_hook_core::lifecycle::snapshot]:
+    Source: 'src/hook/lifecycle.rs', lines 166:0-168:1
+    Visibility: public -/
+def lifecycle.snapshot
+  (parked : Std.Usize) (used : Std.Usize) (seen : Std.Usize)
+  (before : Std.Usize) (after : Std.Usize) :
+  RustM Bool
+  := do
+  if parked = used
+  then
+    if seen = parked
+    then
+      let i ← parked + 1#usize
+      if before = i
+      then ok (after = before)
+      else ok false
+    else ok false
+  else ok false
+
+/-- [inline_hook_core::lifecycle::drained]:
+    Source: 'src/hook/lifecycle.rs', lines 172:0-174:1
+    Visibility: public -/
+def lifecycle.drained
+  (dead : Bool) (leaving : Bool) (unmasked : Bool) : RustM Bool := do
+  if dead
+  then ok true
+  else if leaving
+       then ok unmasked
+       else ok false
+
+/-- [inline_hook_core::abi::EIO]
+    Source: 'src/runtime/abi.rs', lines 364:0-364:24
+    Visibility: public -/
+@[global_simps, irreducible] def abi.EIO : Std.I32 := (-5)#i32
+
+/-- [inline_hook_core::lifecycle::finish]:
+    Source: 'src/hook/lifecycle.rs', lines 177:0-188:1
+    Visibility: public -/
+def lifecycle.finish
+  (clean : Bool) (result : core.result.Result Std.I32 Std.I32) :
+  RustM (Bool × (core.result.Result Std.I32 Std.I32))
+  := do
+  let status ←
+    if clean
+    then ok result
+    else
+      match result with
+      | core.result.Result.Ok i =>
+        match i with
+        | 0#iscalar => ok (core.result.Result.Ok abi.EIO)
+        | _ => ok result
+      | core.result.Result.Err _ => ok (core.result.Result.Err abi.EIO)
+  ok (¬ clean, status)
+
+/-- [inline_hook_core::lifecycle::LEAVING_BIT]
+    Source: 'src/hook/lifecycle.rs', lines 191:0-191:39
+    Visibility: public -/
+@[global_simps, irreducible]
+def lifecycle.LEAVING_BIT : RustM Std.Usize := 1#usize <<< 31#i32
+
+/-- [inline_hook_core::lifecycle::slot_parked_outside]:
+    Source: 'src/hook/lifecycle.rs', lines 195:0-197:1
+    Visibility: public -/
+def lifecycle.slot_parked_outside
+  (state : Std.Usize) (pc : Std.Usize) (start : Std.Usize)
+  («end» : Std.Usize) :
+  RustM Bool
+  := do
+  if state != 0#usize
+  then
+    let i ← lifecycle.LEAVING_BIT
+    let i1 ← lift (state &&& i)
+    if i1 = 0#usize
+    then
+      if pc != 0#usize
+      then lifecycle.pc_disjoint pc start «end»
+      else ok false
+    else ok false
+  else ok false
+
+/-- [inline_hook_core::abi::EBUSY]
+    Source: 'src/runtime/abi.rs', lines 15:0-15:27
+    Visibility: public -/
+@[global_simps, irreducible] def abi.EBUSY : Std.I32 := (-16)#i32
+
+/-- [inline_hook_core::lifecycle::slot_invite_action]:
+    Source: 'src/hook/lifecycle.rs', lines 203:0-211:1
+    Visibility: public -/
+def lifecycle.slot_invite_action
+  (state : Std.Usize) (tid : Std.Usize) : RustM Std.I32 := do
+  let i ← lifecycle.LEAVING_BIT
+  let i1 ← lift (~~~ i)
+  let i2 ← lift (state &&& i1)
+  if i2 != tid
+  then ok 0#i32
+  else
+    let i3 ← lift (state &&& i)
+    if i3 != 0#usize
+    then ok abi.EBUSY
+    else ok 1#i32
+
+/-- [inline_hook_core::lifecycle::retry]:
+    Source: 'src/hook/lifecycle.rs', lines 220:0-229:1
+    Visibility: public -/
+def lifecycle.retry
+  (p : lifecycle.Plan) (machine : Std.U16) (got1 : Bool) (linux : Bool) :
+  RustM lifecycle.Retry
+  := do
+  if linux
+  then
+    if p.live
+    then
+      if p.quiescent_live
+      then
+        let b ←
+          lifecycle.can_overwrite_landing machine p.live p.quiescent_live
+            p.hotpatch got1 p.overwrite_landing
+        if b
+        then ok lifecycle.Retry.CheckLanding
+        else ok lifecycle.Retry.Stop
+      else
+        if p.hotpatch
+        then
+          let b ←
+            lifecycle.can_overwrite_landing machine p.live p.quiescent_live
+              p.hotpatch got1 p.overwrite_landing
+          if b
+          then ok lifecycle.Retry.CheckLanding
+          else ok lifecycle.Retry.Stop
+        else
+          if got1
+          then
+            let b ←
+              lifecycle.can_overwrite_landing machine p.live p.quiescent_live
+                p.hotpatch got1 p.overwrite_landing
+            if b
+            then ok lifecycle.Retry.CheckLanding
+            else ok lifecycle.Retry.Stop
+          else ok lifecycle.Retry.Quiesce
+    else
+      let b ←
+        lifecycle.can_overwrite_landing machine p.live p.quiescent_live
+          p.hotpatch got1 p.overwrite_landing
+      if b
+      then ok lifecycle.Retry.CheckLanding
+      else ok lifecycle.Retry.Stop
+  else
+    let b ←
+      lifecycle.can_overwrite_landing machine p.live p.quiescent_live
+        p.hotpatch got1 p.overwrite_landing
+    if b
+    then ok lifecycle.Retry.CheckLanding
+    else ok lifecycle.Retry.Stop
+
+/-- [inline_hook_core::patch::length]:
+    Source: 'src/hook/patch.rs', lines 19:0-27:1
+    Visibility: public -/
+def patch.length
+  (decoded : Std.Usize) (needed : Std.Usize) (padding : Std.Usize) :
+  RustM (core.result.Result Std.Usize Error)
+  := do
+  if decoded < needed
+  then ok (core.result.Result.Err Error.Unsupported)
+  else
+    if needed = 0#usize
+    then ok (core.result.Result.Err Error.Unsupported)
+    else
+      if decoded > 32#usize
+      then ok (core.result.Result.Err Error.Unsupported)
+      else
+        let i ← 32#usize - decoded
+        if padding > i
+        then ok (core.result.Result.Err Error.Unsupported)
+        else
+          if needed != 5#usize
+          then
+            if decoded != needed
+            then ok (core.result.Result.Err Error.Unsupported)
+            else let i1 ← decoded + padding
+                 ok (core.result.Result.Ok i1)
+          else let i1 ← decoded + padding
+               ok (core.result.Result.Ok i1)
+
+/-- [inline_hook_core::patch::continuation]:
+    Source: 'src/hook/patch.rs', lines 31:0-38:1
+    Visibility: public -/
+def patch.continuation
+  (code : Slice Std.U8) :
+  RustM ((core.result.Result Unit Error) × (Slice Std.U8))
+  := do
+  let s ←
+    core.array.Array.as_slice
+      (Array.make 12#usize [
+        243#u8, 15#u8, 30#u8, 250#u8, 72#u8, 141#u8, 164#u8, 36#u8, 136#u8,
+        0#u8, 0#u8, 0#u8
+        ])
+  let (r, code1) ← write code 116#usize s
+  let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue _ =>
+    let r1 ← window code1 116#usize 12#usize
+    let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let b ←
+        core.Shared0Slice.Insts.CoreCmpPartialEqArray.ne
+          core.U8.Insts.CoreCmpPartialEqU8 val
+          (Array.make 12#usize [
+            243#u8, 15#u8, 30#u8, 250#u8, 72#u8, 141#u8, 164#u8, 36#u8, 136#u8,
+            0#u8, 0#u8, 0#u8
+            ])
+      if b
+      then ok (core.result.Result.Err Error.Validation, code1)
+      else ok (core.result.Result.Ok (), code1)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r2 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+          Unit (core.convert.From.Blanket Error) residual
+      ok (r2, code1)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+        Unit (core.convert.From.Blanket Error) residual
+    ok (r1, code1)
+
+/-- [inline_hook_core::patch::entry]:
+    Source: 'src/hook/patch.rs', lines 40:0-55:1
+    Visibility: public -/
+def patch.entry
+  (code : Slice Std.U8) (pc : Std.U64) (site : Std.U64) (dispatch : Std.U64)
+  (machine : Std.U16) (target : Std.U64) :
+  RustM ((core.result.Result Unit Error) × (Slice Std.U8))
+  := do
+  let r ← thunk.build machine pc site dispatch target
+  let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let s ← core.array.Array.as_slice val
+    let (r1, code1) ← write code 0#usize s
+    let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue _ =>
+      let r2 ← thunk.validate machine pc site dispatch target code1
+      let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r2
+      match cf2 with
+      | core.ops.control_flow.ControlFlow.Continue _ =>
+        if machine = 62#u16
+        then
+          let (r3, code2) ← patch.continuation code1
+          let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r3
+          match cf3 with
+          | core.ops.control_flow.ControlFlow.Continue _ =>
+            ok (core.result.Result.Ok (), code2)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let r4 ←
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                Unit (core.convert.From.Blanket Error) residual
+            ok (r4, code2)
+        else ok (core.result.Result.Ok (), code1)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r3 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+            Unit (core.convert.From.Blanket Error) residual
+        ok (r3, code1)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r2 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+          Unit (core.convert.From.Blanket Error) residual
+      ok (r2, code1)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+        Unit (core.convert.From.Blanket Error) residual
+    ok (r1, code)
+
+/-- [inline_hook_core::patch::indirect]:
+    Source: 'src/hook/patch.rs', lines 57:0-65:1
+    Visibility: public -/
+def patch.indirect
+  (code : Slice Std.U8) (target : Std.U64) :
+  RustM ((core.result.Result Unit Error) × (Slice Std.U8))
+  := do
+  let s ←
+    core.array.Array.as_slice
+      (Array.make 6#usize [ 255#u8, 37#u8, 0#u8, 0#u8, 0#u8, 0#u8 ])
+  let (r, code1) ← write code 0#usize s
+  let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue _ =>
+    let a ← core.num.U64.to_le_bytes target
+    let s1 ← core.array.Array.as_slice a
+    let (r1, code2) ← write code1 6#usize s1
+    let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue _ =>
+      let r2 ← window code2 0#usize 6#usize
+      let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r2
+      match cf2 with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        let b ←
+          core.Shared0Slice.Insts.CoreCmpPartialEqArray.ne
+            core.U8.Insts.CoreCmpPartialEqU8 val
+            (Array.make 6#usize [ 255#u8, 37#u8, 0#u8, 0#u8, 0#u8, 0#u8 ])
+        if b
+        then ok (core.result.Result.Err Error.Validation, code2)
+        else
+          let r3 ← window code2 6#usize 8#usize
+          let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r3
+          match cf3 with
+          | core.ops.control_flow.ControlFlow.Continue val1 =>
+            let b1 ←
+              core.Shared0Slice.Insts.CoreCmpPartialEqArray.ne
+                core.U8.Insts.CoreCmpPartialEqU8 val1 a
+            if b1
+            then ok (core.result.Result.Err Error.Validation, code2)
+            else ok (core.result.Result.Ok (), code2)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let r4 ←
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                Unit (core.convert.From.Blanket Error) residual
+            ok (r4, code2)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r3 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+            Unit (core.convert.From.Blanket Error) residual
+        ok (r3, code2)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r2 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+          Unit (core.convert.From.Blanket Error) residual
+      ok (r2, code2)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+        Unit (core.convert.From.Blanket Error) residual
+    ok (r1, code1)
+
+/-- [inline_hook_core::patch::minimum]:
+    Source: 'src/hook/patch.rs', lines 67:0-87:1 -/
+def patch.minimum
+  (input : Slice Std.U8) (before : Slice Std.U8) (pc : Std.Usize)
+  (skip : Std.Usize) (live : Bool) :
+  RustM (core.result.Result Std.Usize Error)
+  := do
+  let pad ← core.slice.Slice.len before
+  if pad != 0#usize
+  then
+    let i ← lift (UScalar.cast .U64 pc)
+    let r ← hotpatch.validate before input i
+    let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue _ =>
+      if skip != 0#usize
+      then ok (core.result.Result.Err Error.Unsupported)
+      else ok (core.result.Result.Ok 2#usize)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+        Std.Usize (core.convert.From.Blanket Error) residual
+  else
+    if live
+    then
+      let r ← x86.decode input
+      let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        if val.len < 5#usize
+        then ok (core.result.Result.Err Error.Unsupported)
+        else
+          if val.len > 8#usize
+          then ok (core.result.Result.Err Error.Unsupported)
+          else
+            let i ← lift (pc &&& 7#usize)
+            let i1 ← i + val.len
+            if i1 > 8#usize
+            then ok (core.result.Result.Err Error.Unsupported)
+            else ok (core.result.Result.Ok val.len)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+          Std.Usize (core.convert.From.Blanket Error) residual
+    else ok (core.result.Result.Ok 5#usize)
+
+/-- [inline_hook_core::patch::has_endbr64]:
+    Source: 'src/hook/patch.rs', lines 89:0-91:1
+    Visibility: public -/
+def patch.has_endbr64 (src : Slice Std.U8) : RustM Bool := do
+  let o ←
+    core.slice.Slice.get
+      (core.ops.range.RangeToUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+      Std.U8) src { «end» := 4#usize }
+  let s ←
+    core.array.Array.as_slice
+      (Array.make 4#usize [ 243#u8, 15#u8, 30#u8, 250#u8 ])
+  core.option.Option.Insts.CoreCmpPartialEqOption.eq
+    (core.Shared1A.Insts.CoreCmpPartialEqShared0B
+    (core.Slice.Insts.CoreCmpPartialEqSlice core.U8.Insts.CoreCmpPartialEqU8))
+    o (core.option.Option.Some s)
+
+/-- [inline_hook_core::patch::landing]:
+    Source: 'src/hook/patch.rs', lines 93:0-98:1 -/
+def patch.landing
+  (src : Slice Std.U8) : RustM (core.result.Result Std.Usize Error) := do
+  let r ← window src 0#usize 4#usize
+  let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let b ←
+      core.Shared0Slice.Insts.CoreCmpPartialEqArray.eq
+        core.U8.Insts.CoreCmpPartialEqU8 val
+        (Array.make 4#usize [ 243#u8, 15#u8, 30#u8, 250#u8 ])
+    if b
+    then ok (core.result.Result.Ok 4#usize)
+    else ok (core.result.Result.Ok 0#usize)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+      Std.Usize (core.convert.From.Blanket Error) residual
+
+/-- [inline_hook_core::patch::intel_skip]:
+    Source: 'src/hook/patch.rs', lines 100:0-106:1 -/
+def patch.intel_skip
+  (src : Slice Std.U8) (before : Slice Std.U8) (live : Bool)
+  (overwrite_landing : Bool) :
+  RustM (core.result.Result Std.Usize Error)
+  := do
+  if overwrite_landing
+  then
+    if live
+    then patch.landing src
+    else
+      let b ← core.slice.Slice.is_empty before
+      if b
+      then ok (core.result.Result.Ok 0#usize)
+      else patch.landing src
+  else patch.landing src
+
 /-- [inline_hook_core::patch::finish]:
-    Source: 'src/engine/patch.rs', lines 209:0-227:1 -/
+    Source: 'src/hook/patch.rs', lines 210:0-228:1 -/
 def patch.finish
   (input : Slice Std.U8) (pc : Std.Usize) (dst : Std.U64) (block : x86.Block)
   (body : Slice Std.U8) (t : (Std.U64 × Std.U64 × Std.I32)) :
@@ -15887,7 +16201,7 @@ def patch.finish
     ok (r1, block, body1)
 
 /-- [inline_hook_core::patch::emit]:
-    Source: 'src/engine/patch.rs', lines 198:0-207:1 -/
+    Source: 'src/hook/patch.rs', lines 199:0-208:1 -/
 def patch.emit
   (input : Slice Std.U8) (pc : Std.Usize) (dst : Std.U64) (block : x86.Block)
   (body : Slice Std.U8) :
@@ -15970,7 +16284,7 @@ def patch.emit
     ok (r1, block, body)
 
 /-- [inline_hook_core::patch::intel_with]:
-    Source: 'src/engine/patch.rs', lines 120:0-157:1
+    Source: 'src/hook/patch.rs', lines 121:0-158:1
     Visibility: public -/
 def patch.intel_with
   (src : Slice Std.U8) (before : Slice Std.U8) (target : Std.Usize)
@@ -16188,7 +16502,7 @@ def patch.intel_with
     ok (r1, body)
 
 /-- [inline_hook_core::patch::intel]:
-    Source: 'src/engine/patch.rs', lines 109:0-118:1
+    Source: 'src/hook/patch.rs', lines 110:0-119:1
     Visibility: public -/
 def patch.intel
   (src : Slice Std.U8) (before : Slice Std.U8) (target : Std.Usize)
@@ -16198,7 +16512,7 @@ def patch.intel
   patch.intel_with src before target live false base body
 
 /-- [inline_hook_core::patch::emit_word]:
-    Source: 'src/engine/patch.rs', lines 250:0-258:1 -/
+    Source: 'src/hook/patch.rs', lines 251:0-259:1 -/
 def patch.emit_word
   (new : Std.U32) (dst : Std.U64) (next : Std.U64) (body : Slice Std.U8) :
   RustM ((core.result.Result Unit Error) × (Slice Std.U8))
@@ -16277,7 +16591,7 @@ def patch.emit_word
     ok (r1, body)
 
 /-- [inline_hook_core::patch::branch_class]:
-    Source: 'src/engine/patch.rs', lines 191:0-196:1 -/
+    Source: 'src/hook/patch.rs', lines 192:0-197:1 -/
 def patch.branch_class (old : Std.U32) : RustM Bool := do
   let i ← lift (old &&& 2080374784#u32)
   if i = 335544320#u32
@@ -16294,7 +16608,7 @@ def patch.branch_class (old : Std.U32) : RustM Bool := do
            ok (i3 = 905969664#u32)
 
 /-- [inline_hook_core::patch::arm_body]:
-    Source: 'src/engine/patch.rs', lines 229:0-248:1 -/
+    Source: 'src/hook/patch.rs', lines 230:0-249:1 -/
 def patch.arm_body
   (old : Std.U32) (pc : Std.U64) (next : Std.U64) (dst : Std.U64)
   (body : Slice Std.U8) :
@@ -16500,7 +16814,7 @@ def patch.arm_body
         ok (r1, body)
 
 /-- [inline_hook_core::patch::arm64]:
-    Source: 'src/engine/patch.rs', lines 161:0-189:1
+    Source: 'src/hook/patch.rs', lines 162:0-190:1
     Visibility: public -/
 def patch.arm64
   (words : Array Std.U32 3#usize) (target : Std.Usize) (live : Bool)
@@ -16889,320 +17203,8 @@ def patch.arm64
         patch.Patch (core.convert.From.Blanket Error) residual
     ok (r1, body)
 
-/-- [inline_hook_core::thunk::FAST_A]
-    Source: 'src/engine/thunk.rs', lines 105:0-105:86 -/
-@[global_simps, irreducible]
-def thunk.FAST_A : Array Std.U8 16#usize :=
-  Array.make 16#usize [
-    223#u8, 36#u8, 3#u8, 213#u8, 112#u8, 0#u8, 0#u8, 88#u8, 145#u8, 0#u8, 0#u8,
-    88#u8, 32#u8, 2#u8, 31#u8, 214#u8
-    ]
-
-/-- [inline_hook_core::thunk::FAST_X]
-    Source: 'src/engine/thunk.rs', lines 104:0-104:56 -/
-@[global_simps, irreducible]
-def thunk.FAST_X : Array Std.U8 6#usize :=
-  Array.make 6#usize [ 243#u8, 15#u8, 30#u8, 250#u8, 73#u8, 187#u8 ]
-
-/-- [inline_hook_core::thunk::check_fast]:
-    Source: 'src/engine/thunk.rs', lines 135:0-160:1 -/
-def thunk.check_fast
-  (machine : Std.U16) (pc : Std.U64) (site : Std.U64) (dispatch : Std.U64)
-  (target : Std.U64) (bytes : Slice Std.U8) :
-  RustM (core.result.Result Unit Error)
-  := do
-  if machine = 62#u16
-  then
-    let r ← window bytes 0#usize 6#usize
-    let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
-    match cf with
-    | core.ops.control_flow.ControlFlow.Continue val =>
-      let b ←
-        core.Shared0Slice.Insts.CoreCmpPartialEqArray.ne
-          core.U8.Insts.CoreCmpPartialEqU8 val thunk.FAST_X
-      if b
-      then ok (core.result.Result.Err Error.Validation)
-      else
-        let r1 ← window bytes 6#usize 8#usize
-        let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
-        match cf1 with
-        | core.ops.control_flow.ControlFlow.Continue val1 =>
-          let a ← core.num.U64.to_le_bytes site
-          let b1 ←
-            core.Shared0Slice.Insts.CoreCmpPartialEqArray.ne
-              core.U8.Insts.CoreCmpPartialEqU8 val1 a
-          if b1
-          then ok (core.result.Result.Err Error.Validation)
-          else
-            let r2 ← window bytes 14#usize 6#usize
-            let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r2
-            match cf2 with
-            | core.ops.control_flow.ControlFlow.Continue val2 =>
-              let b2 ←
-                core.Shared0Slice.Insts.CoreCmpPartialEqArray.ne
-                  core.U8.Insts.CoreCmpPartialEqU8 val2
-                  (Array.make 6#usize [
-                    255#u8, 37#u8, 0#u8, 0#u8, 0#u8, 0#u8
-                    ])
-              if b2
-              then ok (core.result.Result.Err Error.Validation)
-              else
-                let r3 ← window bytes 20#usize 8#usize
-                let cf3 ←
-                  core.result.Result.Insts.CoreOpsTry_traitTry.branch r3
-                match cf3 with
-                | core.ops.control_flow.ControlFlow.Continue val3 =>
-                  let a1 ← core.num.U64.to_le_bytes dispatch
-                  let b3 ←
-                    core.Shared0Slice.Insts.CoreCmpPartialEqArray.ne
-                      core.U8.Insts.CoreCmpPartialEqU8 val3 a1
-                  if b3
-                  then ok (core.result.Result.Err Error.Validation)
-                  else ok (core.result.Result.Ok ())
-                | core.ops.control_flow.ControlFlow.Break residual =>
-                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                    Unit (core.convert.From.Blanket Error) residual
-            | core.ops.control_flow.ControlFlow.Break residual =>
-              core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                Unit (core.convert.From.Blanket Error) residual
-        | core.ops.control_flow.ControlFlow.Break residual =>
-          core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-            Unit (core.convert.From.Blanket Error) residual
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-        Unit (core.convert.From.Blanket Error) residual
-  else
-    let r ← window bytes 0#usize 16#usize
-    let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
-    match cf with
-    | core.ops.control_flow.ControlFlow.Continue val =>
-      let b ←
-        core.Shared0Slice.Insts.CoreCmpPartialEqArray.ne
-          core.U8.Insts.CoreCmpPartialEqU8 val thunk.FAST_A
-      if b
-      then ok (core.result.Result.Err Error.Validation)
-      else
-        let r1 ← window bytes 16#usize 8#usize
-        let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
-        match cf1 with
-        | core.ops.control_flow.ControlFlow.Continue val1 =>
-          let a ← core.num.U64.to_le_bytes site
-          let b1 ←
-            core.Shared0Slice.Insts.CoreCmpPartialEqArray.ne
-              core.U8.Insts.CoreCmpPartialEqU8 val1 a
-          if b1
-          then ok (core.result.Result.Err Error.Validation)
-          else
-            let r2 ← window bytes 24#usize 8#usize
-            let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r2
-            match cf2 with
-            | core.ops.control_flow.ControlFlow.Continue val2 =>
-              let a1 ← core.num.U64.to_le_bytes dispatch
-              let b2 ←
-                core.Shared0Slice.Insts.CoreCmpPartialEqArray.ne
-                  core.U8.Insts.CoreCmpPartialEqU8 val2 a1
-              if b2
-              then ok (core.result.Result.Err Error.Validation)
-              else
-                let r3 ← window bytes 64#usize 4#usize
-                let cf3 ←
-                  core.result.Result.Insts.CoreOpsTry_traitTry.branch r3
-                match cf3 with
-                | core.ops.control_flow.ControlFlow.Continue val3 =>
-                  let b3 ←
-                    core.Shared0Slice.Insts.CoreCmpPartialEqArray.ne
-                      core.U8.Insts.CoreCmpPartialEqU8 val3
-                      (Array.make 4#usize [ 223#u8, 36#u8, 3#u8, 213#u8 ])
-                  if b3
-                  then ok (core.result.Result.Err Error.Validation)
-                  else
-                    let r4 ← window bytes 68#usize 4#usize
-                    let cf4 ←
-                      core.result.Result.Insts.CoreOpsTry_traitTry.branch r4
-                    match cf4 with
-                    | core.ops.control_flow.ControlFlow.Continue val4 =>
-                      let i ← core.num.U64.wrapping_add pc 68#u64
-                      let r5 ← aarch64.branch i target
-                      let cf5 ←
-                        core.result.Result.Insts.CoreOpsTry_traitTry.branch r5
-                      match cf5 with
-                      | core.ops.control_flow.ControlFlow.Continue val5 =>
-                        let a2 ← core.num.U32.to_le_bytes val5
-                        let b4 ←
-                          core.Shared0Slice.Insts.CoreCmpPartialEqArray.ne
-                            core.U8.Insts.CoreCmpPartialEqU8 val4 a2
-                        if b4
-                        then ok (core.result.Result.Err Error.Validation)
-                        else ok (core.result.Result.Ok ())
-                      | core.ops.control_flow.ControlFlow.Break residual =>
-                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                          Unit (core.convert.From.Blanket Error) residual
-                    | core.ops.control_flow.ControlFlow.Break residual =>
-                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                        Unit (core.convert.From.Blanket Error) residual
-                | core.ops.control_flow.ControlFlow.Break residual =>
-                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                    Unit (core.convert.From.Blanket Error) residual
-            | core.ops.control_flow.ControlFlow.Break residual =>
-              core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                Unit (core.convert.From.Blanket Error) residual
-        | core.ops.control_flow.ControlFlow.Break residual =>
-          core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-            Unit (core.convert.From.Blanket Error) residual
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-        Unit (core.convert.From.Blanket Error) residual
-
-/-- [inline_hook_core::thunk::fast]:
-    Source: 'src/engine/thunk.rs', lines 109:0-133:1
-    Visibility: public -/
-def thunk.fast
-  (machine : Std.U16) (pc : Std.U64) (site : Std.U64) (dispatch : Std.U64)
-  (target : Std.U64) :
-  RustM (core.result.Result (Array Std.U8 80#usize) Error)
-  := do
-  let buf ← core.array.repeat 80#usize core.U8.Insts.CoreCloneClone 0#u8
-  match machine with
-  | 62#uscalar =>
-    let (s, as_mut_slice_back) ← core.array.Array.as_mut_slice buf
-    let s1 ← core.array.Array.as_slice thunk.FAST_X
-    let (r, s2) ← write s 0#usize s1
-    let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
-    match cf with
-    | core.ops.control_flow.ControlFlow.Continue _ =>
-      let buf1 := as_mut_slice_back s2
-      let (s3, as_mut_slice_back1) ← core.array.Array.as_mut_slice buf1
-      let a ← core.num.U64.to_le_bytes site
-      let s4 ← core.array.Array.as_slice a
-      let (r1, s5) ← write s3 6#usize s4
-      let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
-      match cf1 with
-      | core.ops.control_flow.ControlFlow.Continue _ =>
-        let buf2 := as_mut_slice_back1 s5
-        let (s6, as_mut_slice_back2) ← core.array.Array.as_mut_slice buf2
-        let s7 ←
-          core.array.Array.as_slice
-            (Array.make 6#usize [ 255#u8, 37#u8, 0#u8, 0#u8, 0#u8, 0#u8 ])
-        let (r2, s8) ← write s6 14#usize s7
-        let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r2
-        match cf2 with
-        | core.ops.control_flow.ControlFlow.Continue _ =>
-          let buf3 := as_mut_slice_back2 s8
-          let (s9, as_mut_slice_back3) ← core.array.Array.as_mut_slice buf3
-          let a1 ← core.num.U64.to_le_bytes dispatch
-          let s10 ← core.array.Array.as_slice a1
-          let (r3, s11) ← write s9 20#usize s10
-          let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r3
-          match cf3 with
-          | core.ops.control_flow.ControlFlow.Continue _ =>
-            let buf4 := as_mut_slice_back3 s11
-            let s12 ← core.array.Array.as_slice buf4
-            let r4 ← thunk.check_fast machine pc site dispatch target s12
-            let cf4 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r4
-            match cf4 with
-            | core.ops.control_flow.ControlFlow.Continue _ =>
-              ok (core.result.Result.Ok buf4)
-            | core.ops.control_flow.ControlFlow.Break residual =>
-              core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                (Array Std.U8 80#usize) (core.convert.From.Blanket Error)
-                residual
-          | core.ops.control_flow.ControlFlow.Break residual =>
-            core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-              (Array Std.U8 80#usize) (core.convert.From.Blanket Error)
-              residual
-        | core.ops.control_flow.ControlFlow.Break residual =>
-          core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-            (Array Std.U8 80#usize) (core.convert.From.Blanket Error) residual
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-          (Array Std.U8 80#usize) (core.convert.From.Blanket Error) residual
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-        (Array Std.U8 80#usize) (core.convert.From.Blanket Error) residual
-  | 183#uscalar =>
-    let (s, as_mut_slice_back) ← core.array.Array.as_mut_slice buf
-    let s1 ← core.array.Array.as_slice thunk.FAST_A
-    let (r, s2) ← write s 0#usize s1
-    let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
-    match cf with
-    | core.ops.control_flow.ControlFlow.Continue _ =>
-      let buf1 := as_mut_slice_back s2
-      let (s3, as_mut_slice_back1) ← core.array.Array.as_mut_slice buf1
-      let a ← core.num.U64.to_le_bytes site
-      let s4 ← core.array.Array.as_slice a
-      let (r1, s5) ← write s3 16#usize s4
-      let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
-      match cf1 with
-      | core.ops.control_flow.ControlFlow.Continue _ =>
-        let buf2 := as_mut_slice_back1 s5
-        let (s6, as_mut_slice_back2) ← core.array.Array.as_mut_slice buf2
-        let a1 ← core.num.U64.to_le_bytes dispatch
-        let s7 ← core.array.Array.as_slice a1
-        let (r2, s8) ← write s6 24#usize s7
-        let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r2
-        match cf2 with
-        | core.ops.control_flow.ControlFlow.Continue _ =>
-          let buf3 := as_mut_slice_back2 s8
-          let (s9, as_mut_slice_back3) ← core.array.Array.as_mut_slice buf3
-          let s10 ←
-            core.array.Array.as_slice
-              (Array.make 4#usize [ 223#u8, 36#u8, 3#u8, 213#u8 ])
-          let (r3, s11) ← write s9 64#usize s10
-          let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r3
-          match cf3 with
-          | core.ops.control_flow.ControlFlow.Continue _ =>
-            let buf4 := as_mut_slice_back3 s11
-            let (s12, as_mut_slice_back4) ←
-              core.array.Array.as_mut_slice buf4
-            let i ← core.num.U64.wrapping_add pc 68#u64
-            let r4 ← aarch64.branch i target
-            let cf4 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r4
-            match cf4 with
-            | core.ops.control_flow.ControlFlow.Continue val =>
-              let a2 ← core.num.U32.to_le_bytes val
-              let s13 ← core.array.Array.as_slice a2
-              let (r5, s14) ← write s12 68#usize s13
-              let cf5 ←
-                core.result.Result.Insts.CoreOpsTry_traitTry.branch r5
-              match cf5 with
-              | core.ops.control_flow.ControlFlow.Continue _ =>
-                let buf5 := as_mut_slice_back4 s14
-                let s15 ← core.array.Array.as_slice buf5
-                let r6 ← thunk.check_fast machine pc site dispatch target s15
-                let cf6 ←
-                  core.result.Result.Insts.CoreOpsTry_traitTry.branch r6
-                match cf6 with
-                | core.ops.control_flow.ControlFlow.Continue _ =>
-                  ok (core.result.Result.Ok buf5)
-                | core.ops.control_flow.ControlFlow.Break residual =>
-                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                    (Array Std.U8 80#usize) (core.convert.From.Blanket Error)
-                    residual
-              | core.ops.control_flow.ControlFlow.Break residual =>
-                core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                  (Array Std.U8 80#usize) (core.convert.From.Blanket Error)
-                  residual
-            | core.ops.control_flow.ControlFlow.Break residual =>
-              core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                (Array Std.U8 80#usize) (core.convert.From.Blanket Error)
-                residual
-          | core.ops.control_flow.ControlFlow.Break residual =>
-            core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-              (Array Std.U8 80#usize) (core.convert.From.Blanket Error)
-              residual
-        | core.ops.control_flow.ControlFlow.Break residual =>
-          core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-            (Array Std.U8 80#usize) (core.convert.From.Blanket Error) residual
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-          (Array Std.U8 80#usize) (core.convert.From.Blanket Error) residual
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-        (Array Std.U8 80#usize) (core.convert.From.Blanket Error) residual
-  | _ => ok (core.result.Result.Err Error.Unsupported)
-
 /-- [inline_hook_core::patch::synthesize]:
-    Source: 'src/engine/patch.rs', lines 272:0-321:1
+    Source: 'src/hook/patch.rs', lines 273:0-322:1
     Visibility: public -/
 def patch.synthesize
   (page : patch.Page) (bytes : Slice Std.U8) (source : Slice Std.U8) :
@@ -17995,7 +17997,7 @@ def patch.synthesize
     ok (r1, bytes)
 
 /-- [inline_hook_core::patch::mask_qword]:
-    Source: 'src/engine/patch.rs', lines 323:0-332:1 -/
+    Source: 'src/hook/patch.rs', lines 324:0-333:1 -/
 def patch.mask_qword
   (orig : Std.U64) (jump : Std.U64) (shift : Std.Usize) (len : Std.Usize) :
   RustM (core.result.Result Std.U64 Error)
@@ -18026,7 +18028,7 @@ def patch.mask_qword
           ok (core.result.Result.Ok i9)
 
 /-- [inline_hook_core::patch::atomic_qword]:
-    Source: 'src/engine/patch.rs', lines 335:0-338:1
+    Source: 'src/hook/patch.rs', lines 336:0-339:1
     Visibility: public -/
 def patch.atomic_qword
   (orig : Std.U64) (shift : Std.Usize) (len : Std.Usize) (rel32 : Std.U32) :
@@ -18038,7 +18040,7 @@ def patch.atomic_qword
   patch.mask_qword orig jump shift len
 
 /-- [inline_hook_core::patch::qword::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), inline_hook_core::Error> for inline_hook_core::patch::qword::{closure}<'_0>}::call_once]:
-    Source: 'src/engine/patch.rs', lines 346:52-346:70 -/
+    Source: 'src/hook/patch.rs', lines 347:52-347:70 -/
 def
   patch.qword.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError.call_once
   (c : patch.qword.closure) (tupled_args : core.array.TryFromSliceError) :
@@ -18047,7 +18049,7 @@ def
   ok Error.Invalid
 
 /-- Trait implementation: [inline_hook_core::patch::qword::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), inline_hook_core::Error> for inline_hook_core::patch::qword::{closure}<'_0>}]
-    Source: 'src/engine/patch.rs', lines 346:52-346:70 -/
+    Source: 'src/hook/patch.rs', lines 347:52-347:70 -/
 @[reducible]
 def patch.qword.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError
   : core.ops.function.FnOnce patch.qword.closure core.array.TryFromSliceError
@@ -18057,7 +18059,7 @@ def patch.qword.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorError
 }
 
 /-- [inline_hook_core::patch::qword]:
-    Source: 'src/engine/patch.rs', lines 341:0-348:1
+    Source: 'src/hook/patch.rs', lines 342:0-349:1
     Visibility: public -/
 def patch.qword
   (patch1 : patch.Patch) (orig : Std.U64) (restore : Bool) :
@@ -18089,7 +18091,7 @@ def patch.qword
   else patch.atomic_qword orig shift patch1.len patch1.word
 
 /-- [inline_hook_core::patch::replacement]:
-    Source: 'src/engine/patch.rs', lines 351:0-366:1
+    Source: 'src/hook/patch.rs', lines 352:0-367:1
     Visibility: public -/
 def patch.replacement
   (patch1 : patch.Patch) (restore : Bool) (arm : Bool) :
@@ -18120,7 +18122,7 @@ def patch.replacement
     Array.update bytes4 i6 i5
 
 /-- [inline_hook_core::patch::publication]:
-    Source: 'src/engine/patch.rs', lines 369:0-374:1
+    Source: 'src/hook/patch.rs', lines 370:0-375:1
     Visibility: public -/
 def patch.publication
   (p : patch.Patch) (plan : lifecycle.Plan) (restore : Bool) (arm : Bool) :
@@ -18146,19 +18148,19 @@ def patch.publication
   else ok (len, atomic, plan1.quiescent_live)
 
 /-- [inline_hook_core::registry::CAPACITY]
-    Source: 'src/engine/registry.rs', lines 3:0-3:33
+    Source: 'src/hook/registry.rs', lines 4:0-4:33
     Visibility: public -/
 @[global_simps, irreducible] def registry.CAPACITY : Std.Usize := 1024#usize
 
 /-- [inline_hook_core::registry::{impl core::clone::Clone for inline_hook_core::registry::Entry}::clone]:
-    Source: 'src/engine/registry.rs', lines 5:9-5:14
+    Source: 'src/hook/registry.rs', lines 6:9-6:14
     Visibility: public -/
 def registry.Entry.Insts.CoreCloneClone.clone
   (self : registry.Entry) : RustM registry.Entry := do
   ok self
 
 /-- Trait implementation: [inline_hook_core::registry::{impl core::clone::Clone for inline_hook_core::registry::Entry}]
-    Source: 'src/engine/registry.rs', lines 5:9-5:14 -/
+    Source: 'src/hook/registry.rs', lines 6:9-6:14 -/
 @[reducible]
 impl_def registry.Entry.Insts.CoreCloneClone : core.clone.Clone registry.Entry
   := {
@@ -18168,20 +18170,20 @@ impl_def registry.Entry.Insts.CoreCloneClone : core.clone.Clone registry.Entry
 }
 
 /-- Trait implementation: [inline_hook_core::registry::{impl core::marker::Copy for inline_hook_core::registry::Entry}]
-    Source: 'src/engine/registry.rs', lines 5:16-5:20 -/
+    Source: 'src/hook/registry.rs', lines 6:16-6:20 -/
 @[reducible]
 def registry.Entry.Insts.CoreMarkerCopy : core.marker.Copy registry.Entry := {
   cloneCloneInst := registry.Entry.Insts.CoreCloneClone
 }
 
 /-- [inline_hook_core::registry::EMPTY]
-    Source: 'src/engine/registry.rs', lines 13:0-18:2 -/
+    Source: 'src/hook/registry.rs', lines 14:0-19:2 -/
 @[global_simps, irreducible]
 def registry.EMPTY : registry.Entry :=
   { site := 0#usize, target := 0#usize, got := 0#usize, generation := 0#usize }
 
 /-- [inline_hook_core::registry::INITIAL]
-    Source: 'src/engine/registry.rs', lines 29:0-32:2
+    Source: 'src/hook/registry.rs', lines 30:0-33:2
     Visibility: public -/
 @[global_simps, irreducible]
 def registry.INITIAL : RustM registry.Registry := do
@@ -18191,7 +18193,7 @@ def registry.INITIAL : RustM registry.Registry := do
   ok { slots := a, epoch := 0#usize }
 
 /-- [inline_hook_core::registry::conflicts]:
-    Source: 'src/engine/registry.rs', lines 36:0-43:1
+    Source: 'src/hook/registry.rs', lines 37:0-44:1
     Visibility: public -/
 def registry.conflicts
   (entry : registry.Entry) (target : Std.Usize) (got1 : Std.Usize) :
@@ -18205,7 +18207,7 @@ def registry.conflicts
   else ok false
 
 /-- [inline_hook_core::registry::ticket]:
-    Source: 'src/engine/registry.rs', lines 46:0-51:1
+    Source: 'src/hook/registry.rs', lines 47:0-52:1
     Visibility: public -/
 def registry.ticket
   (index : Std.Usize) (epoch : Std.Usize) :
@@ -18220,7 +18222,7 @@ def registry.ticket
          ok (core.result.Result.Ok i)
 
 /-- [inline_hook_core::registry::{inline_hook_core::registry::Registry}::plan]: loop body 0:
-    Source: 'src/engine/registry.rs', lines 63:8-73:9
+    Source: 'src/hook/registry.rs', lines 64:8-74:9
     Visibility: public -/
 @[rust_loop_body]
 def registry.Registry.plan_loop.body
@@ -18247,7 +18249,7 @@ def registry.Registry.plan_loop.body
   else ok (done (self, free, false))
 
 /-- [inline_hook_core::registry::{inline_hook_core::registry::Registry}::plan]: loop 0:
-    Source: 'src/engine/registry.rs', lines 63:8-73:9
+    Source: 'src/hook/registry.rs', lines 64:8-74:9
     Visibility: public -/
 @[rust_loop]
 def registry.Registry.plan_loop
@@ -18261,7 +18263,7 @@ def registry.Registry.plan_loop
     (free, idx)
 
 /-- [inline_hook_core::registry::{inline_hook_core::registry::Registry}::plan]:
-    Source: 'src/engine/registry.rs', lines 56:4-78:5
+    Source: 'src/hook/registry.rs', lines 57:4-79:5
     Visibility: public -/
 def registry.Registry.plan
   (self : registry.Registry) (target : Std.Usize) (got1 : Std.Usize) :
@@ -18285,7 +18287,7 @@ def registry.Registry.plan
           (Std.Usize × Std.Usize) (core.convert.From.Blanket Error) residual
 
 /-- [inline_hook_core::registry::{inline_hook_core::registry::Registry}::reserve]:
-    Source: 'src/engine/registry.rs', lines 81:4-97:5
+    Source: 'src/hook/registry.rs', lines 82:4-98:5
     Visibility: public -/
 def registry.Registry.reserve
   (self : registry.Registry) (site : Std.Usize) (target : Std.Usize)
@@ -18324,7 +18326,7 @@ def registry.Registry.reserve
       ok (r1, self)
 
 /-- [inline_hook_core::registry::{inline_hook_core::registry::Registry}::find]: loop body 0:
-    Source: 'src/engine/registry.rs', lines 104:8-109:9
+    Source: 'src/hook/registry.rs', lines 105:8-110:9
     Visibility: public -/
 @[rust_loop_body]
 def registry.Registry.find_loop.body
@@ -18341,7 +18343,7 @@ def registry.Registry.find_loop.body
   else ok (done (self, idx))
 
 /-- [inline_hook_core::registry::{inline_hook_core::registry::Registry}::find]: loop 0:
-    Source: 'src/engine/registry.rs', lines 104:8-109:9
+    Source: 'src/hook/registry.rs', lines 105:8-110:9
     Visibility: public -/
 @[rust_loop]
 def registry.Registry.find_loop
@@ -18353,7 +18355,7 @@ def registry.Registry.find_loop
     idx
 
 /-- [inline_hook_core::registry::{inline_hook_core::registry::Registry}::find]:
-    Source: 'src/engine/registry.rs', lines 99:4-112:5
+    Source: 'src/hook/registry.rs', lines 100:4-113:5
     Visibility: public -/
 def registry.Registry.find
   (self : registry.Registry) (id : Std.Usize) :
@@ -18378,7 +18380,7 @@ def registry.Registry.find
         residual
 
 /-- [inline_hook_core::registry::{inline_hook_core::registry::Registry}::take]:
-    Source: 'src/engine/registry.rs', lines 114:4-121:5
+    Source: 'src/hook/registry.rs', lines 115:4-122:5
     Visibility: public -/
 def registry.Registry.take
   (self : registry.Registry) (id : Std.Usize) :
@@ -18409,12 +18411,12 @@ def registry.Registry.take
     ok (r1, self)
 
 /-- [inline_hook_core::return_stack::CAPACITY]
-    Source: 'src/engine/return_stack.rs', lines 2:0-2:31
+    Source: 'src/hook/return_stack.rs', lines 3:0-3:31
     Visibility: public -/
 @[global_simps, irreducible] def return_stack.CAPACITY : Std.Usize := 22#usize
 
 /-- [inline_hook_core::return_stack::reserve_step]:
-    Source: 'src/engine/return_stack.rs', lines 4:0-10:1
+    Source: 'src/hook/return_stack.rs', lines 5:0-11:1
     Visibility: public -/
 def return_stack.reserve_step
   (index : Std.Usize) : RustM (core.option.Option Std.Usize) := do
@@ -18424,7 +18426,7 @@ def return_stack.reserve_step
   else ok core.option.Option.None
 
 /-- [inline_hook_core::return_stack::release_step]:
-    Source: 'src/engine/return_stack.rs', lines 13:0-19:1
+    Source: 'src/hook/return_stack.rs', lines 14:0-20:1
     Visibility: public -/
 def return_stack.release_step
   (depth : Std.Usize) : RustM (core.option.Option Std.Usize) := do
@@ -18437,23 +18439,23 @@ def return_stack.release_step
          ok (core.option.Option.Some i)
 
 /-- [inline_hook_core::return_stack::TLS_SIZE]
-    Source: 'src/engine/return_stack.rs', lines 21:0-21:32
+    Source: 'src/hook/return_stack.rs', lines 22:0-22:32
     Visibility: public -/
 @[global_simps, irreducible] def return_stack.TLS_SIZE : Std.Usize := 592#usize
 
 /-- [inline_hook_core::return_stack::SAVE_GUARD]
-    Source: 'src/engine/return_stack.rs', lines 22:0-22:34
+    Source: 'src/hook/return_stack.rs', lines 23:0-23:34
     Visibility: public -/
 @[global_simps, irreducible]
 def return_stack.SAVE_GUARD : Std.Usize := 236#usize
 
 /-- [inline_hook_core::return_stack::PREVIOUS]
-    Source: 'src/engine/return_stack.rs', lines 23:0-23:32
+    Source: 'src/hook/return_stack.rs', lines 24:0-24:32
     Visibility: public -/
 @[global_simps, irreducible] def return_stack.PREVIOUS : Std.Usize := 224#usize
 
 /-- [inline_hook_core::return_stack::bypassed]:
-    Source: 'src/engine/return_stack.rs', lines 27:0-29:1
+    Source: 'src/hook/return_stack.rs', lines 28:0-30:1
     Visibility: public -/
 def return_stack.bypassed
   (saved : Std.Usize) (current : Std.Usize) (tail : Bool) : RustM Bool := do
@@ -18464,7 +18466,7 @@ def return_stack.bypassed
        else ok false
 
 /-- [inline_hook_core::return_stack::enter]:
-    Source: 'src/engine/return_stack.rs', lines 32:0-34:1
+    Source: 'src/hook/return_stack.rs', lines 33:0-35:1
     Visibility: public -/
 def return_stack.enter
   (enabled : Std.Usize) (guard : Std.Usize) : RustM Bool := do
@@ -18473,14 +18475,14 @@ def return_stack.enter
   else ok false
 
 /-- [inline_hook_core::return_stack::{impl core::clone::Clone for inline_hook_core::return_stack::Action}::clone]:
-    Source: 'src/engine/return_stack.rs', lines 36:9-36:14
+    Source: 'src/hook/return_stack.rs', lines 37:9-37:14
     Visibility: public -/
 def return_stack.Action.Insts.CoreCloneClone.clone
   (self : return_stack.Action) : RustM return_stack.Action := do
   ok self
 
 /-- Trait implementation: [inline_hook_core::return_stack::{impl core::clone::Clone for inline_hook_core::return_stack::Action}]
-    Source: 'src/engine/return_stack.rs', lines 36:9-36:14 -/
+    Source: 'src/hook/return_stack.rs', lines 37:9-37:14 -/
 @[reducible]
 impl_def return_stack.Action.Insts.CoreCloneClone : core.clone.Clone
   return_stack.Action := {
@@ -18490,7 +18492,7 @@ impl_def return_stack.Action.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [inline_hook_core::return_stack::{impl core::marker::Copy for inline_hook_core::return_stack::Action}]
-    Source: 'src/engine/return_stack.rs', lines 36:16-36:20 -/
+    Source: 'src/hook/return_stack.rs', lines 37:16-37:20 -/
 @[reducible]
 def return_stack.Action.Insts.CoreMarkerCopy : core.marker.Copy
   return_stack.Action := {
@@ -18498,7 +18500,7 @@ def return_stack.Action.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [inline_hook_core::return_stack::owns_frame]:
-    Source: 'src/engine/return_stack.rs', lines 53:0-65:1
+    Source: 'src/hook/return_stack.rs', lines 54:0-66:1
     Visibility: public -/
 def return_stack.owns_frame
   (stack_frame : Bool) (returning : Bool) (saved : Std.Usize)
@@ -18512,7 +18514,7 @@ def return_stack.owns_frame
   else ok tls_owns
 
 /-- [inline_hook_core::return_stack::action]:
-    Source: 'src/engine/return_stack.rs', lines 68:0-76:1
+    Source: 'src/hook/return_stack.rs', lines 69:0-77:1
     Visibility: public -/
 def return_stack.action
   (saved : Std.Usize) (current : Std.Usize) (returning : Bool) (owns : Bool) :
@@ -18540,7 +18542,7 @@ def return_stack.action
       else ok return_stack.Action.Keep
 
 /-- [inline_hook_core::return_stack::{inline_hook_core::return_stack::Frames}::save]:
-    Source: 'src/engine/return_stack.rs', lines 100:4-117:5
+    Source: 'src/hook/return_stack.rs', lines 101:4-118:5
     Visibility: public -/
 def return_stack.Frames.save
   (self : return_stack.Frames) (index : Std.Usize) (site : Std.U16)
@@ -18559,7 +18561,7 @@ def return_stack.Frames.save
       { self with returns := a, indices := a2, previous := a1, stack := a3 })
 
 /-- [inline_hook_core::return_stack::{inline_hook_core::return_stack::Frames}::peek_top]:
-    Source: 'src/engine/return_stack.rs', lines 120:4-126:5
+    Source: 'src/hook/return_stack.rs', lines 121:4-125:5
     Visibility: public -/
 def return_stack.Frames.peek_top
   (self : return_stack.Frames) (depth : Std.Usize) :
@@ -18577,7 +18579,7 @@ def return_stack.Frames.peek_top
       ok (core.option.Option.Some (i, i1))
 
 /-- [inline_hook_core::return_stack::{inline_hook_core::return_stack::Frames}::top]:
-    Source: 'src/engine/return_stack.rs', lines 129:4-153:5
+    Source: 'src/hook/return_stack.rs', lines 128:4-150:5
     Visibility: public -/
 def return_stack.Frames.top
   (self : return_stack.Frames) (depth : Std.Usize) (sp : Std.Usize)
@@ -18609,7 +18611,7 @@ def return_stack.Frames.top
           ({ site := i, sp := saved, pc := i1, carrier := i2 }, true))
 
 /-- [inline_hook_core::return_stack::{inline_hook_core::return_stack::Frames}::peek]:
-    Source: 'src/engine/return_stack.rs', lines 159:4-188:5
+    Source: 'src/hook/return_stack.rs', lines 156:4-185:5
     Visibility: public -/
 def return_stack.Frames.peek
   (self : return_stack.Frames) (index : Std.Usize) (limit : Std.Usize)
@@ -18644,13 +18646,13 @@ def return_stack.Frames.peek
             { site := i, sp, pc := i1, carrier := i2 })
 
 /-- [inline_hook_core::return_stack::ENTRY_GUARD]
-    Source: 'src/engine/return_stack.rs', lines 194:0-194:42
+    Source: 'src/hook/return_stack.rs', lines 191:0-191:42
     Visibility: public -/
 @[global_simps, irreducible]
 def return_stack.ENTRY_GUARD : Std.Usize := core.num.Usize.MAX
 
 /-- [inline_hook_core::return_stack::pending_depth]:
-    Source: 'src/engine/return_stack.rs', lines 201:0-209:1
+    Source: 'src/hook/return_stack.rs', lines 198:0-206:1
     Visibility: public -/
 def return_stack.pending_depth
   (guard : Std.Usize) (depth : Std.Usize) : RustM Std.Usize := do
@@ -18668,7 +18670,7 @@ def return_stack.pending_depth
         else depth - 1#usize
 
 /-- [inline_hook_core::return_stack::bias]:
-    Source: 'src/engine/return_stack.rs', lines 213:0-219:1
+    Source: 'src/hook/return_stack.rs', lines 210:0-216:1
     Visibility: public -/
 def return_stack.bias (offset : Std.Usize) : RustM Std.Usize := do
   if offset = 0#usize
@@ -18676,7 +18678,7 @@ def return_stack.bias (offset : Std.Usize) : RustM Std.Usize := do
   else ok 1#usize
 
 /-- [inline_hook_core::return_stack::pop_mode]:
-    Source: 'src/engine/return_stack.rs', lines 225:0-233:1
+    Source: 'src/hook/return_stack.rs', lines 222:0-230:1
     Visibility: public -/
 def return_stack.pop_mode
   (site_stack_frame : core.option.Option Bool)
@@ -18691,7 +18693,7 @@ def return_stack.pop_mode
   | core.option.Option.Some mode => ok mode
 
 /-- [inline_hook_core::return_stack::pop_destination]:
-    Source: 'src/engine/return_stack.rs', lines 238:0-244:1
+    Source: 'src/hook/return_stack.rs', lines 235:0-241:1
     Visibility: public -/
 def return_stack.pop_destination
   (saved_pc : Std.Usize) (site_bias : core.option.Option Std.Usize)
@@ -18705,7 +18707,7 @@ def return_stack.pop_destination
   core.num.Usize.wrapping_add saved_pc ret_bias
 
 /-- [inline_hook_core::return_stack::saved_pc]:
-    Source: 'src/engine/return_stack.rs', lines 246:0-251:1
+    Source: 'src/hook/return_stack.rs', lines 243:0-248:1
     Visibility: public -/
 def return_stack.saved_pc (guard : Std.Usize) : RustM Std.Usize := do
   match guard.val with
@@ -18714,15 +18716,20 @@ def return_stack.saved_pc (guard : Std.Usize) : RustM Std.Usize := do
   | _ => ok guard
 
 /-- [inline_hook_core::return_stack::carrier_address]:
-    Source: 'src/engine/return_stack.rs', lines 253:0-255:1
+    Source: 'src/hook/return_stack.rs', lines 250:0-252:1
     Visibility: public -/
 def return_stack.carrier_address
   (base : Std.Usize) (index : Std.Usize) : RustM Std.Usize := do
   let i ← core.num.Usize.wrapping_mul index 8#usize
   core.num.Usize.wrapping_add base i
 
+/-- [inline_hook_core::abi::RETURN_PC]
+    Source: 'src/runtime/abi.rs', lines 163:0-163:31
+    Visibility: public -/
+@[global_simps, irreducible] def abi.RETURN_PC : Std.Usize := 4#usize
+
 /-- [inline_hook_core::return_stack::stub]:
-    Source: 'src/engine/return_stack.rs', lines 258:0-264:1
+    Source: 'src/hook/return_stack.rs', lines 255:0-261:1
     Visibility: public -/
 def return_stack.stub
   (stack : Bool) (tls : Std.Usize) (frame : Std.Usize) (offset : Std.Usize) :
@@ -18738,7 +18745,7 @@ def return_stack.stub
     ok (i, i1)
 
 /-- [inline_hook_core::return_stack::resolve]:
-    Source: 'src/engine/return_stack.rs', lines 266:0-272:1
+    Source: 'src/hook/return_stack.rs', lines 263:0-269:1
     Visibility: public -/
 def return_stack.resolve
   (pc : Std.Usize) (saved : Std.Usize) (ret : (Std.Usize × Std.Usize))
@@ -18757,2439 +18764,3630 @@ def return_stack.resolve
       ok (core.option.Option.Some i2)
     else ok core.option.Option.None
 
-/-- [inline_hook_core::stack_args::{impl core::clone::Clone for inline_hook_core::stack_args::St}::clone]:
-    Source: 'src/engine/stack_args.rs', lines 16:9-16:14
+/-- [inline_hook_core::{impl core::clone::Clone for inline_hook_core::Error}::clone]:
+    Source: 'src/lib.rs', lines 61:9-61:14
     Visibility: public -/
-def stack_args.St.Insts.CoreCloneClone.clone
-  (self : stack_args.St) : RustM stack_args.St := do
+def Error.Insts.CoreCloneClone.clone (self : Error) : RustM Error := do
   ok self
 
-/-- Trait implementation: [inline_hook_core::stack_args::{impl core::clone::Clone for inline_hook_core::stack_args::St}]
-    Source: 'src/engine/stack_args.rs', lines 16:9-16:14 -/
+/-- Trait implementation: [inline_hook_core::{impl core::clone::Clone for inline_hook_core::Error}]
+    Source: 'src/lib.rs', lines 61:9-61:14 -/
 @[reducible]
-impl_def stack_args.St.Insts.CoreCloneClone : core.clone.Clone stack_args.St
-  := {
-  clone := stack_args.St.Insts.CoreCloneClone.clone
-  clone_from := core.clone.Clone.clone_from.default
-    stack_args.St.Insts.CoreCloneClone
+impl_def Error.Insts.CoreCloneClone : core.clone.Clone Error := {
+  clone := Error.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default Error.Insts.CoreCloneClone
 }
 
-/-- Trait implementation: [inline_hook_core::stack_args::{impl core::marker::Copy for inline_hook_core::stack_args::St}]
-    Source: 'src/engine/stack_args.rs', lines 16:16-16:20 -/
+/-- Trait implementation: [inline_hook_core::{impl core::marker::Copy for inline_hook_core::Error}]
+    Source: 'src/lib.rs', lines 61:16-61:20 -/
 @[reducible]
-def stack_args.St.Insts.CoreMarkerCopy : core.marker.Copy stack_args.St := {
-  cloneCloneInst := stack_args.St.Insts.CoreCloneClone
+def Error.Insts.CoreMarkerCopy : core.marker.Copy Error := {
+  cloneCloneInst := Error.Insts.CoreCloneClone
 }
 
-/-- [inline_hook_core::stack_args::{impl core::cmp::PartialEq<inline_hook_core::stack_args::St> for inline_hook_core::stack_args::St}::eq]:
-    Source: 'src/engine/stack_args.rs', lines 16:22-16:31
+/-- [inline_hook_core::{impl core::cmp::PartialEq<inline_hook_core::Error> for inline_hook_core::Error}::eq]:
+    Source: 'src/lib.rs', lines 61:29-61:38
     Visibility: public -/
-def stack_args.St.Insts.CoreCmpPartialEqSt.eq
-  (self : stack_args.St) (other : stack_args.St) : RustM Bool := do
-  if self.sp = other.sp
-  then
-    if self.fp = other.fp
-    then
-      if self.saved = other.saved
-      then
-        if self.called = other.called
-        then ok (self.pos = other.pos)
-        else ok false
-      else ok false
-    else ok false
+def Error.Insts.CoreCmpPartialEqError.eq
+  (self : Error) (other : Error) : RustM Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [inline_hook_core::{impl core::cmp::PartialEq<inline_hook_core::Error> for inline_hook_core::Error}]
+    Source: 'src/lib.rs', lines 61:29-61:38 -/
+@[reducible]
+impl_def Error.Insts.CoreCmpPartialEqError : core.cmp.PartialEq Error Error
+  := {
+  eq := Error.Insts.CoreCmpPartialEqError.eq
+  ne := core.cmp.PartialEq.ne.default Error.Insts.CoreCmpPartialEqError
+}
+
+/-- Trait implementation: [inline_hook_core::{impl core::marker::StructuralPartialEq for inline_hook_core::Error}]
+    Source: 'src/lib.rs', lines 61:29-61:38 -/
+@[reducible]
+def Error.Insts.CoreMarkerStructuralPartialEq : core.marker.StructuralPartialEq
+  Error := {
+}
+
+/-- Trait implementation: [inline_hook_core::{impl core::cmp::Eq for inline_hook_core::Error}]
+    Source: 'src/lib.rs', lines 61:40-61:42 -/
+@[reducible]
+impl_def Error.Insts.CoreCmpEq : core.cmp.Eq Error := {
+  PartialEqInst := Error.Insts.CoreCmpPartialEqError
+}
+
+/-- [inline_hook_core::abi::EBADF]
+    Source: 'src/runtime/abi.rs', lines 12:0-12:26
+    Visibility: public -/
+@[global_simps, irreducible] def abi.EBADF : Std.I32 := (-9)#i32
+
+/-- [inline_hook_core::abi::ENOMEM]
+    Source: 'src/runtime/abi.rs', lines 13:0-13:28
+    Visibility: public -/
+@[global_simps, irreducible] def abi.ENOMEM : Std.I32 := (-12)#i32
+
+/-- [inline_hook_core::abi::EACCES]
+    Source: 'src/runtime/abi.rs', lines 14:0-14:28
+    Visibility: public -/
+@[global_simps, irreducible] def abi.EACCES : Std.I32 := (-13)#i32
+
+/-- [inline_hook_core::abi::EEXIST]
+    Source: 'src/runtime/abi.rs', lines 16:0-16:28
+    Visibility: public -/
+@[global_simps, irreducible] def abi.EEXIST : Std.I32 := (-17)#i32
+
+/-- [inline_hook_core::abi::EINVAL]
+    Source: 'src/runtime/abi.rs', lines 17:0-17:28
+    Visibility: public -/
+@[global_simps, irreducible] def abi.EINVAL : Std.I32 := (-22)#i32
+
+/-- [inline_hook_core::abi::ENOSPC]
+    Source: 'src/runtime/abi.rs', lines 18:0-18:28
+    Visibility: public -/
+@[global_simps, irreducible] def abi.ENOSPC : Std.I32 := (-28)#i32
+
+/-- [inline_hook_core::abi::ERANGE]
+    Source: 'src/runtime/abi.rs', lines 19:0-19:28
+    Visibility: public -/
+@[global_simps, irreducible] def abi.ERANGE : Std.I32 := (-34)#i32
+
+/-- [inline_hook_core::abi::ENOSYS]
+    Source: 'src/runtime/abi.rs', lines 20:0-20:28
+    Visibility: public -/
+@[global_simps, irreducible] def abi.ENOSYS : Std.I32 := (-38)#i32
+
+/-- [inline_hook_core::abi::EOPNOTSUPP]
+    Source: 'src/runtime/abi.rs', lines 21:0-21:32
+    Visibility: public -/
+@[global_simps, irreducible] def abi.EOPNOTSUPP : Std.I32 := (-95)#i32
+
+/-- [inline_hook_core::abi::SYS_MMAP]
+    Source: 'src/runtime/abi.rs', lines 26:0-26:30
+    Visibility: public -/
+@[global_simps, irreducible] def abi.SYS_MMAP : Std.Usize := 0#usize
+
+/-- [inline_hook_core::abi::SYS_MPROTECT]
+    Source: 'src/runtime/abi.rs', lines 27:0-27:34
+    Visibility: public -/
+@[global_simps, irreducible] def abi.SYS_MPROTECT : Std.Usize := 1#usize
+
+/-- [inline_hook_core::abi::SYS_MUNMAP]
+    Source: 'src/runtime/abi.rs', lines 28:0-28:32
+    Visibility: public -/
+@[global_simps, irreducible] def abi.SYS_MUNMAP : Std.Usize := 2#usize
+
+/-- [inline_hook_core::abi::SYS_OPENAT]
+    Source: 'src/runtime/abi.rs', lines 29:0-29:32
+    Visibility: public -/
+@[global_simps, irreducible] def abi.SYS_OPENAT : Std.Usize := 3#usize
+
+/-- [inline_hook_core::abi::SYS_READ]
+    Source: 'src/runtime/abi.rs', lines 30:0-30:30
+    Visibility: public -/
+@[global_simps, irreducible] def abi.SYS_READ : Std.Usize := 4#usize
+
+/-- [inline_hook_core::abi::SYS_CLOSE]
+    Source: 'src/runtime/abi.rs', lines 31:0-31:31
+    Visibility: public -/
+@[global_simps, irreducible] def abi.SYS_CLOSE : Std.Usize := 5#usize
+
+/-- [inline_hook_core::abi::INTEL_NR]
+    Source: 'src/runtime/abi.rs', lines 34:0-34:56
+    Visibility: public -/
+@[global_simps, irreducible]
+def abi.INTEL_NR : Array Std.Usize 6#usize :=
+  Array.make 6#usize [
+    9#usize, 10#usize, 11#usize, 257#usize, 0#usize, 3#usize
+    ]
+
+/-- [inline_hook_core::abi::ARM_NR]
+    Source: 'src/runtime/abi.rs', lines 36:0-36:59
+    Visibility: public -/
+@[global_simps, irreducible]
+def abi.ARM_NR : Array Std.Usize 6#usize :=
+  Array.make 6#usize [
+    222#usize, 226#usize, 215#usize, 56#usize, 63#usize, 57#usize
+    ]
+
+/-- [inline_hook_core::abi::INTEL_SIGPROCMASK]
+    Source: 'src/runtime/abi.rs', lines 38:0-38:40
+    Visibility: public -/
+@[global_simps, irreducible] def abi.INTEL_SIGPROCMASK : Std.Usize := 14#usize
+
+/-- [inline_hook_core::abi::ARM_SIGPROCMASK]
+    Source: 'src/runtime/abi.rs', lines 39:0-39:39
+    Visibility: public -/
+@[global_simps, irreducible] def abi.ARM_SIGPROCMASK : Std.Usize := 135#usize
+
+/-- [inline_hook_core::abi::SIG_BLOCK]
+    Source: 'src/runtime/abi.rs', lines 40:0-40:31
+    Visibility: public -/
+@[global_simps, irreducible] def abi.SIG_BLOCK : Std.Usize := 0#usize
+
+/-- [inline_hook_core::abi::SIG_SETMASK]
+    Source: 'src/runtime/abi.rs', lines 41:0-41:33
+    Visibility: public -/
+@[global_simps, irreducible] def abi.SIG_SETMASK : Std.Usize := 2#usize
+
+/-- [inline_hook_core::abi::SIGSET_SIZE]
+    Source: 'src/runtime/abi.rs', lines 42:0-42:33
+    Visibility: public -/
+@[global_simps, irreducible] def abi.SIGSET_SIZE : Std.Usize := 8#usize
+
+/-- [inline_hook_core::abi::ALL_SIGNALS]
+    Source: 'src/runtime/abi.rs', lines 43:0-43:38
+    Visibility: public -/
+@[global_simps, irreducible] def abi.ALL_SIGNALS : Std.U64 := core.num.U64.MAX
+
+/-- [inline_hook_core::abi::ARCH_PRCTL]
+    Source: 'src/runtime/abi.rs', lines 45:0-45:34
+    Visibility: public -/
+@[global_simps, irreducible] def abi.ARCH_PRCTL : Std.Usize := 158#usize
+
+/-- [inline_hook_core::abi::SHSTK_STATUS]
+    Source: 'src/runtime/abi.rs', lines 46:0-46:39
+    Visibility: public -/
+@[global_simps, irreducible] def abi.SHSTK_STATUS : Std.Usize := 20485#usize
+
+/-- [inline_hook_core::abi::CLOEXEC]
+    Source: 'src/runtime/abi.rs', lines 47:0-47:35
+    Visibility: public -/
+@[global_simps, irreducible] def abi.CLOEXEC : Std.Usize := 524288#usize
+
+/-- [inline_hook_core::abi::AT_FDCWD]
+    Source: 'src/runtime/abi.rs', lines 48:0-48:49
+    Visibility: public -/
+@[global_simps, irreducible]
+def abi.AT_FDCWD : RustM Std.Usize := ok (IScalar.hcast .Usize (-100)#isize)
+
+/-- [inline_hook_core::abi::STDIO_FD_END]
+    Source: 'src/runtime/abi.rs', lines 50:0-50:34
+    Visibility: public -/
+@[global_simps, irreducible] def abi.STDIO_FD_END : Std.Isize := 3#isize
+
+/-- [inline_hook_core::abi::AT_PAGESZ]
+    Source: 'src/runtime/abi.rs', lines 53:0-53:31
+    Visibility: public -/
+@[global_simps, irreducible] def abi.AT_PAGESZ : Std.Usize := 6#usize
+
+/-- [inline_hook_core::abi::AT_HWCAP]
+    Source: 'src/runtime/abi.rs', lines 54:0-54:31
+    Visibility: public -/
+@[global_simps, irreducible] def abi.AT_HWCAP : Std.Usize := 16#usize
+
+/-- [inline_hook_core::abi::HWCAP_PACA]
+    Source: 'src/runtime/abi.rs', lines 55:0-55:38
+    Visibility: public -/
+@[global_simps, irreducible]
+def abi.HWCAP_PACA : RustM Std.Usize := 1#usize <<< 30#i32
+
+/-- [inline_hook_core::abi::EM_X86_64]
+    Source: 'src/runtime/abi.rs', lines 60:0-60:30
+    Visibility: public -/
+@[global_simps, irreducible] def abi.EM_X86_64 : Std.U16 := 62#u16
+
+/-- [inline_hook_core::abi::EM_AARCH64]
+    Source: 'src/runtime/abi.rs', lines 61:0-61:32
+    Visibility: public -/
+@[global_simps, irreducible] def abi.EM_AARCH64 : Std.U16 := 183#u16
+
+/-- [inline_hook_core::abi::PT_LOAD]
+    Source: 'src/runtime/abi.rs', lines 62:0-62:27
+    Visibility: public -/
+@[global_simps, irreducible] def abi.PT_LOAD : Std.U32 := 1#u32
+
+/-- [inline_hook_core::abi::PT_DYNAMIC]
+    Source: 'src/runtime/abi.rs', lines 63:0-63:30
+    Visibility: public -/
+@[global_simps, irreducible] def abi.PT_DYNAMIC : Std.U32 := 2#u32
+
+/-- [inline_hook_core::abi::PT_GNU_RELRO]
+    Source: 'src/runtime/abi.rs', lines 64:0-64:41
+    Visibility: public -/
+@[global_simps, irreducible] def abi.PT_GNU_RELRO : Std.U32 := 1685382482#u32
+
+/-- [inline_hook_core::abi::READ]
+    Source: 'src/runtime/abi.rs', lines 66:0-66:26
+    Visibility: public -/
+@[global_simps, irreducible] def abi.READ : Std.Usize := 1#usize
+
+/-- [inline_hook_core::abi::RW]
+    Source: 'src/runtime/abi.rs', lines 67:0-67:24
+    Visibility: public -/
+@[global_simps, irreducible] def abi.RW : Std.Usize := 3#usize
+
+/-- [inline_hook_core::abi::RX]
+    Source: 'src/runtime/abi.rs', lines 68:0-68:24
+    Visibility: public -/
+@[global_simps, irreducible] def abi.RX : Std.Usize := 5#usize
+
+/-- [inline_hook_core::abi::RWX]
+    Source: 'src/runtime/abi.rs', lines 69:0-69:25
+    Visibility: public -/
+@[global_simps, irreducible] def abi.RWX : Std.Usize := 7#usize
+
+/-- [inline_hook_core::abi::VM_PROT_COPY]
+    Source: 'src/runtime/abi.rs', lines 70:0-70:35
+    Visibility: public -/
+@[global_simps, irreducible] def abi.VM_PROT_COPY : Std.Usize := 16#usize
+
+/-- [inline_hook_core::abi::DARWIN_MAP_PRIVATE_ANON]
+    Source: 'src/runtime/abi.rs', lines 73:0-73:48
+    Visibility: public -/
+@[global_simps, irreducible]
+def abi.DARWIN_MAP_PRIVATE_ANON : Std.I32 := 4098#i32
+
+/-- [inline_hook_core::abi::SITE_ORIGINAL_OFFSET]
+    Source: 'src/runtime/abi.rs', lines 76:0-76:43
+    Visibility: public -/
+@[global_simps, irreducible]
+def abi.SITE_ORIGINAL_OFFSET : Std.Usize := 40#usize
+
+/-- [inline_hook_core::abi::map_flags]:
+    Source: 'src/runtime/abi.rs', lines 78:0-84:1
+    Visibility: public -/
+def abi.map_flags (fixed : Bool) : RustM Std.Usize := do
+  if fixed
+  then ok 1048610#usize
+  else ok 34#usize
+
+/-- [inline_hook_core::abi::accepted_address]:
+    Source: 'src/runtime/abi.rs', lines 86:0-88:1
+    Visibility: public -/
+def abi.accepted_address
+  (result : Std.Usize) (hint : Std.Usize) (exact : Bool) : RustM Bool := do
+  if result != 0#usize
+  then if exact
+       then ok (result = hint)
+       else ok true
   else ok false
 
-/-- Trait implementation: [inline_hook_core::stack_args::{impl core::cmp::PartialEq<inline_hook_core::stack_args::St> for inline_hook_core::stack_args::St}]
-    Source: 'src/engine/stack_args.rs', lines 16:22-16:31 -/
-@[reducible]
-impl_def stack_args.St.Insts.CoreCmpPartialEqSt : core.cmp.PartialEq
-  stack_args.St stack_args.St := {
-  eq := stack_args.St.Insts.CoreCmpPartialEqSt.eq
-  ne := core.cmp.PartialEq.ne.default stack_args.St.Insts.CoreCmpPartialEqSt
-}
-
-/-- Trait implementation: [inline_hook_core::stack_args::{impl core::marker::StructuralPartialEq for inline_hook_core::stack_args::St}]
-    Source: 'src/engine/stack_args.rs', lines 16:22-16:31 -/
-@[reducible]
-def stack_args.St.Insts.CoreMarkerStructuralPartialEq :
-  core.marker.StructuralPartialEq stack_args.St := {
-}
-
-/-- Trait implementation: [inline_hook_core::stack_args::{impl core::cmp::Eq for inline_hook_core::stack_args::St}]
-    Source: 'src/engine/stack_args.rs', lines 16:33-16:35 -/
-@[reducible]
-def stack_args.St.Insts.CoreCmpEq : core.cmp.Eq stack_args.St := {
-  PartialEqInst := stack_args.St.Insts.CoreCmpPartialEqSt
-}
-
-/-- [inline_hook_core::stack_args::{inline_hook_core::stack_args::St}::with_sp]:
-    Source: 'src/engine/stack_args.rs', lines 26:4-31:5
+/-- [inline_hook_core::abi::text_write]:
+    Source: 'src/runtime/abi.rs', lines 92:0-98:1
     Visibility: public -/
-def stack_args.St.with_sp
-  (self : stack_args.St) (sp_val : core.option.Option Std.I32) :
-  RustM (core.option.Option stack_args.St)
+def abi.text_write (live : Bool) (_restore : Bool) : RustM Std.Usize := do
+  if live
+  then ok abi.RWX
+  else ok abi.RW
+
+/-- [inline_hook_core::abi::slot_write]:
+    Source: 'src/runtime/abi.rs', lines 100:0-106:1
+    Visibility: public -/
+def abi.slot_write
+  (permissions : Std.Usize) : RustM (core.result.Result Bool Error) := do
+  match permissions.val with
+  | 1 => ok (core.result.Result.Ok true)
+  | 3 => ok (core.result.Result.Ok false)
+  | _ => ok (core.result.Result.Err Error.Unsupported)
+
+/-- [inline_hook_core::abi::mach_protection]:
+    Source: 'src/runtime/abi.rs', lines 108:0-114:1
+    Visibility: public -/
+def abi.mach_protection
+  (flags : Std.Usize) (copy : Bool) : RustM Std.Usize := do
+  if copy
+  then
+    let i ← lift (flags &&& 2#usize)
+    if i != 0#usize
+    then ok (flags ||| abi.VM_PROT_COPY)
+    else ok flags
+  else ok flags
+
+/-- [inline_hook_core::abi::revert]:
+    Source: 'src/runtime/abi.rs', lines 116:0-124:1
+    Visibility: public -/
+def abi.revert
+  (flags : Std.Usize) (observed : Std.Usize) :
+  RustM (core.option.Option Std.Usize)
   := do
-  match sp_val with
-  | core.option.Option.None => ok core.option.Option.None
-  | core.option.Option.Some sp =>
-    if sp <= 0#i32
-    then ok (core.option.Option.Some { self with sp })
-    else ok core.option.Option.None
+  if flags = observed
+  then ok core.option.Option.None
+  else
+    if flags = abi.RWX
+    then ok (core.option.Option.Some abi.RX)
+    else
+      if flags = abi.RX
+      then ok (core.option.Option.Some abi.RX)
+      else ok (core.option.Option.Some abi.READ)
 
-/-- [inline_hook_core::stack_args::{inline_hook_core::stack_args::St}::with_fp]:
-    Source: 'src/engine/stack_args.rs', lines 32:4-34:5
+/-- [inline_hook_core::abi::check_leave]:
+    Source: 'src/runtime/abi.rs', lines 126:0-134:1
     Visibility: public -/
-def stack_args.St.with_fp
-  (self : stack_args.St) (fp : Std.I32) : RustM stack_args.St := do
-  ok { self with fp }
+def abi.check_leave
+  (rc : Std.Isize) (status : Std.Usize) :
+  RustM (core.result.Result Unit Std.I32)
+  := do
+  if rc = 0#isize
+  then
+    let i ← lift (status &&& 1#usize)
+    if i != 0#usize
+    then ok (core.result.Result.Err (-95)#i32)
+    else
+      if rc < 0#isize
+      then
+        if rc != (-22)#isize
+        then
+          if rc != (-38)#isize
+          then
+            let i1 ← lift (IScalar.cast .I32 rc)
+            ok (core.result.Result.Err i1)
+          else ok (core.result.Result.Ok ())
+        else ok (core.result.Result.Ok ())
+      else ok (core.result.Result.Ok ())
+  else
+    if rc < 0#isize
+    then
+      if rc != (-22)#isize
+      then
+        if rc != (-38)#isize
+        then
+          let i ← lift (IScalar.cast .I32 rc)
+          ok (core.result.Result.Err i)
+        else ok (core.result.Result.Ok ())
+      else ok (core.result.Result.Ok ())
+    else ok (core.result.Result.Ok ())
 
-/-- [inline_hook_core::stack_args::overlap]:
-    Source: 'src/engine/stack_args.rs', lines 37:0-39:1
+/-- [inline_hook_core::abi::osxsave]:
+    Source: 'src/runtime/abi.rs', lines 136:0-138:1
     Visibility: public -/
-def stack_args.overlap
-  (a_lo : Std.I32) (a_hi : Std.I32) (b_lo : Std.I32) (b_hi : Std.I32) :
+def abi.osxsave (ecx : Std.U32) : RustM Bool := do
+  let i ← lift (ecx &&& 134217728#u32)
+  ok (i != 0#u32)
+
+/-- [inline_hook_core::abi::xsave_mask]:
+    Source: 'src/runtime/abi.rs', lines 140:0-146:1
+    Visibility: public -/
+def abi.xsave_mask (ecx : Std.U32) (xcr0 : Std.U32) : RustM Std.U32 := do
+  let b ← abi.osxsave ecx
+  if b
+  then ok (xcr0 &&& 231#u32)
+  else ok 0#u32
+
+/-- [inline_hook_core::abi::FRAME_X86]
+    Source: 'src/runtime/abi.rs', lines 161:0-161:33
+    Visibility: public -/
+@[global_simps, irreducible] def abi.FRAME_X86 : Std.Usize := 256#usize
+
+/-- [inline_hook_core::abi::FRAME_ARM]
+    Source: 'src/runtime/abi.rs', lines 162:0-162:33
+    Visibility: public -/
+@[global_simps, irreducible] def abi.FRAME_ARM : Std.Usize := 800#usize
+
+/-- [inline_hook_core::abi::STACK_RETURN]
+    Source: 'src/runtime/abi.rs', lines 164:0-164:34
+    Visibility: public -/
+@[global_simps, irreducible] def abi.STACK_RETURN : Std.Usize := 1#usize
+
+/-- [inline_hook_core::abi::STACK_FRAME_BYTES]
+    Source: 'src/runtime/abi.rs', lines 165:0-165:40
+    Visibility: public -/
+@[global_simps, irreducible] def abi.STACK_FRAME_BYTES : Std.Usize := 16#usize
+
+/-- [inline_hook_core::abi::is_return]:
+    Source: 'src/runtime/abi.rs', lines 168:0-170:1
+    Visibility: public -/
+def abi.is_return (site : Std.Usize) : RustM Bool := do
+  ok (site <= abi.STACK_RETURN)
+
+/-- [inline_hook_core::abi::is_stack_return]:
+    Source: 'src/runtime/abi.rs', lines 173:0-175:1
+    Visibility: public -/
+def abi.is_stack_return (site : Std.Usize) : RustM Bool := do
+  ok (site = abi.STACK_RETURN)
+
+/-- [inline_hook_core::abi::fast_frame]:
+    Source: 'src/runtime/abi.rs', lines 196:0-204:1
+    Visibility: public -/
+def abi.fast_frame
+  (arm : Bool) (entry : Bool) (vector : Bool) :
+  RustM (Std.Usize × Std.Usize × Std.Usize)
+  := do
+  if arm
+  then
+    if entry
+    then
+      if vector
+      then ok (8#usize, 0#usize, 208#usize)
+      else ok (8#usize, 0#usize, 80#usize)
+    else ok (0#usize, 0#usize, 64#usize)
+  else
+    if entry
+    then ok (6#usize, 6#usize, 72#usize)
+    else ok (0#usize, 0#usize, 16#usize)
+
+/-- [inline_hook_core::abi::fast_sp_offset]:
+    Source: 'src/runtime/abi.rs', lines 178:0-188:1
+    Visibility: public -/
+def abi.fast_sp_offset
+  (arm : Bool) (entry : Bool) (vector : Bool) (stack_return : Bool) :
+  RustM Std.Usize
+  := do
+  if stack_return
+  then if arm
+       then ok 80#usize
+       else ok 24#usize
+  else let (_, _, i) ← abi.fast_frame arm entry vector
+       ok i
+
+/-- [inline_hook_core::abi::FAST_LINK]
+    Source: 'src/runtime/abi.rs', lines 189:0-189:31
+    Visibility: public -/
+@[global_simps, irreducible] def abi.FAST_LINK : Std.Usize := 9#usize
+
+/-- [inline_hook_core::abi::ARM_LINK]
+    Source: 'src/runtime/abi.rs', lines 190:0-190:31
+    Visibility: public -/
+@[global_simps, irreducible] def abi.ARM_LINK : Std.Usize := 30#usize
+
+/-- [inline_hook_core::abi::ARM_CARRIER]
+    Source: 'src/runtime/abi.rs', lines 191:0-191:34
+    Visibility: public -/
+@[global_simps, irreducible] def abi.ARM_CARRIER : Std.Usize := 28#usize
+
+/-- [inline_hook_core::abi::X86_CARRIER]
+    Source: 'src/runtime/abi.rs', lines 192:0-192:33
+    Visibility: public -/
+@[global_simps, irreducible] def abi.X86_CARRIER : Std.Usize := 0#usize
+
+/-- [inline_hook_core::abi::X86_RESULT]
+    Source: 'src/runtime/abi.rs', lines 193:0-193:33
+    Visibility: public -/
+@[global_simps, irreducible] def abi.X86_RESULT : Std.Usize := 13#usize
+
+/-- [inline_hook_core::abi::intel_context]:
+    Source: 'src/runtime/abi.rs', lines 207:0-216:1
+    Visibility: public -/
+def abi.intel_context
+  (ctx : abi.Context) (regs : Array Std.U64 16#usize) (sp : Std.U64)
+  (returning : Bool) :
+  RustM abi.Context
+  := do
+  let r15 ← Array.index_usize regs 0#usize
+  let r14 ← Array.index_usize regs 1#usize
+  let r13 ← Array.index_usize regs 2#usize
+  let r12 ← Array.index_usize regs 3#usize
+  let r10 ← Array.index_usize regs 4#usize
+  let r9 ← Array.index_usize regs 5#usize
+  let r8 ← Array.index_usize regs 6#usize
+  let di ← Array.index_usize regs 7#usize
+  let si ← Array.index_usize regs 8#usize
+  let bp ← Array.index_usize regs 9#usize
+  let bx ← Array.index_usize regs 10#usize
+  let dx ← Array.index_usize regs 11#usize
+  let cx ← Array.index_usize regs 12#usize
+  let ax ← Array.index_usize regs 13#usize
+  let flags ← Array.index_usize regs 14#usize
+  let r11 ← Array.index_usize regs 15#usize
+  let sp1 ← if returning
+              then core.num.U64.wrapping_sub sp 8#u64
+              else ok sp
+  let (s, index_mut_back) ←
+    core.Array.Insts.CoreOpsIndexIndexMut.index_mut
+      (core.Slice.Insts.CoreOpsIndexIndexMut
+      (core.ops.range.RangeToUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+      Std.U64)) ctx.gpr { «end» := 16#usize }
+  let s1 ←
+    core.array.Array.as_slice
+      (Array.make 16#usize [
+        ax, bx, cx, dx, si, di, bp, sp, r8, r9, r10, r11, r12, r13, r14, r15
+        ])
+  let s2 ←
+    core.slice.Slice.copy_from_slice core.U64.Insts.CoreMarkerCopy s s1
+  let a := index_mut_back s2
+  ok
+    {
+      ctx
+        with
+        args := (Array.make 8#usize [ di, si, dx, cx, r8, r9, 0#u64, 0#u64 ]),
+        retval := ax,
+        sp := sp1,
+        flags,
+        gpr := a
+    }
+
+/-- [inline_hook_core::abi::select]:
+    Source: 'src/runtime/abi.rs', lines 220:0-226:1
+    Visibility: public -/
+def abi.select
+  (mode : Std.U64) (full : Std.Usize) (fast : Std.Usize) (integer : Std.Usize)
+  :
+  RustM Std.Usize
+  := do
+  match mode with
+  | 8#uscalar => ok fast
+  | 16#uscalar => ok integer
+  | _ => ok full
+
+/-- [inline_hook_core::abi::INTEL_ARGS]
+    Source: 'src/runtime/abi.rs', lines 229:0-229:55
+    Visibility: public -/
+@[global_simps, irreducible]
+def abi.INTEL_ARGS : Array Std.Usize 6#usize :=
+  Array.make 6#usize [ 5#usize, 4#usize, 1#usize, 10#usize, 8#usize, 9#usize ]
+
+/-- [inline_hook_core::abi::ARM_ARGS]
+    Source: 'src/runtime/abi.rs', lines 230:0-230:52
+    Visibility: public -/
+@[global_simps, irreducible]
+def abi.ARM_ARGS : Array Std.Usize 6#usize :=
+  Array.make 6#usize [ 0#usize, 1#usize, 2#usize, 3#usize, 4#usize, 5#usize ]
+
+/-- [inline_hook_core::abi::open_args]:
+    Source: 'src/runtime/abi.rs', lines 232:0-234:1
+    Visibility: public -/
+def abi.open_args
+  («name» : Std.Usize) : RustM (Array Std.Usize 6#usize) := do
+  let i ← abi.AT_FDCWD
+  ok
+    (Array.make 6#usize [
+      i, «name», abi.CLOEXEC, 0#usize, 0#usize, 0#usize
+      ])
+
+/-- [inline_hook_core::abi::cache_lines]:
+    Source: 'src/runtime/abi.rs', lines 236:0-240:1
+    Visibility: public -/
+def abi.cache_lines (ctr : Std.Usize) : RustM (Std.Usize × Std.Usize) := do
+  let i ← ctr >>> 16#i32
+  let data ← lift (i &&& 15#usize)
+  let instruction ← lift (ctr &&& 15#usize)
+  let i1 ← 4#usize <<< data
+  let i2 ← 4#usize <<< instruction
+  ok (i1, i2)
+
+/-- [inline_hook_core::abi::read_step]:
+    Source: 'src/runtime/abi.rs', lines 262:0-276:1
+    Visibility: public -/
+def abi.read_step
+  («at» : Std.Usize) (capacity : Std.Usize) (result : Std.Isize) (all : Bool)
+  :
+  RustM abi.Read
+  := do
+  if result < 0#isize
+  then let i ← lift (IScalar.cast .I32 result)
+       ok (abi.Read.Failed i)
+  else
+    let i ← lift (IScalar.hcast .Usize result)
+    let o ← core.num.Usize.checked_add «at» i
+    match o with
+    | core.option.Option.None => ok (abi.Read.Failed (-28)#i32)
+    | core.option.Option.Some «end» =>
+      if «end» > capacity
+      then ok (abi.Read.Failed (-28)#i32)
+      else
+        if all
+        then
+          if «end» = capacity
+          then
+            if result != 0#isize
+            then ok (abi.Read.Failed (-28)#i32)
+            else
+              if result = 0#isize
+              then ok (abi.Read.Done «end»)
+              else if all
+                   then ok abi.Read.More
+                   else ok (abi.Read.Done «end»)
+          else
+            if result = 0#isize
+            then ok (abi.Read.Done «end»)
+            else if all
+                 then ok abi.Read.More
+                 else ok (abi.Read.Done «end»)
+        else
+          if result = 0#isize
+          then ok (abi.Read.Done «end»)
+          else if all
+               then ok abi.Read.More
+               else ok (abi.Read.Done «end»)
+
+/-- [inline_hook_core::abi::signal_args]:
+    Source: 'src/runtime/abi.rs', lines 279:0-281:1
+    Visibility: public -/
+def abi.signal_args
+  (how : Std.Usize) (set : Std.Usize) (old : Std.Usize) :
+  RustM (Array Std.Usize 6#usize)
+  := do
+  ok (Array.make 6#usize [ how, set, old, abi.SIGSET_SIZE, 0#usize, 0#usize ])
+
+/-- [inline_hook_core::abi::fast_gpr]:
+    Source: 'src/runtime/abi.rs', lines 284:0-290:1
+    Visibility: public -/
+def abi.fast_gpr (arm : Bool) : RustM (Std.Usize × Std.Usize) := do
+  if arm
+  then ok (29#usize, 31#usize)
+  else ok (6#usize, 7#usize)
+
+/-- [inline_hook_core::abi::sigprocmask]:
+    Source: 'src/runtime/abi.rs', lines 292:0-298:1
+    Visibility: public -/
+def abi.sigprocmask (arm : Bool) : RustM Std.Usize := do
+  if arm
+  then ok abi.ARM_SIGPROCMASK
+  else ok abi.INTEL_SIGPROCMASK
+
+/-- [inline_hook_core::abi::{impl core::clone::Clone for inline_hook_core::abi::VerifiedProtect}::clone]:
+    Source: 'src/runtime/abi.rs', lines 302:9-302:14
+    Visibility: public -/
+def abi.VerifiedProtect.Insts.CoreCloneClone.clone
+  (self : abi.VerifiedProtect) : RustM abi.VerifiedProtect := do
+  ok self
+
+/-- Trait implementation: [inline_hook_core::abi::{impl core::clone::Clone for inline_hook_core::abi::VerifiedProtect}]
+    Source: 'src/runtime/abi.rs', lines 302:9-302:14 -/
+@[reducible]
+impl_def abi.VerifiedProtect.Insts.CoreCloneClone : core.clone.Clone
+  abi.VerifiedProtect := {
+  clone := abi.VerifiedProtect.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    abi.VerifiedProtect.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [inline_hook_core::abi::{impl core::marker::Copy for inline_hook_core::abi::VerifiedProtect}]
+    Source: 'src/runtime/abi.rs', lines 302:16-302:20 -/
+@[reducible]
+def abi.VerifiedProtect.Insts.CoreMarkerCopy : core.marker.Copy
+  abi.VerifiedProtect := {
+  cloneCloneInst := abi.VerifiedProtect.Insts.CoreCloneClone
+}
+
+/-- [inline_hook_core::abi::{inline_hook_core::abi::VerifiedProtect}::new]:
+    Source: 'src/runtime/abi.rs', lines 311:4-325:5
+    Visibility: public -/
+def abi.VerifiedProtect.new
+  («at» : Std.Usize) (len : Std.Usize) (flags : Std.Usize) (lo : Std.Usize)
+  (hi : Std.Usize) (page : Std.Usize) :
+  RustM (core.option.Option abi.VerifiedProtect)
+  := do
+  let r ← layout.pages «at» len page
+  match r with
+  | core.result.Result.Ok p =>
+    let (addr, size) := p
+    if lo >= hi
+    then ok core.option.Option.None
+    else
+      let b ←
+        match flags.val with
+        | 1 => ok true
+        | 3 => ok true
+        | 5 => ok true
+        | 7 => ok true
+        | _ => ok false
+      if b
+      then
+        let i ← lift (flags &&& 4#usize)
+        if i = 0#usize
+        then
+          if addr < hi
+          then
+            let i1 ← addr + size
+            if lo < i1
+            then ok core.option.Option.None
+            else ok (core.option.Option.Some { addr, size, flags })
+          else ok (core.option.Option.Some { addr, size, flags })
+        else ok (core.option.Option.Some { addr, size, flags })
+      else ok core.option.Option.None
+  | core.result.Result.Err _ => ok core.option.Option.None
+
+/-- [inline_hook_core::abi::{inline_hook_core::abi::VerifiedProtect}::addr]:
+    Source: 'src/runtime/abi.rs', lines 327:4-329:5
+    Visibility: public -/
+def abi.VerifiedProtect.impl.addr
+  (self : abi.VerifiedProtect) : RustM Std.Usize := do
+  ok self.addr
+
+/-- [inline_hook_core::abi::{inline_hook_core::abi::VerifiedProtect}::size]:
+    Source: 'src/runtime/abi.rs', lines 330:4-332:5
+    Visibility: public -/
+def abi.VerifiedProtect.impl.size
+  (self : abi.VerifiedProtect) : RustM Std.Usize := do
+  ok self.size
+
+/-- [inline_hook_core::abi::{inline_hook_core::abi::VerifiedProtect}::flags]:
+    Source: 'src/runtime/abi.rs', lines 333:4-335:5
+    Visibility: public -/
+def abi.VerifiedProtect.impl.flags
+  (self : abi.VerifiedProtect) : RustM Std.Usize := do
+  ok self.flags
+
+/-- [inline_hook_core::abi::page_disjoint]:
+    Source: 'src/runtime/abi.rs', lines 339:0-341:1
+    Visibility: public -/
+def abi.page_disjoint
+  («at» : Std.Usize) (len : Std.Usize) (lo : Std.Usize) (hi : Std.Usize)
+  (page : Std.Usize) :
   RustM Bool
   := do
-  ok ((a_lo < b_hi) && (b_lo < a_hi))
+  let o ← abi.VerifiedProtect.new «at» len abi.RW lo hi page
+  core.option.Option.is_some o
 
-/-- [inline_hook_core::stack_args::hits_saved]:
-    Source: 'src/engine/stack_args.rs', lines 41:0-47:1 -/
-def stack_args.hits_saved
-  (st : stack_args.St) (lo : Std.I32) (hi : Std.I32) : RustM Bool := do
-  if (lo < hi) && (st.saved < 0#i32)
-  then let i ← st.saved + 8#i32
-       stack_args.overlap lo hi st.saved i
-  else ok false
-
-/-- [inline_hook_core::stack_args::range_ok]:
-    Source: 'src/engine/stack_args.rs', lines 49:0-57:1
+/-- [inline_hook_core::abi::RT_SIGACTION]
+    Source: 'src/runtime/abi.rs', lines 344:0-344:47
     Visibility: public -/
-def stack_args.range_ok
-  (base : Std.I32) (disp : Std.I32) (width : Std.I32) (min_off : Std.I32) :
-  RustM (core.option.Option (Std.I32 × Std.I32))
-  := do
-  let o ← core.num.I32.checked_add base disp
-  let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-  match cf with
-  | core.ops.control_flow.ControlFlow.Continue val =>
-    let o1 ← core.num.I32.checked_add val width
-    let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
-    match cf1 with
-    | core.ops.control_flow.ControlFlow.Continue val1 =>
-      if ((width > 0#i32) && (val >= min_off)) && (val1 <= 0#i32)
-      then ok (core.option.Option.Some (val, val1))
-      else ok core.option.Option.None
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-        (Std.I32 × Std.I32) residual
-  | core.ops.control_flow.ControlFlow.Break residual =>
-    core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-      (Std.I32 × Std.I32) residual
+@[global_simps, irreducible]
+def abi.RT_SIGACTION : Array Std.Usize 2#usize :=
+  Array.make 2#usize [ 13#usize, 134#usize ]
 
-/-- [inline_hook_core::stack_args::mem_access]:
-    Source: 'src/engine/stack_args.rs', lines 59:0-98:1
+/-- [inline_hook_core::abi::GETPID]
+    Source: 'src/runtime/abi.rs', lines 345:0-345:41
     Visibility: public -/
-def stack_args.mem_access
-  (st : stack_args.St) (base : core.option.Option Std.U8)
-  (index : core.option.Option Std.U8) (disp : Std.I32) (width : Std.I32)
-  (sp_reg : Std.U8) (fp_reg : Std.U8) (min_off : Std.I32) (seg : Bool) :
-  RustM (core.option.Option (Std.I32 × Std.I32))
-  := do
-  if width <= 0#i32
-  then ok core.option.Option.None
-  else
-    match index with
-    | core.option.Option.None =>
-      let b ←
-        core.option.Option.Insts.CoreCmpPartialEqOption.eq
-          core.U8.Insts.CoreCmpPartialEqU8 base (core.option.Option.Some
-          sp_reg)
-      if b
-      then
-        if seg || false
-        then ok core.option.Option.None
-        else stack_args.range_ok st.sp disp width min_off
-      else
-        let b1 ←
-          core.option.Option.Insts.CoreCmpPartialEqOption.eq
-            core.U8.Insts.CoreCmpPartialEqU8 base (core.option.Option.Some
-            fp_reg)
-        if b1
-        then
-          if st.fp = 2#i32
-          then ok (core.option.Option.Some (0#i32, 0#i32))
-          else
-            if (seg || (st.fp > 0#i32)) || false
-            then ok core.option.Option.None
-            else stack_args.range_ok st.fp disp width min_off
-        else ok (core.option.Option.Some (0#i32, 0#i32))
-    | core.option.Option.Some idx =>
-      if (idx = sp_reg) || ((idx = fp_reg) && (st.fp != 2#i32))
-      then ok core.option.Option.None
-      else
-        let b ←
-          core.option.Option.Insts.CoreCmpPartialEqOption.eq
-            core.U8.Insts.CoreCmpPartialEqU8 base (core.option.Option.Some
-            sp_reg)
-        if b
-        then
-          if seg || true
-          then ok core.option.Option.None
-          else stack_args.range_ok st.sp disp width min_off
-        else
-          let b1 ←
-            core.option.Option.Insts.CoreCmpPartialEqOption.eq
-              core.U8.Insts.CoreCmpPartialEqU8 base (core.option.Option.Some
-              fp_reg)
-          if b1
-          then
-            if st.fp = 2#i32
-            then ok (core.option.Option.Some (0#i32, 0#i32))
-            else
-              if (seg || (st.fp > 0#i32)) || true
-              then ok core.option.Option.None
-              else stack_args.range_ok st.fp disp width min_off
-          else ok (core.option.Option.Some (0#i32, 0#i32))
+@[global_simps, irreducible]
+def abi.GETPID : Array Std.Usize 2#usize :=
+  Array.make 2#usize [ 39#usize, 172#usize ]
 
-/-- [inline_hook_core::stack_args::mem_load]:
-    Source: 'src/engine/stack_args.rs', lines 100:0-123:1
+/-- [inline_hook_core::abi::GETTID]
+    Source: 'src/runtime/abi.rs', lines 346:0-346:42
     Visibility: public -/
-def stack_args.mem_load
-  (st : stack_args.St) (lo : Std.I32) (hi : Std.I32) (is_fp : Bool)
-  (full : Bool) :
-  RustM (core.option.Option stack_args.St)
-  := do
-  if lo < hi
+@[global_simps, irreducible]
+def abi.GETTID : Array Std.Usize 2#usize :=
+  Array.make 2#usize [ 186#usize, 178#usize ]
+
+/-- [inline_hook_core::abi::GETDENTS64]
+    Source: 'src/runtime/abi.rs', lines 347:0-347:45
+    Visibility: public -/
+@[global_simps, irreducible]
+def abi.GETDENTS64 : Array Std.Usize 2#usize :=
+  Array.make 2#usize [ 217#usize, 61#usize ]
+
+/-- [inline_hook_core::abi::TGKILL]
+    Source: 'src/runtime/abi.rs', lines 348:0-348:42
+    Visibility: public -/
+@[global_simps, irreducible]
+def abi.TGKILL : Array Std.Usize 2#usize :=
+  Array.make 2#usize [ 234#usize, 131#usize ]
+
+/-- [inline_hook_core::abi::FUTEX]
+    Source: 'src/runtime/abi.rs', lines 349:0-349:40
+    Visibility: public -/
+@[global_simps, irreducible]
+def abi.FUTEX : Array Std.Usize 2#usize :=
+  Array.make 2#usize [ 202#usize, 98#usize ]
+
+/-- [inline_hook_core::abi::CLOCK_GETTIME]
+    Source: 'src/runtime/abi.rs', lines 350:0-350:49
+    Visibility: public -/
+@[global_simps, irreducible]
+def abi.CLOCK_GETTIME : Array Std.Usize 2#usize :=
+  Array.make 2#usize [ 228#usize, 113#usize ]
+
+/-- [inline_hook_core::abi::SCHED_YIELD]
+    Source: 'src/runtime/abi.rs', lines 351:0-351:46
+    Visibility: public -/
+@[global_simps, irreducible]
+def abi.SCHED_YIELD : Array Std.Usize 2#usize :=
+  Array.make 2#usize [ 24#usize, 124#usize ]
+
+/-- [inline_hook_core::abi::SIGNAL_PC]
+    Source: 'src/runtime/abi.rs', lines 353:0-353:45
+    Visibility: public -/
+@[global_simps, irreducible]
+def abi.SIGNAL_PC : Array Std.Usize 2#usize :=
+  Array.make 2#usize [ 168#usize, 440#usize ]
+
+/-- [inline_hook_core::abi::SA_SIGINFO]
+    Source: 'src/runtime/abi.rs', lines 354:0-354:32
+    Visibility: public -/
+@[global_simps, irreducible] def abi.SA_SIGINFO : Std.Usize := 4#usize
+
+/-- [inline_hook_core::abi::SA_RESTART]
+    Source: 'src/runtime/abi.rs', lines 355:0-355:41
+    Visibility: public -/
+@[global_simps, irreducible] def abi.SA_RESTART : Std.Usize := 268435456#usize
+
+/-- [inline_hook_core::abi::SA_RESTORER]
+    Source: 'src/runtime/abi.rs', lines 356:0-356:42
+    Visibility: public -/
+@[global_simps, irreducible] def abi.SA_RESTORER : Std.Usize := 67108864#usize
+
+/-- [inline_hook_core::abi::FUTEX_WAIT_PRIVATE]
+    Source: 'src/runtime/abi.rs', lines 357:0-357:42
+    Visibility: public -/
+@[global_simps, irreducible]
+def abi.FUTEX_WAIT_PRIVATE : Std.Usize := 128#usize
+
+/-- [inline_hook_core::abi::FUTEX_WAKE_PRIVATE]
+    Source: 'src/runtime/abi.rs', lines 358:0-358:42
+    Visibility: public -/
+@[global_simps, irreducible]
+def abi.FUTEX_WAKE_PRIVATE : Std.Usize := 129#usize
+
+/-- [inline_hook_core::abi::ESRCH]
+    Source: 'src/runtime/abi.rs', lines 359:0-359:28
+    Visibility: public -/
+@[global_simps, irreducible] def abi.ESRCH : Std.Isize := (-3)#isize
+
+/-- [inline_hook_core::abi::EINTR]
+    Source: 'src/runtime/abi.rs', lines 360:0-360:28
+    Visibility: public -/
+@[global_simps, irreducible] def abi.EINTR : Std.Isize := (-4)#isize
+
+/-- [inline_hook_core::abi::AT_HWCAP2]
+    Source: 'src/runtime/abi.rs', lines 361:0-361:32
+    Visibility: public -/
+@[global_simps, irreducible] def abi.AT_HWCAP2 : Std.Usize := 26#usize
+
+/-- [inline_hook_core::abi::HWCAP2_BTI]
+    Source: 'src/runtime/abi.rs', lines 362:0-362:38
+    Visibility: public -/
+@[global_simps, irreducible]
+def abi.HWCAP2_BTI : RustM Std.Usize := 1#usize <<< 17#i32
+
+/-- [inline_hook_core::abi::PROT_BTI]
+    Source: 'src/runtime/abi.rs', lines 363:0-363:33
+    Visibility: public -/
+@[global_simps, irreducible] def abi.PROT_BTI : Std.Usize := 16#usize
+
+/-- [inline_hook_core::abi::linux_flags]:
+    Source: 'src/runtime/abi.rs', lines 368:0-374:1
+    Visibility: public -/
+def abi.linux_flags
+  (flags : Std.Usize) (guarded : Bool) : RustM Std.Usize := do
+  if guarded
   then
-    let hit ← stack_args.hits_saved st lo hi
-    if is_fp
-    then
-      let o ← core.num.I32.checked_add lo 8#i32
-      let b ←
-        core.cmp.PartialEq.ne.default
-          (core.option.Option.Insts.CoreCmpPartialEqOption
-          core.I32.Insts.CoreCmpPartialEqI32) o (core.option.Option.Some hi)
-      if (¬ full) || (hit && ((lo != st.saved) || b))
-      then ok core.option.Option.None
-      else
-        let s ← stack_args.St.with_fp st 1#i32
-        ok (core.option.Option.Some s)
-    else
-      if hit
-      then ok core.option.Option.None
-      else ok (core.option.Option.Some st)
-  else
-    if is_fp
-    then
-      if full
-      then
-        let s ← stack_args.St.with_fp st 2#i32
-        ok (core.option.Option.Some s)
-      else ok core.option.Option.None
-    else ok (core.option.Option.Some st)
-
-/-- [inline_hook_core::stack_args::mem_store]:
-    Source: 'src/engine/stack_args.rs', lines 125:0-146:1
-    Visibility: public -/
-def stack_args.mem_store
-  (st : stack_args.St) (lo : Std.I32) (hi : Std.I32) (is_fp : Bool) (w8 : Bool)
-  :
-  RustM (core.option.Option stack_args.St)
-  := do
-  if is_fp && (st.fp != 2#i32)
-  then
-    let o ← core.num.I32.checked_add lo 8#i32
     let b ←
-      core.option.Option.Insts.CoreCmpPartialEqOption.eq
-        core.I32.Insts.CoreCmpPartialEqI32 o (core.option.Option.Some hi)
-    if ((((st.fp = 1#i32) && w8) && (lo < hi)) && b) && ((st.saved = 0#i32) ||
-      (st.saved = lo))
-    then ok (core.option.Option.Some { st with saved := lo })
-    else ok core.option.Option.None
-  else
-    let b ← stack_args.hits_saved st lo hi
+      match flags.val with
+      | 5 => ok true
+      | 7 => ok true
+      | _ => ok false
     if b
-    then
-      let i ← st.saved + 8#i32
-      if (lo <= st.saved) && (i <= hi)
-      then ok (core.option.Option.Some { st with saved := 0#i32 })
-      else ok core.option.Option.None
-    else ok (core.option.Option.Some st)
+    then ok (flags ||| abi.PROT_BTI)
+    else ok flags
+  else ok flags
 
-/-- [inline_hook_core::stack_args::read_u32]:
-    Source: 'src/engine/stack_args.rs', lines 148:0-154:1 -/
-def stack_args.read_u32
-  (bytes : Slice Std.U8) (off : Std.Usize) :
-  RustM (core.option.Option Std.U32)
-  := do
-  let o ←
-    core.slice.Slice.get (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT
-      Std.U8) bytes off
-  let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-  match cf with
-  | core.ops.control_flow.ControlFlow.Continue val =>
-    let b0 ← lift (UScalar.cast .U32 val)
-    let o1 ← core.num.Usize.checked_add off 1#usize
-    let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
-    match cf1 with
-    | core.ops.control_flow.ControlFlow.Continue val1 =>
-      let o2 ←
-        core.slice.Slice.get (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT
-          Std.U8) bytes val1
-      let cf2 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o2
-      match cf2 with
-      | core.ops.control_flow.ControlFlow.Continue val2 =>
-        let b1 ← lift (UScalar.cast .U32 val2)
-        let o3 ← core.num.Usize.checked_add off 2#usize
-        let cf3 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o3
-        match cf3 with
-        | core.ops.control_flow.ControlFlow.Continue val3 =>
-          let o4 ←
-            core.slice.Slice.get
-              (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.U8) bytes
-              val3
-          let cf4 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o4
-          match cf4 with
-          | core.ops.control_flow.ControlFlow.Continue val4 =>
-            let b2 ← lift (UScalar.cast .U32 val4)
-            let o5 ← core.num.Usize.checked_add off 3#usize
-            let cf5 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o5
-            match cf5 with
-            | core.ops.control_flow.ControlFlow.Continue val5 =>
-              let o6 ←
-                core.slice.Slice.get
-                  (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.U8)
-                  bytes val5
-              let cf6 ←
-                core.option.Option.Insts.CoreOpsTry_traitTry.branch o6
-              match cf6 with
-              | core.ops.control_flow.ControlFlow.Continue val6 =>
-                let b3 ← lift (UScalar.cast .U32 val6)
-                let i ← b1 <<< 8#i32
-                let i1 ← lift (b0 ||| i)
-                let i2 ← b2 <<< 16#i32
-                let i3 ← lift (i1 ||| i2)
-                let i4 ← b3 <<< 24#i32
-                let i5 ← lift (i3 ||| i4)
-                ok (core.option.Option.Some i5)
-              | core.ops.control_flow.ControlFlow.Break residual =>
-                core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                  Std.U32 residual
-            | core.ops.control_flow.ControlFlow.Break residual =>
-              core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                Std.U32 residual
-          | core.ops.control_flow.ControlFlow.Break residual =>
-            core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-              Std.U32 residual
-        | core.ops.control_flow.ControlFlow.Break residual =>
-          core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-            Std.U32 residual
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-          Std.U32 residual
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-        Std.U32 residual
-  | core.ops.control_flow.ControlFlow.Break residual =>
-    core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-      Std.U32 residual
-
-/-- [inline_hook_core::stack_args::is_x86_grp]:
-    Source: 'src/engine/stack_args.rs', lines 156:0-168:1 -/
-def stack_args.is_x86_grp (op : Std.U8) : RustM Bool := do
-  ok (((((((((((op = 128#u8) || (op = 129#u8)) || (op = 131#u8)) || (op =
-    192#u8)) || (op = 193#u8)) || (op = 198#u8)) || (op = 199#u8)) || ((op >=
-    208#u8) && (op <= 211#u8))) || (op = 246#u8)) || (op = 247#u8)) || (op =
-    254#u8))
-
-/-- [inline_hook_core::stack_args::is_x86_vec]:
-    Source: 'src/engine/stack_args.rs', lines 170:0-184:1 -/
-def stack_args.is_x86_vec (op : Std.U8) : RustM Bool := do
-  ok ((((((((((((((op >= 16#u8) && (op <= 24#u8)) || (op = 40#u8)) || (op =
-    41#u8)) || (op = 43#u8)) || (op = 46#u8)) || (op = 47#u8)) || ((op >=
-    81#u8) && (op <= 109#u8))) || ((op >= 111#u8) && (op <= 118#u8))) || (op =
-    127#u8)) || (op = 194#u8)) || (op = 198#u8)) || ((op >= 208#u8) && (op <=
-    214#u8))) || (op >= 216#u8))
-
-/-- [inline_hook_core::stack_args::is_x86_noop]:
-    Source: 'src/engine/stack_args.rs', lines 186:0-195:1 -/
-def stack_args.is_x86_noop (op : Std.U8) : RustM Bool := do
-  let i ← lift (op &&& 7#u8)
-  let i1 ← lift (op &&& 7#u8)
-  ok ((((((((op = 144#u8) || (op = 152#u8)) || (op = 153#u8)) || (op = 168#u8))
-    || (op = 169#u8)) || (op = 245#u8)) || ((op >= 248#u8) && (op <= 253#u8)))
-    || ((op < 64#u8) && ((i = 4#u8) || (i1 = 5#u8))))
-
-/-- [inline_hook_core::stack_args::is_x86_byte_op]:
-    Source: 'src/engine/stack_args.rs', lines 197:0-206:1 -/
-def stack_args.is_x86_byte_op (op : Std.U8) : RustM Bool := do
-  let i ← lift (op &&& 1#u8)
-  ok (((((((((op <= 63#u8) && (i = 0#u8)) || (op = 128#u8)) || (op = 132#u8))
-    || (op = 136#u8)) || (op = 138#u8)) || (op = 198#u8)) || (op = 246#u8)) ||
-    (op = 254#u8))
-
-/-- [inline_hook_core::stack_args::x86_access_width]:
-    Source: 'src/engine/stack_args.rs', lines 208:0-268:1
+/-- [inline_hook_core::abi::clock_ns]:
+    Source: 'src/runtime/abi.rs', lines 376:0-378:1
     Visibility: public -/
-def stack_args.x86_access_width
-  (map : Std.U8) (op : Std.U8) (rex : Std.U8) (op16 : Bool) (vex : Std.U8) :
-  RustM Std.I32
-  := do
-  if vex = 2#u8
-  then ok 64#i32
-  else
-    if vex = 1#u8
-    then ok 32#i32
-    else
-      let i ← lift (rex &&& 8#u8)
-      let gpr ←
-        if i != 0#u8
-        then ok 8#i32
-        else if op16
-             then ok 2#i32
-             else ok 4#i32
-      if map = 0#u8
-      then
-        let b ← stack_args.is_x86_byte_op op
-        if b
-        then ok 1#i32
-        else
-          if op = 255#u8
-          then ok 8#i32
-          else if op = 99#u8
-               then ok 4#i32
-               else ok gpr
-      else
-        if map = 1#u8
-        then
-          if (((((((op = 174#u8) || (op = 163#u8)) || (op = 171#u8)) || (op =
-            178#u8)) || (op = 179#u8)) || (op = 180#u8)) || (op = 181#u8)) ||
-            (op = 187#u8)
-          then ok 0#i32
-          else
-            if (((((op >= 144#u8) && (op <= 159#u8)) || (op = 176#u8)) || (op =
-              182#u8)) || (op = 190#u8)) || (op = 192#u8)
-            then ok 1#i32
-            else
-              if (op = 183#u8) || (op = 191#u8)
-              then ok 2#i32
-              else
-                if (((((((op >= 64#u8) && (op <= 79#u8)) || ((op >= 164#u8) &&
-                  (op <= 175#u8))) || (op = 177#u8)) || (op = 186#u8)) || (op =
-                  188#u8)) || (op = 189#u8)) || (op = 193#u8)
-                then ok gpr
-                else ok 16#i32
-        else ok 16#i32
+def abi.clock_ns
+  (seconds : Std.Usize) (nanos : Std.Usize) : RustM Std.Usize := do
+  let i ← core.num.Usize.wrapping_mul seconds 1000000000#usize
+  core.num.Usize.wrapping_add i nanos
 
-/-- [inline_hook_core::stack_args::x86_sib]:
-    Source: 'src/engine/stack_args.rs', lines 270:0-286:1 -/
-def stack_args.x86_sib
-  (md : Std.U8) (rmf : Std.U8) (rm : Std.U8) (sib : Std.U8) (rex : Std.U8) :
-  RustM ((core.option.Option Std.U8) × (core.option.Option Std.U8))
-  := do
-  if md = 3#u8
-  then ok (core.option.Option.None, core.option.Option.None)
-  else
-    if rmf = 4#u8
-    then
-      let i ← lift (sib &&& 7#u8)
-      let base ←
-        if (md = 0#u8) && (i = 5#u8)
-        then ok core.option.Option.None
-        else
-          do
-          let i1 ← lift (sib &&& 7#u8)
-          let i2 ← lift (rex &&& 1#u8)
-          let i3 ← i2 <<< 3#i32
-          let i4 ← lift (i1 ||| i3)
-          ok (core.option.Option.Some i4)
-      let i1 ← sib >>> 3#i32
-      let i2 ← lift (i1 &&& 7#u8)
-      let i3 ← lift (rex &&& 2#u8)
-      let i4 ← i3 <<< 2#i32
-      let ix ← lift (i2 ||| i4)
-      if ix = 4#u8
-      then ok (base, core.option.Option.None)
-      else ok (base, core.option.Option.Some ix)
-    else
-      if (md = 0#u8) && (rmf = 5#u8)
-      then ok (core.option.Option.None, core.option.Option.None)
-      else ok (core.option.Option.Some rm, core.option.Option.None)
+/-- [inline_hook_core::sync::MAX_PID]
+    Source: 'src/runtime/sync.rs', lines 7:0-7:37
+    Visibility: public -/
+@[global_simps, irreducible] def sync.MAX_PID : Std.U32 := 1073741822#u32
 
-/-- [inline_hook_core::stack_args::x86_lea]:
-    Source: 'src/engine/stack_args.rs', lines 288:0-336:1 -/
-def stack_args.x86_lea
-  (st : stack_args.St) (reg : Std.U8) (base : core.option.Option Std.U8)
-  (index : core.option.Option Std.U8) (disp : Std.I32) (rw : Bool)
-  (op16 : Bool) :
-  RustM (core.option.Option stack_args.St)
-  := do
-  let b ←
-    core.option.Option.Insts.CoreCmpPartialEqOption.eq
-      core.U8.Insts.CoreCmpPartialEqU8 base (core.option.Option.Some 4#u8)
-  let b1 ←
-    core.option.Option.Insts.CoreCmpPartialEqOption.eq
-      core.U8.Insts.CoreCmpPartialEqU8 index (core.option.Option.Some 4#u8)
-  let b2 ←
-    core.option.Option.Insts.CoreCmpPartialEqOption.eq
-      core.U8.Insts.CoreCmpPartialEqU8 base (core.option.Option.Some 5#u8)
-  let b3 ←
-    core.option.Option.Insts.CoreCmpPartialEqOption.eq
-      core.U8.Insts.CoreCmpPartialEqU8 index (core.option.Option.Some 5#u8)
-  if (b || b1) || ((st.fp != 2#i32) && (b2 || b3))
+/-- [inline_hook_core::abi::owner_pid]:
+    Source: 'src/runtime/abi.rs', lines 380:0-386:1
+    Visibility: public -/
+def abi.owner_pid
+  (pid : Std.Isize) : RustM (core.result.Result Std.U32 Std.I32) := do
+  if pid > 0#isize
   then
-    let has_idx ←
-      match index with
-      | core.option.Option.None => ok false
-      | core.option.Option.Some _ => ok true
-    if (¬ rw) || has_idx
-    then ok core.option.Option.None
-    else
-      if b
-      then
-        let o ← core.num.I32.checked_add st.sp disp
-        let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-        match cf with
-        | core.ops.control_flow.ControlFlow.Continue val =>
-          if val > 0#i32
-          then ok core.option.Option.None
-          else
-            if reg = 4#u8
-            then stack_args.St.with_sp st (core.option.Option.Some val)
-            else
-              if reg = 5#u8
-              then
-                let s ← stack_args.St.with_fp st val
-                ok (core.option.Option.Some s)
-              else ok core.option.Option.None
-        | core.ops.control_flow.ControlFlow.Break residual =>
-          core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-            stack_args.St residual
-      else
-        if b2 && (st.fp <= 0#i32)
-        then
-          let o ← core.num.I32.checked_add st.fp disp
-          let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-          match cf with
-          | core.ops.control_flow.ControlFlow.Continue val =>
-            if val > 0#i32
-            then ok core.option.Option.None
-            else
-              if reg = 4#u8
-              then stack_args.St.with_sp st (core.option.Option.Some val)
-              else
-                if reg = 5#u8
-                then
-                  let s ← stack_args.St.with_fp st val
-                  ok (core.option.Option.Some s)
-                else ok core.option.Option.None
-          | core.ops.control_flow.ControlFlow.Break residual =>
-            core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-              stack_args.St residual
-        else ok core.option.Option.None
-  else
-    if reg = 4#u8
-    then ok core.option.Option.None
-    else
-      if reg = 5#u8
-      then
-        if op16 && (st.fp != 2#i32)
-        then ok core.option.Option.None
-        else
-          let s ← stack_args.St.with_fp st 2#i32
-          ok (core.option.Option.Some s)
-      else ok (core.option.Option.Some st)
+    let i ← lift (UScalar.hcast .Isize sync.MAX_PID)
+    if pid <= i
+    then let i1 ← lift (IScalar.hcast .U32 pid)
+         ok (core.result.Result.Ok i1)
+    else ok (core.result.Result.Err abi.EOPNOTSUPP)
+  else ok (core.result.Result.Err abi.EOPNOTSUPP)
 
-/-- [inline_hook_core::stack_args::x86_mov_rr]:
-    Source: 'src/engine/stack_args.rs', lines 338:0-370:1 -/
-def stack_args.x86_mov_rr
-  (st : stack_args.St) (dst : Std.U8) (src : Std.U8) (rw : Bool) (op16 : Bool)
-  :
-  RustM (core.option.Option stack_args.St)
+/-- [inline_hook_core::abi::sign_sp]:
+    Source: 'src/runtime/abi.rs', lines 388:0-390:1
+    Visibility: public -/
+def abi.sign_sp (stack : Bool) (sp : Std.Usize) : RustM Std.Usize := do
+  let i ← if stack
+            then ok abi.STACK_FRAME_BYTES
+            else ok 0#usize
+  core.num.Usize.wrapping_sub sp i
+
+/-- [inline_hook_core::abi::return_mode]:
+    Source: 'src/runtime/abi.rs', lines 392:0-398:1
+    Visibility: public -/
+def abi.return_mode (site : Std.Usize) : RustM (core.option.Option Bool) := do
+  let b ← abi.is_return site
+  if b
+  then let b1 ← abi.is_stack_return site
+       ok (core.option.Option.Some b1)
+  else ok core.option.Option.None
+
+/-- [inline_hook_core::abi::original]:
+    Source: 'src/runtime/abi.rs', lines 400:0-405:1
+    Visibility: public -/
+def abi.original
+  (overridden : Std.U64) (pc : Std.Usize) :
+  RustM (core.option.Option Std.Usize)
   := do
-  if src = 4#u8
+  match overridden with
+  | 0#uscalar => ok (core.option.Option.Some pc)
+  | _ => ok core.option.Option.None
+
+/-- [inline_hook_core::maps::hex]: loop body 0:
+    Source: 'src/runtime/maps.rs', lines 8:4-22:1 -/
+@[rust_loop_body]
+def maps.hex_loop.body
+  (bytes : Slice Std.U8) (sep : Std.U8) (start : Std.Usize) (pos : Std.Usize)
+  (acc : Std.Usize) :
+  RustM (ControlFlow (Std.Usize × Std.Usize) ((core.option.Option Std.Usize)
+    × Std.Usize))
+  := do
+  let i ← core.slice.Slice.len bytes
+  if pos < i
   then
-    if rw
+    let ch ← Slice.index_usize bytes pos
+    let pos1 ← pos + 1#usize
+    if ch = sep
     then
-      if dst = 4#u8
-      then ok (core.option.Option.Some st)
+      let i1 ← start + 1#usize
+      if pos1 > i1
+      then ok (done (core.option.Option.Some acc, pos1))
       else
-        if dst = 5#u8
+        if 48#u8 <= ch
         then
-          let s ← stack_args.St.with_fp st st.sp
-          ok (core.option.Option.Some s)
-        else ok core.option.Option.None
-    else ok core.option.Option.None
-  else
-    if (src = 5#u8) && (st.fp != 2#i32)
-    then
-      if rw
-      then
-        if dst = 5#u8
-        then ok (core.option.Option.Some st)
-        else
-          if (dst = 4#u8) && (st.fp <= 0#i32)
-          then stack_args.St.with_sp st (core.option.Option.Some st.fp)
-          else ok core.option.Option.None
-      else ok core.option.Option.None
-    else
-      if dst = 4#u8
-      then ok core.option.Option.None
-      else
-        if dst = 5#u8
-        then
-          if op16 && (st.fp != 2#i32)
-          then ok core.option.Option.None
-          else
-            let s ← stack_args.St.with_fp st 2#i32
-            ok (core.option.Option.Some s)
-        else ok (core.option.Option.Some st)
-
-/-- [inline_hook_core::stack_args::x86_nomodrm]:
-    Source: 'src/engine/stack_args.rs', lines 372:0-445:1 -/
-def stack_args.x86_nomodrm
-  (st : stack_args.St) («meta» : x86.Meta) (min_off : Std.I32) :
-  RustM (core.option.Option (stack_args.St × Bool × (core.option.Option
-    Std.Usize)))
-  := do
-  let i ← lift («meta».flags &&& 4#u8)
-  let i1 ← lift («meta».flags &&& 64#u8)
-  if i1 != 0#u8
-  then ok core.option.Option.None
-  else
-    if ((«meta».map = 0#u8) && («meta».vex = 0#u8)) && («meta».op =
-      195#u8)
-    then
-      if ((¬ (i != 0#u8)) && (st.sp = 0#i32)) && (st.fp = 1#i32)
-      then ok (core.option.Option.Some (st, false, core.option.Option.None))
-      else ok core.option.Option.None
-    else
-      let i2 ← lift («meta».op &&& 7#u8)
-      let i3 ← lift («meta».rex &&& 1#u8)
-      let i4 ← i3 <<< 3#i32
-      let reg ← lift (i2 ||| i4)
-      if («meta».map = 0#u8) && («meta».vex = 0#u8)
-      then
-        if (((«meta».op >= 80#u8) && («meta».op <= 87#u8)) || («meta».op
-          = 104#u8)) || («meta».op = 106#u8)
-        then
-          if (i != 0#u8) || ((«meta».op < 104#u8) && (reg = 4#u8))
-          then ok core.option.Option.None
-          else
-            let o ← core.num.I32.checked_add st.sp (-8)#i32
+          if ch <= 57#u8
+          then
+            let digit ← ch - 48#u8
+            let o ← core.num.Usize.checked_mul acc 16#usize
             let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
             match cf with
             | core.ops.control_flow.ControlFlow.Continue val =>
-              let o1 ←
-                stack_args.mem_store st val st.sp ((«meta».op < 104#u8) &&
-                  (reg = 5#u8)) true
+              let i2 ← lift (UScalar.cast .Usize digit)
+              let o1 ← core.num.Usize.checked_add val i2
               let cf1 ←
                 core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
               match cf1 with
               | core.ops.control_flow.ControlFlow.Continue val1 =>
+                ok (cont (pos1, val1))
+              | core.ops.control_flow.ControlFlow.Break residual =>
                 let o2 ←
-                  stack_args.St.with_sp val1 (core.option.Option.Some val)
-                let cf2 ←
-                  core.option.Option.Insts.CoreOpsTry_traitTry.branch o2
-                match cf2 with
-                | core.ops.control_flow.ControlFlow.Continue val2 =>
-                  ok (core.option.Option.Some (val2, true,
-                    core.option.Option.None))
-                | core.ops.control_flow.ControlFlow.Break residual =>
                   core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                    (stack_args.St × Bool × (core.option.Option Std.Usize))
-                    residual
-              | core.ops.control_flow.ControlFlow.Break residual =>
-                core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                  (stack_args.St × Bool × (core.option.Option Std.Usize))
-                  residual
+                    Std.Usize residual
+                ok (done (o2, pos1))
             | core.ops.control_flow.ControlFlow.Break residual =>
-              core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                (stack_args.St × Bool × (core.option.Option Std.Usize))
-                residual
-        else
-          if («meta».op >= 88#u8) && («meta».op <= 95#u8)
-          then
-            if (i != 0#u8) || (reg = 4#u8)
-            then ok core.option.Option.None
-            else
-              let o ← core.num.I32.checked_add st.sp 8#i32
-              let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-              match cf with
-              | core.ops.control_flow.ControlFlow.Continue val =>
-                if val > 0#i32
-                then ok core.option.Option.None
-                else
-                  let o1 ← stack_args.mem_load st st.sp val (reg = 5#u8) true
-                  let cf1 ←
-                    core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
-                  match cf1 with
-                  | core.ops.control_flow.ControlFlow.Continue val1 =>
-                    let o2 ←
-                      stack_args.St.with_sp val1 (core.option.Option.Some val)
-                    let cf2 ←
-                      core.option.Option.Insts.CoreOpsTry_traitTry.branch o2
-                    match cf2 with
-                    | core.ops.control_flow.ControlFlow.Continue val2 =>
-                      ok (core.option.Option.Some (val2, true,
-                        core.option.Option.None))
-                    | core.ops.control_flow.ControlFlow.Break residual =>
-                      core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                        (stack_args.St × Bool × (core.option.Option
-                        Std.Usize)) residual
-                  | core.ops.control_flow.ControlFlow.Break residual =>
-                    core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                      (stack_args.St × Bool × (core.option.Option Std.Usize))
-                      residual
-              | core.ops.control_flow.ControlFlow.Break residual =>
+              let o1 ←
                 core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                  (stack_args.St × Bool × (core.option.Option Std.Usize))
-                  residual
+                  Std.Usize residual
+              ok (done (o1, pos1))
           else
-            if «meta».op = 201#u8
+            if 97#u8 <= ch
             then
-              if ((i != 0#u8) || (st.fp > (-8)#i32)) || (st.fp < min_off)
-              then ok core.option.Option.None
-              else
-                let nsp ← st.fp + 8#i32
-                let o ← stack_args.mem_load st st.fp nsp true true
+              if ch <= 102#u8
+              then
+                let i2 ← ch - 97#u8
+                let digit ← i2 + 10#u8
+                let o ← core.num.Usize.checked_mul acc 16#usize
                 let cf ←
                   core.option.Option.Insts.CoreOpsTry_traitTry.branch o
                 match cf with
                 | core.ops.control_flow.ControlFlow.Continue val =>
-                  let o1 ←
-                    stack_args.St.with_sp val (core.option.Option.Some nsp)
+                  let i3 ← lift (UScalar.cast .Usize digit)
+                  let o1 ← core.num.Usize.checked_add val i3
                   let cf1 ←
                     core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
                   match cf1 with
                   | core.ops.control_flow.ControlFlow.Continue val1 =>
-                    ok (core.option.Option.Some (val1, true,
-                      core.option.Option.None))
+                    ok (cont (pos1, val1))
                   | core.ops.control_flow.ControlFlow.Break residual =>
-                    core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                      (stack_args.St × Bool × (core.option.Option Std.Usize))
-                      residual
+                    let o2 ←
+                      core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                        Std.Usize residual
+                    ok (done (o2, pos1))
                 | core.ops.control_flow.ControlFlow.Break residual =>
-                  core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                    (stack_args.St × Bool × (core.option.Option Std.Usize))
-                    residual
-            else
-              if («meta».op >= 176#u8) && («meta».op <= 191#u8)
-              then
-                if reg = 4#u8
-                then ok core.option.Option.None
-                else
-                  if reg = 5#u8
-                  then
-                    if ((«meta».op >= 184#u8) && (¬ (i != 0#u8))) || (
-                      st.fp = 2#i32)
-                    then
-                      let s ← stack_args.St.with_fp st 2#i32
-                      ok (core.option.Option.Some (s, true,
-                        core.option.Option.None))
-                    else ok core.option.Option.None
-                  else
-                    ok (core.option.Option.Some (st, true,
-                      core.option.Option.None))
-              else
-                let b ← stack_args.is_x86_noop «meta».op
-                if b
-                then
-                  ok (core.option.Option.Some (st, true,
-                    core.option.Option.None))
-                else ok core.option.Option.None
-      else
-        if («meta».map != 1#u8) || («meta».vex != 0#u8)
-        then ok core.option.Option.None
+                  let o1 ←
+                    core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                      Std.Usize residual
+                  ok (done (o1, pos1))
+              else ok (done (core.option.Option.None, pos1))
+            else ok (done (core.option.Option.None, pos1))
         else
-          if ((((«meta».op >= 49#u8) && («meta».op <= 51#u8)) ||
-            («meta».op = 119#u8)) || («meta».op = 162#u8)) ||
-            ((((«meta».op >= 200#u8) && («meta».op <= 207#u8)) && (reg !=
-            4#u8)) && ((reg != 5#u8) || (st.fp = 2#i32)))
-          then ok (core.option.Option.Some (st, true, core.option.Option.None))
-          else ok core.option.Option.None
-
-/-- [inline_hook_core::stack_args::x86_plain_modrm]:
-    Source: 'src/engine/stack_args.rs', lines 447:0-574:1 -/
-def stack_args.x86_plain_modrm
-  (st : stack_args.St) («meta» : x86.Meta) (mm : x86.ModRm)
-  (tail : Slice Std.U8) (lo : Std.I32) (hi : Std.I32) :
-  RustM (core.option.Option stack_args.St)
-  := do
-  let i ← lift («meta».rex &&& 8#u8)
-  let i1 ← lift («meta».flags &&& 4#u8)
-  let i2 ← lift («meta».flags &&& 64#u8)
-  let md ← mm.mb >>> 6#i32
-  let i3 ← mm.mb >>> 3#i32
-  let rf ← lift (i3 &&& 7#u8)
-  let rmf ← lift (mm.mb &&& 7#u8)
-  let i4 ← lift («meta».rex &&& 4#u8)
-  let i5 ← i4 <<< 1#i32
-  let reg ← lift (rf ||| i5)
-  let i6 ← lift («meta».rex &&& 1#u8)
-  let i7 ← i6 <<< 3#i32
-  let rm ← lift (rmf ||| i7)
-  if «meta».op = 143#u8
-  then ok core.option.Option.None
-  else
-    if «meta».op = 255#u8
-    then
-      if rf <= 1#u8
-      then
-        if md = 3#u8
-        then
-          if (rm != 4#u8) && ((rm != 5#u8) || (st.fp = 2#i32))
-          then ok (core.option.Option.Some st)
-          else ok core.option.Option.None
-        else
-          let b ← stack_args.hits_saved st lo hi
-          if b
-          then ok core.option.Option.None
-          else ok (core.option.Option.Some st)
-      else
-        if ((rf != 6#u8) || (i2 != 0#u8)) || (i1 != 0#u8)
-        then ok core.option.Option.None
-        else
-          let o ← core.num.I32.checked_add st.sp (-8)#i32
-          let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-          match cf with
-          | core.ops.control_flow.ControlFlow.Continue val =>
-            if md = 3#u8
+          if 97#u8 <= ch
+          then
+            if ch <= 102#u8
             then
-              if rm = 4#u8
-              then ok core.option.Option.None
-              else
-                let o1 ← stack_args.mem_store st val st.sp (rm = 5#u8) true
+              let i2 ← ch - 97#u8
+              let digit ← i2 + 10#u8
+              let o ← core.num.Usize.checked_mul acc 16#usize
+              let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+              match cf with
+              | core.ops.control_flow.ControlFlow.Continue val =>
+                let i3 ← lift (UScalar.cast .Usize digit)
+                let o1 ← core.num.Usize.checked_add val i3
                 let cf1 ←
                   core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
                 match cf1 with
                 | core.ops.control_flow.ControlFlow.Continue val1 =>
-                  stack_args.St.with_sp val1 (core.option.Option.Some val)
+                  ok (cont (pos1, val1))
                 | core.ops.control_flow.ControlFlow.Break residual =>
+                  let o2 ←
+                    core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                      Std.Usize residual
+                  ok (done (o2, pos1))
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                let o1 ←
                   core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                    stack_args.St residual
-            else
-              let o1 ← stack_args.mem_load st lo hi false true
+                    Std.Usize residual
+                ok (done (o1, pos1))
+            else ok (done (core.option.Option.None, pos1))
+          else ok (done (core.option.Option.None, pos1))
+    else
+      if 48#u8 <= ch
+      then
+        if ch <= 57#u8
+        then
+          let digit ← ch - 48#u8
+          let o ← core.num.Usize.checked_mul acc 16#usize
+          let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+          match cf with
+          | core.ops.control_flow.ControlFlow.Continue val =>
+            let i1 ← lift (UScalar.cast .Usize digit)
+            let o1 ← core.num.Usize.checked_add val i1
+            let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
+            match cf1 with
+            | core.ops.control_flow.ControlFlow.Continue val1 =>
+              ok (cont (pos1, val1))
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              let o2 ←
+                core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                  Std.Usize residual
+              ok (done (o2, pos1))
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let o1 ←
+              core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                Std.Usize residual
+            ok (done (o1, pos1))
+        else
+          if 97#u8 <= ch
+          then
+            if ch <= 102#u8
+            then
+              let i1 ← ch - 97#u8
+              let digit ← i1 + 10#u8
+              let o ← core.num.Usize.checked_mul acc 16#usize
+              let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+              match cf with
+              | core.ops.control_flow.ControlFlow.Continue val =>
+                let i2 ← lift (UScalar.cast .Usize digit)
+                let o1 ← core.num.Usize.checked_add val i2
+                let cf1 ←
+                  core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
+                match cf1 with
+                | core.ops.control_flow.ControlFlow.Continue val1 =>
+                  ok (cont (pos1, val1))
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  let o2 ←
+                    core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                      Std.Usize residual
+                  ok (done (o2, pos1))
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                let o1 ←
+                  core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                    Std.Usize residual
+                ok (done (o1, pos1))
+            else ok (done (core.option.Option.None, pos1))
+          else ok (done (core.option.Option.None, pos1))
+      else
+        if 97#u8 <= ch
+        then
+          if ch <= 102#u8
+          then
+            let i1 ← ch - 97#u8
+            let digit ← i1 + 10#u8
+            let o ← core.num.Usize.checked_mul acc 16#usize
+            let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+            match cf with
+            | core.ops.control_flow.ControlFlow.Continue val =>
+              let i2 ← lift (UScalar.cast .Usize digit)
+              let o1 ← core.num.Usize.checked_add val i2
               let cf1 ←
                 core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
               match cf1 with
               | core.ops.control_flow.ControlFlow.Continue val1 =>
-                let o2 ← stack_args.mem_store val1 val val1.sp false true
-                let cf2 ←
-                  core.option.Option.Insts.CoreOpsTry_traitTry.branch o2
-                match cf2 with
-                | core.ops.control_flow.ControlFlow.Continue val2 =>
-                  stack_args.St.with_sp val2 (core.option.Option.Some val)
-                | core.ops.control_flow.ControlFlow.Break residual =>
-                  core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                    stack_args.St residual
+                ok (cont (pos1, val1))
               | core.ops.control_flow.ControlFlow.Break residual =>
-                core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                  stack_args.St residual
-          | core.ops.control_flow.ControlFlow.Break residual =>
-            core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-              stack_args.St residual
-    else
-      if (((«meta».op = 129#u8) || («meta».op = 131#u8)) && (md = 3#u8)) &&
-        (rm = 4#u8)
-      then
-        if (¬ (i != 0#u8)) || ((rf != 0#u8) && (rf != 5#u8))
-        then ok core.option.Option.None
-        else
-          if «meta».op = 131#u8
-          then
-            let o ←
-              core.slice.Slice.get
-                (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.U8) tail
-                mm.ioff
-            let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-            match cf with
-            | core.ops.control_flow.ControlFlow.Continue val =>
-              let i8 ← lift (UScalar.hcast .I8 val)
-              let imm ← lift (IScalar.cast .I32 i8)
-              if rf = 0#u8
-              then
-                let o1 ← core.num.I32.checked_add st.sp imm
-                stack_args.St.with_sp st o1
-              else
-                let o1 ← core.num.I32.checked_sub 0#i32 imm
-                let cf1 ←
-                  core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
-                match cf1 with
-                | core.ops.control_flow.ControlFlow.Continue val1 =>
-                  let o2 ← core.num.I32.checked_add st.sp val1
-                  stack_args.St.with_sp st o2
-                | core.ops.control_flow.ControlFlow.Break residual =>
-                  core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                    stack_args.St residual
-            | core.ops.control_flow.ControlFlow.Break residual =>
-              core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                stack_args.St residual
-          else
-            let o ← stack_args.read_u32 tail mm.ioff
-            let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-            match cf with
-            | core.ops.control_flow.ControlFlow.Continue val =>
-              let imm ← lift (UScalar.hcast .I32 val)
-              if rf = 0#u8
-              then
-                let o1 ← core.num.I32.checked_add st.sp imm
-                stack_args.St.with_sp st o1
-              else
-                let o1 ← core.num.I32.checked_sub 0#i32 imm
-                let cf1 ←
-                  core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
-                match cf1 with
-                | core.ops.control_flow.ControlFlow.Continue val1 =>
-                  let o2 ← core.num.I32.checked_add st.sp val1
-                  stack_args.St.with_sp st o2
-                | core.ops.control_flow.ControlFlow.Break residual =>
-                  core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                    stack_args.St residual
-            | core.ops.control_flow.ControlFlow.Break residual =>
-              core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                stack_args.St residual
-      else
-        if («meta».op = 137#u8) || («meta».op = 139#u8)
-        then
-          if i2 != 0#u8
-          then ok core.option.Option.None
-          else
-            if md = 3#u8
-            then
-              let (dst, src) ←
-                if «meta».op = 137#u8
-                then ok (rm, reg)
-                else ok (reg, rm)
-              stack_args.x86_mov_rr st dst src (i != 0#u8) (i1 != 0#u8)
-            else
-              if reg = 4#u8
-              then ok core.option.Option.None
-              else
-                if «meta».op = 137#u8
-                then stack_args.mem_store st lo hi (reg = 5#u8) (i != 0#u8)
-                else
-                  stack_args.mem_load st lo hi (reg = 5#u8) ((¬ (i1 != 0#u8))
-                    || (st.fp = 2#i32))
-        else
-          if ((((((«meta».op = 41#u8) || («meta».op = 43#u8)) ||
-            («meta».op = 49#u8)) || («meta».op = 51#u8)) && (md = 3#u8)) &&
-            (reg = 5#u8)) && (rm = 5#u8)
-          then
-            if (i1 != 0#u8) && (st.fp != 2#i32)
-            then ok core.option.Option.None
-            else
-              let s ← stack_args.St.with_fp st 2#i32
-              ok (core.option.Option.Some s)
-          else
-            let b ← stack_args.hits_saved st lo hi
-            if b
-            then ok core.option.Option.None
-            else
-              let b1 ← stack_args.is_x86_grp «meta».op
-              if b1
-              then
-                if md != 3#u8
-                then ok (core.option.Option.Some st)
-                else
-                  if rm = 4#u8
-                  then ok core.option.Option.None
-                  else
-                    if rm = 5#u8
-                    then
-                      if ((«meta».op = 199#u8) && (rf = 0#u8)) && (¬ (i1 !=
-                        0#u8))
-                      then
-                        let s ← stack_args.St.with_fp st 2#i32
-                        ok (core.option.Option.Some s)
-                      else
-                        if st.fp = 2#i32
-                        then ok (core.option.Option.Some st)
-                        else ok core.option.Option.None
-                    else ok (core.option.Option.Some st)
-              else
-                if (reg = 4#u8) || ((md = 3#u8) && (rm = 4#u8))
-                then ok core.option.Option.None
-                else
-                  if (reg = 5#u8) || ((md = 3#u8) && (rm = 5#u8))
-                  then
-                    if ((((((«meta».op = 99#u8) || («meta».op = 105#u8)) ||
-                      («meta».op = 107#u8)) && (reg = 5#u8)) && (lo >= hi))
-                      && (((md != 3#u8) || (rm != 5#u8)) || (st.fp = 2#i32)))
-                      && (¬ (i1 != 0#u8))
-                    then
-                      let s ← stack_args.St.with_fp st 2#i32
-                      ok (core.option.Option.Some s)
-                    else
-                      if st.fp = 2#i32
-                      then ok (core.option.Option.Some st)
-                      else ok core.option.Option.None
-                  else ok (core.option.Option.Some st)
-
-/-- [inline_hook_core::stack_args::x86_ext_modrm]:
-    Source: 'src/engine/stack_args.rs', lines 576:0-605:1 -/
-def stack_args.x86_ext_modrm
-  (st : stack_args.St) («meta» : x86.Meta) (md : Std.U8) (reg : Std.U8)
-  (rm : Std.U8) (lo : Std.I32) (hi : Std.I32) :
-  RustM (core.option.Option stack_args.St)
-  := do
-  let i ← lift («meta».flags &&& 4#u8)
-  let b ← stack_args.hits_saved st lo hi
-  if b
-  then ok core.option.Option.None
-  else
-    let b1 ← stack_args.is_x86_vec «meta».op
-    if («meta».map = 1#u8) && b1
-    then ok (core.option.Option.Some st)
-    else
-      if (((«meta».vex != 0#u8) && ((«meta».vvvv = 4#u8) || ((«meta».vvvv
-        = 5#u8) && (st.fp != 2#i32)))) || (reg = 4#u8)) || ((md = 3#u8) && (rm
-        = 4#u8))
-      then ok core.option.Option.None
-      else
-        if (reg = 5#u8) || ((md = 3#u8) && (rm = 5#u8))
-        then
-          if ((((((«meta».map = 1#u8) && («meta».vex = 0#u8)) &&
-            ((((«meta».op = 182#u8) || («meta».op = 183#u8)) ||
-            («meta».op = 190#u8)) || («meta».op = 191#u8))) && (reg =
-            5#u8)) && (lo >= hi)) && (((md != 3#u8) || (rm != 5#u8)) || (
-            st.fp = 2#i32))) && (¬ (i != 0#u8))
-          then
-            let s ← stack_args.St.with_fp st 2#i32
-            ok (core.option.Option.Some s)
-          else
-            if st.fp = 2#i32
-            then ok (core.option.Option.Some st)
-            else ok core.option.Option.None
-        else ok (core.option.Option.Some st)
-
-/-- [inline_hook_core::stack_args::x86_is_trap]:
-    Source: 'src/engine/stack_args.rs', lines 607:0-619:1 -/
-def stack_args.x86_is_trap
-  (tail : Slice Std.U8) : RustM (core.option.Option Bool) := do
-  let o ← core.slice.Slice.first tail
-  let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-  match cf with
-  | core.ops.control_flow.ControlFlow.Continue val =>
-    if val = 244#u8
-    then ok (core.option.Option.Some true)
-    else
-      if val = 15#u8
-      then
-        let o1 ←
-          core.slice.Slice.get (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT
-            Std.U8) tail 1#usize
-        match o1 with
-        | core.option.Option.None => ok (core.option.Option.Some false)
-        | core.option.Option.Some second =>
-          ok (core.option.Option.Some (second = 11#u8))
-      else ok (core.option.Option.Some false)
-  | core.ops.control_flow.ControlFlow.Break residual =>
-    core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-      Bool residual
-
-/-- [inline_hook_core::stack_args::x86_min_off]:
-    Source: 'src/engine/stack_args.rs', lines 621:0-627:1 -/
-def stack_args.x86_min_off (st : stack_args.St) : RustM Std.I32 := do
-  if st.called || (st.sp < (-2000000000)#i32)
-  then ok st.sp
-  else st.sp - 128#i32
-
-/-- [inline_hook_core::stack_args::step_x86]:
-    Source: 'src/engine/stack_args.rs', lines 629:0-703:1
-    Visibility: public -/
-def stack_args.step_x86
-  (tail : Slice Std.U8) (st : stack_args.St) :
-  RustM (core.option.Option (stack_args.St × Bool × (core.option.Option
-    Std.Usize)))
-  := do
-  let o ← stack_args.x86_is_trap tail
-  let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-  match cf with
-  | core.ops.control_flow.ControlFlow.Continue val =>
-    if val
-    then ok (core.option.Option.Some (st, false, core.option.Option.None))
-    else
-      let r ← x86.decode_meta tail true
-      let o1 ← core.result.Result.ok r
-      let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
-      match cf1 with
-      | core.ops.control_flow.ControlFlow.Continue val1 =>
-        let i ← lift (val1.flags &&& 4#u8)
-        let i1 ← lift (val1.flags &&& 8#u8)
-        let i2 ← lift (val1.flags &&& 2#u8)
-        let i3 ← lift (val1.flags &&& 64#u8)
-        if i1 != 0#u8
-        then ok core.option.Option.None
-        else
-          let min_off ← stack_args.x86_min_off st
-          let o2 ← core.num.Usize.checked_add st.pos val1.ins.len
-          let cf2 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o2
-          match cf2 with
-          | core.ops.control_flow.ControlFlow.Continue val2 =>
-            let (r1, is_branch) ←
-              match val1.ins.relative with
-              | x86.Relative.None => ok (x86.Relative.None, false)
-              | x86.Relative.Rip => ok (x86.Relative.Rip, false)
-              | x86.Relative.Call => ok (x86.Relative.Call, true)
-              | x86.Relative.Jump => ok (x86.Relative.Jump, true)
-              | x86.Relative.Cond _ => ok (val1.ins.relative, true)
-            if is_branch
-            then
-              if i3 != 0#u8
-              then ok core.option.Option.None
-              else
-                let b ←
-                  x86.Relative.Insts.CoreCmpPartialEqRelative.eq r1
-                    x86.Relative.Call
-                if b
-                then ok core.option.Option.None
-                else
-                  let i4 ← lift (UScalar.cast .U64 st.pos)
-                  let r2 ←
-                    x86.target tail i4 { val1.ins with relative := r1 }
-                  let o3 ← core.result.Result.ok r2
-                  let cf3 ←
-                    core.option.Option.Insts.CoreOpsTry_traitTry.branch o3
-                  match cf3 with
-                  | core.ops.control_flow.ControlFlow.Continue val3 =>
-                    let tgt ← lift (UScalar.cast .Usize val3)
-                    ok (core.option.Option.Some ({ st with pos := val2 }, ¬
-                      val1.ins.terminal, core.option.Option.Some tgt))
-                  | core.ops.control_flow.ControlFlow.Break residual =>
-                    core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                      (stack_args.St × Bool × (core.option.Option Std.Usize))
-                      residual
-            else
-              match val1.modrm with
-              | core.option.Option.None =>
-                stack_args.x86_nomodrm { st with pos := val2 }
-                  { val1 with ins := { val1.ins with relative := r1 } } min_off
-              | core.option.Option.Some mm =>
-                let md ← mm.mb >>> 6#i32
-                let i4 ← mm.mb >>> 3#i32
-                let rf ← lift (i4 &&& 7#u8)
-                let rmf ← lift (mm.mb &&& 7#u8)
-                let i5 ← lift (val1.rex &&& 4#u8)
-                let i6 ← i5 <<< 1#i32
-                let reg ← lift (rf ||| i6)
-                let i7 ← lift (val1.rex &&& 1#u8)
-                let i8 ← i7 <<< 3#i32
-                let rm ← lift (rmf ||| i8)
-                if (i3 != 0#u8) && (md = 3#u8)
-                then ok core.option.Option.None
-                else
-                  if ((val1.map = 1#u8) && (val1.vex = 0#u8)) && (val1.op =
-                    31#u8)
-                  then
-                    if i3 != 0#u8
-                    then ok core.option.Option.None
-                    else
-                      ok (core.option.Option.Some ({ st with pos := val2 },
-                        true, core.option.Option.None))
-                  else
-                    let (base, index) ←
-                      stack_args.x86_sib md rmf rm mm.sib val1.rex
-                    if ((val1.map = 0#u8) && (val1.vex = 0#u8)) && (val1.op =
-                      141#u8)
-                    then
-                      if i3 != 0#u8
-                      then ok core.option.Option.None
-                      else
-                        let i9 ← lift (val1.rex &&& 8#u8)
-                        let o3 ←
-                          stack_args.x86_lea { st with pos := val2 } reg base
-                            index mm.disp (i9 != 0#u8) (i != 0#u8)
-                        let cf3 ←
-                          core.option.Option.Insts.CoreOpsTry_traitTry.branch
-                            o3
-                        match cf3 with
-                        | core.ops.control_flow.ControlFlow.Continue val3 =>
-                          ok (core.option.Option.Some (val3, true,
-                            core.option.Option.None))
-                        | core.ops.control_flow.ControlFlow.Break residual =>
-                          core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                            (stack_args.St × Bool × (core.option.Option
-                            Std.Usize)) residual
-                    else
-                      if md != 3#u8
-                      then
-                        if ((val1.vex = 2#u8) && (md = 1#u8)) || ((((
-                          val1.map = 1#u8) && (val1.vex = 0#u8)) && (
-                          val1.op = 199#u8)) && (rf != 1#u8))
-                        then ok core.option.Option.None
-                        else
-                          let width ←
-                            stack_args.x86_access_width val1.map val1.op
-                              val1.rex (i != 0#u8) val1.vex
-                          let o3 ←
-                            stack_args.mem_access { st with pos := val2 } base
-                              index mm.disp width 4#u8 5#u8 min_off (i2 !=
-                              0#u8)
-                          let cf3 ←
-                            core.option.Option.Insts.CoreOpsTry_traitTry.branch
-                              o3
-                          match cf3 with
-                          | core.ops.control_flow.ControlFlow.Continue val3 =>
-                            let (lo, hi) := val3
-                            if (val1.map = 0#u8) && (val1.vex = 0#u8)
-                            then
-                              let o4 ←
-                                stack_args.x86_plain_modrm
-                                  { st with pos := val2 }
-                                  {
-                                    val1
-                                      with
-                                      ins := { val1.ins with relative := r1 }
-                                  } mm tail lo hi
-                              let cf4 ←
-                                core.option.Option.Insts.CoreOpsTry_traitTry.branch
-                                  o4
-                              match cf4 with
-                              | core.ops.control_flow.ControlFlow.Continue val4
-                                =>
-                                ok (core.option.Option.Some (val4, true,
-                                  core.option.Option.None))
-                              | core.ops.control_flow.ControlFlow.Break
-                                residual =>
-                                core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                                  (stack_args.St × Bool × (core.option.Option
-                                  Std.Usize)) residual
-                            else
-                              let o4 ←
-                                stack_args.x86_ext_modrm
-                                  { st with pos := val2 }
-                                  {
-                                    val1
-                                      with
-                                      ins := { val1.ins with relative := r1 }
-                                  } md reg rm lo hi
-                              let cf4 ←
-                                core.option.Option.Insts.CoreOpsTry_traitTry.branch
-                                  o4
-                              match cf4 with
-                              | core.ops.control_flow.ControlFlow.Continue val4
-                                =>
-                                ok (core.option.Option.Some (val4, true,
-                                  core.option.Option.None))
-                              | core.ops.control_flow.ControlFlow.Break
-                                residual =>
-                                core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                                  (stack_args.St × Bool × (core.option.Option
-                                  Std.Usize)) residual
-                          | core.ops.control_flow.ControlFlow.Break residual =>
-                            core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                              (stack_args.St × Bool × (core.option.Option
-                              Std.Usize)) residual
-                      else
-                        if (val1.map = 0#u8) && (val1.vex = 0#u8)
-                        then
-                          let o3 ←
-                            stack_args.x86_plain_modrm { st with pos := val2 }
-                              {
-                                val1
-                                  with
-                                  ins := { val1.ins with relative := r1 }
-                              } mm tail 0#i32 0#i32
-                          let cf3 ←
-                            core.option.Option.Insts.CoreOpsTry_traitTry.branch
-                              o3
-                          match cf3 with
-                          | core.ops.control_flow.ControlFlow.Continue val3 =>
-                            ok (core.option.Option.Some (val3, true,
-                              core.option.Option.None))
-                          | core.ops.control_flow.ControlFlow.Break residual =>
-                            core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                              (stack_args.St × Bool × (core.option.Option
-                              Std.Usize)) residual
-                        else
-                          let o3 ←
-                            stack_args.x86_ext_modrm { st with pos := val2 }
-                              {
-                                val1
-                                  with
-                                  ins := { val1.ins with relative := r1 }
-                              } md reg rm 0#i32 0#i32
-                          let cf3 ←
-                            core.option.Option.Insts.CoreOpsTry_traitTry.branch
-                              o3
-                          match cf3 with
-                          | core.ops.control_flow.ControlFlow.Continue val3 =>
-                            ok (core.option.Option.Some (val3, true,
-                              core.option.Option.None))
-                          | core.ops.control_flow.ControlFlow.Break residual =>
-                            core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                              (stack_args.St × Bool × (core.option.Option
-                              Std.Usize)) residual
-          | core.ops.control_flow.ControlFlow.Break residual =>
-            core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-              (stack_args.St × Bool × (core.option.Option Std.Usize))
-              residual
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-          (stack_args.St × Bool × (core.option.Option Std.Usize)) residual
-  | core.ops.control_flow.ControlFlow.Break residual =>
-    core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-      (stack_args.St × Bool × (core.option.Option Std.Usize)) residual
-
-/-- [inline_hook_core::stack_args::arm_pair_info]:
-    Source: 'src/engine/stack_args.rs', lines 705:0-727:1
-    Visibility: public -/
-def stack_args.arm_pair_info
-  (word : Std.U32) : RustM (Std.I32 × Std.I32 × Bool) := do
-  let i ← word >>> 30#i32
-  let opc ← lift (i &&& 3#u32)
-  let i1 ← word >>> 26#i32
-  let vec_bit ← lift (i1 &&& 1#u32)
-  let i2 ← word >>> 22#i32
-  let i3 ← lift (i2 &&& 1#u32)
-  let i4 ← word >>> 23#i32
-  let md ← lift (i4 &&& 3#u32)
-  if vec_bit = 0#u32
-  then
-    if opc = 0#u32
-    then
-      let i5 ← word >>> 15#i32
-      let i6 ← lift (i5 &&& 127#u32)
-      let i7 ← lift (UScalar.hcast .I32 i6)
-      let i8 ← i7 <<< 25#i32
-      let imm7 ← i8 >>> 25#i32
-      let i9 ← imm7 <<< 2#u32
-      let i10 ← 2#i32 <<< 2#u32
-      ok (i9, i10, true)
-    else
-      if ((opc = 1#u32) && (i3 != 0#u32)) && (md != 0#u32)
-      then
-        let i5 ← word >>> 15#i32
-        let i6 ← lift (i5 &&& 127#u32)
-        let i7 ← lift (UScalar.hcast .I32 i6)
-        let i8 ← i7 <<< 25#i32
-        let imm7 ← i8 >>> 25#i32
-        let i9 ← imm7 <<< 2#u32
-        let i10 ← 2#i32 <<< 2#u32
-        ok (i9, i10, true)
-      else
-        if opc = 2#u32
-        then
-          let i5 ← word >>> 15#i32
-          let i6 ← lift (i5 &&& 127#u32)
-          let i7 ← lift (UScalar.hcast .I32 i6)
-          let i8 ← i7 <<< 25#i32
-          let imm7 ← i8 >>> 25#i32
-          let i9 ← imm7 <<< 3#u32
-          let i10 ← 2#i32 <<< 3#u32
-          ok (i9, i10, true)
-        else ok (0#i32, 0#i32, false)
-  else
-    if opc <= 2#u32
-    then
-      let scale ← 2#u32 + opc
-      let i5 ← word >>> 15#i32
-      let i6 ← lift (i5 &&& 127#u32)
-      let i7 ← lift (UScalar.hcast .I32 i6)
-      let i8 ← i7 <<< 25#i32
-      let imm7 ← i8 >>> 25#i32
-      let i9 ← imm7 <<< scale
-      let i10 ← 2#i32 <<< scale
-      ok (i9, i10, true)
-    else ok (0#i32, 0#i32, false)
-
-/-- [inline_hook_core::stack_args::arm_single_info]:
-    Source: 'src/engine/stack_args.rs', lines 729:0-745:1
-    Visibility: public -/
-def stack_args.arm_single_info
-  (word : Std.U32) : RustM (Std.I32 × Std.I32 × Bool × Bool) := do
-  let i ← word >>> 30#i32
-  let size ← lift (i &&& 3#u32)
-  let i1 ← word >>> 26#i32
-  let vec_bit ← lift (i1 &&& 1#u32)
-  let i2 ← word >>> 22#i32
-  let opc ← lift (i2 &&& 3#u32)
-  if vec_bit = 0#u32
-  then
-    if (((size = 2#u32) || (size = 3#u32)) && (opc = 3#u32)) || ((size = 3#u32)
-      && (opc = 2#u32))
-    then ok (0#i32, 0#i32, false, false)
-    else
-      let i3 ← lift (UScalar.hcast .I32 size)
-      let i4 ← 1#i32 <<< size
-      ok (i3, i4, opc != 0#u32, true)
-  else
-    let i3 ← lift (opc &&& 2#u32)
-    if (size = 0#u32) && (i3 != 0#u32)
-    then let i4 ← lift (opc &&& 1#u32)
-         ok (4#i32, 16#i32, i4 != 0#u32, true)
-    else
-      let i4 ← lift (opc &&& 2#u32)
-      if i4 = 0#u32
-      then
-        let i5 ← lift (UScalar.hcast .I32 size)
-        let i6 ← 1#i32 <<< size
-        let i7 ← lift (opc &&& 1#u32)
-        ok (i5, i6, i7 != 0#u32, true)
-      else ok (0#i32, 0#i32, false, false)
-
-/-- [inline_hook_core::stack_args::arm_wb]:
-    Source: 'src/engine/stack_args.rs', lines 747:0-762:1 -/
-def stack_args.arm_wb
-  (st : stack_args.St) (rn : Std.U8) (md : Std.U32) (off : Std.I32)
-  (width : Std.I32) :
-  RustM (core.option.Option (Std.I32 × Std.I32 × Std.I32))
-  := do
-  if (rn = 31#u8) && ((md = 1#u32) || (md = 3#u32))
-  then
-    let o ← core.num.I32.checked_add st.sp off
-    let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-    match cf with
-    | core.ops.control_flow.ControlFlow.Continue val =>
-      if val > 0#i32
-      then ok core.option.Option.None
-      else
-        let min ← if (rn = 31#u8) && (md = 3#u32)
-                    then ok val
-                    else ok st.sp
-        let disp ← if md = 1#u32
-                     then ok 0#i32
-                     else ok off
-        let o1 ←
-          stack_args.mem_access st (core.option.Option.Some rn)
-            core.option.Option.None disp width 31#u8 29#u8 min false
-        let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
-        match cf1 with
-        | core.ops.control_flow.ControlFlow.Continue val1 =>
-          let (lo, hi) := val1
-          ok (core.option.Option.Some (lo, hi, val))
-        | core.ops.control_flow.ControlFlow.Break residual =>
-          core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-            (Std.I32 × Std.I32 × Std.I32) residual
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-        (Std.I32 × Std.I32 × Std.I32) residual
-  else
-    let min ← if (rn = 31#u8) && (md = 3#u32)
-                then ok st.sp
-                else ok st.sp
-    let disp ← if md = 1#u32
-                 then ok 0#i32
-                 else ok off
-    let o ←
-      stack_args.mem_access st (core.option.Option.Some rn)
-        core.option.Option.None disp width 31#u8 29#u8 min false
-    let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-    match cf with
-    | core.ops.control_flow.ControlFlow.Continue val =>
-      let (lo, hi) := val
-      ok (core.option.Option.Some (lo, hi, st.sp))
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-        (Std.I32 × Std.I32 × Std.I32) residual
-
-/-- [inline_hook_core::stack_args::arm_apply_wb]:
-    Source: 'src/engine/stack_args.rs', lines 764:0-777:1 -/
-def stack_args.arm_apply_wb
-  (st : stack_args.St) (rn : Std.U8) (wb : Bool) (old_fp : Std.I32)
-  (off : Std.I32) (nsp : Std.I32) :
-  RustM (core.option.Option stack_args.St)
-  := do
-  if (rn = 31#u8) && wb
-  then stack_args.St.with_sp st (core.option.Option.Some nsp)
-  else
-    if ((rn = 29#u8) && wb) && (old_fp != 2#i32)
-    then
-      let o ← core.num.I32.checked_add old_fp off
-      let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-      match cf with
-      | core.ops.control_flow.ControlFlow.Continue val =>
-        if val <= 0#i32
-        then
-          let s ← stack_args.St.with_fp st val
-          ok (core.option.Option.Some s)
-        else ok core.option.Option.None
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-          stack_args.St residual
-    else ok (core.option.Option.Some st)
-
-/-- [inline_hook_core::stack_args::arm_add_imm]:
-    Source: 'src/engine/stack_args.rs', lines 779:0-833:1 -/
-def stack_args.arm_add_imm
-  (st : stack_args.St) (word : Std.U32) (rd : Std.U8) (rn : Std.U8) :
-  RustM (core.option.Option stack_args.St)
-  := do
-  let i ← word >>> 31#i32
-  let i1 ← lift (word &&& 1073741824#u32)
-  let i2 ← lift (word &&& 536870912#u32)
-  let i3 ← lift (word &&& 4194304#u32)
-  let shift ← if i3 != 0#u32
-                then ok 12#i32
-                else ok 0#i32
-  let i4 ← word >>> 10#i32
-  let i5 ← lift (i4 &&& 4095#u32)
-  let i6 ← i5 <<< shift
-  let imm ← lift (UScalar.hcast .I32 i6)
-  let delta1 ← if i1 != 0#u32
-                 then -. imm
-                 else ok imm
-  if i2 != 0#u32
-  then
-    if (rn = 31#u8) || ((rn = 29#u8) && (st.fp != 2#i32))
-    then ok core.option.Option.None
-    else
-      if rd = 29#u8
-      then
-        let s ← stack_args.St.with_fp st 2#i32
-        ok (core.option.Option.Some s)
-      else ok (core.option.Option.Some st)
-  else
-    if rn = 31#u8
-    then
-      if i != 0#u32
-      then
-        if rd = 31#u8
-        then
-          let o ← core.num.I32.checked_add st.sp delta1
-          stack_args.St.with_sp st o
-        else
-          if rd = 29#u8
-          then
-            let o ← core.num.I32.checked_add st.sp delta1
-            let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-            match cf with
-            | core.ops.control_flow.ControlFlow.Continue val =>
-              if val <= 0#i32
-              then
-                let s ← stack_args.St.with_fp st val
-                ok (core.option.Option.Some s)
-              else ok core.option.Option.None
-            | core.ops.control_flow.ControlFlow.Break residual =>
-              core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                stack_args.St residual
-          else ok core.option.Option.None
-      else ok core.option.Option.None
-    else
-      if rd = 31#u8
-      then
-        if ((i != 0#u32) && (rn = 29#u8)) && (st.fp <= 0#i32)
-        then
-          let o ← core.num.I32.checked_add st.fp delta1
-          stack_args.St.with_sp st o
-        else ok core.option.Option.None
-      else
-        if rn = 29#u8
-        then
-          if st.fp = 2#i32
-          then ok (core.option.Option.Some st)
-          else
-            if ((rd = 29#u8) && (i != 0#u32)) && (st.fp <= 0#i32)
-            then
-              let o ← core.num.I32.checked_add st.fp delta1
-              let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-              match cf with
-              | core.ops.control_flow.ControlFlow.Continue val =>
-                if val <= 0#i32
-                then
-                  let s ← stack_args.St.with_fp st val
-                  ok (core.option.Option.Some s)
-                else ok core.option.Option.None
-              | core.ops.control_flow.ControlFlow.Break residual =>
-                core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                  stack_args.St residual
-            else ok core.option.Option.None
-        else
-          if rd = 29#u8
-          then
-            let s ← stack_args.St.with_fp st 2#i32
-            ok (core.option.Option.Some s)
-          else ok (core.option.Option.Some st)
-
-/-- [inline_hook_core::stack_args::arm_pair_mem]:
-    Source: 'src/engine/stack_args.rs', lines 835:0-872:1 -/
-def stack_args.arm_pair_mem
-  (st : stack_args.St) (lo : Std.I32) (hi : Std.I32) (elem : Std.I32)
-  (ld : Bool) (has29 : Bool) (rd : Std.U8) (rt2 : Std.U8) :
-  RustM (core.option.Option stack_args.St)
-  := do
-  if ld
-  then
-    if has29
-    then
-      if lo >= hi
-      then
-        let s ← stack_args.St.with_fp st 2#i32
-        ok (core.option.Option.Some s)
-      else
-        if (rd = 29#u8) && (rt2 = 29#u8)
-        then ok core.option.Option.None
-        else
-          let (fp_off, other_off) ←
-            if rd = 29#u8
-            then do
-                 let i ← lo + elem
-                 ok (lo, i)
-            else do
-                 let i ← lo + elem
-                 ok (i, lo)
-          let i ← other_off + elem
-          let o ← stack_args.mem_load st other_off i false true
-          let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-          match cf with
-          | core.ops.control_flow.ControlFlow.Continue val =>
-            let i1 ← fp_off + elem
-            stack_args.mem_load val fp_off i1 true true
-          | core.ops.control_flow.ControlFlow.Break residual =>
-            core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-              stack_args.St residual
-    else stack_args.mem_load st lo hi false true
-  else
-    if has29 && (st.fp != 2#i32)
-    then
-      if ((elem != 8#i32) || (lo >= hi)) || ((rd = 29#u8) && (rt2 = 29#u8))
-      then ok core.option.Option.None
-      else
-        let (fp_off, other_off) ←
-          if rd = 29#u8
-          then do
-               let i ← lo + 8#i32
-               ok (lo, i)
-          else do
-               let i ← lo + 8#i32
-               ok (i, lo)
-        let i ← other_off + 8#i32
-        let o ← stack_args.mem_store st other_off i false true
-        let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-        match cf with
-        | core.ops.control_flow.ControlFlow.Continue val =>
-          let i1 ← fp_off + 8#i32
-          stack_args.mem_store val fp_off i1 true true
-        | core.ops.control_flow.ControlFlow.Break residual =>
-          core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-            stack_args.St residual
-    else stack_args.mem_store st lo hi false true
-
-/-- [inline_hook_core::stack_args::arm_pair_op]:
-    Source: 'src/engine/stack_args.rs', lines 874:0-888:1 -/
-def stack_args.arm_pair_op
-  (st : stack_args.St) (word : Std.U32) (rd : Std.U8) (rn : Std.U8)
-  (rt2 : Std.U8) :
-  RustM (core.option.Option stack_args.St)
-  := do
-  let (off, width, valid) ← stack_args.arm_pair_info word
-  let i ← word >>> 23#i32
-  let md ← lift (i &&& 3#u32)
-  let i1 ← word >>> 22#i32
-  let i2 ← lift (i1 &&& 1#u32)
-  let i3 ← word >>> 26#i32
-  let vec_bit ← lift (i3 &&& 1#u32)
-  if (¬ valid) || ((((md = 1#u32) || (md = 3#u32)) && (rn = 29#u8)) &&
-    ((vec_bit = 0#u32) && ((rd = 29#u8) || (rt2 = 29#u8))))
-  then ok core.option.Option.None
-  else
-    let o ← stack_args.arm_wb st rn md off width
-    let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-    match cf with
-    | core.ops.control_flow.ControlFlow.Continue val =>
-      let (lo, hi, nsp) := val
-      let i4 ← width / 2#i32
-      let o1 ←
-        stack_args.arm_pair_mem st lo hi i4 (i2 != 0#u32) ((vec_bit = 0#u32) &&
-          ((rd = 29#u8) || (rt2 = 29#u8))) rd rt2
-      let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
-      match cf1 with
-      | core.ops.control_flow.ControlFlow.Continue val1 =>
-        stack_args.arm_apply_wb val1 rn ((md = 1#u32) || (md = 3#u32))
-          st.fp off nsp
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-          stack_args.St residual
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-        stack_args.St residual
-
-/-- [inline_hook_core::stack_args::arm_single_op]:
-    Source: 'src/engine/stack_args.rs', lines 890:0-912:1 -/
-def stack_args.arm_single_op
-  (st : stack_args.St) (word : Std.U32) (rd : Std.U8) (rn : Std.U8)
-  (uimm : Bool) :
-  RustM (core.option.Option stack_args.St)
-  := do
-  let (scale, width, ld, valid) ← stack_args.arm_single_info word
-  let i ← word >>> 26#i32
-  let vec_bit ← lift (i &&& 1#u32)
-  let md ←
-    if uimm
-    then ok 0#u32
-    else do
-         let i1 ← word >>> 10#i32
-         ok (i1 &&& 3#u32)
-  if (¬ valid) || (((((md = 1#u32) || (md = 3#u32)) && (rn = 29#u8)) &&
-    (vec_bit = 0#u32)) && (rd = 29#u8))
-  then ok core.option.Option.None
-  else
-    let off ←
-      if uimm
-      then
-        do
-        let i1 ← word >>> 10#i32
-        let i2 ← lift (i1 &&& 4095#u32)
-        let i3 ← i2 <<< scale
-        ok (UScalar.hcast .I32 i3)
-      else
-        do
-        let i1 ← word >>> 12#i32
-        let i2 ← lift (i1 &&& 511#u32)
-        let i3 ← lift (UScalar.hcast .I32 i2)
-        let i4 ← i3 <<< 23#i32
-        i4 >>> 23#i32
-    let o ← stack_args.arm_wb st rn md off width
-    let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-    match cf with
-    | core.ops.control_flow.ControlFlow.Continue val =>
-      let (lo, hi, nsp) := val
-      if ld
-      then
-        let o1 ←
-          stack_args.mem_load st lo hi ((vec_bit = 0#u32) && (rd = 29#u8)) true
-        let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
-        match cf1 with
-        | core.ops.control_flow.ControlFlow.Continue val1 =>
-          stack_args.arm_apply_wb val1 rn ((md = 1#u32) || (md = 3#u32))
-            st.fp off nsp
-        | core.ops.control_flow.ControlFlow.Break residual =>
-          core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-            stack_args.St residual
-      else
-        let o1 ←
-          stack_args.mem_store st lo hi ((vec_bit = 0#u32) && (rd = 29#u8))
-            (width = 8#i32)
-        let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
-        match cf1 with
-        | core.ops.control_flow.ControlFlow.Continue val1 =>
-          stack_args.arm_apply_wb val1 rn ((md = 1#u32) || (md = 3#u32))
-            st.fp off nsp
-        | core.ops.control_flow.ControlFlow.Break residual =>
-          core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-            stack_args.St residual
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-        stack_args.St residual
-
-/-- [inline_hook_core::stack_args::is_arm_reg_alu]:
-    Source: 'src/engine/stack_args.rs', lines 914:0-927:1 -/
-def stack_args.is_arm_reg_alu (word : Std.U32) : RustM Bool := do
-  let i ← word >>> 10#i32
-  let op2 ← lift (i &&& 63#u32)
-  let i1 ← lift (word &&& 2145386496#u32)
-  let i2 ← lift (word &&& 2147418112#u32)
-  let i3 ← lift (word &&& 520093696#u32)
-  let i4 ← lift (word &&& 522190848#u32)
-  let i5 ← lift (word &&& 534838272#u32)
-  let i6 ← lift (word &&& 1071646720#u32)
-  let i7 ← lift (word &&& 2130706432#u32)
-  let i8 ← lift (word &&& 1071645712#u32)
-  ok ((((((((i3 = 167772160#u32) || (i4 = 184549376#u32)) || (i5 =
-    436207616#u32)) || (i6 = 444596224#u32)) || ((i1 = 448790528#u32) &&
-    ((((op2 = 2#u32) || (op2 = 3#u32)) || ((op2 >= 8#u32) && (op2 <= 11#u32)))
-    || ((op2 >= 16#u32) && (op2 <= 23#u32))))) || ((i2 = 1522532352#u32) &&
-    (op2 <= 8#u32))) || (i7 = 452984832#u32)) || (i8 = 977272832#u32))
-
-/-- [inline_hook_core::stack_args::arm_alu_op]:
-    Source: 'src/engine/stack_args.rs', lines 929:0-1023:1 -/
-def stack_args.arm_alu_op
-  (st : stack_args.St) (word : Std.U32) (rd : Std.U8) (rn : Std.U8)
-  (rm : Std.U8) (rt2 : Std.U8) :
-  RustM (core.option.Option stack_args.St)
-  := do
-  let i ← lift (word &&& 991955968#u32)
-  let i1 ← lift (word &&& 16384#u32)
-  if (i = 941623296#u32) && (i1 != 0#u32)
-  then
-    let (_, _, ld, valid) ← stack_args.arm_single_info word
-    let i2 ← word >>> 26#i32
-    let i3 ← lift (i2 &&& 1#u32)
-    if ((¬ valid) || (rn = 31#u8)) || ((st.fp != 2#i32) && (((rn = 29#u8) ||
-      (rm = 29#u8)) || (((¬ ld) && (i3 = 0#u32)) && (rd = 29#u8))))
-    then ok core.option.Option.None
-    else
-      if (ld && (i3 = 0#u32)) && (rd = 29#u8)
-      then
-        let s ← stack_args.St.with_fp st 2#i32
-        ok (core.option.Option.Some s)
-      else ok (core.option.Option.Some st)
-  else
-    let i2 ← lift (word &&& 520093696#u32)
-    let i3 ← lift (word &&& 989855744#u32)
-    if (i2 = 268435456#u32) || (i3 = 402653184#u32)
-    then
-      let i4 ← lift (word &&& 520093696#u32)
-      let i5 ← word >>> 26#i32
-      let i6 ← lift (i5 &&& 1#u32)
-      let i7 ← word >>> 30#i32
-      let i8 ← lift (i7 &&& 3#u32)
-      let i9 ← lift (i5 &&& 1#u32)
-      if ((i4 = 268435456#u32) || ((i9 = 0#u32) && (¬ (((¬ (i4 =
-        268435456#u32)) && (i6 = 0#u32)) && (i8 = 3#u32))))) && (rd = 29#u8)
-      then
-        let st1 ← stack_args.St.with_fp st 2#i32
-        ok (core.option.Option.Some st1)
-      else ok (core.option.Option.Some st)
-    else
-      let i4 ← lift (word &&& 528482304#u32)
-      if i4 = 310378496#u32
-      then
-        let i5 ← word >>> 29#i32
-        let opc ← lift (i5 &&& 3#u32)
-        if (opc = 1#u32) || (((rd = 29#u8) && (opc = 3#u32)) && (st.fp !=
-          2#i32))
-        then ok core.option.Option.None
-        else
-          if rd = 29#u8
-          then
-            let s ← stack_args.St.with_fp st 2#i32
-            ok (core.option.Option.Some s)
-          else ok (core.option.Option.Some st)
-      else
-        let i5 ← lift (word &&& 528482304#u32)
-        if i5 = 301989888#u32
-        then
-          let i6 ← word >>> 29#i32
-          let i7 ← lift (i6 &&& 3#u32)
-          if ((i7 != 3#u32) && (rd = 31#u8)) || ((rn = 29#u8) && (st.fp !=
-            2#i32))
-          then ok core.option.Option.None
-          else
-            if rd = 29#u8
-            then
-              let s ← stack_args.St.with_fp st 2#i32
-              ok (core.option.Option.Some s)
-            else ok (core.option.Option.Some st)
-        else
-          let i6 ← lift (word &&& 520093696#u32)
-          if i6 = 318767104#u32
-          then
-            let i7 ← lift (word &&& 8388608#u32)
-            let i8 ← word >>> 29#i32
-            let i9 ← lift (i8 &&& 3#u32)
-            if (st.fp != 2#i32) && (((rn = 29#u8) || ((i7 != 0#u32) && (rm =
-              29#u8))) || (((¬ (i7 != 0#u32)) && (i9 = 1#u32)) && (rd =
-              29#u8)))
-            then ok core.option.Option.None
-            else
-              if rd = 29#u8
-              then
-                let s ← stack_args.St.with_fp st 2#i32
-                ok (core.option.Option.Some s)
-              else ok (core.option.Option.Some st)
-          else
-            let i7 ← lift (word &&& 534773760#u32)
-            if i7 = 186646528#u32
-            then
-              let i8 ← lift (word &&& 536870912#u32)
-              if ((rn = 31#u8) || ((i8 = 0#u32) && (rd = 31#u8))) || ((
-                st.fp != 2#i32) && ((rn = 29#u8) || (rm = 29#u8)))
-              then ok core.option.Option.None
-              else
-                if rd = 29#u8
-                then
-                  let s ← stack_args.St.with_fp st 2#i32
-                  ok (core.option.Option.Some s)
-                else ok (core.option.Option.Some st)
-            else
-              let b ← stack_args.is_arm_reg_alu word
-              if b
-              then
-                let i8 ← lift (word &&& 2147418112#u32)
-                let i9 ← lift (word &&& 2130706432#u32)
-                let i10 ← lift (word &&& 1071645712#u32)
-                if (st.fp != 2#i32) && (((rn = 29#u8) || ((¬ (i8 =
-                  1522532352#u32)) && (rm = 29#u8))) || ((i9 = 452984832#u32)
-                  && (rt2 = 29#u8)))
-                then ok core.option.Option.None
-                else
-                  if (¬ (i10 = 977272832#u32)) && (rd = 29#u8)
-                  then
-                    let s ← stack_args.St.with_fp st 2#i32
-                    ok (core.option.Option.Some s)
-                  else ok (core.option.Option.Some st)
-              else
-                let i8 ← lift (word &&& 2382364672#u32)
-                let i9 ← lift (word &&& 4278190080#u32)
-                let i10 ← lift (word &&& 4278190080#u32)
-                if ((i8 = 234881024#u32) || (i9 = 2650800128#u32)) || (i10 =
-                  3456106496#u32)
-                then
-                  if (st.fp = 2#i32) || ((rn != 29#u8) && (rd != 29#u8))
-                  then ok (core.option.Option.Some st)
-                  else ok core.option.Option.None
-                else
-                  let i11 ← lift (word &&& 1056964608#u32)
-                  let i12 ← lift (word &&& 3214934016#u32)
-                  let i13 ← lift (word &&& 1040187392#u32)
-                  let i14 ← lift (word &&& 1059064832#u32)
-                  let i15 ← word >>> 12#i32
-                  let i16 ← lift (i15 &&& 15#u32)
-                  let i17 ← lift (word &&& 16776192#u32)
-                  if (((i11 = 134217728#u32) && (i12 != 136314880#u32)) || (i13
-                    = 201326592#u32)) || ((i14 = 941621248#u32) && ((i16 <=
-                    8#u32) || (i17 = 10534912#u32)))
-                  then
-                    if (rn != 31#u8) && ((st.fp = 2#i32) || ((((rn != 29#u8) &&
-                      (rd != 29#u8)) && (rm != 29#u8)) && (rt2 != 29#u8)))
-                    then ok (core.option.Option.Some st)
-                    else ok core.option.Option.None
-                  else ok core.option.Option.None
-
-/-- [inline_hook_core::stack_args::step_arm]:
-    Source: 'src/engine/stack_args.rs', lines 1025:0-1074:1
-    Visibility: public -/
-def stack_args.step_arm
-  (tail : Slice Std.U8) (st : stack_args.St) :
-  RustM (core.option.Option (stack_args.St × Bool × (core.option.Option
-    Std.Usize)))
-  := do
-  let o ← stack_args.read_u32 tail 0#usize
-  let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-  match cf with
-  | core.ops.control_flow.ControlFlow.Continue val =>
-    if ((val = 3596551104#u32) || (val = 3596553215#u32)) || (val =
-      3596554239#u32)
-    then
-      if (st.sp = 0#i32) && (st.fp = 1#i32)
-      then ok (core.option.Option.Some (st, false, core.option.Option.None))
-      else ok core.option.Option.None
-    else
-      let i ← lift (val &&& 4292870175#u32)
-      let i1 ← lift (val &&& 4294901760#u32)
-      if (i = 3558866944#u32) || (i1 = 0#u32)
-      then ok (core.option.Option.Some (st, false, core.option.Option.None))
-      else
-        let o1 ← core.num.Usize.checked_add st.pos 4#usize
-        let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
-        match cf1 with
-        | core.ops.control_flow.ControlFlow.Continue val1 =>
-          let i2 ← lift (val &&& 31#u32)
-          let rd ← lift (UScalar.cast .U8 i2)
-          let i3 ← val >>> 5#i32
-          let i4 ← lift (i3 &&& 31#u32)
-          let rn ← lift (UScalar.cast .U8 i4)
-          let i5 ← val >>> 16#i32
-          let i6 ← lift (i5 &&& 31#u32)
-          let rm ← lift (UScalar.cast .U8 i6)
-          let i7 ← val >>> 10#i32
-          let i8 ← lift (i7 &&& 31#u32)
-          let rt2 ← lift (UScalar.cast .U8 i8)
-          let i9 ← lift (val &&& 4227858432#u32)
-          if i9 = 335544320#u32
-          then
-            let i10 ← lift (UScalar.cast .U64 st.pos)
-            let o2 ← aarch64.target val i10
-            let cf2 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o2
-            match cf2 with
-            | core.ops.control_flow.ControlFlow.Continue val2 =>
-              let i11 ← lift (UScalar.cast .Usize val2)
-              ok (core.option.Option.Some ({ st with pos := val1 }, false,
-                core.option.Option.Some i11))
-            | core.ops.control_flow.ControlFlow.Break residual =>
-              core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                (stack_args.St × Bool × (core.option.Option Std.Usize))
-                residual
-          else
-            let i10 ← lift (val &&& 4227858432#u32)
-            if i10 = 2483027968#u32
-            then ok core.option.Option.None
-            else
-              let i11 ← lift (val &&& 2080374784#u32)
-              let i12 ← lift (val &&& 4278190096#u32)
-              if (i12 = 1409286144#u32) || (i11 = 872415232#u32)
-              then
-                if ((i11 = 872415232#u32) && (rd = 29#u8)) && (st.fp != 2#i32)
-                then ok core.option.Option.None
-                else
-                  let i13 ← lift (UScalar.cast .U64 st.pos)
-                  let o2 ← aarch64.target val i13
-                  let cf2 ←
-                    core.option.Option.Insts.CoreOpsTry_traitTry.branch o2
-                  match cf2 with
-                  | core.ops.control_flow.ControlFlow.Continue val2 =>
-                    let i14 ← lift (UScalar.cast .Usize val2)
-                    ok (core.option.Option.Some ({ st with pos := val1 }, true,
-                      core.option.Option.Some i14))
-                  | core.ops.control_flow.ControlFlow.Break residual =>
-                    core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                      (stack_args.St × Bool × (core.option.Option Std.Usize))
-                      residual
-              else
-                let i13 ← lift (val &&& 4294963231#u32)
-                let i14 ← lift (val &&& 4294963231#u32)
                 let o2 ←
-                  if (i13 = 3573751839#u32) || (i14 = 3573755935#u32)
-                  then ok (core.option.Option.Some { st with pos := val1 })
-                  else
-                    do
-                    let i15 ← lift (val &&& 528482304#u32)
-                    if i15 = 285212672#u32
-                    then
-                      stack_args.arm_add_imm { st with pos := val1 } val rd rn
-                    else
-                      let i16 ← lift (val &&& 973078528#u32)
-                      if i16 = 671088640#u32
-                      then
-                        stack_args.arm_pair_op { st with pos := val1 } val rd
-                          rn rt2
-                      else
-                        let i17 ← lift (val &&& 989855744#u32)
-                        if i17 = 956301312#u32
-                        then
-                          stack_args.arm_single_op { st with pos := val1 } val
-                            rd rn true
-                        else
-                          let i18 ← lift (val &&& 991952896#u32)
-                          let i19 ← lift (i7 &&& 3#u32)
-                          if (i18 = 939524096#u32) && (i19 != 2#u32)
-                          then
-                            stack_args.arm_single_op { st with pos := val1 }
-                              val rd rn false
-                          else
-                            stack_args.arm_alu_op { st with pos := val1 } val
-                              rd rn rm rt2
-                let cf2 ←
-                  core.option.Option.Insts.CoreOpsTry_traitTry.branch o2
-                match cf2 with
-                | core.ops.control_flow.ControlFlow.Continue val2 =>
-                  ok (core.option.Option.Some (val2, true,
-                    core.option.Option.None))
-                | core.ops.control_flow.ControlFlow.Break residual =>
                   core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                    (stack_args.St × Bool × (core.option.Option Std.Usize))
-                    residual
-        | core.ops.control_flow.ControlFlow.Break residual =>
-          core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-            (stack_args.St × Bool × (core.option.Option Std.Usize)) residual
-  | core.ops.control_flow.ControlFlow.Break residual =>
-    core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-      (stack_args.St × Bool × (core.option.Option Std.Usize)) residual
+                    Std.Usize residual
+                ok (done (o2, pos1))
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              let o1 ←
+                core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                  Std.Usize residual
+              ok (done (o1, pos1))
+          else ok (done (core.option.Option.None, pos1))
+        else ok (done (core.option.Option.None, pos1))
+  else ok (done (core.option.Option.None, pos))
 
-/-- [inline_hook_core::stack_args::push_target]: loop body 0:
-    Source: 'src/engine/stack_args.rs', lines 1090:4-1122:1 -/
-@[rust_loop_body]
-def stack_args.push_target_loop.body
-  (pos : Std.Usize) (work : Array stack_args.St 32#usize) (wl : Std.Usize)
-  (sl : Std.Usize) (pos1 : Std.Usize) (i : Std.I32) (i1 : Std.I32)
-  (i2 : Std.I32) (b : Bool) (seen : Array stack_args.St 64#usize)
-  (idx : Std.Usize) :
-  RustM (ControlFlow ((Array stack_args.St 64#usize) × Std.Usize) (Bool ×
-    (Array stack_args.St 32#usize) × (Array stack_args.St 64#usize) ×
-    Std.Usize × Std.Usize))
-  := do
-  if idx < sl
-  then
-    let (s, as_mut_slice_back) ← core.array.Array.as_mut_slice seen
-    let (o, get_mut_back) ←
-      core.slice.Slice.get_mut (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT
-        stack_args.St) s idx
-    match o with
-    | core.option.Option.None =>
-      let s1 := get_mut_back core.option.Option.None
-      let seen1 := as_mut_slice_back s1
-      ok (done (false, work, seen1, wl, sl))
-    | core.option.Option.Some entry =>
-      if entry.pos = pos
-      then
-        if ((entry.sp != i) || (entry.fp != i1)) || (entry.saved != i2)
-        then
-          let s1 := get_mut_back o
-          let seen1 := as_mut_slice_back s1
-          ok (done (false, work, seen1, wl, sl))
-        else
-          if entry.called || (¬ b)
-          then
-            let s1 := get_mut_back o
-            let seen1 := as_mut_slice_back s1
-            ok (done (true, work, seen1, wl, sl))
-          else
-            let (s1, as_mut_slice_back1) ← core.array.Array.as_mut_slice work
-            let (o1, get_mut_back1) ←
-              core.slice.Slice.get_mut
-                (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT stack_args.St)
-                s1 wl
-            match o1 with
-            | core.option.Option.None =>
-              let s2 := get_mut_back1 core.option.Option.None
-              let work1 := as_mut_slice_back1 s2
-              let s3 :=
-                get_mut_back (core.option.Option.Some
-                  { entry with called := true })
-              let seen1 := as_mut_slice_back s3
-              ok (done (false, work1, seen1, wl, sl))
-            | core.option.Option.Some _ =>
-              let wl1 ← wl + 1#usize
-              let s2 :=
-                get_mut_back1 (core.option.Option.Some
-                  { pos := pos1, sp := i, fp := i1, saved := i2, called := b })
-              let work1 := as_mut_slice_back1 s2
-              let s3 :=
-                get_mut_back (core.option.Option.Some
-                  { entry with called := true })
-              let seen1 := as_mut_slice_back s3
-              ok (done (true, work1, seen1, wl1, sl))
-      else
-        let idx1 ← idx + 1#usize
-        let s1 := get_mut_back o
-        let seen1 := as_mut_slice_back s1
-        ok (cont (seen1, idx1))
-  else
-    let (s, as_mut_slice_back) ← core.array.Array.as_mut_slice seen
-    let (o, get_mut_back) ←
-      core.slice.Slice.get_mut (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT
-        stack_args.St) s sl
-    match o with
-    | core.option.Option.None =>
-      let s1 := get_mut_back core.option.Option.None
-      let seen1 := as_mut_slice_back s1
-      ok (done (false, work, seen1, wl, sl))
-    | core.option.Option.Some _ =>
-      let (s1, as_mut_slice_back1) ← core.array.Array.as_mut_slice work
-      let (o1, get_mut_back1) ←
-        core.slice.Slice.get_mut
-          (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT stack_args.St) s1 wl
-      match o1 with
-      | core.option.Option.None =>
-        let s2 := get_mut_back1 core.option.Option.None
-        let work1 := as_mut_slice_back1 s2
-        let s3 := get_mut_back o
-        let seen1 := as_mut_slice_back s3
-        ok (done (false, work1, seen1, wl, sl))
-      | core.option.Option.Some _ =>
-        let sl1 ← sl + 1#usize
-        let wl1 ← wl + 1#usize
-        let s2 :=
-          get_mut_back1 (core.option.Option.Some
-            { pos := pos1, sp := i, fp := i1, saved := i2, called := b })
-        let work1 := as_mut_slice_back1 s2
-        let s3 :=
-          get_mut_back (core.option.Option.Some
-            { pos := pos1, sp := i, fp := i1, saved := i2, called := b })
-        let seen1 := as_mut_slice_back s3
-        ok (done (true, work1, seen1, wl1, sl1))
-
-/-- [inline_hook_core::stack_args::push_target]: loop 0:
-    Source: 'src/engine/stack_args.rs', lines 1090:4-1122:1 -/
+/-- [inline_hook_core::maps::hex]: loop 0:
+    Source: 'src/runtime/maps.rs', lines 8:4-22:1 -/
 @[rust_loop]
-def stack_args.push_target_loop
-  (pos : Std.Usize) (work : Array stack_args.St 32#usize)
-  (seen : Array stack_args.St 64#usize) (wl : Std.Usize) (sl : Std.Usize)
-  (pos1 : Std.Usize) (i : Std.I32) (i1 : Std.I32) (i2 : Std.I32) (b : Bool)
-  (idx : Std.Usize) :
-  RustM (Bool × (Array stack_args.St 32#usize) × (Array stack_args.St
-    64#usize) × Std.Usize × Std.Usize)
+def maps.hex_loop
+  (bytes : Slice Std.U8) (pos : Std.Usize) (sep : Std.U8) (acc : Std.Usize)
+  (start : Std.Usize) :
+  RustM ((core.option.Option Std.Usize) × Std.Usize)
   := do
   loop
-    (fun (seen1, idx1) => stack_args.push_target_loop.body pos work wl sl pos1
-      i i1 i2 b seen1 idx1)
-    (seen, idx)
+    (fun (pos1, acc1) => maps.hex_loop.body bytes sep start pos1 acc1)
+    (pos, acc)
 
-/-- [inline_hook_core::stack_args::push_target]:
-    Source: 'src/engine/stack_args.rs', lines 1076:0-1122:1 -/
-def stack_args.push_target
-  (pos : Std.Usize) (st : stack_args.St) (code_len : Std.Usize)
-  (work : Array stack_args.St 32#usize) (seen : Array stack_args.St 64#usize)
-  (wl : Std.Usize) (sl : Std.Usize) :
-  RustM (Bool × (Array stack_args.St 32#usize) × (Array stack_args.St
-    64#usize) × Std.Usize × Std.Usize)
+/-- [inline_hook_core::maps::hex]:
+    Source: 'src/runtime/maps.rs', lines 5:0-22:1 -/
+@[reducible]
+def maps.hex
+  (bytes : Slice Std.U8) (pos : Std.Usize) (sep : Std.U8) :
+  RustM ((core.option.Option Std.Usize) × Std.Usize)
   := do
-  if pos >= code_len
-  then ok (false, work, seen, wl, sl)
-  else
-    stack_args.push_target_loop pos work seen wl sl pos st.sp st.fp st.saved
-      st.called 0#usize
+  maps.hex_loop bytes pos sep 0#usize pos
 
-/-- [inline_hook_core::stack_args::entry_start]:
-    Source: 'src/engine/stack_args.rs', lines 1124:0-1139:1 -/
-def stack_args.entry_start
-  (code : Slice Std.U8) (entry : Std.Usize) (arm : Bool) :
+/-- [inline_hook_core::maps::permissions]:
+    Source: 'src/runtime/maps.rs', lines 116:0-123:1 -/
+def maps.permissions
+  (bytes : Slice Std.U8) (pos : Std.Usize) :
   RustM (core.option.Option Std.Usize)
   := do
-  let o ←
-    core.slice.Slice.get
-      (core.ops.range.RangeFromUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
-      Std.U8) code { start := entry }
+  let r ← window bytes pos 3#usize
+  let o ← core.result.Result.ok r
   let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
   match cf with
   | core.ops.control_flow.ControlFlow.Continue val =>
-    let b ← core.slice.Slice.is_empty val
-    if b
-    then ok core.option.Option.None
-    else
-      let skip ←
-        if arm
-        then ok 0#usize
-        else
-          do
-          let o1 ← stack_args.read_u32 val 0#usize
-          let b1 ←
-            core.option.Option.Insts.CoreCmpPartialEqOption.eq
-              core.U32.Insts.CoreCmpPartialEqU32 o1 (core.option.Option.Some
-              4196274163#u32)
-          if b1
-          then ok 4#usize
-          else ok 0#usize
-      core.num.Usize.checked_add entry skip
+    let r1 ←
+      core.Array.Insts.CoreConvertTryFromShared0SliceTryFromSliceError.try_from
+        3#usize core.U8.Insts.CoreMarkerCopy val
+    let o1 ← core.result.Result.ok r1
+    let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let i ← Array.index_usize val1 0#usize
+      let i1 ← lift (UScalar.cast_fromBool .Usize (i = 114#u8))
+      let i2 ← Array.index_usize val1 1#usize
+      let i3 ← lift (UScalar.cast_fromBool .Usize (i2 = 119#u8))
+      let i4 ← i3 * 2#usize
+      let i5 ← lift (i1 ||| i4)
+      let i6 ← Array.index_usize val1 2#usize
+      let i7 ← lift (UScalar.cast_fromBool .Usize (i6 = 120#u8))
+      let i8 ← i7 * 4#usize
+      let i9 ← lift (i5 ||| i8)
+      ok (core.option.Option.Some i9)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+        Std.Usize residual
   | core.ops.control_flow.ControlFlow.Break residual =>
     core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
       Std.Usize residual
 
-/-- [inline_hook_core::stack_args::step_one]:
-    Source: 'src/engine/stack_args.rs', lines 1141:0-1147:1 -/
-def stack_args.step_one
-  (tail : Slice Std.U8) (st : stack_args.St) (arm : Bool) :
-  RustM (core.option.Option (stack_args.St × Bool × (core.option.Option
-    Std.Usize)))
+/-- [inline_hook_core::maps::region]: loop body 0:
+    Source: 'src/runtime/maps.rs', lines 28:4-33:5 -/
+@[rust_loop_body]
+def maps.region_loop.body
+  (bytes : Slice Std.U8) (pos : Std.Usize) :
+  RustM (ControlFlow Std.Usize Std.Usize)
   := do
-  if arm
-  then stack_args.step_arm tail st
-  else stack_args.step_x86 tail st
+  let i ← core.slice.Slice.len bytes
+  if pos < i
+  then
+    let pos1 ← pos + 1#usize
+    let i1 ← pos1 - 1#usize
+    let i2 ← Slice.index_usize bytes i1
+    if i2 = 10#u8
+    then ok (done pos1)
+    else ok (cont pos1)
+  else ok (done pos)
 
-/-- [inline_hook_core::stack_args::register_only]: loop body 0:
-    Source: 'src/engine/stack_args.rs', lines 1163:4-1194:5
+/-- [inline_hook_core::maps::region]: loop 0:
+    Source: 'src/runtime/maps.rs', lines 28:4-33:5 -/
+@[rust_loop]
+def maps.region_loop
+  (bytes : Slice Std.U8) (pos : Std.Usize) : RustM Std.Usize := do
+  loop
+    (fun pos1 => maps.region_loop.body bytes pos1)
+    pos
+
+/-- [inline_hook_core::maps::region]:
+    Source: 'src/runtime/maps.rs', lines 24:0-35:1 -/
+def maps.region
+  (bytes : Slice Std.U8) (pos : Std.Usize) :
+  RustM ((core.option.Option (Std.Usize × Std.Usize × Std.Usize)) ×
+    Std.Usize)
+  := do
+  let (o, pos1) ← maps.hex bytes pos 45#u8
+  let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let (o1, pos2) ← maps.hex bytes pos1 32#u8
+    let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let o2 ← maps.permissions bytes pos2
+      let cf2 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o2
+      match cf2 with
+      | core.ops.control_flow.ControlFlow.Continue val2 =>
+        let pos3 ← maps.region_loop bytes pos2
+        ok (core.option.Option.Some (val, val1, val2), pos3)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let o3 ←
+          core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+            (Std.Usize × Std.Usize × Std.Usize) residual
+        ok (o3, pos2)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let o2 ←
+        core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+          (Std.Usize × Std.Usize × Std.Usize) residual
+      ok (o2, pos2)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let o1 ←
+      core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+        (Std.Usize × Std.Usize × Std.Usize) residual
+    ok (o1, pos1)
+
+/-- [inline_hook_core::maps::parse_line]:
+    Source: 'src/runtime/maps.rs', lines 38:0-40:1
+    Visibility: public -/
+def maps.parse_line
+  (bytes : Slice Std.U8) :
+  RustM (core.option.Option (Std.Usize × Std.Usize × Std.Usize))
+  := do
+  let (o, _) ← maps.region bytes 0#usize
+  ok o
+
+/-- [inline_hook_core::maps::cover]:
+    Source: 'src/runtime/maps.rs', lines 43:0-56:1
+    Visibility: public -/
+def maps.cover
+  (cov : Std.Usize) («end» : Std.Usize) (start : Std.Usize)
+  (limit : Std.Usize) (perms : Std.Usize) (want : Std.Usize) :
+  RustM Std.Usize
+  := do
+  if cov < «end»
+  then
+    if perms = want
+    then
+      if start <= cov
+      then if cov < limit
+           then layout.smaller limit «end»
+           else ok cov
+      else ok cov
+    else ok cov
+  else ok cov
+
+/-- [inline_hook_core::maps::push_line]: loop body 0:
+    Source: 'src/runtime/maps.rs', lines 61:4-75:1
     Visibility: public -/
 @[rust_loop_body]
-def stack_args.register_only_loop.body
-  (code : Slice Std.U8) (arm : Bool) (work : Array stack_args.St 32#usize)
-  (seen : Array stack_args.St 64#usize) (wl : Std.Usize) (sl : Std.Usize)
-  (steps : Std.Usize) (st : stack_args.St) (cont1 : Bool) :
-  RustM (ControlFlow ((Array stack_args.St 32#usize) × (Array stack_args.St
-    64#usize) × Std.Usize × Std.Usize × Std.Usize × stack_args.St × Bool)
-    Bool)
+def maps.push_line_loop.body
+  (part : Slice Std.U8) (line : Array Std.U8 512#usize) (used : Std.Usize)
+  (trunc : Bool) (idx : Std.Usize) :
+  RustM (ControlFlow ((Array Std.U8 512#usize) × Std.Usize × Bool ×
+    Std.Usize) (Bool × (Array Std.U8 512#usize) × Std.Usize × Bool))
   := do
-  if cont1
+  let i ← core.slice.Slice.len part
+  if idx < i
   then
-    if steps >= 256#usize
-    then ok (done false)
+    let byte ← Slice.index_usize part idx
+    let i1 ← idx + 1#usize
+    if i1 = i
+    then
+      if byte = 10#u8
+      then ok (done (true, line, used, trunc))
+      else
+        let (line1, used1, trunc1) ←
+          if used < 512#usize
+          then
+            do
+            let a ← Array.update line used byte
+            let used2 ← used + 1#usize
+            ok (a, used2, trunc)
+          else ok (line, used, true)
+        ok (cont (line1, used1, trunc1, i1))
     else
-      let steps1 ← steps + 1#usize
-      let o ←
-        core.slice.Slice.get
-          (core.ops.range.RangeFromUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
-          Std.U8) code { start := st.pos }
-      match o with
-      | core.option.Option.None => ok (done false)
-      | core.option.Option.Some tail =>
-        let b ← core.slice.Slice.is_empty tail
-        if b
-        then ok (done false)
-        else
-          let o1 ← stack_args.step_one tail st arm
-          match o1 with
-          | core.option.Option.None => ok (done false)
-          | core.option.Option.Some t =>
-            let (next, keep_going, tgt) := t
-            match tgt with
-            | core.option.Option.None =>
-              ok (cont (work, seen, wl, sl, steps1, next, keep_going))
-            | core.option.Option.Some pos =>
-              let i ← core.slice.Slice.len code
-              let (b1, work1, seen1, wl1, sl1) ←
-                stack_args.push_target pos next i work seen wl sl
-              if b1
-              then ok (cont (work1, seen1, wl1, sl1, steps1, next, keep_going))
-              else ok (done false)
-  else
-    if wl = 0#usize
-    then ok (done true)
-    else
-      let wl1 ← wl - 1#usize
-      let s ← core.array.Array.as_slice work
-      let o ←
-        core.slice.Slice.get (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT
-          stack_args.St) s wl1
-      match o with
-      | core.option.Option.None => ok (done false)
-      | core.option.Option.Some init =>
-        if steps >= 256#usize
-        then ok (done false)
-        else
-          let steps1 ← steps + 1#usize
-          let o1 ←
-            core.slice.Slice.get
-              (core.ops.range.RangeFromUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
-              Std.U8) code { start := init.pos }
-          match o1 with
-          | core.option.Option.None => ok (done false)
-          | core.option.Option.Some tail =>
-            let b ← core.slice.Slice.is_empty tail
-            if b
-            then ok (done false)
-            else
-              let o2 ← stack_args.step_one tail init arm
-              match o2 with
-              | core.option.Option.None => ok (done false)
-              | core.option.Option.Some t =>
-                let (next, keep_going, tgt) := t
-                match tgt with
-                | core.option.Option.None =>
-                  ok (cont (work, seen, wl1, sl, steps1, next, keep_going))
-                | core.option.Option.Some pos =>
-                  let i ← core.slice.Slice.len code
-                  let (b1, work1, seen1, wl2, sl1) ←
-                    stack_args.push_target pos next i work seen wl1 sl
-                  if b1
-                  then
-                    ok (cont (work1, seen1, wl2, sl1, steps1, next,
-                      keep_going))
-                  else ok (done false)
+      let (line1, used1, trunc1) ←
+        if used < 512#usize
+        then
+          do
+          let a ← Array.update line used byte
+          let used2 ← used + 1#usize
+          ok (a, used2, trunc)
+        else ok (line, used, true)
+      ok (cont (line1, used1, trunc1, i1))
+  else ok (done (false, line, used, trunc))
 
-/-- [inline_hook_core::stack_args::register_only]: loop 0:
-    Source: 'src/engine/stack_args.rs', lines 1163:4-1194:5
+/-- [inline_hook_core::maps::push_line]: loop 0:
+    Source: 'src/runtime/maps.rs', lines 61:4-75:1
     Visibility: public -/
 @[rust_loop]
-def stack_args.register_only_loop
-  (code : Slice Std.U8) (arm : Bool) (work : Array stack_args.St 32#usize)
-  (seen : Array stack_args.St 64#usize) (wl : Std.Usize) (sl : Std.Usize)
-  (steps : Std.Usize) (st : stack_args.St) (cont1 : Bool) :
+def maps.push_line_loop
+  (line : Array Std.U8 512#usize) (used : Std.Usize) (trunc : Bool)
+  (part : Slice Std.U8) (idx : Std.Usize) :
+  RustM (Bool × (Array Std.U8 512#usize) × Std.Usize × Bool)
+  := do
+  loop
+    (fun (line1, used1, trunc1, idx1) => maps.push_line_loop.body part line1
+      used1 trunc1 idx1)
+    (line, used, trunc, idx)
+
+/-- [inline_hook_core::maps::push_line]:
+    Source: 'src/runtime/maps.rs', lines 59:0-75:1
+    Visibility: public -/
+@[reducible]
+def maps.push_line
+  (line : Array Std.U8 512#usize) (used : Std.Usize) (trunc : Bool)
+  (part : Slice Std.U8) :
+  RustM (Bool × (Array Std.U8 512#usize) × Std.Usize × Bool)
+  := do
+  maps.push_line_loop line used trunc part 0#usize
+
+/-- [inline_hook_core::maps::lookup]: loop body 0:
+    Source: 'src/runtime/maps.rs', lines 80:4-86:1
+    Visibility: public -/
+@[rust_loop_body]
+def maps.lookup_loop.body
+  (bytes : Slice Std.U8) (addr : Std.Usize) («end» : Std.Usize)
+  (pos : Std.Usize) :
+  RustM (ControlFlow Std.Usize (core.result.Result Std.Usize Error))
+  := do
+  let (o, pos1) ← maps.region bytes pos
+  match o with
+  | core.option.Option.None =>
+    ok (done (core.result.Result.Err Error.Unsupported))
+  | core.option.Option.Some t =>
+    let (lo, hi, perms) := t
+    if lo <= addr
+    then
+      if «end» <= hi
+      then ok (done (core.result.Result.Ok perms))
+      else ok (cont pos1)
+    else ok (cont pos1)
+
+/-- [inline_hook_core::maps::lookup]: loop 0:
+    Source: 'src/runtime/maps.rs', lines 80:4-86:1
+    Visibility: public -/
+@[rust_loop]
+def maps.lookup_loop
+  (pos : Std.Usize) (bytes : Slice Std.U8) (addr : Std.Usize)
+  («end» : Std.Usize) :
+  RustM (core.result.Result Std.Usize Error)
+  := do
+  loop
+    (fun pos1 => maps.lookup_loop.body bytes addr «end» pos1)
+    pos
+
+/-- [inline_hook_core::maps::lookup]:
+    Source: 'src/runtime/maps.rs', lines 77:0-86:1
+    Visibility: public -/
+def maps.lookup
+  (bytes : Slice Std.U8) (addr : Std.Usize) (len : Std.Usize) :
+  RustM (core.result.Result Std.Usize Error)
+  := do
+  let o ← core.num.Usize.checked_add addr len
+  let r ← core.option.Option.ok_or o Error.Range
+  let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    maps.lookup_loop 0#usize bytes addr val
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+      Std.Usize (core.convert.From.Blanket Error) residual
+
+/-- [inline_hook_core::maps::threads_header]:
+    Source: 'src/runtime/maps.rs', lines 125:0-127:1 -/
+def maps.threads_header
+  (status : Slice Std.U8) (start : Std.Usize) : RustM Bool := do
+  let r ← window status start 8#usize
+  let s ←
+    core.array.Array.as_slice
+      (Array.make 8#usize [
+        84#u8, 104#u8, 114#u8, 101#u8, 97#u8, 100#u8, 115#u8, 58#u8
+        ])
+  core.result.Result.Insts.CoreCmpPartialEqResult.eq
+    (core.Shared1A.Insts.CoreCmpPartialEqShared0B
+    (core.Slice.Insts.CoreCmpPartialEqSlice core.U8.Insts.CoreCmpPartialEqU8))
+    Error.Insts.CoreCmpPartialEqError r (core.result.Result.Ok s)
+
+/-- [inline_hook_core::maps::line_end]:
+    Source: 'src/runtime/maps.rs', lines 129:0-131:1 -/
+def maps.line_end
+  (status : Slice Std.U8) («end» : Std.Usize) : RustM Bool := do
+  let i ← core.slice.Slice.len status
+  if «end» = i
+  then ok true
+  else
+    if «end» < i
+    then let i1 ← Slice.index_usize status «end»
+         ok (i1 = 10#u8)
+    else ok false
+
+/-- [inline_hook_core::maps::threads_value]: loop body 0:
+    Source: 'src/runtime/maps.rs', lines 138:4-140:5 -/
+@[rust_loop_body]
+def maps.threads_value_loop.body
+  (status : Slice Std.U8) («end» : Std.Usize) (idx : Std.Usize) :
+  RustM (ControlFlow Std.Usize Std.Usize)
+  := do
+  if idx < «end»
+  then
+    let i ← core.slice.Slice.len status
+    if idx < i
+    then
+      let i1 ← Slice.index_usize status idx
+      if i1 = 32#u8
+      then let idx1 ← idx + 1#usize
+           ok (cont idx1)
+      else
+        if i1 = 9#u8
+        then let idx1 ← idx + 1#usize
+             ok (cont idx1)
+        else ok (done idx)
+    else ok (done idx)
+  else ok (done idx)
+
+/-- [inline_hook_core::maps::threads_value]: loop 0:
+    Source: 'src/runtime/maps.rs', lines 138:4-140:5 -/
+@[rust_loop]
+def maps.threads_value_loop
+  (status : Slice Std.U8) («end» : Std.Usize) (idx : Std.Usize) :
+  RustM Std.Usize
+  := do
+  loop
+    (fun idx1 => maps.threads_value_loop.body status «end» idx1)
+    idx
+
+/-- [inline_hook_core::maps::threads_value]:
+    Source: 'src/runtime/maps.rs', lines 133:0-149:1 -/
+def maps.threads_value
+  (status : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
+  RustM Bool
+  := do
+  if start >= «end»
+  then ok false
+  else
+    let i ← core.slice.Slice.len status
+    if «end» > i
+    then ok false
+    else
+      let idx ← maps.threads_value_loop status «end» start
+      if idx = start
+      then ok false
+      else
+        if idx >= «end»
+        then ok false
+        else
+          let i1 ← core.slice.Slice.len status
+          if idx >= i1
+          then ok false
+          else
+            let i2 ← Slice.index_usize status idx
+            if i2 != 49#u8
+            then ok false
+            else
+              let idx1 ← idx + 1#usize
+              let idx2 ←
+                if idx1 < «end»
+                then
+                  if idx1 < i1
+                  then
+                    do
+                    let i3 ← Slice.index_usize status idx1
+                    if i3 = 13#u8
+                    then idx1 + 1#usize
+                    else ok idx1
+                  else ok idx1
+                else ok idx1
+              if idx2 = «end»
+              then ok («end» <= i1)
+              else ok false
+
+/-- [inline_hook_core::maps::single_threaded]: loop body 0:
+    Source: 'src/runtime/maps.rs', lines 154:4-170:1
+    Visibility: public -/
+@[rust_loop_body]
+def maps.single_threaded_loop.body
+  (status : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize)
+  (found : Bool) :
+  RustM (ControlFlow (Std.Usize × Std.Usize × Bool) Bool)
+  := do
+  let i ← core.slice.Slice.len status
+  if «end» <= i
+  then
+    let b ← maps.line_end status «end»
+    if b
+    then
+      let i1 ← «end» - start
+      if i1 >= 8#usize
+      then
+        let b1 ← maps.threads_header status start
+        if b1
+        then
+          if found
+          then ok (done false)
+          else
+            let i2 ← start + 8#usize
+            let b2 ← maps.threads_value status i2 «end»
+            if b2
+            then
+              if «end» = i
+              then ok (done true)
+              else
+                let start1 ← «end» + 1#usize
+                ok (cont (start1, start1, true))
+            else ok (done false)
+        else
+          if «end» = i
+          then ok (done found)
+          else
+            let start1 ← «end» + 1#usize
+            ok (cont (start1, start1, found))
+      else
+        if «end» = i
+        then ok (done found)
+        else let start1 ← «end» + 1#usize
+             ok (cont (start1, start1, found))
+    else let end1 ← «end» + 1#usize
+         ok (cont (start, end1, found))
+  else ok (done false)
+
+/-- [inline_hook_core::maps::single_threaded]: loop 0:
+    Source: 'src/runtime/maps.rs', lines 154:4-170:1
+    Visibility: public -/
+@[rust_loop]
+def maps.single_threaded_loop
+  (status : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize)
+  (found : Bool) :
   RustM Bool
   := do
   loop
-    (fun (work1, seen1, wl1, sl1, steps1, st1, cont2) =>
-      stack_args.register_only_loop.body code arm work1 seen1 wl1 sl1 steps1
-      st1 cont2)
-    (work, seen, wl, sl, steps, st, cont1)
+    (fun (start1, end1, found1) => maps.single_threaded_loop.body status start1
+      end1 found1)
+    (start, «end», found)
 
-/-- [inline_hook_core::stack_args::register_only]:
-    Source: 'src/engine/stack_args.rs', lines 1149:0-1195:1
+/-- [inline_hook_core::maps::single_threaded]:
+    Source: 'src/runtime/maps.rs', lines 152:0-170:1
     Visibility: public -/
-def stack_args.register_only
-  (code : Slice Std.U8) (entry : Std.Usize) (arm : Bool) : RustM Bool := do
-  let o ← stack_args.entry_start code entry arm
+@[reducible]
+def maps.single_threaded (status : Slice Std.U8) : RustM Bool := do
+  maps.single_threaded_loop status 0#usize 0#usize false
+
+/-- [inline_hook_core::maps::ibt_token]:
+    Source: 'src/runtime/maps.rs', lines 172:0-174:1 -/
+def maps.ibt_token
+  (line : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
+  RustM Bool
+  := do
+  let i ← «end» - start
+  if i = 3#usize
+  then
+    let r ← window line start 3#usize
+    let s ←
+      core.array.Array.as_slice (Array.make 3#usize [ 105#u8, 98#u8, 116#u8 ])
+    core.result.Result.Insts.CoreCmpPartialEqResult.eq
+      (core.Shared1A.Insts.CoreCmpPartialEqShared0B
+      (core.Slice.Insts.CoreCmpPartialEqSlice
+      core.U8.Insts.CoreCmpPartialEqU8)) Error.Insts.CoreCmpPartialEqError r
+      (core.result.Result.Ok s)
+  else ok false
+
+/-- [inline_hook_core::maps::ibt_active]: loop body 0:
+    Source: 'src/runtime/maps.rs', lines 183:4-196:1
+    Visibility: public -/
+@[rust_loop_body]
+def maps.ibt_active_loop.body
+  (line : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
+  RustM (ControlFlow (Std.Usize × Std.Usize) Bool)
+  := do
+  let i ← core.slice.Slice.len line
+  if «end» <= i
+  then
+    if «end» = i
+    then
+      let b ← maps.ibt_token line start «end»
+      if b
+      then ok (done true)
+      else
+        if «end» = i
+        then ok (done false)
+        else let start1 ← «end» + 1#usize
+             ok (cont (start1, start1))
+    else
+      let i1 ← Slice.index_usize line «end»
+      let b ←
+        match i1 with
+        | 32#uscalar => ok true
+        | _ =>
+          if 9#u8 <= i1
+          then if i1 <= 13#u8
+               then ok true
+               else ok false
+          else ok false
+      if b
+      then
+        let b1 ← maps.ibt_token line start «end»
+        if b1
+        then ok (done true)
+        else
+          if «end» = i
+          then ok (done false)
+          else let start1 ← «end» + 1#usize
+               ok (cont (start1, start1))
+      else let end1 ← «end» + 1#usize
+           ok (cont (start, end1))
+  else ok (done false)
+
+/-- [inline_hook_core::maps::ibt_active]: loop 0:
+    Source: 'src/runtime/maps.rs', lines 183:4-196:1
+    Visibility: public -/
+@[rust_loop]
+def maps.ibt_active_loop
+  (line : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
+  RustM Bool
+  := do
+  loop
+    (fun (start1, end1) => maps.ibt_active_loop.body line start1 end1)
+    (start, «end»)
+
+/-- [inline_hook_core::maps::ibt_active]:
+    Source: 'src/runtime/maps.rs', lines 177:0-196:1
+    Visibility: public -/
+def maps.ibt_active (line : Slice Std.U8) : RustM Bool := do
+  let s ←
+    core.array.Array.as_slice
+      (Array.make 20#usize [
+        120#u8, 56#u8, 54#u8, 95#u8, 84#u8, 104#u8, 114#u8, 101#u8, 97#u8,
+        100#u8, 95#u8, 102#u8, 101#u8, 97#u8, 116#u8, 117#u8, 114#u8, 101#u8,
+        115#u8, 58#u8
+        ])
+  let b ←
+    core.slice.Slice.starts_with core.U8.Insts.CoreCmpPartialEqU8 line s
+  if b
+  then maps.ibt_active_loop line 0#usize 0#usize
+  else ok false
+
+/-- [inline_hook_core::maps::ibt_line]:
+    Source: 'src/runtime/maps.rs', lines 199:0-205:1
+    Visibility: public -/
+def maps.ibt_line
+  (line : Slice Std.U8) (truncated : Bool) :
+  RustM (core.result.Result Bool Std.I32)
+  := do
+  if truncated
+  then
+    let s ←
+      core.array.Array.as_slice
+        (Array.make 20#usize [
+          120#u8, 56#u8, 54#u8, 95#u8, 84#u8, 104#u8, 114#u8, 101#u8, 97#u8,
+          100#u8, 95#u8, 102#u8, 101#u8, 97#u8, 116#u8, 117#u8, 114#u8, 101#u8,
+          115#u8, 58#u8
+          ])
+    let b ←
+      core.slice.Slice.starts_with core.U8.Insts.CoreCmpPartialEqU8 line s
+    if b
+    then ok (core.result.Result.Err abi.EOPNOTSUPP)
+    else
+      let b1 ← maps.ibt_active line
+      if b1
+      then ok (core.result.Result.Err abi.EOPNOTSUPP)
+      else ok (core.result.Result.Ok false)
+  else
+    let b ← maps.ibt_active line
+    if b
+    then ok (core.result.Result.Err abi.EOPNOTSUPP)
+    else ok (core.result.Result.Ok false)
+
+/-- [inline_hook_core::maps::bti_token]:
+    Source: 'src/runtime/maps.rs', lines 208:0-210:1
+    Visibility: public -/
+def maps.bti_token (token : Slice Std.U8) : RustM Bool := do
+  let i ← core.slice.Slice.len token
+  if i = 2#usize
+  then
+    let i1 ← Slice.index_usize token 0#usize
+    if i1 = 98#u8
+    then let i2 ← Slice.index_usize token 1#usize
+         ok (i2 = 116#u8)
+    else ok false
+  else ok false
+
+/-- [inline_hook_core::maps::next_vma]:
+    Source: 'src/runtime/maps.rs', lines 213:0-219:1
+    Visibility: public -/
+def maps.next_vma
+  (pending : Bool) (hit : Bool) : RustM (core.result.Result Bool Std.I32) := do
+  if pending
+  then ok (core.result.Result.Err abi.EOPNOTSUPP)
+  else ok (core.result.Result.Ok hit)
+
+/-- [inline_hook_core::maps::unique_field]:
+    Source: 'src/runtime/maps.rs', lines 222:0-227:1
+    Visibility: public -/
+def maps.unique_field
+  (first : core.option.Option (Slice Std.U8)) (duplicate : Bool) :
+  RustM (core.result.Result (Slice Std.U8) Std.I32)
+  := do
+  match first with
+  | core.option.Option.None => ok (core.result.Result.Err abi.EBUSY)
+  | core.option.Option.Some bytes =>
+    if duplicate
+    then ok (core.result.Result.Err abi.EBUSY)
+    else ok (core.result.Result.Ok bytes)
+
+/-- [inline_hook_core::maps::parse_dirent64]: loop body 0:
+    Source: 'src/runtime/maps.rs', lines 237:4-244:1
+    Visibility: public -/
+@[rust_loop_body]
+def maps.parse_dirent64_loop.body
+  (data : Slice Std.U8) (rec_len : Std.Usize) (name_area : Slice Std.U8)
+  («end» : Std.Usize) :
+  RustM (ControlFlow Std.Usize (core.option.Option ((Slice Std.U8) × (Slice
+    Std.U8))))
+  := do
+  let i ← core.slice.Slice.len name_area
+  if «end» < i
+  then
+    let i1 ← Slice.index_usize name_area «end»
+    if i1 = 0#u8
+    then
+      let o ←
+        core.slice.Slice.get
+          (core.ops.range.RangeToUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+          Std.U8) name_area { «end» }
+      let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        let o1 ←
+          core.slice.Slice.get
+            (core.ops.range.RangeFromUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+            Std.U8) data { start := rec_len }
+        let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
+        match cf1 with
+        | core.ops.control_flow.ControlFlow.Continue val1 =>
+          ok (done (core.option.Option.Some (val, val1)))
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let o2 ←
+            core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+              ((Slice Std.U8) × (Slice Std.U8)) residual
+          ok (done o2)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let o1 ←
+          core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+            ((Slice Std.U8) × (Slice Std.U8)) residual
+        ok (done o1)
+    else let end1 ← «end» + 1#usize
+         ok (cont end1)
+  else ok (done core.option.Option.None)
+
+/-- [inline_hook_core::maps::parse_dirent64]: loop 0:
+    Source: 'src/runtime/maps.rs', lines 237:4-244:1
+    Visibility: public -/
+@[rust_loop]
+def maps.parse_dirent64_loop
+  (data : Slice Std.U8) (rec_len : Std.Usize) (name_area : Slice Std.U8)
+  («end» : Std.Usize) :
+  RustM (core.option.Option ((Slice Std.U8) × (Slice Std.U8)))
+  := do
+  loop
+    (fun end1 => maps.parse_dirent64_loop.body data rec_len name_area end1)
+    «end»
+
+/-- [inline_hook_core::maps::parse_dirent64]:
+    Source: 'src/runtime/maps.rs', lines 231:0-244:1
+    Visibility: public -/
+def maps.parse_dirent64
+  (data : Slice Std.U8) :
+  RustM (core.option.Option ((Slice Std.U8) × (Slice Std.U8)))
+  := do
+  let i ← core.slice.Slice.len data
+  if i < 20#usize
+  then ok core.option.Option.None
+  else
+    let i1 ← Slice.index_usize data 16#usize
+    let i2 ← lift (UScalar.cast .Usize i1)
+    let i3 ← Slice.index_usize data 17#usize
+    let i4 ← lift (UScalar.cast .Usize i3)
+    let i5 ← i4 <<< 8#i32
+    let rec_len ← lift (i2 ||| i5)
+    if rec_len < 20#usize
+    then ok core.option.Option.None
+    else
+      if rec_len > i
+      then ok core.option.Option.None
+      else
+        let o ←
+          core.slice.Slice.get
+            (core.ops.range.RangeUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+            Std.U8) data { start := 19#usize, «end» := rec_len }
+        let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+        match cf with
+        | core.ops.control_flow.ControlFlow.Continue val =>
+          maps.parse_dirent64_loop data rec_len val 0#usize
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+            ((Slice Std.U8) × (Slice Std.U8)) residual
+
+/-- [inline_hook_core::maps::parse_uint]: loop body 0:
+    Source: 'src/runtime/maps.rs', lines 254:4-273:1
+    Visibility: public -/
+@[rust_loop_body]
+def maps.parse_uint_loop0.body
+  (bytes : Slice Std.U8) (radix : Std.U32) (base : Std.Usize) (acc : Std.Usize)
+  (idx : Std.Usize) :
+  RustM (ControlFlow (Std.Usize × Std.Usize) (core.result.Result Std.Usize
+    Std.I32))
+  := do
+  let i ← core.slice.Slice.len bytes
+  if idx < i
+  then
+    let ch ← Slice.index_usize bytes idx
+    if 48#u8 <= ch
+    then
+      if ch <= 57#u8
+      then
+        let i1 ← ch - 48#u8
+        let digit ← lift (UScalar.cast .Usize i1)
+        let o ← core.num.Usize.checked_mul acc base
+        match o with
+        | core.option.Option.None =>
+          ok (done (core.result.Result.Err abi.EBUSY))
+        | core.option.Option.Some val =>
+          let o1 ← core.num.Usize.checked_add val digit
+          match o1 with
+          | core.option.Option.None =>
+            ok (done (core.result.Result.Err abi.EBUSY))
+          | core.option.Option.Some val1 =>
+            let idx1 ← idx + 1#usize
+            ok (cont (val1, idx1))
+      else
+        if 97#u8 <= ch
+        then
+          if ch <= 102#u8
+          then
+            if radix = 16#u32
+            then
+              let i1 ← ch - 97#u8
+              let i2 ← i1 + 10#u8
+              let digit ← lift (UScalar.cast .Usize i2)
+              let o ← core.num.Usize.checked_mul acc base
+              match o with
+              | core.option.Option.None =>
+                ok (done (core.result.Result.Err abi.EBUSY))
+              | core.option.Option.Some val =>
+                let o1 ← core.num.Usize.checked_add val digit
+                match o1 with
+                | core.option.Option.None =>
+                  ok (done (core.result.Result.Err abi.EBUSY))
+                | core.option.Option.Some val1 =>
+                  let idx1 ← idx + 1#usize
+                  ok (cont (val1, idx1))
+            else ok (done (core.result.Result.Err abi.EBUSY))
+          else
+            if 65#u8 <= ch
+            then
+              if ch <= 70#u8
+              then
+                if radix = 16#u32
+                then
+                  let i1 ← ch - 65#u8
+                  let i2 ← i1 + 10#u8
+                  let digit ← lift (UScalar.cast .Usize i2)
+                  let o ← core.num.Usize.checked_mul acc base
+                  match o with
+                  | core.option.Option.None =>
+                    ok (done (core.result.Result.Err abi.EBUSY))
+                  | core.option.Option.Some val =>
+                    let o1 ← core.num.Usize.checked_add val digit
+                    match o1 with
+                    | core.option.Option.None =>
+                      ok (done (core.result.Result.Err abi.EBUSY))
+                    | core.option.Option.Some val1 =>
+                      let idx1 ← idx + 1#usize
+                      ok (cont (val1, idx1))
+                else ok (done (core.result.Result.Err abi.EBUSY))
+              else ok (done (core.result.Result.Err abi.EBUSY))
+            else ok (done (core.result.Result.Err abi.EBUSY))
+        else
+          if 65#u8 <= ch
+          then
+            if ch <= 70#u8
+            then
+              if radix = 16#u32
+              then
+                let i1 ← ch - 65#u8
+                let i2 ← i1 + 10#u8
+                let digit ← lift (UScalar.cast .Usize i2)
+                let o ← core.num.Usize.checked_mul acc base
+                match o with
+                | core.option.Option.None =>
+                  ok (done (core.result.Result.Err abi.EBUSY))
+                | core.option.Option.Some val =>
+                  let o1 ← core.num.Usize.checked_add val digit
+                  match o1 with
+                  | core.option.Option.None =>
+                    ok (done (core.result.Result.Err abi.EBUSY))
+                  | core.option.Option.Some val1 =>
+                    let idx1 ← idx + 1#usize
+                    ok (cont (val1, idx1))
+              else ok (done (core.result.Result.Err abi.EBUSY))
+            else ok (done (core.result.Result.Err abi.EBUSY))
+          else ok (done (core.result.Result.Err abi.EBUSY))
+    else
+      if 97#u8 <= ch
+      then
+        if ch <= 102#u8
+        then
+          if radix = 16#u32
+          then
+            let i1 ← ch - 97#u8
+            let i2 ← i1 + 10#u8
+            let digit ← lift (UScalar.cast .Usize i2)
+            let o ← core.num.Usize.checked_mul acc base
+            match o with
+            | core.option.Option.None =>
+              ok (done (core.result.Result.Err abi.EBUSY))
+            | core.option.Option.Some val =>
+              let o1 ← core.num.Usize.checked_add val digit
+              match o1 with
+              | core.option.Option.None =>
+                ok (done (core.result.Result.Err abi.EBUSY))
+              | core.option.Option.Some val1 =>
+                let idx1 ← idx + 1#usize
+                ok (cont (val1, idx1))
+          else ok (done (core.result.Result.Err abi.EBUSY))
+        else
+          if 65#u8 <= ch
+          then
+            if ch <= 70#u8
+            then
+              if radix = 16#u32
+              then
+                let i1 ← ch - 65#u8
+                let i2 ← i1 + 10#u8
+                let digit ← lift (UScalar.cast .Usize i2)
+                let o ← core.num.Usize.checked_mul acc base
+                match o with
+                | core.option.Option.None =>
+                  ok (done (core.result.Result.Err abi.EBUSY))
+                | core.option.Option.Some val =>
+                  let o1 ← core.num.Usize.checked_add val digit
+                  match o1 with
+                  | core.option.Option.None =>
+                    ok (done (core.result.Result.Err abi.EBUSY))
+                  | core.option.Option.Some val1 =>
+                    let idx1 ← idx + 1#usize
+                    ok (cont (val1, idx1))
+              else ok (done (core.result.Result.Err abi.EBUSY))
+            else ok (done (core.result.Result.Err abi.EBUSY))
+          else ok (done (core.result.Result.Err abi.EBUSY))
+      else
+        if 65#u8 <= ch
+        then
+          if ch <= 70#u8
+          then
+            if radix = 16#u32
+            then
+              let i1 ← ch - 65#u8
+              let i2 ← i1 + 10#u8
+              let digit ← lift (UScalar.cast .Usize i2)
+              let o ← core.num.Usize.checked_mul acc base
+              match o with
+              | core.option.Option.None =>
+                ok (done (core.result.Result.Err abi.EBUSY))
+              | core.option.Option.Some val =>
+                let o1 ← core.num.Usize.checked_add val digit
+                match o1 with
+                | core.option.Option.None =>
+                  ok (done (core.result.Result.Err abi.EBUSY))
+                | core.option.Option.Some val1 =>
+                  let idx1 ← idx + 1#usize
+                  ok (cont (val1, idx1))
+            else ok (done (core.result.Result.Err abi.EBUSY))
+          else ok (done (core.result.Result.Err abi.EBUSY))
+        else ok (done (core.result.Result.Err abi.EBUSY))
+  else ok (done (core.result.Result.Ok acc))
+
+/-- [inline_hook_core::maps::parse_uint]: loop 0:
+    Source: 'src/runtime/maps.rs', lines 254:4-273:1
+    Visibility: public -/
+@[rust_loop]
+def maps.parse_uint_loop0
+  (bytes : Slice Std.U8) (radix : Std.U32) (base : Std.Usize) (acc : Std.Usize)
+  (idx : Std.Usize) :
+  RustM (core.result.Result Std.Usize Std.I32)
+  := do
+  loop
+    (fun (acc1, idx1) => maps.parse_uint_loop0.body bytes radix base acc1 idx1)
+    (acc, idx)
+
+/-- [inline_hook_core::maps::parse_uint]: loop body 1:
+    Source: 'src/runtime/maps.rs', lines 254:4-273:1
+    Visibility: public -/
+@[rust_loop_body]
+def maps.parse_uint_loop1.body
+  (bytes : Slice Std.U8) (radix : Std.U32) (base : Std.Usize) (acc : Std.Usize)
+  (idx : Std.Usize) :
+  RustM (ControlFlow (Std.Usize × Std.Usize) (core.result.Result Std.Usize
+    Std.I32))
+  := do
+  let i ← core.slice.Slice.len bytes
+  if idx < i
+  then
+    let ch ← Slice.index_usize bytes idx
+    if 48#u8 <= ch
+    then
+      if ch <= 57#u8
+      then
+        let i1 ← ch - 48#u8
+        let digit ← lift (UScalar.cast .Usize i1)
+        let o ← core.num.Usize.checked_mul acc base
+        match o with
+        | core.option.Option.None =>
+          ok (done (core.result.Result.Err abi.EBUSY))
+        | core.option.Option.Some val =>
+          let o1 ← core.num.Usize.checked_add val digit
+          match o1 with
+          | core.option.Option.None =>
+            ok (done (core.result.Result.Err abi.EBUSY))
+          | core.option.Option.Some val1 =>
+            let idx1 ← idx + 1#usize
+            ok (cont (val1, idx1))
+      else
+        if 97#u8 <= ch
+        then
+          if ch <= 102#u8
+          then
+            if radix = 16#u32
+            then
+              let i1 ← ch - 97#u8
+              let i2 ← i1 + 10#u8
+              let digit ← lift (UScalar.cast .Usize i2)
+              let o ← core.num.Usize.checked_mul acc base
+              match o with
+              | core.option.Option.None =>
+                ok (done (core.result.Result.Err abi.EBUSY))
+              | core.option.Option.Some val =>
+                let o1 ← core.num.Usize.checked_add val digit
+                match o1 with
+                | core.option.Option.None =>
+                  ok (done (core.result.Result.Err abi.EBUSY))
+                | core.option.Option.Some val1 =>
+                  let idx1 ← idx + 1#usize
+                  ok (cont (val1, idx1))
+            else ok (done (core.result.Result.Err abi.EBUSY))
+          else
+            if 65#u8 <= ch
+            then
+              if ch <= 70#u8
+              then
+                if radix = 16#u32
+                then
+                  let i1 ← ch - 65#u8
+                  let i2 ← i1 + 10#u8
+                  let digit ← lift (UScalar.cast .Usize i2)
+                  let o ← core.num.Usize.checked_mul acc base
+                  match o with
+                  | core.option.Option.None =>
+                    ok (done (core.result.Result.Err abi.EBUSY))
+                  | core.option.Option.Some val =>
+                    let o1 ← core.num.Usize.checked_add val digit
+                    match o1 with
+                    | core.option.Option.None =>
+                      ok (done (core.result.Result.Err abi.EBUSY))
+                    | core.option.Option.Some val1 =>
+                      let idx1 ← idx + 1#usize
+                      ok (cont (val1, idx1))
+                else ok (done (core.result.Result.Err abi.EBUSY))
+              else ok (done (core.result.Result.Err abi.EBUSY))
+            else ok (done (core.result.Result.Err abi.EBUSY))
+        else
+          if 65#u8 <= ch
+          then
+            if ch <= 70#u8
+            then
+              if radix = 16#u32
+              then
+                let i1 ← ch - 65#u8
+                let i2 ← i1 + 10#u8
+                let digit ← lift (UScalar.cast .Usize i2)
+                let o ← core.num.Usize.checked_mul acc base
+                match o with
+                | core.option.Option.None =>
+                  ok (done (core.result.Result.Err abi.EBUSY))
+                | core.option.Option.Some val =>
+                  let o1 ← core.num.Usize.checked_add val digit
+                  match o1 with
+                  | core.option.Option.None =>
+                    ok (done (core.result.Result.Err abi.EBUSY))
+                  | core.option.Option.Some val1 =>
+                    let idx1 ← idx + 1#usize
+                    ok (cont (val1, idx1))
+              else ok (done (core.result.Result.Err abi.EBUSY))
+            else ok (done (core.result.Result.Err abi.EBUSY))
+          else ok (done (core.result.Result.Err abi.EBUSY))
+    else
+      if 97#u8 <= ch
+      then
+        if ch <= 102#u8
+        then
+          if radix = 16#u32
+          then
+            let i1 ← ch - 97#u8
+            let i2 ← i1 + 10#u8
+            let digit ← lift (UScalar.cast .Usize i2)
+            let o ← core.num.Usize.checked_mul acc base
+            match o with
+            | core.option.Option.None =>
+              ok (done (core.result.Result.Err abi.EBUSY))
+            | core.option.Option.Some val =>
+              let o1 ← core.num.Usize.checked_add val digit
+              match o1 with
+              | core.option.Option.None =>
+                ok (done (core.result.Result.Err abi.EBUSY))
+              | core.option.Option.Some val1 =>
+                let idx1 ← idx + 1#usize
+                ok (cont (val1, idx1))
+          else ok (done (core.result.Result.Err abi.EBUSY))
+        else
+          if 65#u8 <= ch
+          then
+            if ch <= 70#u8
+            then
+              if radix = 16#u32
+              then
+                let i1 ← ch - 65#u8
+                let i2 ← i1 + 10#u8
+                let digit ← lift (UScalar.cast .Usize i2)
+                let o ← core.num.Usize.checked_mul acc base
+                match o with
+                | core.option.Option.None =>
+                  ok (done (core.result.Result.Err abi.EBUSY))
+                | core.option.Option.Some val =>
+                  let o1 ← core.num.Usize.checked_add val digit
+                  match o1 with
+                  | core.option.Option.None =>
+                    ok (done (core.result.Result.Err abi.EBUSY))
+                  | core.option.Option.Some val1 =>
+                    let idx1 ← idx + 1#usize
+                    ok (cont (val1, idx1))
+              else ok (done (core.result.Result.Err abi.EBUSY))
+            else ok (done (core.result.Result.Err abi.EBUSY))
+          else ok (done (core.result.Result.Err abi.EBUSY))
+      else
+        if 65#u8 <= ch
+        then
+          if ch <= 70#u8
+          then
+            if radix = 16#u32
+            then
+              let i1 ← ch - 65#u8
+              let i2 ← i1 + 10#u8
+              let digit ← lift (UScalar.cast .Usize i2)
+              let o ← core.num.Usize.checked_mul acc base
+              match o with
+              | core.option.Option.None =>
+                ok (done (core.result.Result.Err abi.EBUSY))
+              | core.option.Option.Some val =>
+                let o1 ← core.num.Usize.checked_add val digit
+                match o1 with
+                | core.option.Option.None =>
+                  ok (done (core.result.Result.Err abi.EBUSY))
+                | core.option.Option.Some val1 =>
+                  let idx1 ← idx + 1#usize
+                  ok (cont (val1, idx1))
+            else ok (done (core.result.Result.Err abi.EBUSY))
+          else ok (done (core.result.Result.Err abi.EBUSY))
+        else ok (done (core.result.Result.Err abi.EBUSY))
+  else ok (done (core.result.Result.Ok acc))
+
+/-- [inline_hook_core::maps::parse_uint]: loop 1:
+    Source: 'src/runtime/maps.rs', lines 254:4-273:1
+    Visibility: public -/
+@[rust_loop]
+def maps.parse_uint_loop1
+  (bytes : Slice Std.U8) (radix : Std.U32) (base : Std.Usize) (acc : Std.Usize)
+  (idx : Std.Usize) :
+  RustM (core.result.Result Std.Usize Std.I32)
+  := do
+  loop
+    (fun (acc1, idx1) => maps.parse_uint_loop1.body bytes radix base acc1 idx1)
+    (acc, idx)
+
+/-- [inline_hook_core::maps::parse_uint]:
+    Source: 'src/runtime/maps.rs', lines 247:0-273:1
+    Visibility: public -/
+def maps.parse_uint
+  (bytes : Slice Std.U8) (radix : Std.U32) :
+  RustM (core.result.Result Std.Usize Std.I32)
+  := do
+  let b ← core.slice.Slice.is_empty bytes
+  if b
+  then ok (core.result.Result.Err abi.EBUSY)
+  else
+    if radix != 10#u32
+    then
+      if radix != 16#u32
+      then ok (core.result.Result.Err abi.EBUSY)
+      else
+        let base ← lift (UScalar.cast .Usize radix)
+        maps.parse_uint_loop0 bytes radix base 0#usize 0#usize
+    else
+      let base ← lift (UScalar.cast .Usize radix)
+      maps.parse_uint_loop1 bytes radix base 0#usize 0#usize
+
+/-- [inline_hook_core::maps::format_proc_status]: loop body 0:
+    Source: 'src/runtime/maps.rs', lines 283:8-287:9
+    Visibility: public -/
+@[rust_loop_body]
+def maps.format_proc_status_loop.body
+  (tid : Std.Usize) (path : Array Std.U8 24#usize) (pos : Std.Usize) :
+  RustM (ControlFlow (Std.Usize × (Array Std.U8 24#usize) × Std.Usize)
+    ((Array Std.U8 24#usize) × Std.Usize))
+  := do
+  if tid != 0#usize
+  then
+    if pos > 6#usize
+    then
+      let pos1 ← pos - 1#usize
+      let i ← tid % 10#usize
+      let i1 ← lift (UScalar.cast .U8 i)
+      let i2 ← 48#u8 + i1
+      let a ← Array.update path pos1 i2
+      let tid1 ← tid / 10#usize
+      ok (cont (tid1, a, pos1))
+    else ok (done (path, pos))
+  else ok (done (path, pos))
+
+/-- [inline_hook_core::maps::format_proc_status]: loop 0:
+    Source: 'src/runtime/maps.rs', lines 283:8-287:9
+    Visibility: public -/
+@[rust_loop]
+def maps.format_proc_status_loop
+  (tid : Std.Usize) (path : Array Std.U8 24#usize) (pos : Std.Usize) :
+  RustM ((Array Std.U8 24#usize) × Std.Usize)
+  := do
+  loop
+    (fun (tid1, path1, pos1) => maps.format_proc_status_loop.body tid1 path1
+      pos1)
+    (tid, path, pos)
+
+/-- [inline_hook_core::maps::format_proc_status]:
+    Source: 'src/runtime/maps.rs', lines 277:0-297:1
+    Visibility: public -/
+def maps.format_proc_status
+  (tid : Std.Usize) : RustM ((Array Std.U8 24#usize) × Std.Usize) := do
+  if tid = 0#usize
+  then
+    let start ← 15#usize - 6#usize
+    let path ←
+      Array.update
+        (Array.make 24#usize [
+           47#u8, 112#u8, 114#u8, 111#u8, 99#u8, 47#u8, 48#u8, 48#u8, 48#u8,
+           48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 47#u8, 115#u8,
+           116#u8, 97#u8, 116#u8, 117#u8, 115#u8, 0#u8
+           ] : Array Std.U8 24#usize) start 47#u8
+    let i ← start + 1#usize
+    let path1 ← Array.update path i 112#u8
+    let i1 ← start + 2#usize
+    let path2 ← Array.update path1 i1 114#u8
+    let i2 ← start + 3#usize
+    let path3 ← Array.update path2 i2 111#u8
+    let i3 ← start + 4#usize
+    let path4 ← Array.update path3 i3 99#u8
+    let i4 ← start + 5#usize
+    let path5 ← Array.update path4 i4 47#u8
+    ok (path5, start)
+  else
+    let (path, pos) ←
+      maps.format_proc_status_loop tid
+        (Array.make 24#usize [
+          47#u8, 112#u8, 114#u8, 111#u8, 99#u8, 47#u8, 48#u8, 48#u8, 48#u8,
+          48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 47#u8, 115#u8,
+          116#u8, 97#u8, 116#u8, 117#u8, 115#u8, 0#u8
+          ]) 16#usize
+    let start ← pos - 6#usize
+    let path1 ← Array.update path start 47#u8
+    let i ← start + 1#usize
+    let path2 ← Array.update path1 i 112#u8
+    let i1 ← start + 2#usize
+    let path3 ← Array.update path2 i1 114#u8
+    let i2 ← start + 3#usize
+    let path4 ← Array.update path3 i2 111#u8
+    let i3 ← start + 4#usize
+    let path5 ← Array.update path4 i3 99#u8
+    let i4 ← start + 5#usize
+    let path6 ← Array.update path5 i4 47#u8
+    ok (path6, start)
+
+/-- [inline_hook_core::maps::signal_is_blocked]:
+    Source: 'src/runtime/maps.rs', lines 301:0-306:1
+    Visibility: public -/
+def maps.signal_is_blocked
+  (mask : Std.Usize) (sig : Std.Usize) : RustM Bool := do
+  if sig = 0#usize
+  then ok true
+  else
+    if sig > 64#usize
+    then ok true
+    else
+      let i ← sig - 1#usize
+      let i1 ← 1#usize <<< i
+      let i2 ← lift (mask &&& i1)
+      ok (i2 != 0#usize)
+
+/-- [inline_hook_core::maps::stat_field]: loop body 0:
+    Source: 'src/runtime/maps.rs', lines 312:4-314:5 -/
+@[rust_loop_body]
+def maps.stat_field_loop0.body
+  (line : Slice Std.U8) (pos : Std.Usize) :
+  RustM (ControlFlow Std.Usize Std.Usize)
+  := do
+  if pos > 0#usize
+  then
+    let i ← pos - 1#usize
+    let i1 ← Slice.index_usize line i
+    if i1 != 41#u8
+    then ok (cont i)
+    else ok (done pos)
+  else ok (done pos)
+
+/-- [inline_hook_core::maps::stat_field]: loop 0:
+    Source: 'src/runtime/maps.rs', lines 312:4-314:5 -/
+@[rust_loop]
+def maps.stat_field_loop0
+  (line : Slice Std.U8) (pos : Std.Usize) : RustM Std.Usize := do
+  loop
+    (fun pos1 => maps.stat_field_loop0.body line pos1)
+    pos
+
+/-- [inline_hook_core::maps::stat_field]: loop body 1:
+    Source: 'src/runtime/maps.rs', lines 317:4-328:5 -/
+@[rust_loop_body]
+def maps.stat_field_loop1.body
+  (line : Slice Std.U8) (skip : Std.Usize) (pos : Std.Usize)
+  (start : Std.Usize) :
+  RustM (ControlFlow (Std.Usize × Std.Usize × Std.Usize) (Std.Usize ×
+    Std.Usize × Std.Usize))
+  := do
+  let i ← core.slice.Slice.len line
+  if pos < i
+  then
+    let i1 ← Slice.index_usize line pos
+    let b ←
+      match i1 with
+      | 32#uscalar => ok true
+      | _ =>
+        if 9#u8 <= i1
+        then if i1 <= 13#u8
+             then ok true
+             else ok false
+        else ok false
+    if b
+    then
+      if start < pos
+      then
+        if skip = 0#usize
+        then ok (done (skip, pos, start))
+        else
+          let skip1 ← skip - 1#usize
+          let start1 ← pos + 1#usize
+          ok (cont (skip1, start1, start1))
+      else let start1 ← pos + 1#usize
+           ok (cont (skip, start1, start1))
+    else let pos1 ← pos + 1#usize
+         ok (cont (skip, pos1, start))
+  else ok (done (skip, pos, start))
+
+/-- [inline_hook_core::maps::stat_field]: loop 1:
+    Source: 'src/runtime/maps.rs', lines 317:4-328:5 -/
+@[rust_loop]
+def maps.stat_field_loop1
+  (line : Slice Std.U8) (skip : Std.Usize) (pos : Std.Usize)
+  (start : Std.Usize) :
+  RustM (Std.Usize × Std.Usize × Std.Usize)
+  := do
+  loop
+    (fun (skip1, pos1, start1) => maps.stat_field_loop1.body line skip1 pos1
+      start1)
+    (skip, pos, start)
+
+/-- [inline_hook_core::maps::stat_field]:
+    Source: 'src/runtime/maps.rs', lines 309:0-331:1 -/
+def maps.stat_field
+  (line : Slice Std.U8) (skip : Std.Usize) :
+  RustM (core.option.Option (Slice Std.U8))
+  := do
+  let pos ← core.slice.Slice.len line
+  if pos = 0#usize
+  then ok core.option.Option.None
+  else
+    let i ← pos - 1#usize
+    let i1 ← Slice.index_usize line i
+    if i1 != 10#u8
+    then ok core.option.Option.None
+    else
+      let pos1 ← maps.stat_field_loop0 line pos
+      if pos1 = 0#usize
+      then ok core.option.Option.None
+      else
+        let (skip1, pos2, start) ← maps.stat_field_loop1 line skip pos1 pos1
+        if skip1 != 0#usize
+        then ok core.option.Option.None
+        else
+          core.slice.Slice.get
+            (core.ops.range.RangeUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+            Std.U8) line { start, «end» := pos2 }
+
+/-- [inline_hook_core::maps::parse_stat_starttime]:
+    Source: 'src/runtime/maps.rs', lines 334:0-336:1
+    Visibility: public -/
+def maps.parse_stat_starttime
+  (line : Slice Std.U8) : RustM (core.option.Option Std.Usize) := do
+  let o ← maps.stat_field line 19#usize
+  let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let r ← maps.parse_uint val 10#u32
+    core.result.Result.ok r
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+      Std.Usize residual
+
+/-- [inline_hook_core::sync::MAX_EINTR_RETRIES]
+    Source: 'src/runtime/sync.rs', lines 42:0-42:40
+    Visibility: public -/
+@[global_simps, irreducible] def sync.MAX_EINTR_RETRIES : Std.Usize := 64#usize
+
+/-- [inline_hook_core::os_ops::read_proc_once_ops]: loop body 0:
+    Source: 'src/runtime/os_ops.rs', lines 23:4-39:1
+    Visibility: public -/
+@[rust_loop_body]
+def os_ops.read_proc_once_ops_loop.body
+  {T0 : Type _} (LinuxOsT0U8Inst : os_ops.LinuxOs T0 Std.U8)
+  (iter : core.ops.range.Range Std.Usize) (os : T0)
+  (buf : Array Std.U8 512#usize) (used : Std.Usize) :
+  RustM (ControlFlow ((core.ops.range.Range Std.Usize) × T0 × (Array Std.U8
+    512#usize) × Std.Usize) ((core.option.Option Std.Usize) × T0))
+  := do
+  let (o, iter1) ←
+    core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next
+      core.Usize.Insts.CoreIterRangeStep iter
   match o with
-  | core.option.Option.None => ok false
-  | core.option.Option.Some start =>
-    let work ←
-      core.array.repeat 32#usize stack_args.St.Insts.CoreCloneClone
-        {
-          pos := start,
-          sp := 0#i32,
-          fp := 1#i32,
-          saved := 0#i32,
-          called := false
-        }
-    let seen ←
-      core.array.repeat 64#usize stack_args.St.Insts.CoreCloneClone
-        {
-          pos := start,
-          sp := 0#i32,
-          fp := 1#i32,
-          saved := 0#i32,
-          called := false
-        }
-    stack_args.register_only_loop code arm work seen 1#usize 1#usize 0#usize
-      { pos := start, sp := 0#i32, fp := 1#i32, saved := 0#i32, called := false
-      } false
+  | core.option.Option.None => ok (done (core.option.Option.None, os))
+  | core.option.Option.Some _ =>
+    let (s, as_mut_slice_back) ← core.array.Array.as_mut_slice buf
+    let (o1, get_mut_back) ←
+      core.slice.Slice.get_mut
+        (core.ops.range.RangeFromUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+        Std.U8) s { start := used }
+    match o1 with
+    | core.option.Option.None => ok (done (core.option.Option.None, os))
+    | core.option.Option.Some dst =>
+      let (rc, os1, dst1) ← LinuxOsT0U8Inst.read os dst
+      if rc = abi.EINTR
+      then
+        let s1 := get_mut_back (core.option.Option.Some dst1)
+        let buf1 := as_mut_slice_back s1
+        ok (cont (iter1, os1, buf1, used))
+      else
+        if rc < 0#isize
+        then ok (done (core.option.Option.None, os1))
+        else
+          let i ← lift (IScalar.hcast .Usize rc)
+          let i1 ← 512#usize - used
+          if i > i1
+          then ok (done (core.option.Option.None, os1))
+          else
+            let i2 ← lift (IScalar.hcast .Usize rc)
+            let used1 ← used + i2
+            if used1 = 0#usize
+            then ok (done (core.option.Option.None, os1))
+            else
+              if rc = 0#isize
+              then
+                let s1 := get_mut_back (core.option.Option.Some dst1)
+                let buf1 := as_mut_slice_back s1
+                let s2 ← core.array.Array.as_slice buf1
+                let o2 ←
+                  core.slice.Slice.get
+                    (core.ops.range.RangeToUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+                    Std.U8) s2 { «end» := used1 }
+                let cf ←
+                  core.option.Option.Insts.CoreOpsTry_traitTry.branch o2
+                match cf with
+                | core.ops.control_flow.ControlFlow.Continue val =>
+                  let o3 ← maps.parse_stat_starttime val
+                  ok (done (o3, os1))
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  let o3 ←
+                    core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                      Std.Usize residual
+                  ok (done (o3, os1))
+              else
+                if used1 = 512#usize
+                then
+                  let s1 := get_mut_back (core.option.Option.Some dst1)
+                  let buf1 := as_mut_slice_back s1
+                  let s2 ← core.array.Array.as_slice buf1
+                  let o2 ←
+                    core.slice.Slice.get
+                      (core.ops.range.RangeToUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+                      Std.U8) s2 { «end» := used1 }
+                  let cf ←
+                    core.option.Option.Insts.CoreOpsTry_traitTry.branch o2
+                  match cf with
+                  | core.ops.control_flow.ControlFlow.Continue val =>
+                    let o3 ← maps.parse_stat_starttime val
+                    ok (done (o3, os1))
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    let o3 ←
+                      core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                        Std.Usize residual
+                    ok (done (o3, os1))
+                else
+                  let s1 := get_mut_back (core.option.Option.Some dst1)
+                  let buf1 := as_mut_slice_back s1
+                  ok (cont (iter1, os1, buf1, used1))
+
+/-- [inline_hook_core::os_ops::read_proc_once_ops]: loop 0:
+    Source: 'src/runtime/os_ops.rs', lines 23:4-39:1
+    Visibility: public -/
+@[rust_loop]
+def os_ops.read_proc_once_ops_loop
+  {T0 : Type _} (LinuxOsT0U8Inst : os_ops.LinuxOs T0 Std.U8)
+  (iter : core.ops.range.Range Std.Usize) (os : T0)
+  (buf : Array Std.U8 512#usize) (used : Std.Usize) :
+  RustM ((core.option.Option Std.Usize) × T0)
+  := do
+  loop
+    (fun (iter1, os1, buf1, used1) => os_ops.read_proc_once_ops_loop.body
+      LinuxOsT0U8Inst iter1 os1 buf1 used1)
+    (iter, os, buf, used)
+
+/-- [inline_hook_core::os_ops::read_proc_once_ops]:
+    Source: 'src/runtime/os_ops.rs', lines 20:0-39:1
+    Visibility: public -/
+def os_ops.read_proc_once_ops
+  {T0 : Type _} (LinuxOsT0U8Inst : os_ops.LinuxOs T0 Std.U8) (os : T0) :
+  RustM ((core.option.Option Std.Usize) × T0)
+  := do
+  let buf ← core.array.repeat 512#usize core.U8.Insts.CoreCloneClone 0#u8
+  os_ops.read_proc_once_ops_loop LinuxOsT0U8Inst
+    { start := 0#usize, «end» := sync.MAX_EINTR_RETRIES } os buf 0#usize
+
+/-- [inline_hook_core::sync::MAX_PROC_READS]
+    Source: 'src/runtime/sync.rs', lines 40:0-40:44
+    Visibility: public -/
+@[global_simps, irreducible]
+def sync.MAX_PROC_READS : Std.Usize := 1000000#usize
+
+/-- [inline_hook_core::os_ops::feed]: loop body 0:
+    Source: 'src/runtime/os_ops.rs', lines 87:4-102:1 -/
+@[rust_loop_body]
+def os_ops.feed_loop.body
+  {T0 : Type _} (LinesInst : os_ops.Lines T0) (chunk : Array Std.U8 512#usize)
+  (count : Std.Usize) (iter : core.ops.range.Range Std.Usize) (visit : T0)
+  (line : Array Std.U8 512#usize) (used : Std.Usize) (truncated : Bool)
+  (start : Std.Usize) :
+  RustM (ControlFlow ((core.ops.range.Range Std.Usize) × T0 × (Array Std.U8
+    512#usize) × Std.Usize × Bool × Std.Usize) ((core.result.Result Bool
+    Std.I32) × T0 × (Array Std.U8 512#usize) × Std.Usize × Bool))
+  := do
+  let (o, iter1) ←
+    core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next
+      core.Usize.Insts.CoreIterRangeStep iter
+  match o with
+  | core.option.Option.None =>
+    ok (done (core.result.Result.Ok false, visit, line, used, truncated))
+  | core.option.Option.Some i =>
+    let «end» ← i + 1#usize
+    let s ← core.array.Array.as_slice chunk
+    let o1 ←
+      core.slice.Slice.get (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT
+        Std.U8) s i
+    let r ← core.option.Option.ok_or o1 abi.ENOSPC
+    let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      if val = 10#u8
+      then
+        let o2 ←
+          core.slice.Slice.get
+            (core.ops.range.RangeUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+            Std.U8) s { start, «end» }
+        let r1 ← core.option.Option.ok_or o2 abi.ENOSPC
+        let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
+        match cf1 with
+        | core.ops.control_flow.ControlFlow.Continue val1 =>
+          let (b, line1, used1, truncated1) ←
+            maps.push_line line used truncated val1
+          if b
+          then
+            let s1 ← core.array.Array.as_slice line1
+            let o3 ←
+              core.slice.Slice.get
+                (core.ops.range.RangeToUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+                Std.U8) s1 { «end» := used1 }
+            let r2 ← core.option.Option.ok_or o3 abi.ENOSPC
+            let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r2
+            match cf2 with
+            | core.ops.control_flow.ControlFlow.Continue val2 =>
+              let (r3, visit1) ← LinesInst.visit visit val2 truncated1
+              let cf3 ←
+                core.result.Result.Insts.CoreOpsTry_traitTry.branch r3
+              match cf3 with
+              | core.ops.control_flow.ControlFlow.Continue val3 =>
+                if val3
+                then
+                  ok (done (core.result.Result.Ok true, visit1, line1, used1,
+                    truncated1))
+                else ok (cont (iter1, visit1, line1, 0#usize, false, «end»))
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                let r4 ←
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                    Bool (core.convert.From.Blanket Std.I32) residual
+                ok (done (r4, visit1, line1, used1, truncated1))
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              let r3 ←
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                  Bool (core.convert.From.Blanket Std.I32) residual
+              ok (done (r3, visit, line1, used1, truncated1))
+          else ok (cont (iter1, visit, line1, used1, truncated1, «end»))
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let r2 ←
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+              Bool (core.convert.From.Blanket Std.I32) residual
+          ok (done (r2, visit, line, used, truncated))
+      else
+        if «end» = count
+        then
+          let o2 ←
+            core.slice.Slice.get
+              (core.ops.range.RangeUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+              Std.U8) s { start, «end» }
+          let r1 ← core.option.Option.ok_or o2 abi.ENOSPC
+          let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
+          match cf1 with
+          | core.ops.control_flow.ControlFlow.Continue val1 =>
+            let (b, line1, used1, truncated1) ←
+              maps.push_line line used truncated val1
+            if b
+            then
+              let s1 ← core.array.Array.as_slice line1
+              let o3 ←
+                core.slice.Slice.get
+                  (core.ops.range.RangeToUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+                  Std.U8) s1 { «end» := used1 }
+              let r2 ← core.option.Option.ok_or o3 abi.ENOSPC
+              let cf2 ←
+                core.result.Result.Insts.CoreOpsTry_traitTry.branch r2
+              match cf2 with
+              | core.ops.control_flow.ControlFlow.Continue val2 =>
+                let (r3, visit1) ← LinesInst.visit visit val2 truncated1
+                let cf3 ←
+                  core.result.Result.Insts.CoreOpsTry_traitTry.branch r3
+                match cf3 with
+                | core.ops.control_flow.ControlFlow.Continue val3 =>
+                  if val3
+                  then
+                    ok (done (core.result.Result.Ok true, visit1, line1, used1,
+                      truncated1))
+                  else
+                    ok (cont (iter1, visit1, line1, 0#usize, false, «end»))
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  let r4 ←
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                      Bool (core.convert.From.Blanket Std.I32) residual
+                  ok (done (r4, visit1, line1, used1, truncated1))
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                let r3 ←
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                    Bool (core.convert.From.Blanket Std.I32) residual
+                ok (done (r3, visit, line1, used1, truncated1))
+            else ok (cont (iter1, visit, line1, used1, truncated1, «end»))
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let r2 ←
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                Bool (core.convert.From.Blanket Std.I32) residual
+            ok (done (r2, visit, line, used, truncated))
+        else ok (cont (iter1, visit, line, used, truncated, start))
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r1 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+          Bool (core.convert.From.Blanket Std.I32) residual
+      ok (done (r1, visit, line, used, truncated))
+
+/-- [inline_hook_core::os_ops::feed]: loop 0:
+    Source: 'src/runtime/os_ops.rs', lines 87:4-102:1 -/
+@[rust_loop]
+def os_ops.feed_loop
+  {T0 : Type _} (LinesInst : os_ops.Lines T0)
+  (iter : core.ops.range.Range Std.Usize) (visit : T0)
+  (chunk : Array Std.U8 512#usize) (count : Std.Usize)
+  (line : Array Std.U8 512#usize) (used : Std.Usize) (truncated : Bool)
+  (start : Std.Usize) :
+  RustM ((core.result.Result Bool Std.I32) × T0 × (Array Std.U8 512#usize) ×
+    Std.Usize × Bool)
+  := do
+  loop
+    (fun (iter1, visit1, line1, used1, truncated1, start1) =>
+      os_ops.feed_loop.body LinesInst chunk count iter1 visit1 line1 used1
+      truncated1 start1)
+    (iter, visit, line, used, truncated, start)
+
+/-- [inline_hook_core::os_ops::feed]:
+    Source: 'src/runtime/os_ops.rs', lines 78:0-102:1 -/
+@[reducible]
+def os_ops.feed
+  {T0 : Type _} (LinesInst : os_ops.Lines T0) (visit : T0)
+  (chunk : Array Std.U8 512#usize) (count : Std.Usize)
+  (line : Array Std.U8 512#usize) (used : Std.Usize) (truncated : Bool) :
+  RustM ((core.result.Result Bool Std.I32) × T0 × (Array Std.U8 512#usize) ×
+    Std.Usize × Bool)
+  := do
+  os_ops.feed_loop LinesInst { start := 0#usize, «end» := count } visit chunk
+    count line used truncated 0#usize
+
+/-- [inline_hook_core::os_ops::each_line_read_ops]: loop body 0:
+    Source: 'src/runtime/os_ops.rs', lines 47:4-76:1
+    Visibility: public -/
+@[rust_loop_body]
+def os_ops.each_line_read_ops_loop.body
+  {T0 : Type _} {T1 : Type _} (LinuxOsT0U8Inst : os_ops.LinuxOs T0 Std.U8)
+  (LinesInst : os_ops.Lines T1) (iter : core.ops.range.Range Std.Usize)
+  (os : T0) (visit : T1) (chunk : Array Std.U8 512#usize)
+  (line : Array Std.U8 512#usize) (used : Std.Usize) (truncated : Bool) :
+  RustM (ControlFlow ((core.ops.range.Range Std.Usize) × T0 × T1 × (Array
+    Std.U8 512#usize) × (Array Std.U8 512#usize) × Std.Usize × Bool)
+    ((core.result.Result Unit Std.I32) × T0 × T1))
+  := do
+  let (o, iter1) ←
+    core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next
+      core.Usize.Insts.CoreIterRangeStep iter
+  match o with
+  | core.option.Option.None =>
+    ok (done (core.result.Result.Err abi.EBUSY, os, visit))
+  | core.option.Option.Some _ =>
+    let (s, as_mut_slice_back) ← core.array.Array.as_mut_slice chunk
+    let (rc, os1, s1) ← LinuxOsT0U8Inst.read os s
+    if rc = abi.EINTR
+    then
+      let chunk1 := as_mut_slice_back s1
+      ok (cont (iter1, os1, visit, chunk1, line, used, truncated))
+    else
+      if rc < 0#isize
+      then
+        let i ← lift (IScalar.cast .I32 rc)
+        ok (done (core.result.Result.Err i, os1, visit))
+      else
+        if rc = 0#isize
+        then
+          if used != 0#usize
+          then
+            let s2 ← core.array.Array.as_slice line
+            let o1 ←
+              core.slice.Slice.get
+                (core.ops.range.RangeToUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+                Std.U8) s2 { «end» := used }
+            let r ← core.option.Option.ok_or o1 abi.ENOSPC
+            let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+            match cf with
+            | core.ops.control_flow.ControlFlow.Continue val =>
+              let (r1, visit1) ← LinesInst.visit visit val truncated
+              let cf1 ←
+                core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
+              match cf1 with
+              | core.ops.control_flow.ControlFlow.Continue _ =>
+                ok (done (core.result.Result.Ok (), os1, visit1))
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                let r2 ←
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                    Unit (core.convert.From.Blanket Std.I32) residual
+                ok (done (r2, os1, visit1))
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              let r1 ←
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                  Unit (core.convert.From.Blanket Std.I32) residual
+              ok (done (r1, os1, visit))
+          else
+            if truncated
+            then
+              let s2 ← core.array.Array.as_slice line
+              let o1 ←
+                core.slice.Slice.get
+                  (core.ops.range.RangeToUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+                  Std.U8) s2 { «end» := used }
+              let r ← core.option.Option.ok_or o1 abi.ENOSPC
+              let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+              match cf with
+              | core.ops.control_flow.ControlFlow.Continue val =>
+                let (r1, visit1) ← LinesInst.visit visit val truncated
+                let cf1 ←
+                  core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
+                match cf1 with
+                | core.ops.control_flow.ControlFlow.Continue _ =>
+                  ok (done (core.result.Result.Ok (), os1, visit1))
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  let r2 ←
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                      Unit (core.convert.From.Blanket Std.I32) residual
+                  ok (done (r2, os1, visit1))
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                let r1 ←
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                    Unit (core.convert.From.Blanket Std.I32) residual
+                ok (done (r1, os1, visit))
+            else ok (done (core.result.Result.Ok (), os1, visit))
+        else
+          if rc > 512#isize
+          then ok (done (core.result.Result.Err abi.ENOSPC, os1, visit))
+          else
+            let chunk1 := as_mut_slice_back s1
+            let i ← lift (IScalar.hcast .Usize rc)
+            let (r, visit1, line1, used1, truncated1) ←
+              os_ops.feed LinesInst visit chunk1 i line used truncated
+            let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+            match cf with
+            | core.ops.control_flow.ControlFlow.Continue val =>
+              if val
+              then ok (done (core.result.Result.Ok (), os1, visit1))
+              else
+                ok (cont (iter1, os1, visit1, chunk1, line1, used1,
+                  truncated1))
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              let r1 ←
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+                  Unit (core.convert.From.Blanket Std.I32) residual
+              ok (done (r1, os1, visit1))
+
+/-- [inline_hook_core::os_ops::each_line_read_ops]: loop 0:
+    Source: 'src/runtime/os_ops.rs', lines 47:4-76:1
+    Visibility: public -/
+@[rust_loop]
+def os_ops.each_line_read_ops_loop
+  {T0 : Type _} {T1 : Type _} (LinuxOsT0U8Inst : os_ops.LinuxOs T0 Std.U8)
+  (LinesInst : os_ops.Lines T1) (iter : core.ops.range.Range Std.Usize)
+  (os : T0) (visit : T1) (chunk : Array Std.U8 512#usize)
+  (line : Array Std.U8 512#usize) (used : Std.Usize) (truncated : Bool) :
+  RustM ((core.result.Result Unit Std.I32) × T0 × T1)
+  := do
+  loop
+    (fun (iter1, os1, visit1, chunk1, line1, used1, truncated1) =>
+      os_ops.each_line_read_ops_loop.body LinuxOsT0U8Inst LinesInst iter1 os1
+      visit1 chunk1 line1 used1 truncated1)
+    (iter, os, visit, chunk, line, used, truncated)
+
+/-- [inline_hook_core::os_ops::each_line_read_ops]:
+    Source: 'src/runtime/os_ops.rs', lines 42:0-76:1
+    Visibility: public -/
+def os_ops.each_line_read_ops
+  {T0 : Type _} {T1 : Type _} (LinuxOsT0U8Inst : os_ops.LinuxOs T0 Std.U8)
+  (LinesInst : os_ops.Lines T1) (os : T0) (visit : T1) :
+  RustM ((core.result.Result Unit Std.I32) × T0 × T1)
+  := do
+  let chunk ← core.array.repeat 512#usize core.U8.Insts.CoreCloneClone 0#u8
+  os_ops.each_line_read_ops_loop LinuxOsT0U8Inst LinesInst
+    { start := 0#usize, «end» := sync.MAX_PROC_READS } os visit chunk chunk
+    0#usize false
+
+/-- [inline_hook_core::os_ops::aux_value_ops::{impl core::ops::function::FnOnce<(inline_hook_core::Error,), i32> for inline_hook_core::os_ops::aux_value_ops::{closure}<'_0, T0>}::call_once]:
+    Source: 'src/runtime/os_ops.rs', lines 113:77-113:89 -/
+def
+  os_ops.aux_value_ops.closure.Insts.CoreOpsFunctionFnOnceTupleErrorI32.call_once
+  {T0 : Type _} (LinuxOsT0UsizeInst : os_ops.LinuxOs T0 Std.Usize)
+  (c : os_ops.aux_value_ops.closure T0) (tupled_args : Error) :
+  RustM Std.I32
+  := do
+  let tupled_args1 := read_discriminant tupled_args
+  ok (UScalar.hcast .I32 tupled_args1)
+
+/-- Trait implementation: [inline_hook_core::os_ops::aux_value_ops::{impl core::ops::function::FnOnce<(inline_hook_core::Error,), i32> for inline_hook_core::os_ops::aux_value_ops::{closure}<'_0, T0>}]
+    Source: 'src/runtime/os_ops.rs', lines 113:77-113:89 -/
+@[reducible]
+def os_ops.aux_value_ops.closure.Insts.CoreOpsFunctionFnOnceTupleErrorI32 {T0 :
+  Type _} (LinuxOsT0UsizeInst : os_ops.LinuxOs T0 Std.Usize) :
+  core.ops.function.FnOnce (os_ops.aux_value_ops.closure T0) Error Std.I32 := {
+  call_once :=
+    os_ops.aux_value_ops.closure.Insts.CoreOpsFunctionFnOnceTupleErrorI32.call_once
+    LinuxOsT0UsizeInst
+}
+
+/-- [inline_hook_core::os_ops::aux_value_ops]: loop body 0:
+    Source: 'src/runtime/os_ops.rs', lines 106:13-120:1
+    Visibility: public -/
+@[rust_loop_body]
+def os_ops.aux_value_ops_loop.body
+  {T0 : Type _} (LinuxOsT0UsizeInst : os_ops.LinuxOs T0 Std.Usize)
+  (key : Std.Usize) (iter : core.ops.range.Range Std.Usize) (os : T0)
+  (data : Array Std.Usize 128#usize) :
+  RustM (ControlFlow ((core.ops.range.Range Std.Usize) × T0 × (Array
+    Std.Usize 128#usize)) ((core.result.Result Std.Usize Std.I32) × T0))
+  := do
+  let (o, iter1) ←
+    core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next
+      core.Usize.Insts.CoreIterRangeStep iter
+  match o with
+  | core.option.Option.None => ok (done (core.result.Result.Err abi.EBUSY, os))
+  | core.option.Option.Some _ =>
+    let (s, as_mut_slice_back) ← core.array.Array.as_mut_slice data
+    let (rc, os1, s1) ← LinuxOsT0UsizeInst.read os s
+    if rc = abi.EINTR
+    then let data1 := as_mut_slice_back s1
+         ok (cont (iter1, os1, data1))
+    else
+      let r ← abi.read_step 0#usize 1024#usize rc false
+      match r with
+      | abi.Read.More => ok (done (core.result.Result.Err abi.ENOSPC, os1))
+      | abi.Read.Done «end» =>
+        let data1 := as_mut_slice_back s1
+        let s2 ← core.array.Array.as_slice data1
+        let i ← «end» / 8#usize
+        let o1 ←
+          core.slice.Slice.get
+            (core.ops.range.RangeToUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+            Std.Usize) s2 { «end» := i }
+        let r1 ← core.option.Option.ok_or o1 abi.ENOSPC
+        let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
+        match cf with
+        | core.ops.control_flow.ControlFlow.Continue val =>
+          let r2 ← layout.aux val key
+          let r3 ←
+            core.result.Result.map_err
+              (os_ops.aux_value_ops.closure.Insts.CoreOpsFunctionFnOnceTupleErrorI32
+              LinuxOsT0UsizeInst) r2 ()
+          ok (done (r3, os1))
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let r2 ←
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+              Std.Usize (core.convert.From.Blanket Std.I32) residual
+          ok (done (r2, os1))
+      | abi.Read.Failed err => ok (done (core.result.Result.Err err, os1))
+
+/-- [inline_hook_core::os_ops::aux_value_ops]: loop 0:
+    Source: 'src/runtime/os_ops.rs', lines 106:13-120:1
+    Visibility: public -/
+@[rust_loop]
+def os_ops.aux_value_ops_loop
+  {T0 : Type _} (LinuxOsT0UsizeInst : os_ops.LinuxOs T0 Std.Usize)
+  (iter : core.ops.range.Range Std.Usize) (os : T0) (key : Std.Usize)
+  (data : Array Std.Usize 128#usize) :
+  RustM ((core.result.Result Std.Usize Std.I32) × T0)
+  := do
+  loop
+    (fun (iter1, os1, data1) => os_ops.aux_value_ops_loop.body
+      LinuxOsT0UsizeInst key iter1 os1 data1)
+    (iter, os, data)
+
+/-- [inline_hook_core::os_ops::aux_value_ops]:
+    Source: 'src/runtime/os_ops.rs', lines 104:0-120:1
+    Visibility: public -/
+def os_ops.aux_value_ops
+  {T0 : Type _} (LinuxOsT0UsizeInst : os_ops.LinuxOs T0 Std.Usize) (os : T0)
+  (key : Std.Usize) :
+  RustM ((core.result.Result Std.Usize Std.I32) × T0)
+  := do
+  let data ←
+    core.array.repeat 128#usize core.Usize.Insts.CoreCloneClone 0#usize
+  os_ops.aux_value_ops_loop LinuxOsT0UsizeInst
+    { start := 0#usize, «end» := sync.MAX_EINTR_RETRIES } os key data
+
+/-- [inline_hook_core::os_ops::bti_ops]: loop body 0:
+    Source: 'src/runtime/os_ops.rs', lines 124:4-138:1
+    Visibility: public -/
+@[rust_loop_body]
+def os_ops.bti_ops_loop.body
+  (flags : Slice Std.U8) (iter : core.ops.range.Range Std.Usize)
+  (start : Std.Usize) :
+  RustM (ControlFlow ((core.ops.range.Range Std.Usize) × Std.Usize) Bool)
+  := do
+  let (o, iter1) ←
+    core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next
+      core.Usize.Insts.CoreIterRangeStep iter
+  match o with
+  | core.option.Option.None =>
+    let o1 ←
+      core.slice.Slice.get
+        (core.ops.range.RangeFromUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+        Std.U8) flags { start }
+    match o1 with
+    | core.option.Option.None => ok (done false)
+    | core.option.Option.Some token =>
+      let b ← maps.bti_token token
+      ok (done b)
+  | core.option.Option.Some i =>
+    let i1 ← Slice.index_usize flags i
+    let (iter2, b) ←
+      match i1 with
+      | 32#uscalar => ok (iter1, true)
+      | _ =>
+        if 9#u8 <= i1
+        then
+          do
+          let b1 ← if i1 <= 13#u8
+                     then ok true
+                     else ok false
+          ok (iter1, b1)
+        else ok (iter1, false)
+    if b
+    then
+      let o1 ←
+        core.slice.Slice.get
+          (core.ops.range.RangeUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+          Std.U8) flags { start, «end» := i }
+      match o1 with
+      | core.option.Option.None =>
+        let start1 ← i + 1#usize
+        ok (cont (iter2, start1))
+      | core.option.Option.Some token =>
+        let b1 ← maps.bti_token token
+        if b1
+        then ok (done true)
+        else let start1 ← i + 1#usize
+             ok (cont (iter2, start1))
+    else ok (cont (iter2, start))
+
+/-- [inline_hook_core::os_ops::bti_ops]: loop 0:
+    Source: 'src/runtime/os_ops.rs', lines 124:4-138:1
+    Visibility: public -/
+@[rust_loop]
+def os_ops.bti_ops_loop
+  (iter : core.ops.range.Range Std.Usize) (flags : Slice Std.U8)
+  (start : Std.Usize) :
+  RustM Bool
+  := do
+  loop
+    (fun (iter1, start1) => os_ops.bti_ops_loop.body flags iter1 start1)
+    (iter, start)
+
+/-- [inline_hook_core::os_ops::bti_ops]:
+    Source: 'src/runtime/os_ops.rs', lines 122:0-138:1
+    Visibility: public -/
+def os_ops.bti_ops (flags : Slice Std.U8) : RustM Bool := do
+  let i ← core.slice.Slice.len flags
+  os_ops.bti_ops_loop { start := 0#usize, «end» := i } flags 0#usize
+
+/-- [inline_hook_core::os_ops::perms_ops]:
+    Source: 'src/runtime/os_ops.rs', lines 155:0-157:1
+    Visibility: public -/
+def os_ops.perms_ops
+  (line : Slice Std.U8) (addr : Std.Usize) (len : Std.Usize) :
+  RustM (core.option.Option Std.Usize)
+  := do
+  let r ← maps.lookup line addr len
+  core.result.Result.ok r
+
+/-- [inline_hook_core::os_ops::guarded_ops]:
+    Source: 'src/runtime/os_ops.rs', lines 141:0-153:1
+    Visibility: public -/
+def os_ops.guarded_ops
+  (line : Slice Std.U8) («at» : Std.Usize) (target : Bool) (trunc : Bool) :
+  RustM ((core.result.Result (core.option.Option Bool) Std.I32) × Bool)
+  := do
+  let s ←
+    core.array.Array.as_slice
+      (Array.make 8#usize [
+        86#u8, 109#u8, 70#u8, 108#u8, 97#u8, 103#u8, 115#u8, 58#u8
+        ])
+  let b ←
+    core.slice.Slice.starts_with core.U8.Insts.CoreCmpPartialEqU8 line s
+  if b
+  then
+    if target
+    then
+      if trunc
+      then ok (core.result.Result.Err abi.ENOSPC, target)
+      else
+        let o ←
+          core.slice.Slice.get
+            (core.ops.range.RangeFromUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+            Std.U8) line { start := 8#usize }
+        let r ← core.option.Option.ok_or o abi.ENOSPC
+        let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+        match cf with
+        | core.ops.control_flow.ControlFlow.Continue val =>
+          let b1 ← os_ops.bti_ops val
+          ok (core.result.Result.Ok (core.option.Option.Some b1), target)
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let r1 ←
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+              (core.option.Option Bool) (core.convert.From.Blanket Std.I32)
+              residual
+          ok (r1, target)
+    else ok (core.result.Result.Ok core.option.Option.None, target)
+  else
+    let o ← maps.parse_line line
+    let b1 ← core.option.Option.is_some o
+    if b1
+    then
+      let o1 ← os_ops.perms_ops line «at» 1#usize
+      let b2 ← core.option.Option.is_some o1
+      let r ← maps.next_vma target b2
+      let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        ok (core.result.Result.Ok core.option.Option.None, val)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r1 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+            (core.option.Option Bool) (core.convert.From.Blanket Std.I32)
+            residual
+        ok (r1, target)
+    else ok (core.result.Result.Ok core.option.Option.None, target)
+
+/-- [inline_hook_core::os_ops::single_threaded_ops]:
+    Source: 'src/runtime/os_ops.rs', lines 159:0-167:1
+    Visibility: public -/
+def os_ops.single_threaded_ops
+  (line : Slice Std.U8) (trunc : Bool) (found : Bool) :
+  RustM ((core.result.Result Bool Std.I32) × Bool)
+  := do
+  let s ←
+    core.array.Array.as_slice
+      (Array.make 8#usize [
+        84#u8, 104#u8, 114#u8, 101#u8, 97#u8, 100#u8, 115#u8, 58#u8
+        ])
+  let b ←
+    core.slice.Slice.starts_with core.U8.Insts.CoreCmpPartialEqU8 line s
+  if b
+  then
+    if found
+    then ok (core.result.Result.Err abi.EBUSY, found)
+    else
+      if trunc
+      then ok (core.result.Result.Err abi.EBUSY, found)
+      else
+        let b1 ← maps.single_threaded line
+        if b1
+        then ok (core.result.Result.Ok false, true)
+        else ok (core.result.Result.Err abi.EBUSY, found)
+  else ok (core.result.Result.Ok false, found)
+
+/-- [inline_hook_core::os_ops::candidates_ops]:
+    Source: 'src/runtime/os_ops.rs', lines 169:0-185:1
+    Visibility: public -/
+def os_ops.candidates_ops
+  (line : Slice Std.U8) (target : Std.Usize) («end» : Std.Usize)
+  (page : Std.Usize) (arm : Bool) (range : (Std.Usize × Std.Usize))
+  (out : ((Array Std.Usize 64#usize) × Std.Usize × (Std.Usize × Std.Usize)))
+  :
+  RustM ((Std.Usize × Std.Usize) × ((Array Std.Usize 64#usize) × Std.Usize
+    × (Std.Usize × Std.Usize)))
+  := do
+  let o ← maps.parse_line line
+  match o with
+  | core.option.Option.None => ok (range, out)
+  | core.option.Option.Some t =>
+    let (start, stop, prot) := t
+    let (i, i1) := range
+    let i2 ← maps.cover i1 «end» start stop prot abi.RX
+    let hit ←
+      if prot = abi.RX
+      then if start <= target
+           then ok (target < stop)
+           else ok false
+      else ok false
+    let ((a, i3, _), p) ←
+      if hit
+      then ok (out, (start, stop))
+      else let (_, _, p1) := out
+           ok (out, p1)
+    let (i4, a1) ← layout.candidate a i3 target page arm i start
+    let i5 ← layout.larger i stop
+    ok ((i5, i2), (a1, i4, p))
+
+/-- [inline_hook_core::os_ops::validate]:
+    Source: 'src/runtime/os_ops.rs', lines 197:0-199:1
+    Visibility: public -/
+def os_ops.validate
+  (t : (Std.Usize × Std.Usize × Std.Usize × Std.Usize × Std.Usize ×
+  Std.Usize)) :
+  RustM (core.option.Option abi.VerifiedProtect)
+  := do
+  let («at», len, flags, lo, hi, page) := t
+  abi.VerifiedProtect.new «at» len flags lo hi page
+
+/-- [inline_hook_core::os_ops::linux_protect_ops]:
+    Source: 'src/runtime/os_ops.rs', lines 202:0-207:1
+    Visibility: public -/
+def os_ops.linux_protect_ops
+  {T0 : Type _} (ProtectInst : os_ops.Protect T0) (os : T0)
+  (request : (Std.Usize × Std.Usize × Std.Usize × Std.Usize × Std.Usize ×
+  Std.Usize)) :
+  RustM (Std.I32 × T0)
+  := do
+  let o ← os_ops.validate request
+  match o with
+  | core.option.Option.None => ok (abi.EACCES, os)
+  | core.option.Option.Some prot => ProtectInst.apply os prot false
+
+/-- [inline_hook_core::sync::MAX_VMA_STEPS]
+    Source: 'src/runtime/sync.rs', lines 44:0-44:40
+    Visibility: public -/
+@[global_simps, irreducible] def sync.MAX_VMA_STEPS : Std.Usize := 65536#usize
+
+/-- [inline_hook_core::os_ops::darwin_walk]: loop body 0:
+    Source: 'src/runtime/os_ops.rs', lines 246:4-261:1 -/
+@[rust_loop_body]
+def os_ops.darwin_walk_loop.body
+  {T0 : Type _} (DarwinOsInst : os_ops.DarwinOs T0) («end» : Std.Usize)
+  (iter : core.ops.range.Range Std.Usize) (os : T0) («at» : Std.Usize)
+  (want : core.option.Option Std.Usize) :
+  RustM (ControlFlow ((core.ops.range.Range Std.Usize) × T0 × Std.Usize ×
+    (core.option.Option Std.Usize)) ((core.result.Result Std.Usize Std.I32) ×
+    T0))
+  := do
+  let (o, iter1) ←
+    core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next
+      core.Usize.Insts.CoreIterRangeStep iter
+  match o with
+  | core.option.Option.None =>
+    ok (done (core.result.Result.Err abi.EOPNOTSUPP, os))
+  | core.option.Option.Some _ =>
+    let (r, os1) ← DarwinOsInst.region os «at»
+    let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let (lo, hi, flags) := val
+      let mask ← core.option.Option.unwrap_or want flags
+      let next ← maps.cover «at» «end» lo hi flags mask
+      if next > «at»
+      then
+        if next = «end»
+        then ok (done (core.result.Result.Ok mask, os1))
+        else ok (cont (iter1, os1, next, core.option.Option.Some mask))
+      else ok (done (core.result.Result.Err abi.EOPNOTSUPP, os1))
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r1 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+          Std.Usize (core.convert.From.Blanket Std.I32) residual
+      ok (done (r1, os1))
+
+/-- [inline_hook_core::os_ops::darwin_walk]: loop 0:
+    Source: 'src/runtime/os_ops.rs', lines 246:4-261:1 -/
+@[rust_loop]
+def os_ops.darwin_walk_loop
+  {T0 : Type _} (DarwinOsInst : os_ops.DarwinOs T0)
+  (iter : core.ops.range.Range Std.Usize) (os : T0) («at» : Std.Usize)
+  («end» : Std.Usize) (want : core.option.Option Std.Usize) :
+  RustM ((core.result.Result Std.Usize Std.I32) × T0)
+  := do
+  loop
+    (fun (iter1, os1, at1, want1) => os_ops.darwin_walk_loop.body DarwinOsInst
+      «end» iter1 os1 at1 want1)
+    (iter, os, «at», want)
+
+/-- [inline_hook_core::os_ops::darwin_walk]:
+    Source: 'src/runtime/os_ops.rs', lines 244:0-261:1 -/
+@[reducible]
+def os_ops.darwin_walk
+  {T0 : Type _} (DarwinOsInst : os_ops.DarwinOs T0) (os : T0)
+  («at» : Std.Usize) («end» : Std.Usize) :
+  RustM ((core.result.Result Std.Usize Std.I32) × T0)
+  := do
+  os_ops.darwin_walk_loop DarwinOsInst
+    { start := 0#usize, «end» := sync.MAX_VMA_STEPS } os «at» «end»
+    core.option.Option.None
+
+/-- [inline_hook_core::os_ops::darwin_perms_ops]:
+    Source: 'src/runtime/os_ops.rs', lines 236:0-242:1
+    Visibility: public -/
+def os_ops.darwin_perms_ops
+  {T0 : Type _} (DarwinOsInst : os_ops.DarwinOs T0) (os : T0)
+  (addr : Std.Usize) (len : Std.Usize) :
+  RustM ((core.result.Result Std.Usize Std.I32) × T0)
+  := do
+  let o ← core.num.Usize.checked_add addr len
+  let r ← core.option.Option.ok_or o abi.ERANGE
+  let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    if addr = val
+    then ok (core.result.Result.Err abi.EOPNOTSUPP, os)
+    else os_ops.darwin_walk DarwinOsInst os addr val
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+        Std.Usize (core.convert.From.Blanket Std.I32) residual
+    ok (r1, os)
+
+/-- [inline_hook_core::os_ops::darwin_protect_ops]:
+    Source: 'src/runtime/os_ops.rs', lines 209:0-234:1
+    Visibility: public -/
+def os_ops.darwin_protect_ops
+  {T0 : Type _} (DarwinOsInst : os_ops.DarwinOs T0) (os : T0)
+  (request : (Std.Usize × Std.Usize × Std.Usize × Std.Usize × Std.Usize ×
+  Std.Usize)) :
+  RustM (Std.I32 × T0)
+  := do
+  let o ← os_ops.validate request
+  match o with
+  | core.option.Option.None => ok (abi.EACCES, os)
+  | core.option.Option.Some prot =>
+    let addr ← abi.VerifiedProtect.impl.addr prot
+    let size ← abi.VerifiedProtect.impl.size prot
+    let flags ← abi.VerifiedProtect.impl.flags prot
+    let i ← lift (flags &&& 4#usize)
+    if i = 0#usize
+    then
+      let (b, os1) ← DarwinOsInst.spares_callees os prot
+      if b
+      then
+        let (i1, os2) ← DarwinOsInst.ProtectInst.apply os1 prot false
+        if i1 != 0#i32
+        then
+          let i2 ← lift (flags &&& 2#usize)
+          if i2 = 0#usize
+          then ok (abi.EACCES, os2)
+          else
+            let (i3, os3) ← DarwinOsInst.ProtectInst.apply os2 prot true
+            if i3 != 0#i32
+            then ok (abi.EACCES, os3)
+            else
+              let (r, os4) ←
+                os_ops.darwin_perms_ops DarwinOsInst os3 addr size
+              let observed ← core.result.Result.unwrap_or r 0#usize
+              let o1 ← abi.revert flags observed
+              match o1 with
+              | core.option.Option.None => ok (0#i32, os4)
+              | core.option.Option.Some mask =>
+                let (_, _, _, lo, hi, page) := request
+                let o2 ← abi.VerifiedProtect.new addr size mask lo hi page
+                match o2 with
+                | core.option.Option.None => ok (abi.EACCES, os4)
+                | core.option.Option.Some back =>
+                  let (_, os5) ←
+                    DarwinOsInst.ProtectInst.apply os4 back false
+                  ok (abi.EACCES, os5)
+        else
+          let (r, os3) ← os_ops.darwin_perms_ops DarwinOsInst os2 addr size
+          let observed ← core.result.Result.unwrap_or r 0#usize
+          let o1 ← abi.revert flags observed
+          match o1 with
+          | core.option.Option.None => ok (0#i32, os3)
+          | core.option.Option.Some mask =>
+            let (_, _, _, lo, hi, page) := request
+            let o2 ← abi.VerifiedProtect.new addr size mask lo hi page
+            match o2 with
+            | core.option.Option.None => ok (abi.EACCES, os3)
+            | core.option.Option.Some back =>
+              let (_, os4) ← DarwinOsInst.ProtectInst.apply os3 back false
+              ok (abi.EACCES, os4)
+      else ok (abi.EACCES, os1)
+    else
+      let (i1, os1) ← DarwinOsInst.ProtectInst.apply os prot false
+      if i1 != 0#i32
+      then
+        let i2 ← lift (flags &&& 2#usize)
+        if i2 = 0#usize
+        then ok (abi.EACCES, os1)
+        else
+          let (i3, os2) ← DarwinOsInst.ProtectInst.apply os1 prot true
+          if i3 != 0#i32
+          then ok (abi.EACCES, os2)
+          else
+            let (r, os3) ← os_ops.darwin_perms_ops DarwinOsInst os2 addr size
+            let observed ← core.result.Result.unwrap_or r 0#usize
+            let o1 ← abi.revert flags observed
+            match o1 with
+            | core.option.Option.None => ok (0#i32, os3)
+            | core.option.Option.Some mask =>
+              let (_, _, _, lo, hi, page) := request
+              let o2 ← abi.VerifiedProtect.new addr size mask lo hi page
+              match o2 with
+              | core.option.Option.None => ok (abi.EACCES, os3)
+              | core.option.Option.Some back =>
+                let (_, os4) ← DarwinOsInst.ProtectInst.apply os3 back false
+                ok (abi.EACCES, os4)
+      else
+        let (r, os2) ← os_ops.darwin_perms_ops DarwinOsInst os1 addr size
+        let observed ← core.result.Result.unwrap_or r 0#usize
+        let o1 ← abi.revert flags observed
+        match o1 with
+        | core.option.Option.None => ok (0#i32, os2)
+        | core.option.Option.Some mask =>
+          let (_, _, _, lo, hi, page) := request
+          let o2 ← abi.VerifiedProtect.new addr size mask lo hi page
+          match o2 with
+          | core.option.Option.None => ok (abi.EACCES, os2)
+          | core.option.Option.Some back =>
+            let (_, os3) ← DarwinOsInst.ProtectInst.apply os2 back false
+            ok (abi.EACCES, os3)
+
+/-- [inline_hook_core::os_ops::darwin_candidates_ops]: loop body 0:
+    Source: 'src/runtime/os_ops.rs', lines 280:4-292:1
+    Visibility: public -/
+@[rust_loop_body]
+def os_ops.darwin_candidates_ops_loop.body
+  {T0 : Type _} (DarwinOsInst : os_ops.DarwinOs T0) (pc : Std.Usize)
+  (page : Std.Usize) (arm : Bool) (i : Std.Usize) (i1 : Std.Usize)
+  («end» : Std.Usize) (iter : core.ops.range.Range Std.Usize) (os : T0)
+  (low : Std.Usize) (out : Array Std.Usize 64#usize) (count : Std.Usize) :
+  RustM (ControlFlow ((core.ops.range.Range Std.Usize) × T0 × Std.Usize ×
+    (Array Std.Usize 64#usize) × Std.Usize) ((core.result.Result ((Array
+    Std.Usize 64#usize) × Std.Usize × (Std.Usize × Std.Usize)) Std.I32) ×
+    T0))
+  := do
+  let (o, iter1) ←
+    core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next
+      core.Usize.Insts.CoreIterRangeStep iter
+  match o with
+  | core.option.Option.None =>
+    ok (done (core.result.Result.Ok (out, count, (i, i1)), os))
+  | core.option.Option.Some _ =>
+    if low >= «end»
+    then ok (done (core.result.Result.Ok (out, count, (i, i1)), os))
+    else
+      let (r, os1) ← DarwinOsInst.region os low
+      let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        let (high, next, _) := val
+        let (count1, out1) ← layout.candidate out count pc page arm low high
+        if next <= low
+        then ok (done (core.result.Result.Err abi.EOPNOTSUPP, os1))
+        else ok (cont (iter1, os1, next, out1, count1))
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r1 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+            ((Array Std.Usize 64#usize) × Std.Usize × (Std.Usize ×
+            Std.Usize)) (core.convert.From.Blanket Std.I32) residual
+        ok (done (r1, os1))
+
+/-- [inline_hook_core::os_ops::darwin_candidates_ops]: loop 0:
+    Source: 'src/runtime/os_ops.rs', lines 280:4-292:1
+    Visibility: public -/
+@[rust_loop]
+def os_ops.darwin_candidates_ops_loop
+  {T0 : Type _} (DarwinOsInst : os_ops.DarwinOs T0)
+  (iter : core.ops.range.Range Std.Usize) (os : T0) (pc : Std.Usize)
+  (page : Std.Usize) (arm : Bool) (i : Std.Usize) (i1 : Std.Usize)
+  (low : Std.Usize) («end» : Std.Usize) (out : Array Std.Usize 64#usize)
+  (count : Std.Usize) :
+  RustM ((core.result.Result ((Array Std.Usize 64#usize) × Std.Usize ×
+    (Std.Usize × Std.Usize)) Std.I32) × T0)
+  := do
+  loop
+    (fun (iter1, os1, low1, out1, count1) =>
+      os_ops.darwin_candidates_ops_loop.body DarwinOsInst pc page arm i i1
+      «end» iter1 os1 low1 out1 count1)
+    (iter, os, low, out, count)
+
+/-- [inline_hook_core::os_ops::darwin_candidates_ops]:
+    Source: 'src/runtime/os_ops.rs', lines 263:0-292:1
+    Visibility: public -/
+def os_ops.darwin_candidates_ops
+  {T0 : Type _} (DarwinOsInst : os_ops.DarwinOs T0) (os : T0) (pc : Std.Usize)
+  (len : Std.Usize) (page : Std.Usize) (arm : Bool) :
+  RustM ((core.result.Result ((Array Std.Usize 64#usize) × Std.Usize ×
+    (Std.Usize × Std.Usize)) Std.I32) × T0)
+  := do
+  let (r, os1) ← os_ops.darwin_perms_ops DarwinOsInst os pc len
+  let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    if val != abi.RX
+    then ok (core.result.Result.Err abi.EOPNOTSUPP, os1)
+    else
+      let (r1, os2) ← DarwinOsInst.region os1 pc
+      let (os3, i, i1) ←
+        match r1 with
+        | core.result.Result.Ok t =>
+          let (lo, hi, i2) := t
+          match i2.val with
+          | 5 =>
+            if lo <= pc
+            then
+              do
+              let (i3, i4) ← if pc < hi
+                               then ok (lo, hi)
+                               else ok (pc, pc)
+              ok (os2, i3, i4)
+            else ok (os2, pc, pc)
+          | _ => ok (os2, pc, pc)
+        | core.result.Result.Err _ => ok (os2, pc, pc)
+      let (low, «end») ← layout.search pc arm
+      let out ←
+        core.array.repeat 64#usize core.Usize.Insts.CoreCloneClone 0#usize
+      os_ops.darwin_candidates_ops_loop DarwinOsInst
+        { start := 0#usize, «end» := sync.MAX_VMA_STEPS } os3 pc page arm i
+        i1 low «end» out 0#usize
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+        ((Array Std.Usize 64#usize) × Std.Usize × (Std.Usize × Std.Usize))
+        (core.convert.From.Blanket Std.I32) residual
+    ok (r1, os1)
 
 /-- [inline_hook_core::sync::WAITERS]
-    Source: 'src/engine/sync.rs', lines 15:0-15:27
+    Source: 'src/runtime/sync.rs', lines 9:0-9:27
     Visibility: public -/
 @[global_simps, irreducible] def sync.WAITERS : Std.U32 := 1#u32
 
 /-- [inline_hook_core::sync::DIRTY]
-    Source: 'src/engine/sync.rs', lines 17:0-17:25
+    Source: 'src/runtime/sync.rs', lines 11:0-11:25
     Visibility: public -/
 @[global_simps, irreducible] def sync.DIRTY : Std.U32 := 2#u32
 
 /-- [inline_hook_core::sync::POISONED]
-    Source: 'src/engine/sync.rs', lines 19:0-19:35
+    Source: 'src/runtime/sync.rs', lines 13:0-13:35
     Visibility: public -/
 @[global_simps, irreducible] def sync.POISONED : Std.U32 := core.num.U32.MAX
 
 /-- [inline_hook_core::sync::POISONED_U64]
-    Source: 'src/engine/sync.rs', lines 21:0-21:39
+    Source: 'src/runtime/sync.rs', lines 15:0-15:39
     Visibility: public -/
 @[global_simps, irreducible]
 def sync.POISONED_U64 : Std.U64 := core.num.U64.MAX
 
 /-- [inline_hook_core::sync::YIELD_LIMIT]
-    Source: 'src/engine/sync.rs', lines 24:0-24:34
+    Source: 'src/runtime/sync.rs', lines 18:0-18:34
     Visibility: public -/
 @[global_simps, irreducible] def sync.YIELD_LIMIT : Std.Usize := 64#usize
 
 /-- [inline_hook_core::sync::CONTROL_TIMEOUT_NS]
-    Source: 'src/engine/sync.rs', lines 26:0-26:52
+    Source: 'src/runtime/sync.rs', lines 20:0-20:52
     Visibility: public -/
 @[global_simps, irreducible]
 def sync.CONTROL_TIMEOUT_NS : Std.Usize := 2000000000#usize
 
 /-- [inline_hook_core::sync::CONTROL_SLICE_NS]
-    Source: 'src/engine/sync.rs', lines 28:0-28:48
+    Source: 'src/runtime/sync.rs', lines 22:0-22:48
     Visibility: public -/
 @[global_simps, irreducible]
 def sync.CONTROL_SLICE_NS : Std.Usize := 100000000#usize
 
 /-- [inline_hook_core::sync::FALLBACK_ITERS]
-    Source: 'src/engine/sync.rs', lines 30:0-30:37
+    Source: 'src/runtime/sync.rs', lines 24:0-24:37
     Visibility: public -/
 @[global_simps, irreducible] def sync.FALLBACK_ITERS : Std.Usize := 96#usize
 
 /-- [inline_hook_core::sync::MAX_CONTROL_ATTEMPTS]
-    Source: 'src/engine/sync.rs', lines 32:0-32:50
+    Source: 'src/runtime/sync.rs', lines 26:0-26:50
     Visibility: public -/
 @[global_simps, irreducible]
 def sync.MAX_CONTROL_ATTEMPTS : Std.Usize := 1000000#usize
 
 /-- [inline_hook_core::sync::PARK_SLICE_NS]
-    Source: 'src/engine/sync.rs', lines 35:0-35:43
+    Source: 'src/runtime/sync.rs', lines 29:0-29:43
     Visibility: public -/
 @[global_simps, irreducible]
 def sync.PARK_SLICE_NS : Std.Usize := 5000000#usize
 
 /-- [inline_hook_core::sync::PARK_MAX_WAITS]
-    Source: 'src/engine/sync.rs', lines 37:0-37:41
+    Source: 'src/runtime/sync.rs', lines 31:0-31:41
     Visibility: public -/
 @[global_simps, irreducible] def sync.PARK_MAX_WAITS : Std.Usize := 65536#usize
 
 /-- [inline_hook_core::sync::GATE_MAX_RETRIES]
-    Source: 'src/engine/sync.rs', lines 40:0-40:38
+    Source: 'src/runtime/sync.rs', lines 34:0-34:38
     Visibility: public -/
 @[global_simps, irreducible] def sync.GATE_MAX_RETRIES : Std.Usize := 8#usize
 
 /-- [inline_hook_core::sync::DEPTH_MAX_RETRIES]
-    Source: 'src/engine/sync.rs', lines 42:0-42:40
+    Source: 'src/runtime/sync.rs', lines 36:0-36:40
     Visibility: public -/
 @[global_simps, irreducible] def sync.DEPTH_MAX_RETRIES : Std.Usize := 32#usize
 
 /-- [inline_hook_core::sync::POLL_MAX_ITERS]
-    Source: 'src/engine/sync.rs', lines 44:0-44:44
+    Source: 'src/runtime/sync.rs', lines 38:0-38:44
     Visibility: public -/
 @[global_simps, irreducible]
 def sync.POLL_MAX_ITERS : Std.Usize := 1000000#usize
 
-/-- [inline_hook_core::sync::MAX_PROC_READS]
-    Source: 'src/engine/sync.rs', lines 46:0-46:44
-    Visibility: public -/
-@[global_simps, irreducible]
-def sync.MAX_PROC_READS : Std.Usize := 1000000#usize
-
-/-- [inline_hook_core::sync::MAX_EINTR_RETRIES]
-    Source: 'src/engine/sync.rs', lines 48:0-48:40
-    Visibility: public -/
-@[global_simps, irreducible] def sync.MAX_EINTR_RETRIES : Std.Usize := 64#usize
-
-/-- [inline_hook_core::sync::MAX_VMA_STEPS]
-    Source: 'src/engine/sync.rs', lines 50:0-50:40
-    Visibility: public -/
-@[global_simps, irreducible] def sync.MAX_VMA_STEPS : Std.Usize := 65536#usize
-
 /-- [inline_hook_core::sync::MAX_RT_SIGNALS]
-    Source: 'src/engine/sync.rs', lines 52:0-52:37
+    Source: 'src/runtime/sync.rs', lines 46:0-46:37
     Visibility: public -/
 @[global_simps, irreducible] def sync.MAX_RT_SIGNALS : Std.Usize := 28#usize
 
 /-- [inline_hook_core::sync::{impl core::clone::Clone for inline_hook_core::sync::MutexStep}::clone]:
-    Source: 'src/engine/sync.rs', lines 54:9-54:14
+    Source: 'src/runtime/sync.rs', lines 48:9-48:14
     Visibility: public -/
 def sync.MutexStep.Insts.CoreCloneClone.clone
   (self : sync.MutexStep) : RustM sync.MutexStep := do
   ok self
 
 /-- Trait implementation: [inline_hook_core::sync::{impl core::clone::Clone for inline_hook_core::sync::MutexStep}]
-    Source: 'src/engine/sync.rs', lines 54:9-54:14 -/
+    Source: 'src/runtime/sync.rs', lines 48:9-48:14 -/
 @[reducible]
 impl_def sync.MutexStep.Insts.CoreCloneClone : core.clone.Clone sync.MutexStep
   := {
@@ -21199,21 +22397,21 @@ impl_def sync.MutexStep.Insts.CoreCloneClone : core.clone.Clone sync.MutexStep
 }
 
 /-- Trait implementation: [inline_hook_core::sync::{impl core::marker::Copy for inline_hook_core::sync::MutexStep}]
-    Source: 'src/engine/sync.rs', lines 54:16-54:20 -/
+    Source: 'src/runtime/sync.rs', lines 48:16-48:20 -/
 @[reducible]
 def sync.MutexStep.Insts.CoreMarkerCopy : core.marker.Copy sync.MutexStep := {
   cloneCloneInst := sync.MutexStep.Insts.CoreCloneClone
 }
 
 /-- [inline_hook_core::sync::{impl core::clone::Clone for inline_hook_core::sync::GateAcquire}::clone]:
-    Source: 'src/engine/sync.rs', lines 64:9-64:14
+    Source: 'src/runtime/sync.rs', lines 58:9-58:14
     Visibility: public -/
 def sync.GateAcquire.Insts.CoreCloneClone.clone
   (self : sync.GateAcquire) : RustM sync.GateAcquire := do
   ok self
 
 /-- Trait implementation: [inline_hook_core::sync::{impl core::clone::Clone for inline_hook_core::sync::GateAcquire}]
-    Source: 'src/engine/sync.rs', lines 64:9-64:14 -/
+    Source: 'src/runtime/sync.rs', lines 58:9-58:14 -/
 @[reducible]
 impl_def sync.GateAcquire.Insts.CoreCloneClone : core.clone.Clone
   sync.GateAcquire := {
@@ -21223,7 +22421,7 @@ impl_def sync.GateAcquire.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [inline_hook_core::sync::{impl core::marker::Copy for inline_hook_core::sync::GateAcquire}]
-    Source: 'src/engine/sync.rs', lines 64:16-64:20 -/
+    Source: 'src/runtime/sync.rs', lines 58:16-58:20 -/
 @[reducible]
 def sync.GateAcquire.Insts.CoreMarkerCopy : core.marker.Copy sync.GateAcquire
   := {
@@ -21231,7 +22429,7 @@ def sync.GateAcquire.Insts.CoreMarkerCopy : core.marker.Copy sync.GateAcquire
 }
 
 /-- [inline_hook_core::sync::encode_owner]:
-    Source: 'src/engine/sync.rs', lines 77:0-83:1
+    Source: 'src/runtime/sync.rs', lines 71:0-75:1
     Visibility: public -/
 def sync.encode_owner
   (pid : Std.U32) (waiters : Bool) (dirty : Bool) :
@@ -21255,7 +22453,7 @@ def sync.encode_owner
       ok (core.option.Option.Some i3)
 
 /-- [inline_hook_core::sync::encode_mutex]:
-    Source: 'src/engine/sync.rs', lines 88:0-95:1
+    Source: 'src/runtime/sync.rs', lines 80:0-85:1
     Visibility: public -/
 def sync.encode_mutex
   (pid : Std.U32) (tid : Std.U32) (waiters : Bool) (dirty : Bool) :
@@ -21286,7 +22484,7 @@ def sync.encode_mutex
         ok (core.option.Option.Some i6)
 
 /-- [inline_hook_core::sync::needs_wake]:
-    Source: 'src/engine/sync.rs', lines 98:0-100:1
+    Source: 'src/runtime/sync.rs', lines 88:0-90:1
     Visibility: public -/
 def sync.needs_wake (previous_lo : Std.U32) : RustM Bool := do
   if previous_lo != sync.POISONED
@@ -21295,7 +22493,7 @@ def sync.needs_wake (previous_lo : Std.U32) : RustM Bool := do
   else ok false
 
 /-- [inline_hook_core::sync::darwin_wait_micros]:
-    Source: 'src/engine/sync.rs', lines 104:0-116:1
+    Source: 'src/runtime/sync.rs', lines 94:0-106:1
     Visibility: public -/
 def sync.darwin_wait_micros (timeout_ns : Std.Usize) : RustM Std.U32 := do
   let clamped ←
@@ -21308,7 +22506,7 @@ def sync.darwin_wait_micros (timeout_ns : Std.Usize) : RustM Std.U32 := do
   else ok (UScalar.cast .U32 micros)
 
 /-- [inline_hook_core::sync::mutex_step]:
-    Source: 'src/engine/sync.rs', lines 127:0-200:1
+    Source: 'src/runtime/sync.rs', lines 117:0-190:1
     Visibility: public -/
 def sync.mutex_step
   (word : Std.U64) (my_pid : Std.U32) (my_tid : Std.U32) (attempt : Std.Usize)
@@ -21392,7 +22590,7 @@ def sync.mutex_step
                                 sync.CONTROL_SLICE_NS)
 
 /-- [inline_hook_core::sync::gate_acquire]:
-    Source: 'src/engine/sync.rs', lines 203:0-232:1
+    Source: 'src/runtime/sync.rs', lines 193:0-222:1
     Visibility: public -/
 def sync.gate_acquire
   (word : Std.U32) (my_pid : Std.U32) : RustM sync.GateAcquire := do
@@ -21413,7 +22611,7 @@ def sync.gate_acquire
       else ok (sync.GateAcquire.TryClaim word fresh true false)
 
 /-- [inline_hook_core::sync::gate_release]:
-    Source: 'src/engine/sync.rs', lines 235:0-241:1
+    Source: 'src/runtime/sync.rs', lines 225:0-231:1
     Visibility: public -/
 def sync.gate_release
   (draining : Bool) (keep_lock : Bool) (my_pid : Std.U32) : RustM Std.U32 := do
@@ -21429,7 +22627,7 @@ def sync.gate_release
     else ok 0#u32
 
 /-- [inline_hook_core::sync::event_should_wait]:
-    Source: 'src/engine/sync.rs', lines 249:0-256:1
+    Source: 'src/runtime/sync.rs', lines 239:0-246:1
     Visibility: public -/
 def sync.event_should_wait
   (signaled : Std.U32) (writer_alive : Bool) (waits : Std.Usize)
@@ -21443,7 +22641,7 @@ def sync.event_should_wait
   else ok false
 
 /-- [inline_hook_core::sync::poll_should_continue]:
-    Source: 'src/engine/sync.rs', lines 259:0-266:1
+    Source: 'src/runtime/sync.rs', lines 249:0-256:1
     Visibility: public -/
 def sync.poll_should_continue
   (iter : Std.Usize) (max_iters : Std.Usize) (now_ns : Std.Usize)
@@ -21454,140 +22652,338 @@ def sync.poll_should_continue
   then ok (now_ns < deadline_ns)
   else ok false
 
-/-- [inline_hook_core::x86::{impl core::clone::Clone for inline_hook_core::x86::Relative}::clone]:
-    Source: 'src/engine/x86.rs', lines 18:9-18:14
+/-- [inline_hook_core::sync::lock_ops]: loop body 0:
+    Source: 'src/runtime/sync.rs', lines 270:4-306:1
     Visibility: public -/
-def x86.Relative.Insts.CoreCloneClone.clone
-  (self : x86.Relative) : RustM x86.Relative := do
-  ok self
+@[rust_loop_body]
+def sync.lock_ops_loop.body
+  {T0 : Type _} (MutexOsInst : sync.MutexOs T0) (pid : Std.U32) (tid : Std.U32)
+  (timeout : Std.Usize) (iter : core.ops.range.Range Std.Usize) (os : T0) :
+  RustM (ControlFlow ((core.ops.range.Range Std.Usize) × T0)
+    ((core.result.Result Unit Std.I32) × T0))
+  := do
+  let (o, iter1) ←
+    core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next
+      core.Usize.Insts.CoreIterRangeStep iter
+  match o with
+  | core.option.Option.None => ok (done (core.result.Result.Err abi.EBUSY, os))
+  | core.option.Option.Some attempt =>
+    let (word, os1) ← MutexOsInst.load os
+    let i ← lift (UScalar.cast .U32 word)
+    if i = sync.POISONED
+    then ok (done (core.result.Result.Err abi.EIO, os1))
+    else
+      let (os2, elapsed) ←
+        if attempt < sync.YIELD_LIMIT
+        then ok (os1, core.option.Option.None)
+        else
+          do
+          let (elapsed1, os3) ← MutexOsInst.elapsed os1
+          ok (os3, elapsed1)
+      let ms ← sync.mutex_step word pid tid attempt elapsed timeout
+      match ms with
+      | sync.MutexStep.TryClaim expected desired =>
+        let (b, os3) ← MutexOsInst.cas_u64 os2 expected desired true
+        if b
+        then ok (done (core.result.Result.Ok (), os3))
+        else ok (cont (iter1, os3))
+      | sync.MutexStep.TryPoison expected =>
+        let (_, os3) ←
+          MutexOsInst.cas_u64 os2 expected sync.POISONED_U64 false
+        ok (done (core.result.Result.Err abi.EBUSY, os3))
+      | sync.MutexStep.Yield =>
+        let os3 ← MutexOsInst.yield_now os2
+        ok (cont (iter1, os3))
+      | sync.MutexStep.MarkWaiters expected desired =>
+        let (_, os3) ← MutexOsInst.cas_u64 os2 expected desired false
+        ok (cont (iter1, os3))
+      | sync.MutexStep.Sleep expected_lo slice_ns =>
+        let (b, os3) ← MutexOsInst.futex_wait os2 expected_lo slice_ns
+        if b
+        then ok (cont (iter1, os3))
+        else let os4 ← MutexOsInst.yield_now os3
+             ok (cont (iter1, os4))
+      | sync.MutexStep.Fail err => ok (done (core.result.Result.Err err, os2))
 
-/-- Trait implementation: [inline_hook_core::x86::{impl core::clone::Clone for inline_hook_core::x86::Relative}]
-    Source: 'src/engine/x86.rs', lines 18:9-18:14 -/
-@[reducible]
-impl_def x86.Relative.Insts.CoreCloneClone : core.clone.Clone x86.Relative := {
-  clone := x86.Relative.Insts.CoreCloneClone.clone
-  clone_from := core.clone.Clone.clone_from.default
-    x86.Relative.Insts.CoreCloneClone
-}
-
-/-- Trait implementation: [inline_hook_core::x86::{impl core::marker::Copy for inline_hook_core::x86::Relative}]
-    Source: 'src/engine/x86.rs', lines 18:16-18:20 -/
-@[reducible]
-def x86.Relative.Insts.CoreMarkerCopy : core.marker.Copy x86.Relative := {
-  cloneCloneInst := x86.Relative.Insts.CoreCloneClone
-}
-
-/-- Trait implementation: [inline_hook_core::x86::{impl core::marker::StructuralPartialEq for inline_hook_core::x86::Relative}]
-    Source: 'src/engine/x86.rs', lines 18:29-18:38 -/
-@[reducible]
-def x86.Relative.Insts.CoreMarkerStructuralPartialEq :
-  core.marker.StructuralPartialEq x86.Relative := {
-}
-
-/-- Trait implementation: [inline_hook_core::x86::{impl core::cmp::Eq for inline_hook_core::x86::Relative}]
-    Source: 'src/engine/x86.rs', lines 18:40-18:42 -/
-@[reducible]
-def x86.Relative.Insts.CoreCmpEq : core.cmp.Eq x86.Relative := {
-  PartialEqInst := x86.Relative.Insts.CoreCmpPartialEqRelative
-}
-
-/-- [inline_hook_core::x86::{impl core::clone::Clone for inline_hook_core::x86::Instruction}::clone]:
-    Source: 'src/engine/x86.rs', lines 27:9-27:14
+/-- [inline_hook_core::sync::lock_ops]: loop 0:
+    Source: 'src/runtime/sync.rs', lines 270:4-306:1
     Visibility: public -/
-def x86.Instruction.Insts.CoreCloneClone.clone
-  (self : x86.Instruction) : RustM x86.Instruction := do
-  ok self
+@[rust_loop]
+def sync.lock_ops_loop
+  {T0 : Type _} (MutexOsInst : sync.MutexOs T0)
+  (iter : core.ops.range.Range Std.Usize) (os : T0) (pid : Std.U32)
+  (tid : Std.U32) (timeout : Std.Usize) :
+  RustM ((core.result.Result Unit Std.I32) × T0)
+  := do
+  loop
+    (fun (iter1, os1) => sync.lock_ops_loop.body MutexOsInst pid tid timeout
+      iter1 os1)
+    (iter, os)
 
-/-- Trait implementation: [inline_hook_core::x86::{impl core::clone::Clone for inline_hook_core::x86::Instruction}]
-    Source: 'src/engine/x86.rs', lines 27:9-27:14 -/
-@[reducible]
-impl_def x86.Instruction.Insts.CoreCloneClone : core.clone.Clone
-  x86.Instruction := {
-  clone := x86.Instruction.Insts.CoreCloneClone.clone
-  clone_from := core.clone.Clone.clone_from.default
-    x86.Instruction.Insts.CoreCloneClone
-}
-
-/-- Trait implementation: [inline_hook_core::x86::{impl core::marker::Copy for inline_hook_core::x86::Instruction}]
-    Source: 'src/engine/x86.rs', lines 27:16-27:20 -/
-@[reducible]
-def x86.Instruction.Insts.CoreMarkerCopy : core.marker.Copy x86.Instruction
-  := {
-  cloneCloneInst := x86.Instruction.Insts.CoreCloneClone
-}
-
-/-- [inline_hook_core::x86::{impl core::clone::Clone for inline_hook_core::x86::ModRm}::clone]:
-    Source: 'src/engine/x86.rs', lines 39:9-39:14
+/-- [inline_hook_core::sync::lock_ops]:
+    Source: 'src/runtime/sync.rs', lines 268:0-306:1
     Visibility: public -/
-def x86.ModRm.Insts.CoreCloneClone.clone
-  (self : x86.ModRm) : RustM x86.ModRm := do
-  ok self
-
-/-- Trait implementation: [inline_hook_core::x86::{impl core::clone::Clone for inline_hook_core::x86::ModRm}]
-    Source: 'src/engine/x86.rs', lines 39:9-39:14 -/
 @[reducible]
-impl_def x86.ModRm.Insts.CoreCloneClone : core.clone.Clone x86.ModRm := {
-  clone := x86.ModRm.Insts.CoreCloneClone.clone
-  clone_from := core.clone.Clone.clone_from.default
-    x86.ModRm.Insts.CoreCloneClone
-}
+def sync.lock_ops
+  {T0 : Type _} (MutexOsInst : sync.MutexOs T0) (os : T0) (pid : Std.U32)
+  (tid : Std.U32) (timeout : Std.Usize) :
+  RustM ((core.result.Result Unit Std.I32) × T0)
+  := do
+  sync.lock_ops_loop MutexOsInst
+    { start := 0#usize, «end» := sync.MAX_CONTROL_ATTEMPTS } os pid tid
+    timeout
 
-/-- Trait implementation: [inline_hook_core::x86::{impl core::marker::Copy for inline_hook_core::x86::ModRm}]
-    Source: 'src/engine/x86.rs', lines 39:16-39:20 -/
-@[reducible]
-def x86.ModRm.Insts.CoreMarkerCopy : core.marker.Copy x86.ModRm := {
-  cloneCloneInst := x86.ModRm.Insts.CoreCloneClone
-}
-
-/-- [inline_hook_core::x86::{impl core::clone::Clone for inline_hook_core::x86::Meta}::clone]:
-    Source: 'src/engine/x86.rs', lines 47:9-47:14
+/-- [inline_hook_core::sync::unlock_ops]:
+    Source: 'src/runtime/sync.rs', lines 308:0-312:1
     Visibility: public -/
-def x86.Meta.Insts.CoreCloneClone.clone
-  (self : x86.Meta) : RustM x86.Meta := do
-  ok self
+def sync.unlock_ops
+  {T0 : Type _} (MutexOsInst : sync.MutexOs T0) (os : T0) : RustM T0 := do
+  let (i, os1) ← MutexOsInst.swap os 0#u64
+  let i1 ← lift (UScalar.cast .U32 i)
+  let b ← sync.needs_wake i1
+  if b
+  then MutexOsInst.futex_wake os1
+  else ok os1
 
-/-- Trait implementation: [inline_hook_core::x86::{impl core::clone::Clone for inline_hook_core::x86::Meta}]
-    Source: 'src/engine/x86.rs', lines 47:9-47:14 -/
-@[reducible]
-impl_def x86.Meta.Insts.CoreCloneClone : core.clone.Clone x86.Meta := {
-  clone := x86.Meta.Insts.CoreCloneClone.clone
-  clone_from := core.clone.Clone.clone_from.default
-    x86.Meta.Insts.CoreCloneClone
-}
-
-/-- Trait implementation: [inline_hook_core::x86::{impl core::marker::Copy for inline_hook_core::x86::Meta}]
-    Source: 'src/engine/x86.rs', lines 47:16-47:20 -/
-@[reducible]
-def x86.Meta.Insts.CoreMarkerCopy : core.marker.Copy x86.Meta := {
-  cloneCloneInst := x86.Meta.Insts.CoreCloneClone
-}
-
-/-- [inline_hook_core::x86::{impl core::clone::Clone for inline_hook_core::x86::Block}::clone]:
-    Source: 'src/engine/x86.rs', lines 294:9-294:14
+/-- [inline_hook_core::sync::gate_acquire_ops]: loop body 0:
+    Source: 'src/runtime/sync.rs', lines 321:4-336:1
     Visibility: public -/
-def x86.Block.Insts.CoreCloneClone.clone
-  (self : x86.Block) : RustM x86.Block := do
-  let a ←
-    core.Array.Insts.CoreCloneClone.clone core.U8.Insts.CoreCloneClone
-      self.bytes
-  let i ← core.Usize.Insts.CoreCloneClone.clone self.len
-  let i1 ← core.Usize.Insts.CoreCloneClone.clone self.consumed
-  ok { bytes := a, len := i, consumed := i1 }
+@[rust_loop_body]
+def sync.gate_acquire_ops_loop.body
+  {T0 : Type _} (GateOsInst : sync.GateOs T0) (pid : Std.U32)
+  (iter : core.ops.range.Range Std.Usize) (os : T0) :
+  RustM (ControlFlow ((core.ops.range.Range Std.Usize) × T0)
+    ((core.result.Result (Bool × Bool) Std.I32) × T0))
+  := do
+  let (o, iter1) ←
+    core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next
+      core.Usize.Insts.CoreIterRangeStep iter
+  match o with
+  | core.option.Option.None => ok (done (core.result.Result.Err abi.EBUSY, os))
+  | core.option.Option.Some _ =>
+    let (i, os1) ← GateOsInst.load os
+    let ga ← sync.gate_acquire i pid
+    match ga with
+    | sync.GateAcquire.TryClaim expected desired reset_stale recover_drain =>
+      let (b, os2) ← GateOsInst.cas_u32 os1 expected desired
+      if b
+      then ok (done (core.result.Result.Ok (reset_stale, recover_drain), os2))
+      else ok (cont (iter1, os2))
+    | sync.GateAcquire.Busy =>
+      ok (done (core.result.Result.Err abi.EBUSY, os1))
 
-/-- Trait implementation: [inline_hook_core::x86::{impl core::clone::Clone for inline_hook_core::x86::Block}]
-    Source: 'src/engine/x86.rs', lines 294:9-294:14 -/
-@[reducible]
-impl_def x86.Block.Insts.CoreCloneClone : core.clone.Clone x86.Block := {
-  clone := x86.Block.Insts.CoreCloneClone.clone
-  clone_from := core.clone.Clone.clone_from.default
-    x86.Block.Insts.CoreCloneClone
-}
+/-- [inline_hook_core::sync::gate_acquire_ops]: loop 0:
+    Source: 'src/runtime/sync.rs', lines 321:4-336:1
+    Visibility: public -/
+@[rust_loop]
+def sync.gate_acquire_ops_loop
+  {T0 : Type _} (GateOsInst : sync.GateOs T0)
+  (iter : core.ops.range.Range Std.Usize) (os : T0) (pid : Std.U32) :
+  RustM ((core.result.Result (Bool × Bool) Std.I32) × T0)
+  := do
+  loop
+    (fun (iter1, os1) => sync.gate_acquire_ops_loop.body GateOsInst pid iter1
+      os1)
+    (iter, os)
 
-/-- Trait implementation: [inline_hook_core::x86::{impl core::marker::Copy for inline_hook_core::x86::Step}]
-    Source: 'src/engine/x86.rs', lines 302:16-302:20 -/
+/-- [inline_hook_core::sync::gate_acquire_ops]:
+    Source: 'src/runtime/sync.rs', lines 320:0-336:1
+    Visibility: public -/
 @[reducible]
-def x86.Step.Insts.CoreMarkerCopy : core.marker.Copy x86.Step := {
-  cloneCloneInst := x86.Step.Insts.CoreCloneClone
-}
+def sync.gate_acquire_ops
+  {T0 : Type _} (GateOsInst : sync.GateOs T0) (os : T0) (pid : Std.U32) :
+  RustM ((core.result.Result (Bool × Bool) Std.I32) × T0)
+  := do
+  sync.gate_acquire_ops_loop GateOsInst
+    { start := 0#usize, «end» := sync.GATE_MAX_RETRIES } os pid
+
+/-- [inline_hook_core::sync::gate_finish_ops]:
+    Source: 'src/runtime/sync.rs', lines 338:0-340:1
+    Visibility: public -/
+def sync.gate_finish_ops
+  {T0 : Type _} (GateOsInst : sync.GateOs T0) (os : T0) (draining : Bool)
+  (keep : Bool) (pid : Std.U32) :
+  RustM T0
+  := do
+  let i ← sync.gate_release draining keep pid
+  GateOsInst.store os i
+
+/-- [inline_hook_core::sync::event_wait_ops]: loop body 0:
+    Source: 'src/runtime/sync.rs', lines 349:4-356:1
+    Visibility: public -/
+@[rust_loop_body]
+def sync.event_wait_ops_loop.body
+  {T0 : Type _} (EventOsInst : sync.EventOs T0) (slice : Std.Usize)
+  (max : Std.Usize) (iter : core.ops.range.Range Std.Usize) (os : T0) :
+  RustM (ControlFlow ((core.ops.range.Range Std.Usize) × T0) T0)
+  := do
+  let (o, iter1) ←
+    core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next
+      core.Usize.Insts.CoreIterRangeStep iter
+  match o with
+  | core.option.Option.None => ok (done os)
+  | core.option.Option.Some waits =>
+    let (word, os1) ← EventOsInst.signaled os
+    if word != 0#u32
+    then ok (done os1)
+    else
+      let (os2, b) ←
+        if waits = 0#usize
+        then ok (os1, true)
+        else do
+             let (b1, os3) ← EventOsInst.writer_alive os1
+             ok (os3, b1)
+      let b1 ← sync.event_should_wait word b waits max
+      if b1
+      then let os3 ← EventOsInst.wait os2 slice
+           ok (cont (iter1, os3))
+      else ok (done os2)
+
+/-- [inline_hook_core::sync::event_wait_ops]: loop 0:
+    Source: 'src/runtime/sync.rs', lines 349:4-356:1
+    Visibility: public -/
+@[rust_loop]
+def sync.event_wait_ops_loop
+  {T0 : Type _} (EventOsInst : sync.EventOs T0)
+  (iter : core.ops.range.Range Std.Usize) (os : T0) (slice : Std.Usize)
+  (max : Std.Usize) :
+  RustM T0
+  := do
+  loop
+    (fun (iter1, os1) => sync.event_wait_ops_loop.body EventOsInst slice max
+      iter1 os1)
+    (iter, os)
+
+/-- [inline_hook_core::sync::event_wait_ops]:
+    Source: 'src/runtime/sync.rs', lines 348:0-356:1
+    Visibility: public -/
+@[reducible]
+def sync.event_wait_ops
+  {T0 : Type _} (EventOsInst : sync.EventOs T0) (os : T0) (slice : Std.Usize)
+  (max : Std.Usize) :
+  RustM T0
+  := do
+  sync.event_wait_ops_loop EventOsInst { start := 0#usize, «end» := max } os
+    slice max
+
+/-- [inline_hook_core::sync::wait_until_ops]: loop body 0:
+    Source: 'src/runtime/sync.rs', lines 365:4-375:1
+    Visibility: public -/
+@[rust_loop_body]
+def sync.wait_until_ops_loop.body
+  {T0 : Type _} (PollOsInst : sync.PollOs T0) (deadline : Std.Usize)
+  (max : Std.Usize) (iter : core.ops.range.Range Std.Usize) (os : T0) :
+  RustM (ControlFlow ((core.ops.range.Range Std.Usize) × T0)
+    ((core.result.Result Unit Std.I32) × T0))
+  := do
+  let (o, iter1) ←
+    core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next
+      core.Usize.Insts.CoreIterRangeStep iter
+  match o with
+  | core.option.Option.None => ok (done (core.result.Result.Err abi.EBUSY, os))
+  | core.option.Option.Some iter2 =>
+    let (r, os1) ← PollOsInst.check os
+    let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      if val
+      then ok (done (core.result.Result.Ok (), os1))
+      else
+        let (r1, os2) ← PollOsInst.now os1
+        let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
+        match cf1 with
+        | core.ops.control_flow.ControlFlow.Continue val1 =>
+          let b ← sync.poll_should_continue iter2 max val1 deadline
+          if b
+          then let os3 ← PollOsInst.yield_now os2
+               ok (cont (iter1, os3))
+          else ok (done (core.result.Result.Err abi.EBUSY, os2))
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let r2 ←
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+              Unit (core.convert.From.Blanket Std.I32) residual
+          ok (done (r2, os2))
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r1 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+          Unit (core.convert.From.Blanket Std.I32) residual
+      ok (done (r1, os1))
+
+/-- [inline_hook_core::sync::wait_until_ops]: loop 0:
+    Source: 'src/runtime/sync.rs', lines 365:4-375:1
+    Visibility: public -/
+@[rust_loop]
+def sync.wait_until_ops_loop
+  {T0 : Type _} (PollOsInst : sync.PollOs T0)
+  (iter : core.ops.range.Range Std.Usize) (os : T0) (deadline : Std.Usize)
+  (max : Std.Usize) :
+  RustM ((core.result.Result Unit Std.I32) × T0)
+  := do
+  loop
+    (fun (iter1, os1) => sync.wait_until_ops_loop.body PollOsInst deadline max
+      iter1 os1)
+    (iter, os)
+
+/-- [inline_hook_core::sync::wait_until_ops]:
+    Source: 'src/runtime/sync.rs', lines 364:0-375:1
+    Visibility: public -/
+@[reducible]
+def sync.wait_until_ops
+  {T0 : Type _} (PollOsInst : sync.PollOs T0) (os : T0) (deadline : Std.Usize)
+  (max : Std.Usize) :
+  RustM ((core.result.Result Unit Std.I32) × T0)
+  := do
+  sync.wait_until_ops_loop PollOsInst { start := 0#usize, «end» := max } os
+    deadline max
+
+/-- [inline_hook_core::sync::decrement_ops]: loop body 0:
+    Source: 'src/runtime/sync.rs', lines 382:4-391:1
+    Visibility: public -/
+@[rust_loop_body]
+def sync.decrement_ops_loop.body
+  {T0 : Type _} (DepthOsInst : sync.DepthOs T0)
+  (iter : core.ops.range.Range Std.Usize) (os : T0) (current : Std.Usize) :
+  RustM (ControlFlow ((core.ops.range.Range Std.Usize) × T0 × Std.Usize) T0)
+  := do
+  let (o, iter1) ←
+    core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next
+      core.Usize.Insts.CoreIterRangeStep iter
+  match o with
+  | core.option.Option.None => ok (done os)
+  | core.option.Option.Some _ =>
+    let o1 ← return_stack.release_step current
+    match o1 with
+    | core.option.Option.None => ok (done os)
+    | core.option.Option.Some next =>
+      let (r, os1) ← DepthOsInst.cas_depth os current next
+      match r with
+      | core.result.Result.Ok _ => ok (done os1)
+      | core.result.Result.Err observed => ok (cont (iter1, os1, observed))
+
+/-- [inline_hook_core::sync::decrement_ops]: loop 0:
+    Source: 'src/runtime/sync.rs', lines 382:4-391:1
+    Visibility: public -/
+@[rust_loop]
+def sync.decrement_ops_loop
+  {T0 : Type _} (DepthOsInst : sync.DepthOs T0)
+  (iter : core.ops.range.Range Std.Usize) (os : T0) (current : Std.Usize) :
+  RustM T0
+  := do
+  loop
+    (fun (iter1, os1, current1) => sync.decrement_ops_loop.body DepthOsInst
+      iter1 os1 current1)
+    (iter, os, current)
+
+/-- [inline_hook_core::sync::decrement_ops]:
+    Source: 'src/runtime/sync.rs', lines 381:0-391:1
+    Visibility: public -/
+@[reducible]
+def sync.decrement_ops
+  {T0 : Type _} (DepthOsInst : sync.DepthOs T0) (os : T0) (current : Std.Usize)
+  :
+  RustM T0
+  := do
+  sync.decrement_ops_loop DepthOsInst
+    { start := 0#usize, «end» := sync.DEPTH_MAX_RETRIES } os current
 
 end inline_hook_core

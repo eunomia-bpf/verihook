@@ -1,4 +1,4 @@
-use verihook::engine::abi::{page_disjoint, VerifiedProtect, READ, RW, RWX, RX};
+use verihook::abi::{page_disjoint, VerifiedProtect, READ, RW, RWX, RX};
 
 #[test]
 fn half_open_pages() {

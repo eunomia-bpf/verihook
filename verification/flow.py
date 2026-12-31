@@ -72,17 +72,17 @@ def adapter_facts(crate, label, out):
         if not ty:
             continue
         name = symbol(ty["item_meta"])
-        if name in ("verihook::os::Sys", "verihook::os::Call"):
+        if name in ("verihook::sys::os::Sys", "verihook::sys::os::Call"):
             variants = ty["kind"]["Enum"]
             enums[ty["def_id"]] = [name.split("::")[-1] + "::" + v["name"] for v in variants]
-            if name == "verihook::os::Sys":
+            if name == "verihook::sys::os::Sys":
                 numbers = [f'("{v["name"]}", {v["discriminant"]["Unsigned"][1]})' for v in variants]
                 print(f"def numbers{label} : List (String × Nat) := [{', '.join(numbers)}]", file=out)
     if label.startswith("Darwin"):
         chars = {}
         strings = []
         for glob in crate["global_decls"]:
-            if not glob or not symbol(glob["item_meta"]).startswith("verihook::os::vm::PromotedConst"):
+            if not glob or not symbol(glob["item_meta"]).startswith("verihook::sys::os::vm::PromotedConst"):
                 continue
             fields = glob["value"]["Value"][1][0]["Adt"][1]
             data = []
@@ -133,7 +133,7 @@ def extract(target, label, out):
     for f in functions:
         meta = f["item_meta"]
         span = meta["span"]["Untagged"]["data"]
-        source = crate["files"][span["file_id"]]["name"]["Local"]
+        source = os.path.normpath(crate["files"][span["file_id"]]["name"]["Local"])
         blocks = []
         constructors = []
         for i, b in enumerate(f["body"]["Unstructured"]["body"]):
@@ -176,7 +176,7 @@ def generate():
               "import InlineHookCore.Verification.Flow", "", "namespace Flow.Runtime",
               "set_option maxRecDepth 8192", "set_option maxHeartbeats 4000000", sep="\n", file=out)
         for (name, source, line, blocks, constructors), labels in sorted(graphs.items()):
-            base = name.removeprefix("verihook::").replace("::", "_")
+            base = name.removeprefix("verihook::").removeprefix("sys::").replace("::", "_")
             serial[base] += 1
             suffix = "" if serial[base] == 1 else f"_{serial[base]}"
             for pc, tag in constructors:

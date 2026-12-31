@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! Emission into bounded slots. Only the OS layer writes executable memory.
 use super::{aarch64 as arm, delta, hotpatch, layout, thunk, window, write, x86, Error, Result};
 use super::{elf::u32at, lifecycle::Plan};

@@ -1,4 +1,4 @@
-use verihook::engine::{aarch64 as a, x86 as x, Error};
+use verihook::{aarch64 as a, x86 as x, Error};
 #[test]
 fn x86_lengths() {
     for (b, n) in [
@@ -84,7 +84,7 @@ fn arm_boundaries() {
 
 #[test]
 fn sixteen_byte_probes() {
-    use verihook::engine::patch;
+    use verihook::patch;
     for landing in [false, true] {
         let off = if landing { 4 } else { 0 };
         let mut code = [0xcc; 32];
@@ -116,7 +116,7 @@ fn sixteen_byte_probes() {
 
 #[test]
 fn linux_live_windows() {
-    use verihook::engine::{abi, lifecycle, patch, Error};
+    use verihook::{abi, lifecycle, patch, Error};
     let target = 0x20000;
     let mut page = patch::Page {
         base: 0x30000,

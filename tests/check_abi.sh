@@ -60,9 +60,9 @@ C
 {
     echo '#![no_std]'
     echo 'use core::{ffi::c_void,mem::{align_of,offset_of,size_of}};'
-    sed -n '/^#\[repr(u32)\]/,/^}/p' src/engine/mod.rs
-    sed -n '/^.*Portable callback/,/^}/p' src/engine/abi.rs
-    sed -n '/^pub type Callback/,/^pub struct Site/{ /^pub struct Site/!p; }' src/lib.rs | sed '$d'
+    sed -n '/^#\[repr(u32)\]/,/^}/p' src/lib.rs
+    sed -n '/^.*Portable callback/,/^}/p' src/runtime/abi.rs
+    sed -n '/^pub type Callback/,/^pub struct Site/{ /^pub struct Site/!p; }' src/sys/mod.rs | sed '$d'
     cat <<'RS'
 const _: () = {
     assert!(size_of::<Context>()==368 && align_of::<Context>()==8);

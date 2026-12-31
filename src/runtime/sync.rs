@@ -1,12 +1,6 @@
-//! Verified concurrency decision functions.
-//!
-//! Every lock, gate, event wait, and poll loop in `verihook` takes its next
-//! step from the total pure functions below. Lean 4 proves the single-step
-//! decisions (`mutex_step`, `gate_acquire`, `event_should_wait`,
-//! `poll_should_continue`); the loop bound at each call site is the Rust
-//! `for .. in 0..CONST` range plus the `loop {` ban checked by
-//! `tests/checks/check_lines.py`, not a theorem about the loop.
-use super::abi;
+#![forbid(unsafe_code)]
+//! Bounded control operations. The adapter supplies one observation or effect per call.
+use super::{abi, os_ops::Result};
 
 /// Highest OS PID representable in the 30-bit owner field (`0x3FFF_FFFE`);
 /// `0x3FFF_FFFF` is reserved so `u32::MAX` uniquely represents `POISONED`.
@@ -75,9 +69,7 @@ pub enum GateAcquire {
 /// Encode a valid OS PID and lock flag bits into a 32-bit futex/ulock word.
 /// Returns `None` for invalid PIDs (`0` or `> MAX_PID`).
 pub fn encode_owner(pid: u32, waiters: bool, dirty: bool) -> Option<u32> {
-    if pid == 0 || pid > MAX_PID {
-        return None;
-    }
+    reject_if!(pid == 0 || pid > MAX_PID);
     let flags = (if waiters { WAITERS } else { 0 }) | (if dirty { DIRTY } else { 0 });
     Some((pid << 2) | flags)
 }
@@ -86,9 +78,7 @@ pub fn encode_owner(pid: u32, waiters: bool, dirty: bool) -> Option<u32> {
 /// Eliminates any two-word acquire/unlock signal-reentry window while keeping the low 32 bits
 /// as the exact little-endian futex/ulock word.
 pub fn encode_mutex(pid: u32, tid: u32, waiters: bool, dirty: bool) -> Option<u64> {
-    if pid == 0 || pid > MAX_PID || tid == 0 {
-        return None;
-    }
+    reject_if!(pid == 0 || pid > MAX_PID || tid == 0);
     let flags = (if waiters { WAITERS } else { 0 }) | (if dirty { DIRTY } else { 0 });
     let low = (pid << 2) | flags;
     Some(((tid as u64) << 32) | (low as u64))
@@ -263,4 +253,139 @@ pub fn poll_should_continue(
     deadline_ns: usize,
 ) -> bool {
     iter < max_iters && now_ns < deadline_ns
+}
+
+pub trait MutexOs {
+    fn load(&mut self) -> u64;
+    fn elapsed(&mut self) -> Option<usize>;
+    fn cas_u64(&mut self, expected: u64, desired: u64, claim: bool) -> bool;
+    fn yield_now(&mut self);
+    fn futex_wait(&mut self, word: u32, ns: usize) -> bool;
+    fn swap(&mut self, word: u64) -> u64;
+    fn futex_wake(&mut self);
+}
+
+pub fn lock_ops(os: &mut impl MutexOs, pid: u32, tid: u32, timeout: usize) -> Result<()> {
+    use MutexStep::*;
+    for attempt in 0..MAX_CONTROL_ATTEMPTS {
+        let word = os.load();
+        if word as u32 == POISONED {
+            return Err(abi::EIO);
+        }
+        let elapsed = if attempt < YIELD_LIMIT {
+            None
+        } else {
+            os.elapsed()
+        };
+        match mutex_step(word, pid, tid, attempt, elapsed, timeout) {
+            TryClaim { expected, desired } => {
+                if os.cas_u64(expected, desired, true) {
+                    return Ok(());
+                }
+            }
+            TryPoison { expected } => {
+                os.cas_u64(expected, POISONED_U64, false);
+                return Err(abi::EBUSY);
+            }
+            MarkWaiters { expected, desired } => {
+                os.cas_u64(expected, desired, false);
+            }
+            Yield => os.yield_now(),
+            Sleep {
+                expected_lo,
+                slice_ns,
+            } => {
+                if !os.futex_wait(expected_lo, slice_ns) {
+                    os.yield_now();
+                }
+            }
+            Fail(err) => return Err(err),
+        }
+    }
+    Err(abi::EBUSY)
+}
+
+pub fn unlock_ops(os: &mut impl MutexOs) {
+    if needs_wake(os.swap(0) as u32) {
+        os.futex_wake();
+    }
+}
+
+pub trait GateOs {
+    fn load(&mut self) -> u32;
+    fn cas_u32(&mut self, expected: u32, desired: u32) -> bool;
+    fn store(&mut self, word: u32);
+}
+
+pub fn gate_acquire_ops(os: &mut impl GateOs, pid: u32) -> Result<(bool, bool)> {
+    for _ in 0..GATE_MAX_RETRIES {
+        let GateAcquire::TryClaim {
+            expected,
+            desired,
+            reset_stale,
+            recover_drain,
+        } = gate_acquire(os.load(), pid)
+        else {
+            return Err(abi::EBUSY);
+        };
+        if os.cas_u32(expected, desired) {
+            return Ok((reset_stale, recover_drain));
+        }
+    }
+    Err(abi::EBUSY)
+}
+
+pub fn gate_finish_ops(os: &mut impl GateOs, draining: bool, keep: bool, pid: u32) {
+    os.store(gate_release(draining, keep, pid));
+}
+
+pub trait EventOs {
+    fn signaled(&mut self) -> u32;
+    fn writer_alive(&mut self) -> bool;
+    fn wait(&mut self, ns: usize);
+}
+
+pub fn event_wait_ops(os: &mut impl EventOs, slice: usize, max: usize) {
+    for waits in 0..max {
+        let word = os.signaled();
+        if word != 0 || !event_should_wait(word, waits == 0 || os.writer_alive(), waits, max) {
+            return;
+        }
+        os.wait(slice);
+    }
+}
+
+pub trait PollOs {
+    fn check(&mut self) -> Result<bool>;
+    fn now(&mut self) -> Result<usize>;
+    fn yield_now(&mut self);
+}
+
+pub fn wait_until_ops(os: &mut impl PollOs, deadline: usize, max: usize) -> Result<()> {
+    for iter in 0..max {
+        if os.check()? {
+            return Ok(());
+        }
+        if !poll_should_continue(iter, max, os.now()?, deadline) {
+            return Err(abi::EBUSY);
+        }
+        os.yield_now();
+    }
+    Err(abi::EBUSY)
+}
+
+pub trait DepthOs {
+    fn cas_depth(&mut self, current: usize, next: usize) -> core::result::Result<usize, usize>;
+}
+
+pub fn decrement_ops(os: &mut impl DepthOs, mut current: usize) {
+    for _ in 0..DEPTH_MAX_RETRIES {
+        let Some(next) = crate::return_stack::release_step(current) else {
+            return;
+        };
+        match os.cas_depth(current, next) {
+            Ok(_) => return,
+            Err(observed) => current = observed,
+        }
+    }
 }

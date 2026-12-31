@@ -1089,4 +1089,371 @@ theorem poll_should_continue_spec (iter max_iters now_ns deadline_ns : Usize) :
   · have hiv : ¬ iter.val < max_iters.val := hi
     simp [hi, hiv]
 
+open ControlFlow
+
+abbrev Iter := core.ops.range.Range Usize
+abbrev advance := core.IteratorRange.next core.Usize.Insts.CoreIterRangeStep
+
+theorem advance_cases (r : Iter) :
+    (∃ j : Usize, r.start.val < r.end.val ∧ j.val = r.start.val + 1 ∧
+      advance r = ok (some r.start, ⟨j,r.end⟩)) ∨
+    (r.start.val ≥ r.end.val ∧ advance r = ok (none,r)) := by
+  obtain ⟨p,h,hp⟩ := (triple_iff_exists_ok (P := fun p =>
+    (∃ j : Usize, r.start.val < r.end.val ∧ j.val = r.start.val + 1 ∧
+      p = (some r.start, (⟨j,r.end⟩ : Iter))) ∨
+    (r.start.val ≥ r.end.val ∧ p = (none,r)))).mp
+      (core.Usize.Insts.CoreIterRangeStep.next_spec r
+        (fun h j he => Or.inl ⟨j,h,he,rfl⟩) (fun h => Or.inr ⟨h,rfl⟩))
+  rcases hp with ⟨j,lt,eq,rfl⟩ | ⟨ge,rfl⟩
+  · exact .inl ⟨j,lt,eq,h⟩
+  · exact .inr ⟨ge,h⟩
+
+def remaining (r : Iter) := r.end.val - r.start.val
+
+variable {S B : Type}
+
+-- Every continuation consumes fuel. The exhausted iterator performs no work.
+inductive Runs (f : S → RustM (ControlFlow S B)) : S → Nat → B → Prop where
+  | stop {x n y} : f x = ok (.done y) → Runs f x n y
+  | more {x x' n m y} : f x = ok (.cont x') → m < n → Runs f x' m y → Runs f x n y
+
+def Bounded (f : S → RustM (ControlFlow S B)) (x : S) (n : Nat) (result : RustM B) :=
+  ∃ y, result = ok y ∧ Runs f x n y
+
+theorem bounded {f : S → RustM (ControlFlow S B)} (rank : S → Nat)
+    (step : ∀ x, ∃ a, f x = ok a ∧ ∀ y, a = .cont y → rank y < rank x)
+    (x : S) : Bounded f x (rank x) (loop f x) := by
+  obtain ⟨a,h,next⟩ := step x
+  rw [loop, h, bind_ok]
+  cases a with
+  | done v => exact ⟨v,rfl,.stop h⟩
+  | cont y =>
+    have lt := next y rfl
+    obtain ⟨v,hv,run⟩ := bounded rank step y
+    exact ⟨v,hv,.more h lt run⟩
+termination_by rank x
+
+def Total {A : Type} (m : RustM A) := ∃ a, m = ok a
+
+abbrev first (n : Usize) : Iter := ⟨0#usize,n⟩
+theorem first_next (n : Usize) (pos : 0 < n.val) :
+    ∃ j, advance (first n) = ok (some 0#usize,j) := by
+  rcases advance_cases (first n) with ⟨j,_,_,h⟩ | ⟨h,_⟩
+  · exact ⟨_,h⟩
+  · exact False.elim (Nat.not_le.mpr pos h)
+
+def MutexTotal (o : sync.MutexOs S) :=
+  (∀ s, Total (o.load s)) ∧ (∀ s, Total (o.elapsed s)) ∧
+  (∀ s a b c, Total (o.cas_u64 s a b c)) ∧ (∀ s, Total (o.yield_now s)) ∧
+  (∀ s a b, Total (o.futex_wait s a b))
+
+abbrev lockBody (o : sync.MutexOs S) (p t : U32) (d : Usize) :=
+  fun x : Iter × S => sync.lock_ops_loop.body o p t d x.1 x.2
+
+theorem lock_bound (o : sync.MutexOs S) (s : S) (p t : U32) (d : Usize)
+    (ht : MutexTotal o) :
+    Bounded (lockBody o p t d) (first sync.MAX_CONTROL_ATTEMPTS,s)
+      sync.MAX_CONTROL_ATTEMPTS.val (sync.lock_ops o s p t d) := by
+  apply bounded (fun x => remaining x.1) _ (first sync.MAX_CONTROL_ATTEMPTS,s)
+  rintro ⟨r,u⟩
+
+  rcases advance_cases r with ⟨j,lt,eq,hn⟩ | ⟨_,hn⟩
+  · unfold advance at hn
+    have dec : remaining ⟨j,r.end⟩ < remaining r := by unfold remaining; dsimp; omega
+    obtain ⟨⟨w,v⟩,hl⟩ := ht.1 u
+    by_cases hp : UScalar.cast .U32 w = sync.POISONED
+    all_goals simp only [lockBody,sync.lock_ops_loop.body,core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next,core.option.Option,hn,bind_ok,hl,lift]
+    all_goals dsimp! only
+    all_goals simp only [hp,ite_true,ite_false]
+    · exact ⟨_,rfl,by simp⟩
+    have timing : Total (if r.start < sync.YIELD_LIMIT then ok (v,none)
+        else do let (a,b) ← o.elapsed v; ok (b,a)) := by
+      obtain ⟨⟨a,b⟩,he⟩ := ht.2.1 v
+      split <;> simp [Total,he]
+    obtain ⟨⟨v',e⟩,he⟩ := timing
+    obtain ⟨step,hs,_⟩ := mutex_step_result w p t r.start e d
+    simp only [he,bind_ok]
+    dsimp! only
+    rw [hs, bind_ok]
+    cases step <;> dsimp! only
+    case TryClaim a b _ =>
+      obtain ⟨⟨c,z⟩,hc⟩ := ht.2.2.1 v' a b true
+      rw [hc,bind_ok]
+      cases c <;> exact ⟨_,rfl,by simp [dec]⟩
+    case TryPoison a _ =>
+      obtain ⟨⟨c,z⟩,hc⟩ := ht.2.2.1 v' a sync.POISONED_U64 false
+      rw [hc,bind_ok]
+      exact ⟨_,rfl,by simp⟩
+    case MarkWaiters a b _ =>
+      obtain ⟨⟨c,z⟩,hc⟩ := ht.2.2.1 v' a b false
+      rw [hc,bind_ok]
+      exact ⟨_,rfl,by simp [dec]⟩
+    case Yield =>
+      obtain ⟨z,hz⟩ := ht.2.2.2.1 v'
+      rw [hz,bind_ok]
+      exact ⟨_,rfl,by simp [dec]⟩
+    case Sleep a b _ =>
+      obtain ⟨⟨c,z⟩,hc⟩ := ht.2.2.2.2 v' a b
+      obtain ⟨z',hz⟩ := ht.2.2.2.1 z
+      simp! only [hc,bind_ok,hz]
+      cases c <;> exact ⟨_,rfl,by simp [dec]⟩
+    case Fail => exact ⟨_,rfl,by simp⟩
+  · unfold advance at hn
+    simp only [lockBody,sync.lock_ops_loop.body,core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next,hn,bind_ok]
+    exact ⟨_,rfl,by simp⟩
+
+theorem lock_poisoned (o : sync.MutexOs S) (s v : S) (p t : U32) (d : Usize) (w : U64)
+    (load : o.load s = ok (w,v)) (bad : UScalar.cast .U32 w = sync.POISONED) :
+    sync.lock_ops o s p t d = ok (.Err abi.EIO,v) := by
+  obtain ⟨j,h⟩ := first_next sync.MAX_CONTROL_ATTEMPTS (by unfold sync.MAX_CONTROL_ATTEMPTS; decide)
+  unfold advance first at h
+  rw [sync.lock_ops,sync.lock_ops_loop,loop]
+  simp! only [sync.lock_ops_loop.body,core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next,
+    h,bind_ok,load,lift,bad,ite_true]
+
+theorem lock_failure (o : sync.MutexOs S) (s v : S) (p t : U32) (d : Usize) (w : U64)
+    (load : o.load s = ok (w,v)) (clean : UScalar.cast .U32 w ≠ sync.POISONED)
+    (fail : sync.mutex_step w p t 0#usize none d = ok (.Fail abi.EBUSY)) :
+    sync.lock_ops o s p t d = ok (.Err abi.EBUSY,v) := by
+  obtain ⟨j,h⟩ := first_next sync.MAX_CONTROL_ATTEMPTS (by unfold sync.MAX_CONTROL_ATTEMPTS; decide)
+  have lt : 0#usize < sync.YIELD_LIMIT := by unfold sync.YIELD_LIMIT; decide
+  unfold advance first at h
+  rw [sync.lock_ops,sync.lock_ops_loop,loop]
+  simp! only [sync.lock_ops_loop.body,core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next,
+    h,bind_ok,load,lift,clean,ite_false,lt,ite_true,fail]
+
+def action (o : sync.MutexOs S) (s : S) (j : Iter) (m : sync.MutexStep) :
+    RustM (ControlFlow (Iter × S) (core.result.Result Unit I32 × S)) := do
+  match m with
+  | .TryClaim a b =>
+    let (yes,v) ← o.cas_u64 s a b true
+    if yes then ok (.done (.Ok (),v)) else ok (.cont (j,v))
+  | .TryPoison a =>
+    let (_,v) ← o.cas_u64 s a sync.POISONED_U64 false
+    ok (.done (.Err abi.EBUSY,v))
+  | .MarkWaiters a b =>
+    let (_,v) ← o.cas_u64 s a b false
+    ok (.cont (j,v))
+  | .Yield => do let z ← o.yield_now s; ok (.cont (j,z))
+  | .Sleep lo ns =>
+    let (yes,v) ← o.futex_wait s lo ns
+    if yes then ok (.cont (j,v)) else do let z ← o.yield_now v; ok (.cont (j,z))
+  | .Fail err => ok (.done (.Err err,s))
+
+theorem lock_data (o : sync.MutexOs S) (s v z : S) (p t : U32) (d : Usize) (w : U64)
+    (r j : Iter) (e : Option Usize) (m : sync.MutexStep)
+    (hn : advance r = ok (some r.start,j))
+    (hl : o.load s = ok (w,v)) (clean : UScalar.cast .U32 w ≠ sync.POISONED)
+    (he : (if r.start < sync.YIELD_LIMIT then ok (v,none)
+      else do let (a,b) ← o.elapsed v; ok (b,a)) = ok (z,e))
+    (hs : sync.mutex_step w p t r.start e d = ok m) :
+    sync.lock_ops_loop.body o p t d r s = action o z j m := by
+  unfold advance at hn
+  simp! only [sync.lock_ops_loop.body,core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next,
+    hn,bind_ok,hl,lift,clean,ite_false,he,hs]
+  cases m <;> rfl
+
+theorem unlock_data (o : sync.MutexOs S) (s v : S) (w : U64) (b : Bool)
+    (swap : o.swap s 0#u64 = ok (w,v)) (wake : sync.needs_wake (UScalar.cast .U32 w) = ok b) :
+    sync.unlock_ops o s = if b then o.futex_wake v else ok v := by
+  simp! only [sync.unlock_ops,swap,lift,bind_ok,wake]
+
+theorem finish_data (o : sync.GateOs S) (s : S) (drain keep : Bool) (p word : U32)
+    (h : sync.gate_release drain keep p = ok word) :
+    sync.gate_finish_ops o s drain keep p = o.store s word := by
+  rw [sync.gate_finish_ops,h,bind_ok]
+
+theorem gate_data (o : sync.GateOs S) (s v : S) (p w : U32) (r j : Iter) (m : sync.GateAcquire)
+    (hn : advance r = ok (some r.start,j)) (load : o.load s = ok (w,v))
+    (step : sync.gate_acquire w p = ok m) :
+    sync.gate_acquire_ops_loop.body o p r s =
+      (match m with
+      | .Busy => ok (.done (.Err abi.EBUSY,v))
+      | .TryClaim a b reset drain => do
+        let (yes,z) ← o.cas_u32 v a b
+        if yes then ok (.done (.Ok (reset,drain),z)) else ok (.cont (j,z))) := by
+  unfold advance at hn
+  simp! only [sync.gate_acquire_ops_loop.body,core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next,
+    hn,bind_ok,load,step]
+  cases m <;> rfl
+
+theorem gate_total (w p : U32) : Total (sync.gate_acquire w p) := by
+  by_cases bad : p = 0#u32 ∨ sync.MAX_PID.val < p.val
+  · exact ⟨_,(gate_acquire_spec w p).1 bad⟩
+  push Not at bad
+  obtain ⟨a,h,_⟩ := (encode_owner_spec p false false).2 (by scalar_tac) bad.2
+  unfold Total sync.gate_acquire
+  simp only [h,bind_ok,u32_shr2_eq,lift]
+  split <;> repeat' first | split | exact ⟨_,rfl⟩
+
+theorem gate_bound (o : sync.GateOs S) (s : S) (p : U32)
+    (load : ∀ u, Total (o.load u)) (cas : ∀ u a b, Total (o.cas_u32 u a b)) :
+    Bounded (fun x : Iter × S => sync.gate_acquire_ops_loop.body o p x.1 x.2)
+      (first sync.GATE_MAX_RETRIES,s) sync.GATE_MAX_RETRIES.val (sync.gate_acquire_ops o s p) := by
+  apply bounded (fun x => remaining x.1) _ (first sync.GATE_MAX_RETRIES,s)
+  rintro ⟨r,u⟩
+  rcases advance_cases r with ⟨j,lt,eq,hn⟩ | ⟨_,hn⟩
+  · have dec : remaining ⟨j,r.end⟩ < remaining r := by unfold remaining; dsimp; omega
+    obtain ⟨⟨w,v⟩,hl⟩ := load u
+    obtain ⟨m,hm⟩ := gate_total w p
+    simp only [gate_data o u v p w _ _ m hn hl hm]
+    cases m with
+    | Busy => exact ⟨_,rfl,by simp⟩
+    | TryClaim a b reset drain =>
+      obtain ⟨⟨c,z⟩,hc⟩ := cas v a b
+      simp! only [hc,bind_ok]
+      cases c <;> exact ⟨_,rfl,by simp [dec]⟩
+  · unfold advance at hn
+    simp! only [sync.gate_acquire_ops_loop.body,core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next,hn,bind_ok]
+    exact ⟨_,rfl,by simp⟩
+
+theorem event_signal (o : sync.EventOs S) (s v : S) (slice n : Usize) (w : U32)
+    (r j : Iter) (hn : advance r = ok (some r.start,j))
+    (hl : o.signaled s = ok (w,v)) (on : w ≠ 0#u32) :
+    sync.event_wait_ops_loop.body o slice n r s = ok (.done v) := by
+  unfold advance at hn
+  simp! only [sync.event_wait_ops_loop.body,core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next,
+    hn,bind_ok,hl,bne_iff_ne]
+  simp [on]
+
+theorem event_data (o : sync.EventOs S) (s v z : S) (slice n : Usize) (alive : Bool)
+    (r j : Iter) (hn : advance r = ok (some r.start,j))
+    (hl : o.signaled s = ok (0#u32,v))
+    (ha : (if r.start = 0#usize then ok (v,true)
+      else do let (a,b) ← o.writer_alive v; ok (b,a)) = ok (z,alive)) :
+    sync.event_wait_ops_loop.body o slice n r s =
+      if alive = true ∧ r.start.val < n.val then
+        (do let x ← o.wait z slice; ok (cont (j,x)))
+      else ok (.done z) := by
+  unfold advance at hn
+  simp! [sync.event_wait_ops_loop.body,core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next,
+    hn,hl,ha,event_should_wait_spec]
+
+theorem event_bound (o : sync.EventOs S) (s : S) (slice n : Usize)
+    (load : ∀ u, Total (o.signaled u)) (alive : ∀ u, Total (o.writer_alive u))
+    (wait : ∀ u, Total (o.wait u slice)) :
+    Bounded (fun x : Iter × S => sync.event_wait_ops_loop.body o slice n x.1 x.2)
+      (first n,s) n.val (sync.event_wait_ops o s slice n) := by
+  apply bounded (fun x => remaining x.1) _ (first n,s)
+  rintro ⟨r,u⟩
+  rcases advance_cases r with ⟨j,lt,eq,hn⟩ | ⟨_,hn⟩
+  · have dec : remaining ⟨j,r.end⟩ < remaining r := by unfold remaining; dsimp; omega
+    obtain ⟨⟨w,v⟩,hl⟩ := load u
+    by_cases hw : w = 0#u32
+    · subst w
+      have test : Total (if r.start = 0#usize then ok (v,true)
+          else do let (a,b) ← o.writer_alive v; ok (b,a)) := by
+        obtain ⟨⟨a,b⟩,he⟩ := alive v
+        split <;> simp [Total,he]
+      obtain ⟨⟨z,b⟩,ha⟩ := test
+      obtain ⟨v',hw⟩ := wait z
+      simp only [event_data o u v z slice n b _ _ hn hl ha,hw,bind_ok]
+      by_cases hb : b = true ∧ r.start.val < n.val
+      · simp only [hb]; exact ⟨_,rfl,by simp [dec]⟩
+      · simp only [hb,ite_false]; exact ⟨_,rfl,by simp⟩
+    · exact ⟨_,event_signal o u v slice n w _ _ hn hl hw,by simp⟩
+  · unfold advance at hn
+    simp! only [sync.event_wait_ops_loop.body,core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next,hn,bind_ok]
+    exact ⟨_,rfl,by simp⟩
+
+theorem poll_data (o : sync.PollOs S) (s v : S) (d n : Usize) (r j : Iter)
+    (res : core.result.Result Bool I32) (hn : advance r = ok (some r.start,j))
+    (check : o.check s = ok (res,v)) :
+    sync.wait_until_ops_loop.body o d n r s =
+      (match res with
+      | .Err e => ok (.done (.Err e,v))
+      | .Ok true => ok (.done (.Ok (),v))
+      | .Ok false => do
+        let (time,z) ← o.now v
+        let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch time
+        match cf with
+        | .Continue now =>
+          let b ← sync.poll_should_continue r.start n now d
+          if b then
+            let y ← o.yield_now z
+            ok (.cont (j,y))
+          else ok (.done (.Err abi.EBUSY,z))
+        | .Break err =>
+          let e ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+            Unit (core.convert.From.Blanket I32) err
+          ok (.done (e,z))) := by
+  unfold advance at hn
+  simp! only [sync.wait_until_ops_loop.body,core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next,
+    hn,bind_ok,check]
+  rcases res with (_|_) | _ <;> simp! [core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,core.convert.From.Blanket.from]
+  rfl
+
+theorem poll_bound (o : sync.PollOs S) (s : S) (d n : Usize)
+    (check : ∀ u, Total (o.check u)) (now : ∀ u, Total (o.now u))
+    (yieldOp : ∀ u, Total (o.yield_now u)) :
+    Bounded (fun x : Iter × S => sync.wait_until_ops_loop.body o d n x.1 x.2)
+      (first n,s) n.val (sync.wait_until_ops o s d n) := by
+  apply bounded (fun x => remaining x.1) _ (first n,s)
+  rintro ⟨r,u⟩
+  rcases advance_cases r with ⟨j,lt,eq,hn⟩ | ⟨_,hn⟩
+  · have dec : remaining ⟨j,r.end⟩ < remaining r := by unfold remaining; dsimp; omega
+    obtain ⟨⟨res,v⟩,hc⟩ := check u
+    simp only [poll_data o u v d n _ _ res hn hc]
+    rcases res with (_|_) | err
+    · obtain ⟨⟨time,z⟩,ht⟩ := now v
+      obtain ⟨z',hy⟩ := yieldOp z
+      cases time with
+      | Err =>
+        simp! [ht,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResultInfallibleE.from_residual,core.convert.From.Blanket.from]
+      | Ok t =>
+        simp! [ht,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,
+          poll_should_continue_spec,hy]
+        split <;> simp [dec]
+    · exact ⟨_,rfl,by simp⟩
+    · exact ⟨_,rfl,by simp⟩
+  · unfold advance at hn
+    simp! only [sync.wait_until_ops_loop.body,core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next,hn,bind_ok]
+    exact ⟨_,rfl,by simp⟩
+
+theorem depth_zero (o : sync.DepthOs S) (s : S)
+    (hz : return_stack.release_step 0#usize = ok none) :
+    sync.decrement_ops o s 0#usize = ok s := by
+  obtain ⟨j,h⟩ := first_next sync.DEPTH_MAX_RETRIES (by unfold sync.DEPTH_MAX_RETRIES; decide)
+  unfold advance first at h
+  rw [sync.decrement_ops,sync.decrement_ops_loop,loop]
+  simp! only [sync.decrement_ops_loop.body,core.ops.range.Range.Insts.CoreIterTraitsIteratorIterator.next,
+    h,bind_ok,hz]
+
+theorem lock_reentry {f p w owners t} (trace : MutexTrace f p w owners)
+    (mem : (p,t) ∈ owners) (o : sync.MutexOs S) (s v : S) (d : Usize)
+    (hl : o.load s = ok (w,v)) :
+    sync.lock_ops o s p t d = ok (.Err abi.EBUSY,v) := by
+  apply lock_failure o s v p t d w hl _ (mutex_trace_reentry_fails_immediately trace mem _ _)
+  cases mutex_invariant trace with
+  | free | inherited => simp at mem
+  | held hp ht enc => exact (held_word hp ht enc).2.2.1
+
+
+theorem gate_busy (o : sync.GateOs S) (s v : S) (p w : U32)
+    (hl : o.load s = ok (w,v)) (busy : sync.gate_acquire w p = ok .Busy) :
+    sync.gate_acquire_ops o s p = ok (.Err abi.EBUSY,v) := by
+  obtain ⟨j,hn⟩ := first_next sync.GATE_MAX_RETRIES (by unfold sync.GATE_MAX_RETRIES; decide)
+  have h := gate_data o s v p w (first sync.GATE_MAX_RETRIES) j .Busy hn hl busy
+  unfold first at h
+  rw [sync.gate_acquire_ops,sync.gate_acquire_ops_loop,loop]
+  simp! only [h,bind_ok]
+
+theorem first_wait (o : sync.EventOs S) (s v : S) (ns n : Usize) (j : Iter)
+    (hn : advance (first n) = ok (some 0#usize,j)) (pos : 0 < n.val)
+    (hl : o.signaled s = ok (0#u32,v)) :
+    sync.event_wait_ops_loop.body o ns n (first n) s =
+      (do let z ← o.wait v ns; ok (cont (j,z))) := by
+  rw [event_data o s v v ns n true _ _ hn hl (by simp)]
+  exact ite_eq_left ⟨rfl,pos⟩
+
+theorem poll_clock (o : sync.PollOs S) (s v z : S) (d n t : Usize) (r j : Iter)
+    (hn : advance r = ok (some r.start,j))
+    (hc : o.check s = ok (.Ok false,v)) (ht : o.now v = ok (.Ok t,z))
+    (stop : sync.poll_should_continue r.start n t d = ok false) :
+    sync.wait_until_ops_loop.body o d n r s = ok (.done (.Err abi.EBUSY,z)) := by
+  rw [poll_data o s v d n r j _ hn hc]
+  simp! [ht,stop,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch]
+
 end inline_hook_core.Sync

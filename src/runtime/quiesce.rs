@@ -5,8 +5,8 @@ use super::{
     abi, each_line, getdents64, now, park_handler_addr, park_sigaction, pid as current_pid,
     read_proc_once, sigaction, tgkill, tid as current_tid, with_proc, Result, SigAction,
 };
-use crate::engine::{lifecycle, maps, sync as model};
-use crate::sync::{wait_until, AtomicWord, BoundedEvent, ProcessGate};
+use crate::sys::atomic::{wait_until, AtomicWord, BoundedEvent, ProcessGate};
+use crate::{lifecycle, maps, sync};
 use core::ffi::CStr;
 
 pub(super) static QUIESCE_LOCK: ProcessGate = ProcessGate::new();
@@ -76,7 +76,7 @@ fn drain_slots(pid: usize, me: usize, sig: usize, used: usize, drain_by: usize) 
             continue;
         }
         let expected = slot.start_time.load_acquire();
-        match wait_until(drain_by, model::POLL_MAX_ITERS, || {
+        match wait_until(drain_by, sync::POLL_MAX_ITERS, || {
             let dead = tgkill(pid, tid, 0) == abi::ESRCH
                 || (expected != 0 && task_starttime(tid).is_some_and(|cur| cur != expected));
             let leaving = slot.tid_state.load_acquire() & LEAVING != 0;
@@ -124,7 +124,7 @@ pub(super) fn on_park(tid: usize, pc: usize) {
         .find(|slot| slot.tid_state.load_acquire() == tid)
     {
         slot.saved_pc.store_release(pc);
-        WAKE.wait_bounded(model::PARK_SLICE_NS, model::PARK_MAX_WAITS, writer_alive);
+        WAKE.wait_bounded(sync::PARK_SLICE_NS, sync::PARK_MAX_WAITS, writer_alive);
         slot.tid_state.store_release(tid | LEAVING);
     }
 }
@@ -181,7 +181,7 @@ fn task_starttime(tid: usize) -> Option<usize> {
     path[21] = 0; // Shorten /status to /stat.
     let name = CStr::from_bytes_with_nul(path.get(start..22)?).ok()?;
     // Keep comm intact even when it contains newlines or parentheses.
-    read_proc_once(name, maps::parse_stat_starttime)
+    read_proc_once(name)
 }
 
 // /proc/<tid>/status reports the individual task's signal mask.
@@ -248,7 +248,7 @@ impl Round {
         let mut seen = 0usize;
         let mut found_self = false;
         let mut buffer = [0u8; 2048];
-        for _ in 0..model::MAX_PROC_READS {
+        for _ in 0..sync::MAX_PROC_READS {
             ensure!(now()? < self.deadline, abi::EBUSY);
             let count = getdents64(fd, &mut buffer);
             if count == 0 {
@@ -299,7 +299,7 @@ impl Round {
             for slot in slots {
                 let deadline = self.deadline;
                 let pid = self.pid;
-                wait_until(deadline, model::POLL_MAX_ITERS, || {
+                wait_until(deadline, sync::POLL_MAX_ITERS, || {
                     if slot.saved_pc.load_acquire() != 0 {
                         return Ok(true);
                     }
@@ -434,7 +434,7 @@ pub fn with_quiesced_threads(
         masked: false,
         escaped: false,
     };
-    for _ in 0..model::MAX_RT_SIGNALS {
+    for _ in 0..sync::MAX_RT_SIGNALS {
         let map_error = |err_code| {
             if top < 64 && err_code != abi::EIO {
                 abi::EBUSY

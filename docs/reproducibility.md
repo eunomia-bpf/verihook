@@ -97,6 +97,11 @@ flags to select a subset. Only `--gum` (first argument, Linux x86-64, hot
 cases only) needs the Frida Gum 17.27.6 devkit. Place it in
 `benchmarks/vendor/` or let the runner fetch and checksum the pinned archive.
 
+The [historical Gum comparison](results.md#benchmark-runner-revision) used
+the pre-PR #84 runner at `7441590` with five samples of one million calls.
+The current four-suite runner defaults to 101 rounds and requires `--gum`
+to run Frida Gum.
+
 Record the commit, compiler versions, CPU, kernel, power settings and CPU
 affinity alongside the report. Choose an available CPU for pinned single-caller
 comparisons. Leave enough CPUs available for concurrent callers. Repeat full
@@ -124,12 +129,31 @@ Use smoke for correctness only. It retains all worker and site counts.
 - `--control` times individual attach, detach, enable, set-leave and reclaim
   operations. Each row has one sample per round. Idle runs have no concurrent
   caller. Live runs keep a caller active during publication and verify the
-  new callback state between operations. Reclaim starts after the caller exits.
+  new callback state between operations. The worker acknowledges its first
+  raw calls before live attach. Reclaim waits for the worker to exit and its
+  task to disappear from `/proc/self/task`.
 
-The callback workload is a thread-local counter increment. Each worker
-checks its own exact entry, leave and replacement counts and the sum of return
-values outside the timed region, including during warmup. Scale checks every
-site separately. Synchronization waits have 30-second monotonic deadlines.
+Live attach allows up to 64 attempts for a busy cooperative rendezvous
+(`-EBUSY` with no published handle), yielding between attempts. Each sample
+times only the successful attempt. The JSON and Markdown `busy_retries`
+column totals all busy attempts for that row, including warmup. Exhausting
+the budget or encountering any other error fails the run.
+
+Before warmup, each hot, mt and Gum worker and each scale site runs eight
+calls tagged by worker or site and sequence number. The harness checks each
+call's callback counts and result separately. Entry and replacement callbacks
+check the argument. A paired leave checks that exactly one entry has already
+run and that the return value matches that invocation. Control uses the same
+untimed sequence to check the requested state.
+
+During timing, callbacks test the thread-local verification flag and increment
+thread-local counters. After warmup and every measured throughput round, each
+worker checks exact aggregate entry, leave and replacement counts and the sum
+of return values. Scale checks each site's exact entry count and the round's
+return-value sum. These totals cannot distinguish a missed callback from a
+duplicate that offsets it. Only the untimed sequence checks individual calls.
+
+Synchronization waits have 30-second monotonic deadlines.
 A failed check, timeout or output error makes the run fail. Discard partial
 reports from failed commands.
 

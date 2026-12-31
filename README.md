@@ -358,6 +358,13 @@ each row with `smoke=true` and uses three rounds for correctness checks.
 | `--scale` | Round-average ns/call across 1, 16, 64 or 256 active sites |
 | `--control` | Latency in ns of one attach, detach, enable, set-leave or reclaim operation |
 
+Before timing, each worker and scale site runs eight tagged calls. The harness
+checks each invocation's arguments, callback counts, entry-before-leave order
+where applicable, and return value. Every timed throughput round checks exact
+aggregate callback counts per worker and per site, plus return-value sums.
+For live attach, only the successful attempt contributes to latency. JSON and
+Markdown report all busy attempts in `busy_retries`, including warmup.
+
 JSON identifies the first three as `round_mean_ns_per_call` and control
 as `per_op_ns`. Only control percentiles describe individual operation
 latencies. With 101 samples, nearest-rank p99 selects the 100th sorted value

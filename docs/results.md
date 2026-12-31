@@ -6,6 +6,15 @@ optimization, one codegen unit, LTO and symbol stripping. See the
 [earlier measurements](results-2026-12-19.md) and
 [proof scope](verification.md).
 
+## Benchmark runner revision
+
+The historical Gum comparisons here and in the
+[December 19 record](results-2026-12-19.md#frida-gum-17276-ab) used the
+pre-PR #84 [`benchmarks/run.sh` at `7441590`](https://github.com/eunomia-bpf/verihook/blob/744159081c70ee76b87b8219439a8a0fbdc99f8b/benchmarks/run.sh).
+That runner included Gum automatically and took five samples of 1,000,000
+calls each. The [current runner](reproducibility.md#benchmarks) runs four
+suites by default with 101 measured rounds. Use `--gum` for Frida Gum.
+
 ## macOS on Apple Silicon
 
 [GitHub Actions on macOS 26.7.3](https://github.com/eunomia-bpf/verihook/actions/runs/50787870241/job/156730394882)
@@ -111,8 +120,9 @@ The Lean differential tests matched 29 native and 31 emulated steps.
 
 ## Round 8 calling conventions
 
-`./benchmarks/run.sh` pins each measurement process to CPU 0. The callback
-benchmarks use 64 installed sites, 10,000 warmup calls and five samples of
+The [historical runner](#benchmark-runner-revision) pinned each measurement
+process to CPU 0. The callback benchmarks use 64 installed sites,
+10,000 warmup calls and five samples of
 one million calls to a single target. Each cell reports median elapsed ns per
 call, including the call itself. Drop is the difference from the full path
 in ns. The GOT benchmark calls through a writable slot. The release shared
@@ -196,7 +206,8 @@ latency.
 
 The following latency and RSS figures predate the decoder refactor.
 
-Run `taskset -c 0 ./benchmarks/run.sh`. The script checks the SHA256 of
+At [`7441590`](#benchmark-runner-revision), the command was
+`taskset -c 0 ./benchmarks/run.sh`. The script checks the SHA256 of
 the Frida Gum 17.27.6 Linux x86_64 devkit. Each row is a fresh process
 with 64 generated functions. Latency measures one indirect call target
 after 10,000 warmup checks, taking the median of five samples of one

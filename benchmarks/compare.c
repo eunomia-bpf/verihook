@@ -19,6 +19,7 @@ static unsigned char *code;
 
 enum callbacks { RAW, ENTRY, PAIRED, REPLACE };
 static _Thread_local volatile unsigned entries, leaves, replacements;
+static _Thread_local volatile uint64_t verify_arg;
 
 static void reset_hits(void)
 {
@@ -30,6 +31,27 @@ static void check_hits(enum callbacks expected, unsigned n)
 	IH_CHECK_EQ(entries, expected == ENTRY || expected == PAIRED ? n : 0);
 	IH_CHECK_EQ(leaves, expected == PAIRED ? n : 0);
 	IH_CHECK_EQ(replacements, expected == REPLACE ? n : 0);
+}
+
+/* Before timing, tag each call with its worker or site and sequence number.
+ * Check counts after each return so a duplicate cannot offset a missed call.
+ * Timed rounds check exact aggregates per worker and site after every round. */
+static void verify_calls(function fn, enum callbacks expected, unsigned id)
+{
+	for (unsigned i = 1; i <= 8; ++i) {
+		uint64_t arg = ((uint64_t)id << 32) | i;
+		reset_hits();
+		verify_arg = arg;
+		IH_CHECK_EQ(fn(arg), arg + (expected == REPLACE ? 42 : 1));
+		check_hits(expected, 1);
+	}
+	verify_arg = 0;
+}
+
+static void check_leave(uint64_t result)
+{
+	IH_CHECK_EQ(entries, 1);
+	IH_CHECK_EQ(result, verify_arg + 1);
 }
 
 static int order(const void *a, const void *b)
@@ -44,7 +66,8 @@ static double percentile(const double *sorted, unsigned pct)
 }
 
 static void report(const char *suite, const char *name, unsigned threads,
-		   unsigned sites, unsigned ops, samples ns, long rss_kib)
+		   unsigned sites, unsigned ops, samples ns, long rss_kib,
+		   unsigned busy_retries)
 {
 	static unsigned rows;
 	double mean = 0;
@@ -75,16 +98,16 @@ static void report(const char *suite, const char *name, unsigned threads,
 			"\"threads\":%u,\"sites\":%u,\"rounds\":%u,\"ops_per_round\":%u,"
 			"\"min_ns\":%.12g,\"p50_ns\":%.12g,\"p95_ns\":%.12g,\"p99_ns\":%.12g,"
 			"\"max_ns\":%.12g,\"mean_ns\":%.12g,\"stdev_ns\":%.12g,\"ci95_ns\":%.12g,"
-			"\"mops_s\":%.12g,\"rss_delta_kib\":%s}";
+			"\"mops_s\":%.12g,\"rss_delta_kib\":%s,\"busy_retries\":%u}";
 	} else {
 		format =
 			"| %s | %s | %s | %s | %u | %u | %u | %u | %.3f | %.3f | %.3f | %.3f | "
-			"%.3f | %.3f | %.3f | %.3f | %.5g | %s |\n";
+			"%.3f | %.3f | %.3f | %.3f | %.5g | %s | %u |\n";
 	}
 	printf(format, suite, name, kind, smoke ? "true" : "false", threads,
 	       sites, rounds, ops, ns[0], percentile(ns, 50),
 	       percentile(ns, 95), percentile(ns, 99), ns[rounds - 1], mean,
-	       stdev, ci95, 1000 / mean, rss);
+	       stdev, ci95, 1000 / mean, rss, busy_retries);
 }
 
 /* Identical register-only leaf at each site. Forming (but never using) an SP
@@ -115,7 +138,7 @@ struct caller {
 	atomic_uint *arrived;
 	void *volatile *slot;
 	enum callbacks expected;
-	unsigned threads;
+	unsigned threads, id;
 	uint64_t begin[MAX_ROUNDS], end[MAX_ROUNDS];
 };
 
@@ -141,6 +164,7 @@ static void *invoke(void *arg)
 {
 	struct caller *caller = arg;
 	unsigned increment = caller->expected == REPLACE ? 42 : 1;
+	verify_calls(*caller->slot, caller->expected, caller->id);
 	for (unsigned i = 0; i <= rounds; ++i) {
 		unsigned n = i ? iterations : iterations / 5;
 		uint64_t sum = 0;
@@ -175,6 +199,7 @@ static void measure(const char *suite, const char *name, void **slot,
 		callers[i].slot = slot;
 		callers[i].expected = expected;
 		callers[i].threads = threads;
+		callers[i].id = i;
 		IH_CHECK_EQ(pthread_create(&ids[i], NULL, invoke, &callers[i]),
 			    0);
 	}
@@ -190,6 +215,9 @@ static void measure(const char *suite, const char *name, void **slot,
 	}
 	for (unsigned i = 0; i < threads; ++i)
 		join_worker(ids[i]);
+#ifndef USE_GUM
+	ih_wait_single_threaded(30000);
+#endif
 
 	/* Wall time across all callers, excluding thread creation and the
 	 * barrier. */
@@ -205,11 +233,13 @@ static void measure(const char *suite, const char *name, void **slot,
 		}
 		ns[r] = (double)(last - first) / ops;
 	}
-	report(suite, name, threads, expected != RAW, ops, ns, 0);
+	report(suite, name, threads, expected != RAW, ops, ns, 0, 0);
 }
 
 static uint64_t direct(uint64_t x)
 {
+	if (verify_arg)
+		IH_CHECK_EQ(x, verify_arg);
 	++replacements;
 	return x + 42;
 }
@@ -218,14 +248,19 @@ static uint64_t direct(uint64_t x)
 static void gum_enter(GumInvocationContext *c, void *user)
 {
 	(void)user;
-	(void)c;
+	if (verify_arg)
+		IH_CHECK_EQ((uintptr_t)gum_invocation_context_get_nth_argument(
+				    c, 0),
+			    verify_arg);
 	++entries;
 }
 
 static void gum_leave(GumInvocationContext *c, void *user)
 {
 	(void)user;
-	(void)c;
+	if (verify_arg)
+		check_leave(
+			(uintptr_t)gum_invocation_context_get_return_value(c));
 	++leaves;
 }
 
@@ -262,20 +297,24 @@ static void gum_hot(void)
 static void enter(ih_context *c, void *user)
 {
 	(void)user;
-	(void)c;
+	if (verify_arg)
+		IH_CHECK_EQ(c->args[0], verify_arg);
 	++entries;
 }
 
 static void leave(ih_context *c, void *user)
 {
 	(void)user;
-	(void)c;
+	if (verify_arg)
+		check_leave(c->retval);
 	++leaves;
 }
 
 static void override(ih_context *c, void *user)
 {
 	(void)user;
+	if (verify_arg)
+		IH_CHECK_EQ(c->args[0], verify_arg);
 	++replacements;
 	c->overridden = 1;
 	c->override_value = c->args[0] + 42;
@@ -346,13 +385,11 @@ static atomic_int requested, checked;
 
 static void check_probe(enum callbacks expected)
 {
-	reset_hits();
-	IH_CHECK_EQ(probe(7), 8);
-	check_hits(expected, 1);
+	verify_calls(probe, expected, 0);
 }
 
-/* Keep calling through publication. Exactly one call after each request
- * must observe the new state before the writer can change it again. */
+/* Keep calling through publication. Check the new state before acknowledging
+ * each request so it stays stable throughout the verification sequence. */
 static void *load(void *unused)
 {
 	(void)unused;
@@ -379,11 +416,33 @@ static void verify_probe(int live, enum callbacks expected)
 	IH_WAIT_UNTIL(atomic_load(&checked) == (int)expected);
 }
 
+/* Only live attach parks siblings. A busy rendezvous precedes publication.
+ * Never retry an error that left a handle requiring recovery. */
+static double time_attach(const ih_options *opts, ih_site **site,
+			  unsigned *busy_retries)
+{
+	enum { MAX_ATTEMPTS = 64 };
+	for (unsigned attempt = 0; attempt < MAX_ATTEMPTS; ++attempt) {
+		uint64_t start = ih_now_ns();
+		int rc = ih_attach(probe, opts, site);
+		uint64_t elapsed = ih_now_ns() - start;
+		if (!rc)
+			return elapsed;
+		if (rc != -EBUSY || opts->flags != IH_LIVE || *site)
+			ih_fail(__FILE__, __LINE__, "ih_attach", rc, 0, errno);
+		++*busy_retries;
+		sched_yield();
+	}
+	ih_fail(__FILE__, __LINE__, "ih_attach exhausted busy attempts",
+		MAX_ATTEMPTS, 0, EBUSY);
+}
+
 static void control(int live)
 {
 	ih_options opts = { .entry = enter,
 			    .flags = live ? IH_LIVE : IH_QUIESCENT };
 	samples attach, detach, enable, set_leave, reclaim;
+	unsigned busy_retries = 0;
 	for (unsigned i = 0; i <= rounds; ++i) {
 		/* Overwrite sample zero after the warmup. */
 		unsigned r = i ? i - 1 : 0;
@@ -393,14 +452,14 @@ static void control(int live)
 			atomic_store(&requested, RAW);
 			IH_CHECK_EQ(pthread_create(&thread, NULL, load, NULL),
 				    0);
-			verify_probe(live, RAW);
+			/* Only load() can acknowledge RAW, after pthread
+			 * startup has restored the worker's signal mask. */
+			IH_WAIT_UNTIL(atomic_load(&checked) == RAW);
 		}
-		ih_site *site;
-		uint64_t start = ih_now_ns();
-		IH_CHECK_EQ(ih_attach(probe, &opts, &site), 0);
-		attach[r] = ih_now_ns() - start;
+		ih_site *site = NULL;
+		attach[r] = time_attach(&opts, &site, &busy_retries);
 		verify_probe(live, ENTRY);
-		start = ih_now_ns();
+		uint64_t start = ih_now_ns();
 		IH_CHECK_EQ(ih_detach(site), 0);
 		detach[r] = ih_now_ns() - start;
 		verify_probe(live, RAW);
@@ -416,6 +475,7 @@ static void control(int live)
 		if (live) {
 			atomic_store(&requested, -1);
 			join_worker(thread);
+			ih_wait_single_threaded(30000);
 		}
 		start = ih_now_ns();
 		IH_CHECK_EQ(ih_reclaim_quiescent(site), 0);
@@ -423,15 +483,15 @@ static void control(int live)
 		check_probe(RAW);
 	}
 	report("control", live ? "live attach" : "idle attach", live, 1, 1,
-	       attach, 0);
+	       attach, 0, busy_retries);
 	report("control", live ? "live detach" : "idle detach", live, 1, 1,
-	       detach, 0);
+	       detach, 0, 0);
 	report("control", live ? "live enable" : "idle enable", live, 1, 1,
-	       enable, 0);
+	       enable, 0, 0);
 	report("control", live ? "live set_leave" : "idle set_leave", live, 1,
-	       1, set_leave, 0);
+	       1, set_leave, 0, 0);
 	report("control", live ? "live reclaim after drain" : "idle reclaim", 0,
-	       1, 1, reclaim, 0);
+	       1, 1, reclaim, 0, 0);
 }
 
 static long rss_kib(void)
@@ -452,7 +512,10 @@ static _Thread_local volatile unsigned site_hits[MAX_SITES];
 
 static void count_site(ih_context *c, void *user)
 {
-	(void)c;
+	if (verify_arg) {
+		IH_CHECK_EQ((uintptr_t)user, verify_arg >> 32);
+		enter(c, user);
+	}
 	++site_hits[(uintptr_t)user];
 }
 
@@ -469,6 +532,8 @@ static void scale(unsigned n)
 		IH_CHECK_EQ(ih_attach(targets[i], &opts, &sites[i]), 0);
 	}
 	long delta = rss_kib() - before;
+	for (unsigned i = 0; i < n; ++i)
+		verify_calls(targets[i], ENTRY, i);
 	/* Complete sweeps keep the expected hit count identical for every site.
 	 */
 	unsigned sweeps = (iterations + n - 1) / n;
@@ -492,7 +557,7 @@ static void scale(unsigned n)
 		IH_CHECK_EQ(ih_detach(sites[i]), 0);
 		IH_CHECK_EQ(ih_reclaim_quiescent(sites[i]), 0);
 	}
-	report("scale", "inline entry", 1, n, sweeps * n, ns, delta);
+	report("scale", "inline entry", 1, n, sweeps * n, ns, delta, 0);
 }
 #endif
 
@@ -563,8 +628,8 @@ int main(int argc, char **argv)
 		puts("[");
 	else
 		puts("| suite | case | metric_kind | smoke | callers | sites | rounds | ops/round | "
-		     "min ns | p50 ns | p95 ns | p99 ns | max ns | mean ns | stdev ns | CI95 ± ns | Mops/s | RSS Δ KiB |\n"
-		     "|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|");
+		     "min ns | p50 ns | p95 ns | p99 ns | max ns | mean ns | stdev ns | CI95 ± ns | Mops/s | RSS Δ KiB | busy_retries |\n"
+		     "|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|");
 #ifdef USE_GUM
 	gum_hot();
 #else

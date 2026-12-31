@@ -149,7 +149,9 @@ if [[ $suite == langs ]]; then
     run "$out/c" "$dir/libinline_hook.so"
     g++ "${warnings[@]}" "$src/cpp_unwind.cpp" -Wl,--no-as-needed -l:libunwind.so.8 \
         "${link[@]}" -linline_hook -pthread -o "$out/cpp-unwind"
-    run "$out/cpp-unwind"
+    # Concurrent throws race on libunwind.so.8 1.8.1's validate_mem pipe even without verihook.
+    # Test .eh_frame in all four modes with one thread here. cpp uses eight threads on libgcc_s.
+    run "$out/cpp-unwind" --threads 1
     rustc --edition 2021 -C panic=unwind -O "$src/rust_unwind/main.rs" -L "$dir" \
         -l inline_hook -C link-arg=-Wl,-rpath,"$dir" -o "$out/rust"
     run "$out/rust"

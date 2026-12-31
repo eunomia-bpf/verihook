@@ -6,6 +6,7 @@ extern "C" {
 #include <cstdio>
 #include <csignal>
 #include <cstdlib>
+#include <cstring>
 #include <thread>
 #include <pthread.h>
 
@@ -65,8 +66,19 @@ static void exercise(bool pending, pthread_barrier_t *start)
 	       leaves == (pending ? 300 : 0));
 }
 
-int main()
+int main(int argc, char **argv)
 {
+	constexpr int max_threads = 8;
+	int threads = max_threads;
+	if (argc != 1) {
+		if (argc != 3 || std::strcmp(argv[1], "--threads") != 0)
+			return 2;
+		char *end;
+		long count = std::strtol(argv[2], &end, 10);
+		if (*end || count < 1 || count > max_threads)
+			return 2;
+		threads = count;
+	}
 	for (uint64_t mode :
 	     { UINT64_C(0), IH_FAST_ABI, IH_INT_ONLY, IH_STACK_FRAME }) {
 		for (bool pending : { false, true }) {
@@ -76,12 +88,13 @@ int main()
 			ih_site *site;
 			assert(!ih_attach((void *)target, &opts, &site));
 			pthread_barrier_t start;
-			std::thread workers[8];
-			assert(!pthread_barrier_init(&start, nullptr, 8));
-			for (auto &worker : workers)
-				worker = std::thread(exercise, pending, &start);
-			for (auto &worker : workers)
-				worker.join();
+			std::thread workers[max_threads];
+			assert(!pthread_barrier_init(&start, nullptr, threads));
+			for (int i = 0; i < threads; ++i)
+				workers[i] =
+					std::thread(exercise, pending, &start);
+			for (int i = 0; i < threads; ++i)
+				workers[i].join();
 			assert(!pthread_barrier_destroy(&start));
 			assert(!ih_detach(site) && !ih_reclaim_quiescent(site));
 			std::printf("C++ unwind mode %lu pending %d passed\n",

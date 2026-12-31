@@ -2,6 +2,7 @@
 #define IH_TEST_HARNESS_H
 
 #include <errno.h>
+#include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -13,6 +14,7 @@ static void (*ih_before_abort)(void);
 static _Noreturn void ih_fail(const char *file, int line, const char *expr,
 			      int64_t actual, int64_t expected, int error)
 {
+	signal(SIGPIPE, SIG_IGN);
 	fprintf(stderr,
 		"[FAIL] %s at %s:%d: %s (expected %lld, actual %lld, errno %d)\n",
 		ih_case_name, file, line, expr, (long long)expected,
@@ -48,7 +50,6 @@ static inline uint64_t ih_now_ns(void)
 #include <dirent.h>
 #include <pthread.h>
 #include <sched.h>
-#include <signal.h>
 #include <string.h>
 #include <sys/prctl.h>
 #include <sys/wait.h>

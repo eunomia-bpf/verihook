@@ -1,7 +1,7 @@
 // Shared assembly dispatcher definitions for Linux ELF (x86_64/aarch64)
-// and Darwin Mach-O (x86_64/arm64). Every constant below is machine-checked
-// against `src/runtime/abi.rs`, `src/sys/mod.rs`, and the Lean 4 proofs
-// by `tests/checks/check_asm_proof_sync.py`.
+// and Darwin Mach-O (x86_64/arm64). check_asm_proof_sync.py checks emitted
+// text, unwind metadata and TLS storage. Rust asserts the TLS size, saving
+// offset and previous-to-returns distance separately in src/sys/mod.rs.
 //
 // TLS block layout (`Tls`, 592 bytes, initial-exec / Mach-O TLV):
 //   [  0 ..  15] : Tls.guard and Tls.depth (8 bytes each)

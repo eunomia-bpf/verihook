@@ -59,21 +59,26 @@ fn wrap_and_invalid_inputs_fail_closed_even_on_restore() {
 }
 
 #[test]
-fn darwin_rollback_preserves_the_original_mapping() {
+fn darwin_rollback_attempts_original_permissions_even_on_failure() {
     use verihook::{
-        abi::EACCES,
+        abi::{EACCES, EIO},
         os_ops::{darwin_protect_ops, DarwinOs, Protect},
     };
 
     struct Vm {
         observed: Result<usize, i32>,
+        rollback_rc: i32,
         changes: Vec<usize>,
     }
     impl Protect for Vm {
         fn apply(&mut self, request: VerifiedProtect, copy: bool) -> i32 {
             assert_eq!((request.addr(), request.size(), copy), (4096, 4096, false));
             self.changes.push(request.flags());
-            0
+            if self.changes.len() == 1 {
+                0
+            } else {
+                self.rollback_rc
+            }
         }
     }
     impl DarwinOs for Vm {
@@ -87,13 +92,16 @@ fn darwin_rollback_preserves_the_original_mapping() {
 
     for (request, restore) in [(RW, RX), (RWX, RX), (RW, READ), (RX, RW)] {
         for observed in [Err(EACCES), Ok(READ)] {
-            let mut vm = Vm {
-                observed,
-                changes: Vec::new(),
-            };
-            let plan = (4104, 8, request, 8192, 12288, 4096);
-            assert_eq!(darwin_protect_ops(&mut vm, plan, restore), EACCES);
-            assert_eq!(vm.changes, [request, restore]);
+            for rollback_rc in [0, EIO] {
+                let mut vm = Vm {
+                    observed,
+                    rollback_rc,
+                    changes: Vec::new(),
+                };
+                let plan = (4104, 8, request, 8192, 12288, 4096);
+                assert_eq!(darwin_protect_ops(&mut vm, plan, restore), EACCES);
+                assert_eq!(vm.changes, [request, restore]);
+            }
         }
     }
 }

@@ -14,7 +14,7 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
   `Drop(verihook::sys::atomic::DirtyGuard::DropGlue)`,
   `Drop(verihook::sys::atomic::ReentrantLease::DropGlue)`).
   [RuntimeOrder](../verification/InlineHookCore/Verification/RuntimeOrder.lean)
-  contains 170 named CFG theorems covering all 860 distinct bodies. Walks
+  contains 175 named CFG theorems covering all 860 distinct bodies. Walks
   can include loops. `Flow.Requires` proves call-order dominance, `Flow.Guarded` proves
   via two-state abstract interpretation that `MutexGuard`, `DirtyGuard`,
   `ReentrantLease`, signal masks, and `/proc` descriptors remain actively held
@@ -116,17 +116,23 @@ Lean 4.36 checks both instruction sets and two complementary extractions.
 
   The protection constructor terminates on all inputs. Both paths validate
   the request before applying it. A page overlap with active code during execute
-  removal returns `EACCES` with the abstract state unchanged. The Darwin
-  equation checks the callee guard, the copy retry after a failed writable
-  request, the observed permissions and the validated rollback request.
-  `revert_spec` and `darwin_rollback` select the caller's restoration mask
-  on a mismatch, including a failed query reported as zero. `restore_arguments`
-  checks the printed operands for RX on executable text, READ on read-only
-  GOT slots and RW on fresh code. Applying the validated request and
-  restoring the actual mapping depend on the OS.
+  removal returns `EACCES` with the abstract state unchanged. On Darwin, after
+  the callee guard passes when required and the first apply or writable
+  copy retry succeeds, a permission mismatch triggers rollback. A failed
+  query counts as zero. `restore_plan` proves that revalidation accepts
+  RX, RW or READ on the same aligned span, assuming the span is disjoint
+  from active code when the restore mask drops execute permission.
+  `darwin_rollback` then reduces the extracted operation to an apply with
+  that mask and copy disabled. For both zero and nonzero rollback status
+  it returns `EACCES` with exactly the state returned by that apply. Actual
+  restoration requires the OS to apply the requested permissions on success.
+  `restore_arguments` checks the printed operands for RX on executable text,
+  READ on read-only GOT slots and RW on fresh code.
   `RuntimeGuarantees` collects the value and loop results under
-  `BoundaryGuarantees`. `RuntimeOrder` separately checks call dominance,
-  including `mutex_step` before `MutexOs::cas_u64`, `MutexOs::futex_wait`
+  `BoundaryGuarantees`. `RuntimeOrder` separately checks that `os_ops::validate`
+  precedes the return from `protection`, the Linux apply and all three
+  Darwin apply sites (initial, copy retry and rollback). It also checks
+  `mutex_step` before `MutexOs::cas_u64`, `MutexOs::futex_wait`
   and `MutexOs::yield_now`. It checks the event and poll predicates before
   `EventOs::wait` and `PollOs::yield_now`, and `gate_release` before
   `GateOs::store`. The CFG does not prove which implementation runs
@@ -227,7 +233,7 @@ body. An event may occur only on an infeasible branch. `Restricted` derives
 `Excludes` for every OS name outside the indicated subset and for explicitly
 forbidden names. The sets include control flow, cleanup and unwind events.
 
-The 170 named CFG theorems in `RuntimeOrder` include exact event checks
+The 175 named CFG theorems in `RuntimeOrder` include exact event checks
 for all 860 distinct bodies, up from 391. This count excludes basic graph
 validity proofs and generated equations. The audit evaluates the tables in
 reachable `ExactEvents` statements and counts distinct body constants in
@@ -1107,8 +1113,13 @@ a guard and depth at offsets 0 and 8. A common 592-byte layout on both
 architectures places 22 return PCs at 16, `u16` site indices at 192, the save
 guard at 236, predecessor registers at 240 (`+224` from the return base) and
 saved SPs at 416, supporting up to 1,024 retained sites.
-Rust checks these layout relationships at compile time.
-CI caps ELF `PT_TLS.p_memsz` and Mach-O `__thread_bss` at 600 bytes.
+The compile-time assertions in `src/sys/mod.rs` check the 592-byte TLS size,
+the absolute save guard offset (236) and the distance from `returns` to
+`previous` (224). The other field offsets follow from the declared layout.
+`check_asm_proof_sync.py` compares assembled text with the proof tables and
+checks unwind metadata and TLS storage, including exactly 592 bytes for
+ELF `PT_TLS.p_memsz` and Mach-O `__thread_bss`. It does not compare individual
+assembly constants with Rust field offsets.
 With `GLIBC_TUNABLES` unset, the late-load test loads a separate DSO
 requiring 1,000 bytes of initial-exec TLS before loading the hook library
 and exercising all six mode and hook combinations.

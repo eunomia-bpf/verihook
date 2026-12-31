@@ -525,6 +525,11 @@ def PathGuarantees : Prop :=
   (type_of% poll_bound_before_yield) ∧
   (type_of% read_before_feed) ∧
   (type_of% push_before_visit) ∧
+  (type_of% validate_before_return) ∧
+  (type_of% validate_before_linux_apply) ∧
+  (type_of% validate_before_darwin_apply) ∧
+  (type_of% validate_before_darwin_retry) ∧
+  (type_of% validate_before_darwin_rollback) ∧
   (type_of% mach_query_before_rollback) ∧
   ToggleGate ∧
   NoReclaim
@@ -545,8 +550,9 @@ theorem path_guarantees : PathGuarantees :=
     mutex_step_before_yield, mutex_step_before_futex, mutex_step_before_futex_err_yield,
     gate_acquire_before_cas, gate_release_before_store, needs_wake_before_futex_wake,
     poll_bound_before_yield, read_before_feed, push_before_visit,
-    mach_query_before_rollback, toggle_gate,
-    toggle_no_reclaim⟩
+    validate_before_return, validate_before_linux_apply, validate_before_darwin_apply,
+    validate_before_darwin_retry, validate_before_darwin_rollback, mach_query_before_rollback,
+    toggle_gate, toggle_no_reclaim⟩
 
 end Flow.Runtime
 
@@ -728,6 +734,7 @@ def RuntimeGuarantees : Prop :=
   (type_of% @inline_hook_core.OsOps.self_overlap) ∧
   (type_of% @inline_hook_core.OsOps.linux_data) ∧
   (type_of% @inline_hook_core.OsOps.darwin_data) ∧
+  (type_of% @inline_hook_core.OsOps.restore_plan) ∧
   (type_of% @inline_hook_core.OsOps.darwin_rollback) ∧
   (type_of% @inline_hook_core.OsOps.darwin_perms) ∧
   (type_of% @inline_hook_core.OsOps.perms_data) ∧
@@ -782,6 +789,7 @@ theorem runtime_guarantees : RuntimeGuarantees :=
    @inline_hook_core.OsOps.self_overlap,
    @inline_hook_core.OsOps.linux_data,
    @inline_hook_core.OsOps.darwin_data,
+   @inline_hook_core.OsOps.restore_plan,
    @inline_hook_core.OsOps.darwin_rollback,
    @inline_hook_core.OsOps.darwin_perms,
    @inline_hook_core.OsOps.perms_data,

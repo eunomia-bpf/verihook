@@ -526,6 +526,88 @@ theorem linux_data (o : os_ops.Protect S) (s : S) (req : Request) (p : abi.Verif
     os_ops.linux_protect_ops o s req = o.apply s p false := by
   rw [os_ops.linux_protect_ops,h,bind_ok]
 
+private theorem checked_fits (a b : Usize) (fits : a.val + b.val ≤ Usize.max) :
+    ∃ c, core.num.Usize.checked_add a b = ok (some c) ∧ c.val = a.val + b.val := by
+  have h := UScalar.overflowing_add_eq a b
+  simp only [UScalar.max_USize_eq,not_lt.mpr fits,ite_false] at h
+  exact ⟨_,by simp! [core.num.Usize.checked_add,core.num.Usize.overflowing_add,
+    rust_primitives.arithmetic.overflowing_add_usize,h.2],h.1⟩
+
+-- Rounding an accepted span again cannot overflow. Its end has every
+-- mask bit clear, and the span is already its own least page cover.
+private theorem pages_again {x n pg a b : Usize} (h : layout.pages x n pg = ok (.Ok (a,b))) :
+    layout.pages a b pg = ok (.Ok (a,b)) := by
+  obtain ⟨pos,valid,m,z,hm,_,_,endEq⟩ := protection_span _ _ _ _ _ h
+  obtain ⟨⟨left,right,low,high⟩,_⟩ := minimal_pages _ _ _ _ _ h
+  have fits : a.val + b.val + m.val ≤ Usize.max := by
+    have bound : (z &&& ~~~m).val ≤ Usize.max - m.val := by
+      rw [← UScalar.max_USize_eq,UScalar.max_def]
+      change (z.bv &&& ~~~m.bv).toNat ≤ _ - m.bv.toNat
+      rw [BitVec.toNat_and,← BitVec.toNat_not]
+      exact Nat.and_le_right
+    have := m.hmax
+    rw [← UScalar.max_USize_eq,UScalar.max_def] at bound ⊢
+    omega
+  obtain ⟨stop,sum,hs⟩ := checked_fits a b (by omega)
+  obtain ⟨rounded,add,hr⟩ := checked_fits stop m (by omega)
+  obtain ⟨mask,sub⟩ := spec_total (Usize.sub_bv_spec (x := pg) (y := 1#usize) (by scalar_tac))
+  have maskEq : mask = m := UScalar.eq_of_val_eq (by have := value Usize.sub_spec sub; scalar_tac)
+  subst mask
+  obtain ⟨len,diff⟩ := spec_total (Usize.sub_bv_spec (masked_monotone a m rounded (by omega)))
+  have ne : b ≠ 0#usize := by scalar_tac
+  have again : layout.pages a b pg = ok (.Ok (a &&& ~~~m,len)) := by
+    simp! only [layout.pages,valid,ne,ite_true,ite_false,sub,lift,bind_ok,sum,
+      core.option.Option.and_then,layout.pages.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeOptionUsize.call_once,
+      add,core.option.Option.ok_or,core.result.Result.Insts.CoreOpsTry_traitTryTResultInfallibleE.branch,diff]
+  obtain ⟨cover,least⟩ := minimal_pages _ _ _ _ _ again
+  obtain ⟨_,_,l,u⟩ := cover
+  obtain ⟨_,_⟩ := least _ _ ⟨left,right,le_rfl,le_rfl⟩
+  have base : a &&& ~~~m = a := UScalar.eq_of_val_eq (by omega)
+  have size : len = b := UScalar.eq_of_val_eq (by omega)
+  rwa [base,size] at again
+
+theorem restore_plan {x n f lo hi pg restore : Usize} {p : abi.VerifiedProtect}
+    (valid : os_ops.validate (x,n,f,lo,hi,pg) = ok (some p))
+    (mask : restore = abi.RX ∨ restore = abi.RW ∨ restore = abi.READ)
+    (apart : OS.dropExec restore → hi.val ≤ p.addr.val ∨ p.addr.val + p.size.val ≤ lo.val) :
+    abi.VerifiedProtect.new p.addr p.size restore lo hi pg =
+      ok (some { p with flags := restore }) := by
+  rw [validate_data] at valid
+  have safe := OS.verified_protect valid
+  have order : ¬ lo ≥ hi := by have := safe.ordered; scalar_tac
+  have pages : layout.pages p.addr p.size pg = ok (.Ok (p.addr,p.size)) := by
+    unfold abi.VerifiedProtect.new at valid
+    obtain ⟨r,h,valid⟩ := unbind valid
+    cases r with
+    | Err => simp at valid
+    | Ok pair =>
+      obtain ⟨a,b⟩ := pair
+      simp! only [order,ite_false,lift,bind_ok] at valid
+      obtain ⟨_,_,valid⟩ := unbind valid
+      repeat' first
+        | solve | simp at valid
+        | solve | simp at valid; subst p; exact pages_again h
+        | split at valid
+        | obtain ⟨_,_,valid⟩ := unbind valid
+  have fits : p.addr.val + p.size.val ≤ Usize.max := by
+    rw [← UScalar.max_USize_eq,UScalar.max_def]
+    have := safe.fits.2.2
+    omega
+  obtain ⟨stop,add⟩ := spec_total (Usize.add_bv_spec fits)
+  have sum := value Usize.add_spec add
+  have allowed : restore.val = 5 ∨ restore.val = 3 ∨ restore.val = 1 := by
+    rcases mask with rfl|rfl|rfl <;> simp [abi.RX,abi.RW,abi.READ]
+  simp! only [abi.VerifiedProtect.new,pages,bind_ok,order,ite_false,lift,add]
+  split
+  case h_5 => rcases allowed with h|h|h <;> contradiction
+  all_goals
+    simp only [bind_ok,ite_true]
+    split
+    · rename_i drop
+      have := apart drop
+      split_ifs <;> first | rfl | scalar_tac
+    · rfl
+
 -- A mismatch selects the caller's original permission, even when the query
 -- failed. Validation and the actual OS result remain visible in this equation.
 def rollback (o : os_ops.DarwinOs S) (v : S) (p : abi.VerifiedProtect)
@@ -545,16 +627,6 @@ def verifyRegion (o : os_ops.DarwinOs S) (s : S) (p : abi.VerifiedProtect)
   match result with
   | none => ok (0#i32,v)
   | some mask => rollback o v p lo hi pg mask
-
-theorem darwin_rollback (o : os_ops.DarwinOs S) (s v : S) (p : abi.VerifiedProtect)
-    (lo hi pg observed : Usize) (region : core.result.Result Usize I32)
-    (query : os_ops.darwin_perms_ops o s p.addr p.size = ok (region,v))
-    (obs : core.result.Result.unwrap_or region 0#usize = ok observed) (bad : p.flags ≠ observed) :
-    verifyRegion o s p lo hi pg abi.RX = rollback o v p lo hi pg abi.RX ∧
-    verifyRegion o s p lo hi pg abi.READ = rollback o v p lo hi pg abi.READ ∧
-    verifyRegion o s p lo hi pg abi.RW = rollback o v p lo hi pg abi.RW := by
-  obtain ⟨text,got,fresh⟩ := darwin_protect_rollback _ _ bad
-  simp! [verifyRegion,query,obs,text,got,fresh]
 
 def tryProtect (o : os_ops.DarwinOs S) (s : S) (p : abi.VerifiedProtect)
     (lo hi pg restore : Usize) : RustM (I32 × S) := do
@@ -576,6 +648,40 @@ theorem darwin_data (o : os_ops.DarwinOs S) (s : S) (x n f lo hi pg restore : Us
   obtain ⟨addr,size,flags⟩ := OS.protect_fields p
   simp! only [os_ops.darwin_protect_ops,h,bind_ok,addr,size,flags,lift]
   rfl
+
+-- The guard and either successful forward path determine the state that
+-- the permission query sees. A failed query supplies zero via unwrap_or.
+-- Only a successful OS apply denotes restoration. A nonzero status also
+-- returns the adapter's post-call state, with the original mismatch error.
+theorem darwin_rollback (o : os_ops.DarwinOs S) (s t u v : S) (p : abi.VerifiedProtect)
+    (x n f lo hi pg restore observed : Usize) (region : core.result.Result Usize I32)
+    (valid : os_ops.validate (x,n,f,lo,hi,pg) = ok (some p))
+    (guard : if p.flags &&& 4#usize = 0#usize then o.spares_callees s p = ok (true,t) else s = t)
+    (changed : o.ProtectInst.apply t p false = ok (0#i32,u) ∨
+      ∃ rc w, o.ProtectInst.apply t p false = ok (rc,w) ∧ rc ≠ 0#i32 ∧
+        p.flags &&& 2#usize ≠ 0#usize ∧ o.ProtectInst.apply w p true = ok (0#i32,u))
+    (query : os_ops.darwin_perms_ops o u p.addr p.size = ok (region,v))
+    (obs : core.result.Result.unwrap_or region 0#usize = ok observed) (bad : p.flags ≠ observed)
+    (mask : restore = abi.RX ∨ restore = abi.RW ∨ restore = abi.READ)
+    (apart : OS.dropExec restore → hi.val ≤ p.addr.val ∨ p.addr.val + p.size.val ≤ lo.val) :
+    let back := { p with flags := restore }
+    let run := os_ops.darwin_protect_ops o s (x,n,f,lo,hi,pg) restore
+    run = (do let (_,z) ← o.ProtectInst.apply v back false
+              ok (abi.EACCES,z)) ∧
+    (∀ z, o.ProtectInst.apply v back false = ok (0#i32,z) → run = ok (abi.EACCES,z)) ∧
+    (∀ rc z, rc ≠ 0#i32 → o.ProtectInst.apply v back false = ok (rc,z) → run = ok (abi.EACCES,z)) := by
+  have forward : tryProtect o t p lo hi pg restore = verifyRegion o u p lo hi pg restore := by
+    rcases changed with direct | ⟨rc,w,first,err,write,retry⟩
+    · simp! [tryProtect,direct]
+    · simp! only [tryProtect,first,bind_ok,bne_iff_ne,err,ite_true,write,ite_false,retry,
+        ne_eq,not_true_eq_false,not_false_eq_true]
+  have mismatch : os_ops.darwin_protect_ops o s (x,n,f,lo,hi,pg) restore =
+      rollback o v p lo hi pg restore := by
+    rw [darwin_data _ _ _ _ _ _ _ _ _ _ valid]
+    split at guard <;> rename_i drop <;>
+      simp! [drop,guard,forward,verifyRegion,query,obs,revert_spec,bad]
+  simp! only [mismatch,rollback,restore_plan valid mask apart,bind_ok]
+  refine ⟨trivial,?_,?_⟩ <;> intros <;> simp_all! only [bind_ok]
 
 theorem darwin_perms (o : os_ops.DarwinOs S) (s : S) (x n stop : Usize)
     (sum : core.num.Usize.checked_add x n = ok (some stop)) (ne : x ≠ stop) :

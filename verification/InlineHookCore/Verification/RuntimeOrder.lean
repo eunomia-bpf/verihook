@@ -186,6 +186,26 @@ theorem guard_before_callback :
   exact ⟨by decide +kernel, fun _ path => precedes _ _ _
     [0, 1, 2, 60] (by decide +kernel) path⟩
 
+theorem validate_before_return :
+    Requires protection 7 "Return" "verihook::os_ops::validate" := by
+  exact ⟨by decide +kernel, fun _ path => precedes _ _ _ [0] (by decide +kernel) path⟩
+
+theorem validate_before_linux_apply :
+    Requires os_ops_linux_protect_ops 3 "verihook::os_ops::Protect::apply" "verihook::os_ops::validate" := by
+  exact ⟨by decide +kernel, fun _ path => precedes _ _ _ [0] (by decide +kernel) path⟩
+
+theorem validate_before_darwin_apply :
+    Requires os_ops_darwin_protect_ops 11 "verihook::os_ops::Protect::apply" "verihook::os_ops::validate" := by
+  exact ⟨by decide +kernel, fun _ path => precedes _ _ _ [0] (by decide +kernel) path⟩
+
+theorem validate_before_darwin_retry :
+    Requires os_ops_darwin_protect_ops 15 "verihook::os_ops::Protect::apply" "verihook::os_ops::validate" := by
+  exact ⟨by decide +kernel, fun _ path => precedes _ _ _ [0] (by decide +kernel) path⟩
+
+theorem validate_before_darwin_rollback :
+    Requires os_ops_darwin_protect_ops 27 "verihook::os_ops::Protect::apply" "verihook::os_ops::validate" := by
+  exact ⟨by decide +kernel, fun _ path => precedes _ _ _ [0] (by decide +kernel) path⟩
+
 theorem mach_query_before_rollback :
     Requires os_ops_darwin_protect_ops 23 "verihook::abi::revert" "verihook::os_ops::darwin_perms_ops" := by
   exact ⟨by decide +kernel, fun _ path => precedes _ _ _

@@ -23,21 +23,22 @@ cargo fetch --locked
 
 ```sh
 export RUSTUP_TOOLCHAIN=1.98.1 CARGO_NET_OFFLINE=true
-./tests/repro.sh
-./tests/repro.sh aarch64
+./tests/suite.sh abi native
+./tests/suite.sh abi aarch64
 ```
 
 Each invocation runs two clean cargo build --frozen --release -p inline-hook
 commands in separate empty target directories. The cross run adds
 --target aarch64-unknown-linux-gnu. The script compares SHA-256 manifests
-and the actual bytes of both outputs with cmp. Reference results follow.
+and the actual bytes of both outputs with cmp. These reference hashes are for
+the release sources at `main@7e1dc88`.
 
 | Target | File | SHA-256 |
 | --- | --- | --- |
-| x86-64 | libinline_hook.so | 22ed81526ab500d7769bab5d346c9a8d256262006ca2a2e919f464c4e09af356 |
-| x86-64 | libinline_hook.a | db4b0df1a2b0aa8d0fff92d6f312670e87d9881528b81074f3211c3a3df376a2 |
-| AArch64 | libinline_hook.so | 79da703fe658bdef93658b0396c0262d3e3aab98704ac2b5cd6686cc301efc85 |
-| AArch64 | libinline_hook.a | 11c86a41c2e8099dc3c2838e31d77b0035865d1759460faca89ad61c65b57b71 |
+| x86-64 | libinline_hook.so | 0a49cbf543b38ff53a37d9bd3f8e55a9f20cd3a9d0946e5de15b93d46b186b4f |
+| x86-64 | libinline_hook.a | 1a48e69e60e9048a76b5b9961d94232860635e02c3d3436fbe2b3cbf5e2cecd0 |
+| AArch64 | libinline_hook.so | 4226cb9aca7e5ba64a395b3844a6a627fc8d15110760d9ccd9fcc9b1e8bdcdd3 |
+| AArch64 | libinline_hook.a | bb8296b234fca8f59e98f0b8c1e9342d8bcc25bbc0c29f64457b0cc3317c0408 |
 
 ## Verification inputs
 
@@ -62,8 +63,8 @@ tools at the same paths. For proof commands see [verification](verification.md).
 
 ## Tests
 
-Run ./tests/run.sh followed by ./tests/check_abi.sh, then repeat both
-commands with aarch64. QEMU user mode needs the cross sysroot.
+Run `./tests/suite.sh c native` and `./tests/suite.sh abi native`, then repeat
+both commands with `aarch64`. QEMU user mode needs the cross sysroot.
 Run ./fuzz/run.sh for deterministic parser and relocation coverage.
 For coverage-guided testing with a local Clang installation including
 compiler-rt, run the following commands. The driver consumes raw byte

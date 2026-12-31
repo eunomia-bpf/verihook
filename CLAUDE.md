@@ -9,24 +9,15 @@ This file provides repository architecture, safety, and contribution rules inher
 ## Common Development Commands
 
 ```sh
-# Format, AST style, and policy checks
-./tests/check_format.sh
-cargo fmt --all -- --check
-rustfmt --edition 2021 --check fuzz/input.rs
-python3 .github/scripts/check_rust_style.py --self-test
-python3 .github/scripts/check_rust_style.py
-python3 tests/checks/check_lines.py
-python3 tests/checks/check_proofs.py
-python3 .github/scripts/check_pr_template.py --decisions DECISIONS.md
-
-# Build, lint, and test (Linux x86-64)
+# Linux checks (run ./tests/suite.sh all for the full matrix)
+./tests/suite.sh format
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo clippy --workspace --release --locked -- -D warnings
-cargo test --workspace -- --nocapture
-./tests/run.sh
-./tests/artifacts.sh
-./tests/check_abi.sh
-./tests/repro.sh
+./tests/suite.sh unit
+./tests/suite.sh c native
+./tests/suite.sh langs
+./tests/suite.sh sanitize
+./tests/suite.sh abi native
 
 # Lean 4 extraction and proof checks (with pinned toolchain)
 ./verification/extract.sh
@@ -48,6 +39,7 @@ In addition to the inherited `bpftime` invariants and `LD_PRELOAD` redlines belo
 3. **Default `IH_LIVE` never installs RT signal handlers or parks sibling threads.** Under `bpftime`'s default integration contract, `IH_LIVE` attaches only to atomic prologues or single-threaded processes and returns `-EOPNOTSUPP` on multi-threaded non-atomic prologues unless cooperative quiescing is explicitly opted in.
 4. **Compiler-native Rust safety lints and uniform Rust-to-Lean 4 formalization.** Every workspace crate inherits `unsafe_code = "deny"` and `unsafe_op_in_unsafe_fn = "deny"` from `[workspace.lints.rust]` (with `#![forbid(unsafe_code)]` on domain modules and the extraction root, with boundary exceptions confined to `src/sys/`). Every production layer — including FFI, OS adapters, and assembly — must be brought under uniform source-bound Rust-to-Lean 4 unbounded verification.
 5. **Default rustfmt and honest line counts.** Never add `rustfmt.toml` / `.rustfmt.toml`, never insert `#[rustfmt::skip]`, and never strip blank lines, useful comments, or tests to game line counts.
+   - `tests/` and `benchmarks/` have **no line-count requirements**. `tests/checks/check_lines.py` budgets only production code in `src/`, `bindings/c/inline_hook.h` and `build.rs`.
    - Reduce non-comment production SLOC or keep it flat. Comments, tests and proofs are exempt from reduction targets.
    - CI enforces `unsafe fn <= 36`, `unsafe {} <= 115`, at most 124 SLOC inside those blocks, `max FFI CC <= 10`, at most one `transmute`, a production ceiling of 7,611 SLOC and an extraction share of at least 5,338/7,611. The current audit counts 5,338 of 7,611 SLOC (70.14%), with 36 unsafe signatures, 115 blocks, 124 inner SLOC, maximum complexity 10 and one transmute.
 6. **Honest formal verification scope and boundaries.** Reporting proof boundaries never pauses the work under item 4 to shrink `unsafe` and extend formal proofs across all layers. Claims in code comments, docs, PRs, and `DECISIONS.md` must match exactly what Lean 4 checks:

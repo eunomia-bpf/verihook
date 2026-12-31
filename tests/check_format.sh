@@ -18,3 +18,10 @@ if git grep -nE 'rustfmt[[:space:]]*::[[:space:]]*skip' -- '*.rs'; then
 else
     test "$?" -eq 1
 fi
+
+# Use the same C dialect and diagnostics as the Linux integration builds.
+cc -std=c11 -O2 -Wall -Wextra -Werror -pthread -Iinclude -fsyntax-only tests/c/*.c tests/langs/native.c tests/langs/c_edge.c benchmarks/compare.c
+# src/arch/dispatch.h is an assembly template, not a C header.
+test "$(git hash-object .clang-format)" = b3813702dfd86482cd065b54a3b0c157d679a894
+git ls-files -z '*.c' '*.cc' '*.cpp' '*.h' '*.hpp' ':!src/arch/dispatch.h' |
+    xargs -0 clang-format-18 --dry-run --Werror

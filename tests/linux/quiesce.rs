@@ -95,6 +95,7 @@ fn finish_keeps_host_handler_installed_during_window() {
 
 #[test]
 fn publish_during_thread_churn() {
+    use std::time::{Duration, Instant};
     let _guard = SIGNAL_TEST.lock().unwrap();
     let old = sigaction(64, None).unwrap();
 
@@ -103,12 +104,16 @@ fn publish_during_thread_churn() {
     let births = AtomicUsize::new(0);
     thread::scope(|scope| {
         scope.spawn(|| {
+            let deadline = Instant::now() + Duration::from_secs(30);
             while !stop.load(Acquire) {
+                assert!(Instant::now() < deadline, "worker timed out");
                 ticks.fetch_add(1, SeqCst);
             }
         });
         scope.spawn(|| {
+            let deadline = Instant::now() + Duration::from_secs(30);
             while !stop.load(Acquire) {
+                assert!(Instant::now() < deadline, "worker timed out");
                 thread::scope(|inner| {
                     inner.spawn(|| {
                         births.fetch_add(1, SeqCst);
@@ -118,7 +123,9 @@ fn publish_during_thread_churn() {
                 thread::yield_now();
             }
         });
+        let deadline = Instant::now() + Duration::from_secs(10);
         while ticks.load(SeqCst) == 0 || births.load(SeqCst) < 2 {
+            assert!(Instant::now() < deadline, "thread startup timed out");
             thread::yield_now();
         }
         let mut commits = 0;
@@ -651,7 +658,11 @@ fn sigstop_during_commit_keeps_sibling_parked() {
     static STOP: AtomicBool = AtomicBool::new(false);
     static TICKS: AtomicUsize = AtomicUsize::new(0);
     extern "C" fn tick(_: i32, _: *mut u8, _: *mut u8) {
+        let deadline = Instant::now() + Duration::from_secs(30);
         while !STOP.load(Acquire) {
+            if Instant::now() >= deadline {
+                std::process::abort();
+            }
             TICKS.fetch_add(1, SeqCst);
         }
     }

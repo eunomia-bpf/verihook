@@ -329,11 +329,30 @@ On a 20-core Armv9 Cortex-X925 (`paca pacg bti atomics`, pinned CPU 0, 64 sites,
 - **Inline Entry**: **`25.32 ns`** (`IH_INT_ONLY`) / **`25.37 ns`** (`IH_FAST_ABI`) / `56.26 ns` (`Full`); **Direct Slot (`ih_pointer_replace`)**: **`1.80 ns`**; RSS delta **+576–580 KiB**.
 - **Native Hardware Verification**: `147/147` AArch64 programs and **`10,113/10,113`** concrete steps matched Lean 4 byte-for-byte without emulation, plus `160,000` live CMODX cycles across 16 physical threads.
 
-Reproduce locally on Linux `x86-64`:
+### Run the Linux tests and benchmarks
+
+Use `./tests/suite.sh` for the same checks as Linux CI. The format group uses
+default rustfmt and bpftime’s [`.clang-format`](.clang-format) with clang-format 18.
 
 ```sh
+./tests/suite.sh all             # native and cross groups with a timed summary
+./tests/suite.sh c native        # shared and static, including chaos and late TLS
+./tests/suite.sh chaos aarch64   # portable cases under QEMU
+./tests/suite.sh langs           # C, C++, Rust, Go, Python, Node.js, Java JNI
+./tests/suite.sh san             # native sanitizer fixtures
 taskset -c 0 ./benchmarks/run.sh
 ```
+
+On native x86-64 Linux, the C suite includes x86 hotpatch and live signal
+tests. On native Arm Linux, run `c native` for AArch64 live publication
+and real signal delivery. Both native runs exercise preload pipelines,
+fork, vfork, exec and forced termination during concurrent hook activity.
+
+On x86-64, `c aarch64` runs cross-built binaries under QEMU user mode.
+It covers short entries, including unpadded relocation under IH_QUIESCENT,
+atomic live entries, threaded callers, nonlocal returns and loader cycles.
+The preload pipeline and process storms require a native kernel. The cross
+language group (`langs aarch64`) covers C++ unwinding only.
 
 ---
 

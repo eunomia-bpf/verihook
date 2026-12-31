@@ -1,19 +1,25 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
+root=${CARGO_TARGET_DIR:-target}
 case ${1:-native} in
-    native) cc=cc; path=target/release; triple=x86_64-unknown-linux-gnu ;;
-    aarch64) cc=aarch64-linux-gnu-gcc; triple=aarch64-unknown-linux-gnu; path=target/$triple/release ;;
+    native) cc=cc; path=$root/release; triple=$(uname -m)-unknown-linux-gnu ;;
+    aarch64) cc=aarch64-linux-gnu-gcc; triple=aarch64-unknown-linux-gnu; path=$root/$triple/release ;;
     *) exit 2 ;;
 esac
 export LC_ALL=C
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
 lib=$path/libinline_hook
 symbols='ih_attach ih_detach ih_enable ih_got_attach ih_got_find ih_pointer_replace ih_reclaim_quiescent ih_resolve_return_pc ih_saved_return_pc ih_set_leave'
-test "$(nm -D --defined-only -j "$lib.so" | sort)" = "$(printf '%s\n' $symbols)"
-for symbol in $symbols; do
-    readelf -Ws "$lib.a" | awk -v name="$symbol" '
-        $5=="GLOBAL" && $7!="UND" && $8==name {found++}
-        END {exit found!=1}'
+# Both formats must expose exactly the ten public functions. Check binding
+# and visibility too, including archive members that a consumer might pull in.
+for file in "$lib.so" "$lib.a"; do
+    visible=$(readelf -Ws "$file" | awk '
+        $5!="LOCAL" && ($6=="DEFAULT" || $6=="PROTECTED") && $7!="UND" {
+            print $4, $5, $6, $8
+        }' | sort)
+    test "$visible" = "$(printf 'FUNC GLOBAL DEFAULT %s\n' $symbols)"
 done
 "$cc" -std=c11 -Wall -Werror -Iinclude -fsyntax-only -x c - <<'C'
 #define _GNU_SOURCE
@@ -79,7 +85,7 @@ const _: () = {
     assert!(Error::Capacity as i32 == -28 && Error::Validation as i32 == -74);
 };
 RS
-} | rustc -Dwarnings --edition=2021 --crate-type lib --emit metadata --target "$triple" -o target/abi-$triple.rmeta -
+} | rustc -Dwarnings --edition=2021 --crate-type lib --emit metadata --target "$triple" -o "$work/abi.rmeta" -
 # The C integration suite also exercises busy reclamation (-16).
 grep -q -- '-16 busy' bindings/c/inline_hook.h
 echo "$triple ABI verified"

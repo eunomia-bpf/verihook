@@ -1,11 +1,12 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-dir=target/release
-if [ "${1:-}" = aarch64 ]; then dir=target/aarch64-unknown-linux-gnu/release; fi
+root=${CARGO_TARGET_DIR:-target}
+dir=$root/release
+if [ "${1:-}" = aarch64 ]; then dir=$root/aarch64-unknown-linux-gnu/release; fi
 lib=$dir/libinline_hook
 loader=ld-linux-x86-64.so.2
-if [ "${1:-}" = aarch64 ]; then loader=ld-linux-aarch64.so.1; fi
+if [ "${1:-}" = aarch64 ] || [ "$(uname -m)" = aarch64 ]; then loader=ld-linux-aarch64.so.1; fi
 needed=$(readelf -d "$lib.so" | awk '/NEEDED/ {gsub(/[][]/, "", $NF); print $NF}' | LC_ALL=C sort)
 test "$needed" = "$(printf '%s\n' "$loader" libc.so.6)"
 nm -D --defined-only "$lib.so"
@@ -18,6 +19,21 @@ test "$exports" = "$expected"
 for file in "$lib.so" "$lib.a"; do
   symbols=$(readelf -Ws "$file")
   if printf '%s\n' "$symbols" | grep -F ih_unreachable_panic; then exit 1; fi
+  # Check imports after resolving references between archive members.
+  # Only the archive includes the compiler-builtins AArch64 getauxval probe.
+  printf '%s\n' "$symbols" | awk -v archive="${file##*.}" '
+    $7=="UND" && NF>=8 {sub(/@.*/, "", $8); need[$8]=1}
+    $7!="UND" && $5!="LOCAL" {defined[$8]=1}
+    END {
+      for (name in need) {
+        if (name ~ /^(bcmp|memcpy|memset|strlen|_r_debug|_Unwind_RaiseException|__libunwind_Unwind_RaiseException)$/) continue
+        if (archive=="a" && (defined[name] || name ~ /^(__start_vh_patch|__stop_vh_patch|rust_eh_personality|getauxval)$/)) continue
+        if (archive=="so" && name ~ /^(__gmon_start__|_ITM_(de)?registerTMCloneTable|__cxa_finalize)$/) continue
+        print "Unexpected import:", name
+        bad=1
+      }
+      exit bad
+    }'
 done
 tool=
 size=592
@@ -30,7 +46,6 @@ tls=$(readelf -lW "$lib.so" | awk '$1=="TLS"{print $5,$6,$NF}')
 test "$tls" = "$(printf '0x000000 0x%06x 0x8' "$size")"
 memsz=$(printf '%s\n' "$tls" | awk '{print $2}')
 test "$((memsz))" -le 600
-if readelf -Ws "$lib.so" | grep -E "__tls_get_addr|getauxval|__errno_location|__cxa_atexit|\b(malloc|calloc|realloc|free|pthread_atfork|abort|exit|_exit|printf|fprintf|vprintf|vfprintf|puts|fputs|fwrite|stdout|stderr)\b"; then exit 1; fi
 if readelf -V "$lib.so" | awk '/Name:/{print $3}' | grep -Ev "^($versions)$"; then exit 1; fi
 test "$(printf '%s\n' "$exports" | wc -l)" -eq 10
 # The stripped shared object has no local names. Inspect the release archive.

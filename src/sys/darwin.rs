@@ -100,19 +100,10 @@ impl DarwinOs for &Vm {
         Ok((addr, end, info[0] as usize))
     }
 
-    // A target in the shared cache must also spare the complete VM regions
-    // containing the resolved callees, even under symbol interposition.
-    fn spares_callees(&mut self, prot: &abi::VerifiedProtect) -> bool {
-        let code = [
-            self.protect_fn as *const (),
-            self.query as *const (),
-            self.invalidate as *const (),
-        ];
-        code.into_iter().all(|pc| {
-            self.region(pc as usize).is_ok_and(|(lo, hi, _)| {
-                lo <= pc as usize && abi::page_disjoint(prot.addr(), prot.size(), lo, hi, self.page)
-            })
-        })
+    // Supply resolved callees so `spares_callees_ops` protects their complete VM regions.
+    fn callees(&mut self) -> ([usize; 3], usize) {
+        let (p, q) = (self.protect_fn as usize, self.query as usize);
+        ([p, q, self.invalidate as usize], self.page)
     }
 }
 

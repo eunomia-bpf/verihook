@@ -61,11 +61,11 @@ tactic registrations. The checked-in excerpts compile offline. Keep the
 generated Lake manifest, package directories, mathlib objects and extraction
 tools at the same paths. For proof commands see [verification](verification.md).
 
-For PR #85 the audit covers 15,173 declarations and 2,869 named theorems,
-including 168 CFG theorems over 888 runtime bodies. All 319 extracted
+The current audit covers 15,225 declarations and 2,875 named theorems,
+including 170 CFG theorems over 887 runtime bodies. All 321 extracted
 functions occur in theorem statements and are reachable from
-`universal_non_destruction`. Extraction covers 5,338 of 7,611 production
-SLOC (70.14%).
+`universal_non_destruction`. Extraction covers 5,362 of 7,611 production
+SLOC (70.45%).
 
 ```sh
 ./verification/extract.sh

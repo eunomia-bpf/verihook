@@ -354,21 +354,6 @@ impl<F: FnMut() -> bool> sync::EventOs for (&AtomicU32, F) {
     }
 }
 
-#[cfg(target_os = "linux")]
-impl<F: FnMut() -> Result<bool>> sync::PollOs for F {
-    fn check(&mut self) -> Result<bool> {
-        self()
-    }
-
-    fn now(&mut self) -> Result<usize> {
-        os::now()
-    }
-
-    fn yield_now(&mut self) {
-        os::yield_now()
-    }
-}
-
 #[cfg(all(test, not(miri)))]
 #[path = "../../tests/unit/control_lock.rs"]
 mod control_lock_tests;

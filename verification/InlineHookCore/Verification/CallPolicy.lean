@@ -195,8 +195,7 @@ def pureEvents : EventTable :=
       «abi_SYS_MUNMAP», «abi_SYS_OPENAT», «abi_SYS_READ», «abi_TGKILL», «abi_VM_PROT_COPY»,
       «abi_X86_CARRIER», «abi_X86_RESULT», «abi_addr», «abi_clone», «abi_flags»,
       «abi_is_return», «abi_is_stack_return», «abi_open_args», «abi_osxsave»,
-      «abi_signal_args», «abi_size», «clone», «elf_EMPTY_SEGMENT»,
-      «elf_EMPTY_SEGMENT_PromotedConst», «elf_clone», «elf_clone_2»,
+      «abi_signal_args», «abi_size», «clone», «elf_clone», «elf_clone_2»,
       «elf_headers_PromotedConst», «elf_headers_PromotedConst1», «elf_headers_call_once»,
       «elf_headers_call_once_2», «elf_segment_call_once», «elf_u32at_call_once»,
       «elf_u64at_call_once», «got_DARWIN_FIND», «got_HEADER_SIZE», «got_PHDR_LIMIT»,
@@ -302,6 +301,11 @@ def pureEvents : EventTable :=
     ["Assert", "Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
       "core::intrinsics::add_with_overflow", "core::slice::len",
       "verihook::elf::readable_slot"] ++
+  same [«elf_plan_segments»]
+    ["Assert", "Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
+      "core::intrinsics::add_with_overflow", "core::option::branch",
+      "core::option::from_residual", "core::slice::len",
+      "verihook::elf::address", "verihook::elf::metadata"] ++
   same [«elf_readable_slot»]
     ["Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
       "core::num::checked_add", "verihook::got::contains"] ++
@@ -1066,8 +1070,6 @@ def lockEvents : EventTable :=
   same [«atomic_cas_u64»]
     ["Goto", "Return", "Switch", "UnwindResume", "core::result::is_ok",
       "core::sync::atomic::compare_exchange"] ++
-  same [«atomic_check»]
-    ["Return", "UnwindResume", "core::ops::function::FnMut::call_mut"] ++
   same [«atomic_drop_3»]
     ["Return", "UnwindResume", "verihook::sync::unlock_ops"] ++
   same [«atomic_elapsed», «atomic_elapsed_2»]
@@ -1090,13 +1092,11 @@ def lockEvents : EventTable :=
     ["Drop(verihook::sys::atomic::MutexGuard::DropGlue)", "Goto", "Return", "Switch",
       "UndefinedBehavior", "UnwindResume", "core::result::branch",
       "core::result::from_residual", "verihook::sync::lock_ops"] ++
-  same [«atomic_now»]
-    ["Return", "UnwindResume", "verihook::sys::os::now"] ++
   same [«atomic_store»]
     ["Return", "UnwindResume", "core::sync::atomic::store"] ++
   same [«atomic_swap»]
     ["Return", "UnwindResume", "core::sync::atomic::swap"] ++
-  same [«atomic_yield_now», «atomic_yield_now_2»]
+  same [«atomic_yield_now»]
     ["Return", "UnwindResume", "verihook::sys::os::yield_now"] ++
   same [«slots»]
     ["Return", "UnwindResume", "verihook::sys::atomic::lock"] ++
@@ -1195,7 +1195,7 @@ def pointerEvents : EventTable :=
       "core::result::and_then", "core::result::unwrap_or_else", "verihook::sys::slots"] ++
   same [«ih_pointer_replace_call»]
     ["Return", "UnwindResume", "core::ptr::mut_ptr::cast", "verihook::sys::replace"] ++
-  same [«ih_pointer_replace_call_mut», «ih_pointer_replace_call_mut_2»]
+  same [«ih_pointer_replace_call_mut»]
     ["Return", "UnwindResume", "verihook::sys::ih_pointer_replace::call"] ++
   same [«ih_pointer_replace_call_once»]
     ["Return", "UndefinedBehavior", "verihook::sys::ih_pointer_replace::call_mut"] ++
@@ -1223,28 +1223,31 @@ def pointerEvents : EventTable :=
 def gotEvents : EventTable :=
   same [«got_find», «got_find_2»]
     ["Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
-      "core::ffi::c_str::from_ptr", "core::ffi::c_str::to_bytes",
+      "core::array::from_fn", "core::ffi::c_str::from_ptr", "core::ffi::c_str::to_bytes",
       "core::iter::range::next", "core::iter::traits::collect::into_iter",
-      "core::ptr::const_ptr::as_ref", "core::ptr::read_volatile",
-      "core::slice::raw::from_raw_parts", "verihook::elf::headers",
+      "core::option::and_then", "core::ptr::const_ptr::as_ref", "core::ptr::read_volatile",
+      "core::result::ok", "core::slice::raw::from_raw_parts", "verihook::elf::headers",
+      "verihook::elf::loaded::find", "verihook::elf::plan_segments",
       "verihook::got::header_address", "verihook::got::module_matches",
-      "verihook::sys::got::visit"] ++
+      "verihook::sys::got::find::call"] ++
   same [«got_find_3»]
     ["Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
       "core::ffi::c_str::as_ptr", "core::num::nonzero::new", "core::option::map",
       "core::option::ok_or", "core::ptr::null_mut", "core::result::branch",
       "core::result::from_residual", "verihook::ops::checked",
       "verihook::sys::ih_got_find"] ++
-  same [«got_visit»]
-    ["Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume", "core::array::index",
-      "core::iter::adapters::zip::next", "core::iter::traits::collect::into_iter",
-      "core::iter::traits::iterator::Iterator::zip", "core::option::branch",
-      "core::option::from_residual", "core::result::ok", "core::slice::iter",
-      "core::slice::raw::from_raw_parts", "verihook::elf::address",
-      "verihook::elf::loaded::find", "verihook::elf::loaded_slot",
-      "verihook::elf::metadata"] ++
-  same [«got_visit_PromotedConst»]
+  same [«got_find_Closure_PromotedConst»]
     ["Return"] ++
+  same [«got_find_call»]
+    ["Goto", "Return", "Switch", "UnwindResume", "core::slice::raw::from_raw_parts"] ++
+  same [«got_find_call_mut»]
+    ["Return", "UnwindResume", "verihook::sys::got::find::call"] ++
+  same [«got_find_call_mut_2»]
+    ["Assert", "Return", "UnwindResume", "verihook::sys::got::find::call"] ++
+  same [«got_find_call_once», «got_find_call_once_2»]
+    ["Return", "UndefinedBehavior", "verihook::sys::got::find::call_mut"] ++
+  same [«got_find_call_once_3»]
+    ["Return", "UnwindResume", "verihook::elf::loaded_slot"] ++
   same [«ih_got_find»]
     ["Goto", "Return", "Switch", "UnwindResume", "core::ptr::const_ptr::is_null",
       "core::ptr::mut_ptr::is_null", "core::ptr::null_mut"] ++
@@ -1705,8 +1708,15 @@ def darwinEvents : EventTable :=
     ["Goto", "Return", "Switch", "UnwindResume", "core::result::unwrap_or",
       "verihook::abi::addr", "verihook::abi::flags", "verihook::abi::new",
       "verihook::abi::revert", "verihook::abi::size",
-      "verihook::os_ops::DarwinOs::spares_callees", "verihook::os_ops::Protect::apply",
-      "verihook::os_ops::darwin_perms_ops", "verihook::os_ops::validate"] ++
+      "verihook::os_ops::Protect::apply", "verihook::os_ops::darwin_perms_ops",
+      "verihook::os_ops::spares_callees_ops", "verihook::os_ops::validate"] ++
+  same [«os_ops_spares_callee»]
+    ["Goto", "Return", "Switch", "UnwindResume", "verihook::abi::addr",
+      "verihook::abi::page_disjoint", "verihook::abi::size",
+      "verihook::os_ops::DarwinOs::region"] ++
+  same [«os_ops_spares_callees_ops»]
+    ["Goto", "Return", "Switch", "UnwindResume", "verihook::os_ops::DarwinOs::callees",
+      "verihook::os_ops::spares_callee"] ++
   same [«os_ops_darwin_walk»]
     ["Goto", "Return", "Switch", "UndefinedBehavior", "UnwindResume",
       "core::iter::range::next", "core::iter::traits::collect::into_iter",
@@ -1727,17 +1737,8 @@ def darwinEvents : EventTable :=
       "UnwindResume", "core::num::checked_add", "core::option::ok_or",
       "core::result::branch", "core::result::from_residual",
       "core::slice::as_mut_ptr", "core::slice::len"] ++
-  same [«os_spares_callees»]
-    ["Drop(core::array::iter::IntoIter::DropGlue)", "Return", "UnwindResume",
-      "UnwindTerminate", "core::array::iter::into_iter",
-      "core::iter::traits::iterator::Iterator::all"] ++
-  same [«os_spares_callees_Closure_call_once»]
-    ["Goto", "Return", "Switch", "UnwindResume", "verihook::abi::addr",
-      "verihook::abi::page_disjoint", "verihook::abi::size"] ++
-  same [«os_spares_callees_call_mut»]
-    ["Return", "UnwindResume", "core::result::is_ok_and", "verihook::sys::os::region"] ++
-  same [«os_spares_callees_call_once»]
-    ["Return", "UndefinedBehavior", "verihook::sys::os::spares_callees::call_mut"] ++
+  same [«os_callees»]
+    ["Return"] ++
   same [«os_tid»]
     ["Return", "UnwindResume", "verihook::os_ops::thread_id",
       "verihook::sys::os::pthread_mach_thread_np", "verihook::sys::os::pthread_self"] ++

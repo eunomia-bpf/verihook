@@ -30,6 +30,18 @@ fn wait_until(end: usize, cap: usize, check: impl Fn() -> Result<bool>) -> Resul
 
 static SIGNAL_TEST: Mutex<()> = Mutex::new(());
 
+impl<F: FnMut() -> Result<bool>> sync::PollOs for F {
+    fn check(&mut self) -> Result<bool> {
+        self()
+    }
+    fn now(&mut self) -> Result<usize> {
+        now()
+    }
+    fn yield_now(&mut self) {
+        super::yield_now()
+    }
+}
+
 #[test]
 fn wait_until_accepts_closures() {
     assert_eq!(

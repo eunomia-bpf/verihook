@@ -305,4 +305,205 @@ theorem loaded_find (m : elf.Image N) (dynamic sought : Slice U8) (slot : U64)
     Found m dynamic sought slot :=
   dynamic_stop m dynamic sought _ _ _ _ _ _ _ _ _ _ _ slot h
 
+def PlannedSegment (base : Usize) (headers : Slice elf.Phdr) (k addr len : Usize) : Prop :=
+  (addr = 0#usize ∧ len = 0#usize) ∨
+  ∃ phdr : elf.Phdr, k.val < headers.length ∧ k.val < 32 ∧
+    Slice.index_usize headers k = ok phdr ∧
+    phdr.kind ≠ abi.PT_DYNAMIC ∧
+    elf.Phdr.metadata phdr = ok true ∧
+    elf.Phdr.address phdr base = ok (.Some addr) ∧
+    len = UScalar.cast .Usize phdr.memsz ∧
+    ∃ last : Usize, last.val = addr.val + len.val
+
+def PlannedDynamic (base : Usize) (headers : Slice elf.Phdr) (addr len : Usize) : Prop :=
+  (addr = 0#usize ∧ len = 0#usize) ∨
+  ∃ (k : Usize) (phdr : elf.Phdr), k.val < headers.length ∧ k.val < 32 ∧
+    Slice.index_usize headers k = ok phdr ∧
+    phdr.kind = abi.PT_DYNAMIC ∧
+    elf.Phdr.address phdr base = ok (.Some addr) ∧
+    len = UScalar.cast .Usize phdr.memsz ∧
+    ∃ last : Usize, last.val = addr.val + len.val
+
+private theorem plan_written {α : Type} {n : Usize} {a b : Array α n} {i : Usize} {v : α}
+    (h : Array.update a i v = ok b) : Array.index_usize b i = ok v := by
+  unfold Array.update at h
+  split at h
+  · simp at h
+  simp at h
+  subst b
+  unfold Array.index_usize
+  rename_i x e
+  have lt : i.val < a.val.length := List.getElem?_eq_some_iff.mp (by simpa using e) |>.choose
+  simp at lt
+  simp [lt]
+
+private theorem plan_written_ne {α : Type} {n : Usize} {a b : Array α n} {i j : Usize} {v : α}
+    (h : Array.update a j v = ok b) (ne : i ≠ j) :
+    Array.index_usize b i = Array.index_usize a i := by
+  unfold Array.update at h
+  split at h
+  · simp at h
+  simp at h
+  subst b
+  unfold Array.index_usize
+  have hne : j.val ≠ i.val := fun eq => ne (UScalar.eq_of_val_eq eq.symm)
+  simp [List.getElem?_set_ne hne]
+
+private theorem plan_repeat_eq (a : Array Usize 32#usize)
+    (h : core.array.repeat 32#usize core.Usize.Insts.CoreCloneClone 0#usize = ok a) :
+    a = Array.repeat 32#usize 0#usize := by
+  have hspec := core.array.repeat_spec 32#usize core.Usize.Insts.CoreCloneClone
+    (fun y => by
+      simp [core.Usize.Insts.CoreCloneClone.clone, Std.Do.Triple, Std.Do.SPred.entails,
+        Std.Do.wp, Std.Do.PredTrans.apply, Std.Do.PostCond.noThrow]) 0#usize
+  rw [h] at hspec
+  simpa [Std.Do.Triple, Std.Do.SPred.entails, Std.Do.wp, Std.Do.PredTrans.apply,
+    Std.Do.PostCond.noThrow] using hspec
+
+private theorem plan_segments_loop_sound (base : Usize) (headers : Slice elf.Phdr)
+    (addrs lens outAddrs outLens : Array Usize 32#usize) (da dl outDa outDl idx : Usize)
+    (hmeta : ∀ (k a l : Usize), k.val < 32 → Array.index_usize addrs k = ok a →
+      Array.index_usize lens k = ok l → PlannedSegment base headers k a l)
+    (hdyn : PlannedDynamic base headers da dl)
+    (hchk : ∀ (k : Usize), k.val < idx.val → k.val < headers.length → k.val < 32 →
+      ∃ phdr addr, Slice.index_usize headers k = ok phdr ∧ elf.Phdr.address phdr base = ok (.Some addr))
+    (h : elf.plan_segments_loop base headers addrs lens da dl idx =
+      ok (.Some (outAddrs, outLens, outDa, outDl))) :
+    (∀ (k : Usize), k.val < headers.length → k.val < 32 →
+      ∃ phdr addr, Slice.index_usize headers k = ok phdr ∧ elf.Phdr.address phdr base = ok (.Some addr)) ∧
+    (∀ (k a l : Usize), k.val < 32 → Array.index_usize outAddrs k = ok a →
+      Array.index_usize outLens k = ok l → PlannedSegment base headers k a l) ∧
+    PlannedDynamic base headers outDa outDl := by
+  unfold elf.plan_segments_loop loop at h
+  obtain ⟨step, hs, h⟩ := unbind h
+  simp only [elf.plan_segments_loop.body, lift, bind_ok] at hs
+  obtain ⟨hlen, hlenEq, hs⟩ := unbind hs
+  have hlenVal : hlen.val = headers.length := by
+    unfold core.slice.Slice.len rust_primitives.slice.slice_length at hlenEq
+    simp only [ok.injEq] at hlenEq
+    subst hlenEq
+    simp [Slice.len, Slice.length]
+  have hlim : got.PHDR_LIMIT.val = 32 := by simp [got.PHDR_LIMIT]
+  split at hs
+  case isFalse hge =>
+    simp at hs
+    subst step
+    simp at h
+    rcases h with ⟨rfl, rfl, rfl, rfl⟩
+    refine ⟨fun k hk1 hk2 => hchk k ?_ hk1 hk2, hmeta, hdyn⟩
+    have : ¬ idx.val < hlen.val := hge
+    omega
+  case isTrue hltLen =>
+    split at hs
+    case isFalse hgeLim =>
+      simp at hs
+      subst step
+      simp at h
+      rcases h with ⟨rfl, rfl, rfl, rfl⟩
+      refine ⟨fun k hk1 hk2 => hchk k ?_ hk1 hk2, hmeta, hdyn⟩
+      have : ¬ idx.val < got.PHDR_LIMIT.val := hgeLim
+      omega
+    case isTrue hltLim =>
+      have hidx32 : idx.val < 32 := by
+        have : idx.val < got.PHDR_LIMIT.val := hltLim
+        omega
+      have hidxLen : idx.val < headers.length := by
+        have : idx.val < hlen.val := hltLen
+        omega
+      obtain ⟨phdr, hphdr, hs⟩ := unbind hs
+      obtain ⟨o, ho, hs⟩ := unbind hs
+      cases o with
+      | none =>
+        simp [core.option.Option.Insts.CoreOpsTry_traitTryTOptionInfallible.branch,
+          core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionInfallible.from_residual] at hs
+        subst step
+        simp at h
+      | some addr =>
+        simp only [core.option.Option.Insts.CoreOpsTry_traitTryTOptionInfallible.branch, bind_ok] at hs
+        have hext := (load_extent phdr base addr ho).2
+        have hchk' : ∀ (k : Usize), k.val < idx.val + 1 → k.val < headers.length → k.val < 32 →
+            ∃ p a, Slice.index_usize headers k = ok p ∧ elf.Phdr.address p base = ok (.Some a) := by
+          intro k hk1 hk2 hk3
+          by_cases hkeq : k.val = idx.val
+          · have : k = idx := UScalar.eq_of_val_eq hkeq
+            subst this
+            exact ⟨phdr, addr, hphdr, ho⟩
+          · exact hchk k (by omega) hk2 hk3
+        obtain ⟨⟨addrs1, lens1, dyn_a1, dyn_n1⟩, hbranch, hs⟩ := unbind hs
+        obtain ⟨idx1, hidx1, hs⟩ := unbind hs
+        have hidx1Val : idx1.val = idx.val + 1 := by
+          have := value Usize.add_spec hidx1
+          simpa using this
+        simp at hs
+        subst step
+        have hinv :
+            (∀ (k a l : Usize), k.val < 32 → Array.index_usize addrs1 k = ok a →
+              Array.index_usize lens1 k = ok l → PlannedSegment base headers k a l) ∧
+            PlannedDynamic base headers dyn_a1 dyn_n1 := by
+          split at hbranch
+          case isTrue hkind =>
+            simp only [ok.injEq, Prod.mk.injEq] at hbranch
+            rcases hbranch with ⟨rfl, rfl, rfl, rfl⟩
+            exact ⟨hmeta, Or.inr ⟨idx, phdr, hidxLen, hidx32, hphdr, hkind, ho, rfl, hext⟩⟩
+          case isFalse hkind =>
+            obtain ⟨b, hb, hbranch⟩ := unbind hbranch
+            obtain ⟨⟨a', l'⟩, hupd, hbranch⟩ := unbind hbranch
+            simp at hbranch
+            rcases hbranch with ⟨rfl, rfl, rfl, rfl⟩
+            cases b with
+            | false =>
+              simp only [Bool.false_eq_true, ite_false, ok.injEq, Prod.mk.injEq] at hupd
+              rcases hupd with ⟨rfl, rfl⟩
+              exact ⟨hmeta, hdyn⟩
+            | true =>
+              simp only [ite_true] at hupd
+              obtain ⟨a2, hupdA, hupd⟩ := unbind hupd
+              obtain ⟨a3, hupdL, hupd⟩ := unbind hupd
+              simp only [ok.injEq, Prod.mk.injEq] at hupd
+              rcases hupd with ⟨rfl, rfl⟩
+              refine ⟨?_, hdyn⟩
+              intro k a l hk32 hgetA hgetL
+              by_cases hkeq : k = idx
+              · subst hkeq
+                rw [plan_written hupdA] at hgetA
+                rw [plan_written hupdL] at hgetL
+                simp only [ok.injEq] at hgetA hgetL
+                subst hgetA hgetL
+                exact Or.inr ⟨phdr, hidxLen, hidx32, hphdr, hkind, hb, ho, rfl, hext⟩
+              · rw [plan_written_ne hupdA hkeq] at hgetA
+                rw [plan_written_ne hupdL hkeq] at hgetL
+                exact hmeta k a l hk32 hgetA hgetL
+        exact plan_segments_loop_sound base headers addrs1 lens1 outAddrs outLens dyn_a1 dyn_n1
+          outDa outDl idx1 hinv.1 hinv.2 (fun k hk => hchk' k (by omega)) h
+termination_by 32 - idx.val
+decreasing_by omega
+
+theorem plan_segments_sound (base : Usize) (headers : Slice elf.Phdr)
+    (outAddrs outLens : Array Usize 32#usize) (outDa outDl : Usize)
+    (h : elf.plan_segments base headers = ok (.Some (outAddrs, outLens, outDa, outDl))) :
+    (∀ (k : Usize), k.val < headers.length → k.val < 32 →
+      ∃ phdr addr, Slice.index_usize headers k = ok phdr ∧ elf.Phdr.address phdr base = ok (.Some addr)) ∧
+    (∀ (k a l : Usize), k.val < 32 → Array.index_usize outAddrs k = ok a →
+      Array.index_usize outLens k = ok l → PlannedSegment base headers k a l) ∧
+    PlannedDynamic base headers outDa outDl := by
+  unfold elf.plan_segments at h
+  obtain ⟨init, hinit, hloop⟩ := unbind h
+  have hrep := plan_repeat_eq init hinit
+  apply plan_segments_loop_sound base headers init init outAddrs outLens 0#usize 0#usize outDa outDl 0#usize
+  · intro k a l hk32 hgetA hgetL
+    subst hrep
+    unfold Array.index_usize at hgetA hgetL
+    have hget : (Array.repeat 32#usize 0#usize)[k]? = some 0#usize := by
+      change (List.replicate 32 0#usize)[k.val]? = some 0#usize
+      rw [List.getElem?_replicate]
+      simp only [hk32, ite_true]
+    rw [hget] at hgetA hgetL
+    simp only [ok.injEq] at hgetA hgetL
+    subst hgetA hgetL
+    exact Or.inl ⟨rfl, rfl⟩
+  · exact Or.inl ⟨rfl, rfl⟩
+  · intro k hk
+    exact absurd hk (by scalar_tac)
+  · exact hloop
+
 end inline_hook_core

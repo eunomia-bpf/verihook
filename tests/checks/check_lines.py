@@ -81,9 +81,9 @@ def unsafe_block_stats(code):
 
 def check_unsafe_limits(functions, blocks, inner):
     for metric, count, limit in (
-        ("unsafe fn", functions, 36),
-        ("explicit unsafe blocks", blocks, 115),
-        ("SLOC inside unsafe blocks", inner, 124),
+        ("unsafe fn", functions, 35),
+        ("explicit unsafe blocks", blocks, 114),
+        ("SLOC inside unsafe blocks", inner, 123),
     ):
         if count > limit:
             raise SystemExit(f"Exceeded limit for {metric}: {count} > {limit}")
@@ -191,7 +191,7 @@ audit_unsafe_and_complexity()
 violations = []
 # Use the measured fraction directly so rounding cannot change the floor.
 sloc_ceiling = 7611
-extracted_baseline = 5338
+extracted_baseline = 5362
 if sloc > sloc_ceiling:
     violations.append(f"Production SLOC exceeds {sloc_ceiling} by {sloc - sloc_ceiling}")
 if sloc_ceiling * core_sloc < extracted_baseline * sloc:

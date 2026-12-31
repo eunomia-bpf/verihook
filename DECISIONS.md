@@ -16,7 +16,7 @@ entry is a design problem until a maintainer decides again. Every entry
 quotes the maintainer verbatim; changing a decision means adding a new entry.
 
 - **2026-12-31: raise the per-process hook registry to 16,384 sites (#74)**
-  > verihook's per-process hook registry is currently capped at pub const CAPACITY: usize = 1024, which causes the 1,025th distinct hook target in a single process to fail with Error::Capacity (-ENOSPC / -28).
+  > `verihook`'s per-process hook registry is currently capped at `pub const CAPACITY: usize = 1024` (`src/engine/registry.rs:3`), which causes the 1,025th distinct hook target in a single process to fail with `Error::Capacity` (`-ENOSPC` / `-28`).
 
   Keep the fixed registry and return-site table in zero-initialized storage.
   The larger tables add 600 KiB of virtual space per process. The existing

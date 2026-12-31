@@ -951,7 +951,7 @@ declaration whose transitive dependencies include axioms other than
 `propext`, `Classical.choice` and `Quot.sound`. The instruction interpreters
 use Std. The extraction retains its pinned translation libraries.
 
-The audit covers 14,073 declarations and 2,578 named theorems. It finds
+The audit covers 14,077 declarations and 2,579 named theorems. It finds
 303/303 value functions in theorem statements and reaches 303/303 from
 `universal_non_destruction` through statement and proof dependencies.
 It counts extracted functions after filtering generated trait,

@@ -6,6 +6,7 @@ trap 'rm -rf "$tmp"' EXIT
 export CARGO_TARGET_DIR="$tmp/target"
 manifest=$PWD/Cargo.toml
 cd "$tmp"
+cargo fetch --locked --manifest-path "$manifest"
 cargo package --locked -p verihook --manifest-path "$manifest"
 for archive in "$CARGO_TARGET_DIR"/package/*.crate; do
     tar -xzf "$archive" -C "$tmp"

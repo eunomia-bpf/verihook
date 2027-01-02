@@ -183,3 +183,11 @@ jobs:
           sudo apt-get install -y gcc-aarch64-linux-gnu qemu-user
           python3 tests/checks/isa_diff.py
           python3 tests/checks/isa_spec.py
+
+  flowlean:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: eunomia-bpf/flowlean@v0.1.1
+        with:
+          config: verification/flowlean.toml

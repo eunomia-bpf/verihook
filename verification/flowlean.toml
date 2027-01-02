@@ -1,0 +1,73 @@
+[flowlean]
+cargo_args = ["--locked", "-p", "verihook", "--lib"]
+charon_args = ["--rustc-arg=--cfg=ih_standalone"]
+
+# Quiescence invite: check blocked state, timestamp, and lifecycle action before signaling
+[[rule]]
+name = "quiesce_invite_checks_blocked_before_signal"
+kind = "requires"
+fn = "verihook::quiesce::invite"
+before = "verihook::quiesce::blocked"
+target = "verihook::quiesce::QuiesceOs::signal"
+
+[[rule]]
+name = "quiesce_invite_reads_starttime_before_signal"
+kind = "requires"
+fn = "verihook::quiesce::invite"
+before = "verihook::quiesce::QuiesceOs::task_starttime"
+target = "verihook::quiesce::QuiesceOs::signal"
+
+[[rule]]
+name = "quiesce_invite_publishes_slot_before_signal"
+kind = "requires"
+fn = "verihook::quiesce::invite"
+before = "verihook::quiesce::QuiesceOs::store"
+target = "verihook::quiesce::QuiesceOs::signal"
+
+[[rule]]
+name = "quiesce_invite_signal_guarded_by_slot_store"
+kind = "guarded"
+fn = "verihook::quiesce::invite"
+acquire = "verihook::quiesce::QuiesceOs::store"
+release = "verihook::quiesce::retire"
+target = "verihook::quiesce::QuiesceOs::signal"
+
+# Park-path isolation: hot park/invite paths must never touch /proc readers
+[[rule]]
+name = "quiesce_on_park_excludes_with_proc"
+kind = "excludes"
+fn = "verihook::quiesce::on_park"
+forbidden = "verihook::sys::os::with_proc"
+
+[[rule]]
+name = "quiesce_on_park_excludes_read_proc"
+kind = "excludes"
+fn = "verihook::quiesce::on_park"
+forbidden = "verihook::sys::os::read_proc_once"
+
+[[rule]]
+name = "quiesce_on_park_excludes_each_line"
+kind = "excludes"
+fn = "verihook::quiesce::on_park"
+forbidden = "verihook::sys::os::each_line"
+
+[[rule]]
+name = "quiesce_invite_excludes_with_proc"
+kind = "excludes"
+fn = "verihook::quiesce::invite"
+forbidden = "verihook::sys::os::with_proc"
+
+# Quiescence settle ordering: identify writer and park threads before committing
+[[rule]]
+name = "quiesce_settle_reads_writer_pid_before_park_all"
+kind = "requires"
+fn = "verihook::quiesce::settle"
+before = "verihook::quiesce::QuiesceOs::writer_pid"
+target = "verihook::quiesce::park_all"
+
+[[rule]]
+name = "quiesce_settle_parks_before_commit"
+kind = "requires"
+fn = "verihook::quiesce::settle"
+before = "verihook::quiesce::park_all"
+target = "verihook::quiesce::commit_if_parked"

@@ -287,7 +287,7 @@ Linux CI runs C, C++, Rust, Go, Python, Node and OpenJDK across all three ABI mo
 | Total | 8,895 | 7,611 |
 | Extraction share | 68.23% | 70.45% |
 
-The audit covers 15,225 declarations and 2,875 named theorems, including
+The audit covers 15,554 declarations and 2,940 named theorems, including
 170 CFG theorems over 887 distinct runtime bodies. All 322
 extracted functions appear in theorem statements and are reachable from
 `universal_non_destruction`.

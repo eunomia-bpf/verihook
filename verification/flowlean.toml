@@ -22,9 +22,9 @@ targets = ["verihook::quiesce::*", "verihook::ops::*"]
 # Unsafe asm! dominance: every `asm` fact reachable from the two entry points below
 # sits behind a Charon `Assert` (checked precondition) on every path, or behind a
 # caller-side `Assert` before the call into the unsafe subtree. `unsafe = "asm"` is
-# the fact flowlean@v0.4.1 emits for every `asm!` terminator in the x86_64
+# the fact flowlean emits for every `asm!` terminator in the x86_64
 # ULLBC (syscall / flush / restore_rt); `unsafe:raw_deref` is not emitted by
-# Charon 0.1.333 (Deref projections are list-form, see docs/verification.md
+# Charon 0.1.333 (Deref projections are list-form, see the PR record's
 # residual gaps), so no raw_deref rule is wired here — wiring one would be
 # vacuous. `prepare` uses interproc_guard: `flush`'s only in-region caller
 # (`prepare` itself) asserts before the call, and `syscall` is dominated
@@ -201,21 +201,32 @@ acquire = "verihook::quiesce::install"
 release = "verihook::quiesce::finish"
 target = "verihook::quiesce::settle"
 # [bind] coverage gate (`flowlean bind-check`). Roots are the production
-# sources only; the x86_64 ULLBC is the checked-in extraction, and
-# `InlineHookCore/Extraction/Funs.lean` is the Aeneas value-proof module.
-# `guard_unsafe = false` is deliberate and recorded, not a relaxation of
-# a working check: flowlean@v0.4.1's extractor emits `unsafe:*` facts for
+# sources only; `InlineHookCore/Extraction/Funs.lean` is the Aeneas
+# value-proof module. `ullbc` below is the local extraction produced
+# by `verification/flow.py` (git-ignored: `verification/llbc/` is not
+# checked into Git, and `InlineHookCore/Extraction/` likewise). CI
+# therefore does not run bind-check against this committed path: the
+# `flowlean` job runs `flowlean check` with `keep-work: true`, then
+# generates `verification/flowlean_bind.toml` from this file with only
+# `ullbc` repointed at the kept extraction
+# (`.flowlean/crate.ullbc`), and runs bind-check on that. This
+# committed file stays the single source for every other `[bind]`
+# field.
+# `guard_unsafe = false` is deliberate and recorded, not a relaxation
+# of a working check: flowlean's extractor emits `unsafe:*` facts for
 # only 3 of 813 functions (the `asm!` sites) because Charon 0.1.333
-# encodes `Deref` projections in list form the extractor does not match,
-# so `guard_unsafe = true` fails on 106 genuine `unsafe {}` blocks that
-# the extractor simply never fact-fires on. With `guard_unsafe = false`
-# the gate still fails closed on every unmodeled production function
-# (measured: 52 against the x86_64 ULLBC alone — trait declarations,
-# `extern "C"` decls, cfg'd-out arch variants and assembly-provided
-# entry points, all enumerated in the PR record). Do not flip
-# `guard_unsafe` back on until the Deref fact extraction lands upstream.
-# CI runs this gate as a non-blocking `continue-on-error` job while the
-# 52 unmodeled functions are closed out; the gate itself stays fail-closed.
+# encodes `Deref` projections in list form the extractor does not
+# match, so `guard_unsafe = true` fails on 106 genuine `unsafe {}`
+# blocks that the extractor simply never fact-fires on. With
+# `guard_unsafe = false` the gate still fails closed on every
+# unmodeled production function (measured: 52 against the x86_64
+# ULLBC — trait declarations, `extern "C"` decls, cfg'd-out arch
+# variants and assembly-provided entry points, all enumerated in the
+# PR record). Do not flip `guard_unsafe` back on until the Deref fact
+# extraction lands upstream. CI runs this gate as a non-blocking
+# `continue-on-error` step in the `flowlean` job while the 52
+# unmodeled functions are closed out; the gate itself stays
+# fail-closed.
 [bind]
 roots = ["../src"]
 ullbc = "llbc/x86_64-unknown-linux-gnu.ullbc"

@@ -236,6 +236,9 @@ fn mask_restore_error_preserves_publication_and_prior_errors() {
 
 #[test]
 fn failed_restoration_preserves_publication() {
+    if run_isolated("sys::os::quiesce_tests::failed_restoration_preserves_publication") {
+        return;
+    }
     let _guard = SIGNAL_TEST.lock().unwrap();
     let (sig, old) = install(&mut Linux, 64).unwrap();
     let mut round = Round {

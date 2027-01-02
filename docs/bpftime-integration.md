@@ -354,8 +354,8 @@ previously loaded slot pointer. A non-null error handle must be retained.
 
 The [verification notes](verification.md) describe the proof boundaries
 and execution assumptions. The audit covers 15,554 declarations and
-2,940 named theorems. Extraction covers 5,362 of 7,611 production SLOC
-(70.45%).
+2,940 named theorems. Extraction covers 5,362 of 7,617 production SLOC
+(70.40%).
 
 The optional `ih_pointer_replace(void **slot, void *expected, void *replacement)`
 performs an atomic pointer compare/exchange after validating an aligned, readable,

@@ -64,8 +64,8 @@ tools at the same paths. For proof commands see [verification](verification.md).
 The current audit covers 15,554 declarations and 2,940 named theorems,
 including 170 CFG theorems over 887 runtime bodies. All 322 extracted
 functions occur in theorem statements and are reachable from
-`universal_non_destruction`. Extraction covers 5,362 of 7,611 production
-SLOC (70.45%).
+`universal_non_destruction`. Extraction covers 5,362 of 7,617 production
+SLOC (70.40%).
 
 ```sh
 ./verification/extract.sh

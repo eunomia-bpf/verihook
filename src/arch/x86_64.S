@@ -325,6 +325,7 @@ func ih_return_offset
   xor eax,eax
 8:
   ret
-  endfunc ih_return_offset
+  .cfi_endproc
+  .size ih_return_offset, .-ih_return_offset
 .section .note.GNU-stack,"",@progbits
 #endif

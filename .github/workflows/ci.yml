@@ -188,9 +188,22 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
-      - uses: eunomia-bpf/flowlean@v0.4.0
+      # Pinned to the immutable FlowLean fix commit faa9d28 (upstream PR #7,
+      # closed unmerged; the v0.4.0 tag still fails Program.lean with
+      # maxRecDepth). Retarget to the v0.4.1 release once it exists.
+      - uses: eunomia-bpf/flowlean@faa9d28ee46777609e8d1ef608e9f1d0cc182609
         with:
           config: verification/flowlean.toml
+      - name: Install Lean (asm-check needs `lake` on PATH)
+        working-directory: verification
+        run: |
+          version=$(sed "s/.*:v//" lean-toolchain)
+          archive="lean-$version-linux.tar.zst"
+          curl -fsSL --retry 3 "https://github.com/leanprover/lean4/releases/download/v$version/$archive" -o "$RUNNER_TEMP/$archive"
+          cd "$RUNNER_TEMP"
+          echo "2b7ab1ed8b92d2e6abfaf41344823b510064dbc9c0260cac73eb496ab2dea6eb  $archive" | sha256sum -c -
+          tar -xf "$archive"
+          echo "$RUNNER_TEMP/lean-$version-linux/bin" >> "$GITHUB_PATH"
       - name: Assemble dispatcher and run FlowLean asm-check (x86_64)
         run: |
           set -euo pipefail
@@ -199,7 +212,7 @@ jobs:
           printf '#![no_std]\ncore::arch::global_asm!(include_str!("%s"));\n' "$RUNNER_TEMP/dispatch.s" > "$RUNNER_TEMP/dispatch.rs"
           rustc --crate-type=lib --emit=obj --target x86_64-unknown-linux-gnu -o "$RUNNER_TEMP/dispatcher.o" "$RUNNER_TEMP/dispatch.rs"
           printf '[asm]\nforbidden = ["ud2", "int3"]\nrequire_cfi = true\ncheck_stack_balance = true\n' > "$RUNNER_TEMP/flowlean_asm.toml"
-          git clone --quiet --depth 1 --branch v0.4.0 https://github.com/eunomia-bpf/flowlean.git "$RUNNER_TEMP/flowlean"
+          git clone --quiet --depth 1 --branch faa9d28ee46777609e8d1ef608e9f1d0cc182609 https://github.com/eunomia-bpf/flowlean.git "$RUNNER_TEMP/flowlean"
           PYTHONPATH="$RUNNER_TEMP/flowlean" python3 -m flowlean asm-check "$RUNNER_TEMP/dispatcher.o" -c "$RUNNER_TEMP/flowlean_asm.toml" --flowlean-pkg "$RUNNER_TEMP/flowlean"
 
   aarch64-asm-check:
@@ -208,6 +221,16 @@ jobs:
       - uses: actions/checkout@v6
       - run: rustup toolchain install 1.98.1 --profile minimal --target aarch64-unknown-linux-gnu
       - run: sudo apt-get update && sudo apt-get install -y g++-aarch64-linux-gnu llvm
+      - name: Install Lean (asm-check needs `lake` on PATH)
+        working-directory: verification
+        run: |
+          version=$(sed "s/.*:v//" lean-toolchain)
+          archive="lean-$version-linux.tar.zst"
+          curl -fsSL --retry 3 "https://github.com/leanprover/lean4/releases/download/v$version/$archive" -o "$RUNNER_TEMP/$archive"
+          cd "$RUNNER_TEMP"
+          echo "2b7ab1ed8b92d2e6abfaf41344823b510064dbc9c0260cac73eb496ab2dea6eb  $archive" | sha256sum -c -
+          tar -xf "$archive"
+          echo "$RUNNER_TEMP/lean-$version-linux/bin" >> "$GITHUB_PATH"
       - name: Assemble dispatcher and run FlowLean asm-check (AArch64)
         run: |
           set -euo pipefail
@@ -215,5 +238,5 @@ jobs:
           printf '#![no_std]\ncore::arch::global_asm!(include_str!("%s"));\n' "$RUNNER_TEMP/dispatch.s" > "$RUNNER_TEMP/dispatch.rs"
           rustc --crate-type=lib --emit=obj --target aarch64-unknown-linux-gnu -o "$RUNNER_TEMP/dispatcher.o" "$RUNNER_TEMP/dispatch.rs"
           printf '[asm]\nforbidden = ["brk", "udf"]\nrequire_cfi = true\ncheck_stack_balance = true\n' > "$RUNNER_TEMP/flowlean_asm.toml"
-          git clone --quiet --depth 1 --branch v0.4.0 https://github.com/eunomia-bpf/flowlean.git "$RUNNER_TEMP/flowlean"
+          git clone --quiet --depth 1 --branch faa9d28ee46777609e8d1ef608e9f1d0cc182609 https://github.com/eunomia-bpf/flowlean.git "$RUNNER_TEMP/flowlean"
           PYTHONPATH="$RUNNER_TEMP/flowlean" python3 -m flowlean asm-check "$RUNNER_TEMP/dispatcher.o" -c "$RUNNER_TEMP/flowlean_asm.toml" --flowlean-pkg "$RUNNER_TEMP/flowlean"

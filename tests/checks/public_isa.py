@@ -7,12 +7,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = ROOT / "verification/InlineHookCore/Isa/PublicRules.lean"
 PINS = {
-    "X86": "jyh/x86lean/a27d5c2c185610c1b7aba965b9c9bb9c23b08512",
+    "X86": "jyh/x86lean/336089f800282bd0bc9335fbb105d1150aa31355",
     "Arm": "leanprover/LNSym/9dbef107d4ffc5d1e9b0816c5b3f70d97c4de57e",
 }
 DIGESTS = {
-    "X86/Syntax.lean": "f27f5435456584c0ee4ac64c50bdc3794f95f93b1f525fd44affd11c7ea379ba",
-    "X86/Semantics.lean": "386555ad0208ec7eb443221d4aaf6b5146d4bc4b41bef578f6933bb728262f78",
+    "X86/Basic.lean": "f4e54602c28e087c3db99ac5c5f5387d3e47dc8b9c38567f656cb3e9e85475bb",
+    "X86/State.lean": "a4a00b52c9f6bcde4921ae9e28bf69faf7a067308bff4ea00caadda86a35b57b",
+    "X86/Syntax.lean": "613fc9ffc4f56c5b93275a47997da4c21c636e95e568a9950829fdbce8374aa7",
+    "X86/Semantics.lean": "b88b9cdc13e8e40968283f39b23df4ec11066d868a0e079c3ef865a07e5e544b",
     "X86/Value.lean": "8d364f1dc18eac5fc81ec9af634aac9ff743a657a0bd407f61817d0034ebdda7",
     "X86/Flags.lean": "dd407a225f7edb52973fc558088deb97de24165a1cff0f2a51076a5791fd6bf5",
     "Arm/Decode.lean": "1762ca1a1d4cd2a8d5a8da8e88e8c08bdb4b33e99b46c273b3102fc67ef2a233",
@@ -66,7 +68,7 @@ def check_signatures(text, sources):
     syntax = sources["X86/Syntax.lean"].decode()
     aliases = {"GPR": "Reg", "BinKind": "Bin", "JmpTarget": "Target", "Val": "Addr"}
     for local, original, required in (
-        ("Instr", "Op", "bin mov lea push pop jmp jcc nop endbr64 ret call"),
+        ("Instr", "Op", "bin mov lea push pop jmp jcc nop endbr64 ret call flagop strop repstrop"),
         ("Target", "JmpTarget", "rel indirect"),
         ("Operand", "Operand", "reg mem imm"),
     ):

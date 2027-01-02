@@ -832,7 +832,7 @@ transition premises are distinct from the Lean kernel dependency audit.
 
 [PublicRules](../verification/InlineHookCore/Isa/PublicRules.lean) embeds
 Apache-2.0 definitions from pinned x86lean and LNSym sources. CI checks
-33 excerpts and 17 source file digests in [the source check](../tests/checks/public_isa.py).
+48 excerpts and 19 source file digests in [the source check](../tests/checks/public_isa.py).
 It compares constructor signatures against x86lean syntax and the order and bit
 width of eight Arm records against the LNSym decoder. The x86 subset uses
 64-bit registers with high-byte selection disabled. The effective addresses
@@ -846,7 +846,7 @@ The two `stream` theorems follow instruction fetches from the changing PC and
 memory for any number of steps. The public interpreters return no result for
 unsupported operations. A successful run establishes equality of the final
 states without caller-supplied decode or instruction-equivalence proofs.
-The public interpreters accept a subset of the Rust relocation language.
+The public interpreters accept a subset of the Rust relocation language. Upstream gaps, documented rather than modelled: x86lean has no `pushf`/`popf`/`pushfq`/`popfq` (only `FlagOp clc/stc/cmc/cld/std`) and its `ret` is near-only (no `ret imm16`), so the local `.pushf`/`.popf` and `.ret extra` arms stay untranslated.
 The Intel entry proofs start from successful extracted builds, loaded bytes
 and a canonical destination. They compare the complete fast and full entry
 states with three and five x86lean instructions respectively. The Arm
@@ -854,8 +854,8 @@ branch proof covers both input and emitted words of extracted B/BL relocations.
 
 | Domain | Compared semantics | Conditions |
 | --- | --- | --- |
-| Intel control | Jcc, direct, register and RIP-indirect JMP/CALL, RET, NOP | Canonical targets, normalized offsets, near RET without extra pop |
-| Intel data | 64-bit register and immediate MOV, RIP MOV and LEA, register PUSH/POP, ADD/SUB immediate and arithmetic flags | Ordinary mapped memory, register-width operands |
+| Intel control | Jcc, direct, register and RIP-indirect JMP/CALL, RET, NOP, ENDBR64 | Canonical targets, normalized offsets, near RET without extra pop |
+| Intel data | 64-bit register and immediate MOV, RIP MOV and LEA, register PUSH/POP, ADD/SUB immediate and arithmetic flags, CLD, REP STOSQ (eight-step unroll), `FS:` TLS loads | Ordinary mapped memory, register-width operands, forward `REP STOSQ` with RCX = 8 and RAX = 0 |
 | Arm control | B/BL, B.cond, RET, NOP | RET uses a general register below 31 |
 | Arm data | MOV via ORR, MOVZ/MOVK, ADD/SUB SP, ADD Xd, SP, #imm, ADR/ADRP, LDR/STR and LDP/STP | 64-bit data, unshifted ADD immediate, SP-based memory with aligned SP, offset transfers and pre/post-index pairs with legal registers |
 
@@ -948,8 +948,8 @@ running selected upstream Lean definitions with a scalar state adapter.
 It checks the local decoder output and steps, including condition selection,
 destination, flags and fault status, at five signed displacements per width.
 
-- [x86lean condition codes](https://github.com/jyh/x86lean/blob/a27d5c2c185610c1b7aba965b9c9bb9c23b08512/X86/Syntax.lean#L1103-L1131)
-  and the [Jcc execution rule](https://github.com/jyh/x86lean/blob/a27d5c2c185610c1b7aba965b9c9bb9c23b08512/X86/Semantics.lean#L4831-L4832)
+- [x86lean condition codes](https://github.com/jyh/x86lean/blob/336089f800282bd0bc9335fbb105d1150aa31355/X86/Syntax.lean#L1103-L1131)
+  and the [Jcc execution rule](https://github.com/jyh/x86lean/blob/336089f800282bd0bc9335fbb105d1150aa31355/X86/Semantics.lean#L4831-L4832)
   follow the Intel SDM. The adapter supplies canonical PCs and normalized
   signed offsets. The 5,120 cases span 32 flag combinations, 16 conditions
   and two widths. AF does not participate in Jcc.
@@ -1019,7 +1019,7 @@ declaration whose transitive dependencies include axioms other than
 `propext`, `Classical.choice` and `Quot.sound`. The instruction interpreters
 use Std. The extraction retains its pinned translation libraries.
 
-The audit covers 15,225 declarations and 2,875 named theorems, including
+The audit covers 15,542 declarations and 2,938 named theorems, including
 170 named CFG theorems over 887 distinct runtime bodies. It finds
 322/322 value functions in theorem statements and reaches 322/322 from
 `universal_non_destruction` through statement and proof dependencies.

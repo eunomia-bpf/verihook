@@ -33,6 +33,48 @@ theorem intel_public_jump (s : X86_64.State) (b : X86_64.Bytes)
   exact PublicIsa.Intel.step_agrees _ _ _ _ _ ready dec
     (PublicIsa.Intel.transfer s (s.rip+5) _ valid).2
 
+-- Dispatcher bytes against upstream x86lean semantics (pin 336089f):
+-- ENDBR64 (`F3 0F 1E FA`), CLD (`FC`), REP STOSQ (`F3 48 AB`), and the two
+-- `FS:` TLS loads (`64 48 8B 04 25 00 00 00 00` and
+-- `64 4C 8B 24 25 00 00 00 00`). REP STOSQ is an eight-step unroll, so it
+-- goes through `stosq_unroll` rather than a single-step translation.
+theorem intel_endbr_step (s : X86_64.State) (b : X86_64.Bytes)
+    (ready : s.halted = false ∧ s.fault = false)
+    (h0 : b 0 = 0xf3) (h1 : b 1 = 15) (h2 : b 2 = 30) (h3 : b 3 = 250) :
+    X86_64.step s b = PublicX86.eval s (s.rip + 4) .endbr64 := by
+  have dec : X86_64.decode b = (4,.endbr) := by simp [X86_64.decode, h0, h1, h2, h3]
+  exact PublicIsa.Intel.step_agrees _ _ _ _ _ ready dec (PublicIsa.Intel.endbr_agrees s _)
+
+theorem intel_cld_step (s : X86_64.State) (b : X86_64.Bytes)
+    (ready : s.halted = false ∧ s.fault = false) (h0 : b 0 = 0xfc) :
+    X86_64.step s b = PublicX86.eval s (s.rip + 1) (.flagop .cld) := by
+  have dec : X86_64.decode b = (1,.cld) := by simp [X86_64.decode, h0]
+  exact PublicIsa.Intel.step_agrees _ _ _ _ _ ready dec (PublicIsa.Intel.cld_agrees s _)
+
+theorem intel_stosq_step (s : X86_64.State) (b : X86_64.Bytes)
+    (ready : s.halted = false ∧ s.fault = false)
+    (h0 : b 0 = 0xf3) (h1 : b 1 = 72) (h2 : b 2 = 171)
+    (rcx : s.gpr 1 = 8) (rax : s.gpr 0 = 0) (fwd : !s.rflags.getLsbD 10) :
+    X86_64.step s b = X86_64.execute s .stosq (s.rip + 3) := by
+  have dec : X86_64.decode b = (3,.stosq) := by simp [X86_64.decode, h0, h1, h2]
+  rw [X86_64.step, dec, ready.1, ready.2]
+  simp only [Bool.false_or, Bool.false_eq_true, ite_false,
+    show BitVec.ofNat 64 3 = (3 : BitVec 64) from rfl]
+
+theorem intel_tls_step (s : X86_64.State) (b : X86_64.Bytes)
+    (ready : s.halted = false ∧ s.fault = false)
+    (h0 : b 0 = 100) (h1 : b 1 = 72) (h2 : b 2 = 139) (h3 : b 3 = 4)
+    (h4 : b 4 = 37) (h5 : X86_64.dword b 5 = 0) :
+    X86_64.step s b = PublicX86.eval s (s.rip + 9)
+      (.mov .q (.reg 0) (.mem {disp := 0, base := none, index := none, scale := .s1, ripRel := false, seg := some .fs})) := by
+  have dec : X86_64.decode b = (9,.tls 0) := by simp [X86_64.decode, h0, h1, h2, h3, h4, h5]
+  exact PublicIsa.Intel.step_agrees _ _ _ _ _ ready dec (PublicIsa.Intel.tls_agrees s _ 0)
+
+-- Upstream gaps (documented, not modelled): upstream `x86lean` has no
+-- `pushf`/`popf`/`pushfq`/`popfq` (only `FlagOp clc/stc/cmc/cld/std`) and
+-- its `ret` is near-only (no `ret imm16`). The local `.pushf`/`.popf` and
+-- `.ret extra` arms therefore stay untranslated.
+
 -- A linked branch lands at the base of the extracted thunk. Fetch both
 -- from a single memory, including the literal addresses inside the thunk.
 theorem arm_patch_step (s : AArch64.State) (atPC base : U64) (word : U32)

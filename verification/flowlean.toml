@@ -1,6 +1,19 @@
 [flowlean]
 cargo_args = ["--locked", "-p", "verihook", "--lib"]
 charon_args = ["--rustc-arg=--cfg=ih_standalone"]
+extends = ["no-panic-exports", "no-std-sync-locks", "no-heap-alloc"]
+
+[[pack]]
+name = "no-panic-exports"
+targets = ["verihook::quiesce::*", "verihook::ops::*"]
+
+[[pack]]
+name = "no-std-sync-locks"
+targets = ["verihook::quiesce::*", "verihook::ops::*"]
+
+[[pack]]
+name = "no-heap-alloc"
+targets = ["verihook::quiesce::*", "verihook::ops::*"]
 
 # Quiescence invite: check blocked state, timestamp, and lifecycle action before signaling
 [[rule]]
@@ -71,3 +84,289 @@ kind = "requires"
 fn = "verihook::quiesce::settle"
 before = "verihook::quiesce::park_all"
 target = "verihook::quiesce::commit_if_parked"
+
+# Quiescence install: handler read and action probe precede pending publication
+[[rule]]
+name = "quiesce_install_reads_handler_before_pending"
+kind = "requires"
+fn = "verihook::quiesce::install"
+before = "verihook::quiesce::QuiesceOs::handler"
+target = "verihook::quiesce::save_pending"
+
+[[rule]]
+name = "quiesce_install_restore_after_pending"
+kind = "requires"
+fn = "verihook::quiesce::install"
+before = "verihook::quiesce::save_pending"
+target = "verihook::quiesce::restore_disposition"
+
+[[rule]]
+name = "quiesce_restore_reads_handler_before_action"
+kind = "requires"
+fn = "verihook::quiesce::restore_disposition"
+before = "verihook::quiesce::QuiesceOs::handler"
+target = "verihook::quiesce::QuiesceOs::action"
+
+[[rule]]
+name = "quiesce_recover_wakes_before_pending"
+kind = "requires"
+fn = "verihook::quiesce::recover_pending"
+before = "verihook::quiesce::QuiesceOs::wake"
+target = "verihook::quiesce::QuiesceOs::pending"
+
+[[rule]]
+name = "quiesce_recover_drains_used_before_clear"
+kind = "requires"
+fn = "verihook::quiesce::recover_pending"
+from = "verihook::quiesce::QuiesceOs::used"
+before = "verihook::quiesce::drain_slots"
+target = "verihook::quiesce::clear_pending"
+
+[[rule]]
+name = "quiesce_drain_retires_only_after_poll"
+kind = "requires"
+fn = "verihook::quiesce::drain_slots"
+before = "verihook::quiesce::QuiesceOs::poll_wait"
+target = "verihook::quiesce::retire"
+
+[[rule]]
+name = "quiesce_release_wakes_before_drain"
+kind = "requires"
+fn = "verihook::quiesce::release"
+before = "verihook::quiesce::QuiesceOs::wake"
+target = "verihook::quiesce::drain_slots"
+
+[[rule]]
+name = "quiesce_finish_drains_before_writer_reset"
+kind = "requires"
+fn = "verihook::quiesce::finish"
+before = "verihook::quiesce::release"
+target = "verihook::quiesce::QuiesceOs::writer_tid"
+
+[[rule]]
+name = "quiesce_finish_drains_before_os_finish"
+kind = "requires"
+fn = "verihook::quiesce::finish"
+before = "verihook::quiesce::release"
+target = "verihook::quiesce::QuiesceOs::finish"
+
+[[rule]]
+name = "quiesce_round_checks_futex_before_install"
+kind = "requires"
+fn = "verihook::quiesce::with_quiesced_threads"
+before = "verihook::quiesce::QuiesceOs::futex_ready"
+target = "verihook::quiesce::install"
+
+[[rule]]
+name = "quiesce_round_finishes_after_install"
+kind = "requires"
+fn = "verihook::quiesce::with_quiesced_threads"
+before = "verihook::quiesce::install"
+target = "verihook::quiesce::finish"
+
+[[rule]]
+name = "quiesce_settle_between_install_and_finish"
+kind = "guarded"
+fn = "verihook::quiesce::with_quiesced_threads"
+acquire = "verihook::quiesce::install"
+release = "verihook::quiesce::finish"
+target = "verihook::quiesce::settle"
+
+# Hook transactions: validation before reserve, publication after change
+[[rule]]
+name = "hook_attach_prepares_before_reserve"
+kind = "requires"
+fn = "verihook::ops::attach_ops"
+before = "verihook::ops::HookOs::prepare"
+target = "verihook::ops::HookOs::reserve"
+
+[[rule]]
+name = "hook_attach_reserves_before_change"
+kind = "requires"
+fn = "verihook::ops::attach_ops"
+before = "verihook::ops::HookOs::reserve"
+target = "verihook::ops::HookOs::change"
+
+[[rule]]
+name = "hook_attach_publishes_before_enable"
+kind = "requires"
+fn = "verihook::ops::attach_ops"
+from = "verihook::ops::HookOs::change"
+before = "verihook::lifecycle::published"
+target = "verihook::ops::HookOs::enable"
+
+[[rule]]
+name = "hook_attach_rollback_clears_return_before_release"
+kind = "requires"
+fn = "verihook::ops::attach_ops"
+from = "verihook::ops::HookOs::take"
+before = "verihook::ops::HookOs::set_return"
+target = "verihook::ops::HookOs::release"
+
+[[rule]]
+name = "hook_toggle_lifecycle_before_change"
+kind = "requires"
+fn = "verihook::ops::toggle_ops"
+before = "verihook::lifecycle::toggle"
+target = "verihook::ops::HookOs::change"
+
+[[rule]]
+name = "hook_toggle_checks_restore_before_take"
+kind = "requires"
+fn = "verihook::ops::toggle_ops"
+before = "verihook::ops::checked"
+target = "verihook::ops::HookOs::take"
+
+[[rule]]
+name = "hook_toggle_clears_return_before_release"
+kind = "requires"
+fn = "verihook::ops::toggle_ops"
+from = "verihook::ops::HookOs::take"
+before = "verihook::ops::HookOs::set_return"
+target = "verihook::ops::HookOs::release"
+
+[[rule]]
+name = "hook_patch_validates_bounds_before_publication"
+kind = "requires"
+fn = "verihook::ops::patch_text_ops"
+before = "verihook::ops::protection"
+target = "verihook::patch::publication"
+
+[[rule]]
+name = "hook_patch_publication_before_commit"
+kind = "requires"
+fn = "verihook::ops::patch_text_ops"
+before = "verihook::patch::publication"
+target = "verihook::ops::TextOs::commit_text"
+
+[[rule]]
+name = "hook_patch_restores_mask_after_commit"
+kind = "requires"
+fn = "verihook::ops::patch_text_ops"
+from = "verihook::ops::TextOs::mask"
+before = "verihook::ops::TextOs::commit_text"
+target = "verihook::ops::TextOs::restore_mask"
+
+[[rule]]
+name = "hook_replace_validates_before_slot_action"
+kind = "requires"
+fn = "verihook::ops::replace_ops"
+before = "verihook::ops::protection"
+target = "verihook::got::slot_action"
+
+[[rule]]
+name = "hook_replace_checks_protect_before_exchange"
+kind = "requires"
+fn = "verihook::ops::replace_ops"
+from = "verihook::ops::SlotOs::protect"
+before = "verihook::ops::checked"
+target = "verihook::ops::SlotOs::exchange"
+
+[[rule]]
+name = "hook_replace_exchange_before_result"
+kind = "requires"
+fn = "verihook::ops::replace_ops"
+before = "verihook::ops::SlotOs::exchange"
+target = "verihook::got::exchange_result"
+
+[[rule]]
+name = "hook_pointer_replace_validates_slot"
+kind = "requires"
+fn = "verihook::ops::pointer_perms"
+before = "verihook::got::valid_slot"
+target = "verihook::abi::slot_write"
+
+[[rule]]
+name = "hook_set_leave_checks_before_publish"
+kind = "requires"
+fn = "verihook::ops::set_leave_ops"
+before = "verihook::ops::check_leave"
+target = "verihook::ops::HookOs::set_leave"
+
+[[rule]]
+name = "hook_synthesize_retries_after_synthesis"
+kind = "requires"
+fn = "verihook::ops::synthesize_ops"
+before = "verihook::patch::synthesize"
+target = "verihook::lifecycle::retry"
+
+# Trampoline and slot layout validation
+[[rule]]
+name = "thunk_assembles_before_validate"
+kind = "requires"
+fn = "verihook::thunk::build"
+before = "verihook::write"
+target = "verihook::thunk::validate"
+
+[[rule]]
+name = "layout_pages_validates_page_before_rounding"
+kind = "requires"
+fn = "verihook::layout::pages"
+before = "verihook::layout::valid_page"
+target = "core::intrinsics::sub_with_overflow"
+
+# FFI boundary validation and control-lock release
+[[rule]]
+name = "ffi_attach_writes_null_before_target_ops"
+kind = "requires"
+fn = "verihook::sys::attach"
+before = "core::mem::maybe_uninit::write"
+target = "verihook::ops::target_ops"
+
+[[rule]]
+name = "ffi_attach_validates_target_before_plan"
+kind = "requires"
+fn = "verihook::sys::attach"
+before = "verihook::ops::target_ops"
+target = "verihook::registry::plan"
+
+[[rule]]
+name = "ffi_attach_plans_before_attach_ops"
+kind = "requires"
+fn = "verihook::sys::attach"
+before = "verihook::registry::plan"
+target = "verihook::ops::attach_ops"
+
+[[rule]]
+name = "ffi_toggle_locks_before_lookup"
+kind = "requires"
+fn = "verihook::sys::toggle"
+before = "verihook::sys::slots"
+target = "verihook::sys::lookup"
+
+[[rule]]
+name = "ffi_toggle_pins_before_toggle_ops"
+kind = "requires"
+fn = "verihook::sys::toggle"
+before = "verihook::sys::pinned"
+target = "verihook::ops::toggle_ops"
+
+[[rule]]
+name = "ffi_toggle_releases_control_guard"
+kind = "raii_release"
+fn = "verihook::sys::toggle"
+acquire = "verihook::sys::lookup"
+release = "Drop(verihook::sys::atomic::MutexGuard::DropGlue)"
+critical = "verihook::ops::toggle_ops"
+exits = ["Return", "UnwindResume"]
+
+[[rule]]
+name = "ffi_set_leave_checks_before_store"
+kind = "requires"
+fn = "verihook::sys::ih_set_leave"
+before = "verihook::ops::check_leave"
+target = "verihook::sys::atomic::store_release"
+
+[[rule]]
+name = "ffi_reclaim_checks_restore"
+kind = "requires"
+fn = "verihook::sys::reclaim_quiescent"
+before = "verihook::sys::ih_reclaim_quiescent"
+target = "verihook::ops::checked"
+
+[[rule]]
+name = "ffi_release_pins_before_unmap"
+kind = "requires"
+fn = "verihook::sys::release"
+before = "verihook::sys::pinned"
+target = "verihook::sys::os::unmap"

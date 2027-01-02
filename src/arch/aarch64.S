@@ -246,8 +246,7 @@ func ih_bridge
   add sp,sp,#32
   .cfi_def_cfa_offset 0
   ret
-  .cfi_endproc
-  .size ih_bridge, .-ih_bridge
+  endfunc ih_bridge
 #ifndef __APPLE__
 .section .note.GNU-stack,"",%progbits
 #endif

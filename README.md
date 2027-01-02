@@ -275,17 +275,17 @@ Linux CI runs C, C++, Rust, Go, Python, Node and OpenJDK across all three ABI mo
 | **Dispatcher Machine Code** | `tests/checks/check_asm_proof_sync.py` verifies `889` x86-64 bytes and `258` AArch64 words (20 + 15 ELF `.eh_frame` ranges), including TLS-carrier and `IH_STACK_FRAME` return-stub CFI | Darwin Mach-O text, `__eh_frame`, `__compact_unwind` & TLS checked on both ISAs; macOS C++/`longjmp` unwind & Linux syscall-boundary tests in CI |
 | **Memory & Rust UB Freedom** | `#![forbid(unsafe_code)]` core, Miri tests on core, `32,775` deterministic fuzz inputs, reproducible offline builds | Assembly/C ABI & OS syscalls sit outside Miri |
 | **Concurrency, Signals & Reclaim** | [Interleaved ownership, fork, pinning and conditional recovery proofs](docs/verification.md#interleaved-linux-operations), 170 intraprocedural CFG theorems with exact event allowlists for 887/887 distinct bodies + 16-thread `160,000`-cycle live CMODX & `fork`/signal stress tests | Caller must serialize cold ops and ensure quiescence before `ih_reclaim_quiescent` |
-| **Production Code Discipline** | `7,617` production SLOC, `5,362` (`70.40%`) in extraction scope, `unsafe fn <= 35`, `unsafe {} <= 114` (at most 123 inner SLOC), `max FFI CC <= 10`, at most 1 `transmute`, `#![deny(unsafe_op_in_unsafe_fn)]` | Default 100-column formatting without overrides or skips, `-D warnings`. See the [production source budget](docs/verification.md#production-source-budget). |
+| **Production Code Discipline** | `7,618` production SLOC, `5,362` (`70.39%`) in extraction scope, `unsafe fn <= 35`, `unsafe {} <= 114` (at most 123 inner SLOC), `max FFI CC <= 10`, at most 1 `transmute`, `#![deny(unsafe_op_in_unsafe_fn)]` | Default 100-column formatting without overrides or skips, `-D warnings`. See the [production source budget](docs/verification.md#production-source-budget). |
 
 | Tracked production files | Physical lines | SLOC |
 | --- | ---: | ---: |
 | Extraction scope (crate root, architecture, hook and runtime Rust) | 6,069 | 5,362 |
 | Unsafe boundary (`src/sys/*.rs`) | 2,032 | 1,582 |
-| Assembly and macros (`src/arch/*.S`, `src/arch/dispatch.h`) | 664 | 604 |
+| Assembly and macros (`src/arch/*.S`, `src/arch/dispatch.h`) | 667 | 605 |
 | Build script (`build.rs`) | 38 | 36 |
 | Public header (`bindings/c/inline_hook.h`) | 96 | 33 |
-| Total | 8,899 | 7,617 |
-| Extraction share | 68.20% | 70.40% |
+| Total | 8,902 | 7,618 |
+| Extraction share | 68.18% | 70.39% |
 
 The audit covers 15,554 declarations and 2,940 named theorems, including
 170 CFG theorems over 887 distinct runtime bodies. All 322

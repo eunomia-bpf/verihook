@@ -949,7 +949,7 @@ It checks the local decoder output and steps, including condition selection,
 destination, flags and fault status, at five signed displacements per width.
 
 - [x86lean condition codes](https://github.com/jyh/x86lean/blob/336089f800282bd0bc9335fbb105d1150aa31355/X86/Syntax.lean#L1103-L1131)
-  and the [Jcc execution rule](https://github.com/jyh/x86lean/blob/336089f800282bd0bc9335fbb105d1150aa31355/X86/Semantics.lean#L4831-L4832)
+  and the [Jcc execution rule](https://github.com/jyh/x86lean/blob/336089f800282bd0bc9335fbb105d1150aa31355/X86/Semantics.lean#L4866-L4867)
   follow the Intel SDM. The adapter supplies canonical PCs and normalized
   signed offsets. The 5,120 cases span 32 flag combinations, 16 conditions
   and two widths. AF does not participate in Jcc.

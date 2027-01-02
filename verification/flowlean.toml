@@ -44,6 +44,117 @@ unsafe = "asm"
 guard = "Assert"
 interproc_guard = true
 
+# Unsafe raw-pointer deref dominance (flowlean v0.4.3, Charon 0.1.333):
+# `unsafe:raw_deref` is now emitted for 20 functions in `verihook::sys::*`.
+# Each rule below names the event that strictly dominates every
+# `unsafe:raw_deref` block in the reachable region, verified against the
+# extracted CFGs (dominators computed from `verification/.flowlean/crate.ullbc`)
+# and the source `// SAFETY:` comment it encodes:
+#  - saved_return_pc / resolve_return_pc: the `tls!()` borrow via
+#    `ih_tls_address()` (entry block) precedes every raw load.
+#  - ih_resolve_return_pc: cursor `is_aligned` check precedes the call
+#    into `resolve_return_pc` (interproc_guard). Negative control
+#    (2027-01-02, v0.4.3, single-rule config, pre-extracted ULLBC):
+#    replacing `is_aligned` with `verihook::sys::atomic::load_acquire`
+#    (absent from this function) fails `decide` with a `sorryAx`
+#    audit error. `is_null` also strictly dominates the call, so
+#    that replacement is not distinguishing (verified: it passes).
+#  - ih_got_find: module/name/out null checks precede the `got::find` call
+#    (interproc_guard); inside `got::find` the bad block (33) is dominated
+#    by `elf::headers` (20) and `plan_segments` (25) -- see below.
+#    Negative control: guarding on the `got::find` call itself (the
+#    bad block) fails `decide`.
+#  - route: `ih_tls_address()` entry block precedes both raw derefs.
+#    Negative control: guarding on `atomic::enter` (at bad block 2)
+#    fails `decide`.
+#  - prepare: `is_null` entry block precedes the `MaybeUninit` write.
+#    Negative control: guarding on `sys::os::flush` (block 47, after
+#    the bad block 39) fails `decide`.
+#  - atomic::mutate: `fetch_or` (DIRTY publish) entry block precedes the
+#    raw mutation borrow. Negative control: guarding on
+#    `core::sync::atomic::fetch_add` (absent from this function)
+#    fails `decide`.
+# All 8 rules have a measured distinguishing negative control
+# (2027-01-02, v0.4.3): replacing the guard as recorded above makes
+# `flowlean check` fail with a `decide` error and a `sorryAx`
+# forbidden-axiom audit error (exit 1); the unmodified rules pass
+# with `FlowLean OK: 790 rule(s)`.
+# 8 rules cover 10 of the 20 functions (`pop` and `reserve_leave` are
+# covered through `route`'s interproc guard). The other 10 stay residual:
+# `callback`, `atomic::load_word`, `attach::call` and the two `call_once`
+# closures carry a bad block at entry (block 0) with no dominating guard;
+# `atomic::read` and `ih_pointer_replace::call` have only the entry block
+# as dominator; and `attach`, `change`, `atomic::commit_text` have
+# duplicate Charon symbols resolved last-wins, so a rule on the bare
+# symbol would check the wrong body. Wiring any of those would be
+# vacuous or fail closed; none is claimed here.
+[[rule]]
+name = "saved_return_pc_raw_deref_dominated_by_tls"
+kind = "unsafe_dominated"
+fn = "verihook::sys::saved_return_pc"
+unsafe = "unsafe:raw_deref"
+guard = "verihook::sys::ih_tls_address"
+
+[[rule]]
+name = "resolve_return_pc_raw_deref_dominated_by_tls"
+kind = "unsafe_dominated"
+fn = "verihook::sys::resolve_return_pc"
+unsafe = "unsafe:raw_deref"
+guard = "verihook::sys::ih_tls_address"
+
+[[rule]]
+name = "ih_resolve_return_pc_raw_deref_dominated_by_aligned"
+kind = "unsafe_dominated"
+fn = "verihook::sys::ih_resolve_return_pc"
+unsafe = "unsafe:raw_deref"
+guard = "core::ptr::mut_ptr::is_aligned"
+interproc_guard = true
+
+[[rule]]
+name = "ih_got_find_raw_deref_dominated_by_null_checks"
+kind = "unsafe_dominated"
+fn = "verihook::sys::ih_got_find"
+unsafe = "unsafe:raw_deref"
+guard = "core::ptr::const_ptr::is_null"
+interproc_guard = true
+
+[[rule]]
+name = "got_find_raw_deref_dominated_by_plan_segments"
+kind = "unsafe_dominated"
+fn = "verihook::sys::got::find"
+unsafe = "unsafe:raw_deref"
+guard = "verihook::elf::plan_segments"
+# Negative controls (2027-01-02, v0.4.3, single-rule configs,
+# pre-extracted ULLBC): guarding on `verihook::elf::headers` OR
+# `verihook::got::module_matches` instead still kernel-verifies --
+# both strictly dominate block 33 in the extracted CFG, as does
+# every other event in the function. Replacing the guard with
+# `verihook::elf::loaded_slot`, which is absent from this function
+# (only called from the `and_then` closure), fails `decide` with a
+# `sorryAx` audit error -- the distinguishing control.
+
+[[rule]]
+name = "route_raw_deref_dominated_by_tls"
+kind = "unsafe_dominated"
+fn = "verihook::sys::route"
+unsafe = "unsafe:raw_deref"
+guard = "verihook::sys::ih_tls_address"
+interproc_guard = true
+
+[[rule]]
+name = "prepare_raw_deref_dominated_by_null_check"
+kind = "unsafe_dominated"
+fn = "verihook::sys::prepare"
+unsafe = "unsafe:raw_deref"
+guard = "core::ptr::mut_ptr::is_null"
+
+[[rule]]
+name = "atomic_mutate_raw_deref_dominated_by_dirty"
+kind = "unsafe_dominated"
+fn = "verihook::sys::atomic::mutate"
+unsafe = "unsafe:raw_deref"
+guard = "core::sync::atomic::fetch_or"
+
 # Quiescence invite: check blocked state, timestamp, and lifecycle action before signaling
 [[rule]]
 name = "quiesce_invite_checks_blocked_before_signal"
@@ -213,19 +324,22 @@ target = "verihook::quiesce::settle"
 # committed file stays the single source for every other `[bind]`
 # field.
 # `guard_unsafe = false` is deliberate and recorded, not a relaxation
-# of a working check: flowlean's extractor emits `unsafe:*` facts for
-# only 3 of 813 functions (the `asm!` sites) because Charon 0.1.333
-# encodes `Deref` projections in list form the extractor does not
-# match, so `guard_unsafe = true` fails on 106 genuine `unsafe {}`
-# blocks that the extractor simply never fact-fires on. With
-# `guard_unsafe = false` the gate still fails closed on every
-# unmodeled production function (measured: 52 against the x86_64
-# ULLBC — trait declarations, `extern "C"` decls, cfg'd-out arch
-# variants and assembly-provided entry points, all enumerated in the
-# PR record). Do not flip `guard_unsafe` back on until the Deref fact
-# extraction lands upstream. CI runs this gate as a non-blocking
-# `continue-on-error` step in the `flowlean` job while the 52
-# unmodeled functions are closed out; the gate itself stays
+# of a working check: flowlean's extractor now emits `unsafe:raw_deref`
+# for 20 of 813 functions (v0.4.3, all in `verihook::sys::*`), but
+# still never fact-fires for the remaining genuine `unsafe {}` blocks,
+# so `guard_unsafe = true` would fail on those blocks, not on a real
+# gap. With `guard_unsafe = false` the gate still fails closed on
+# every unmodeled production function. Measured against the x86_64
+# ULLBC alone: 11 unmodeled (9 `src/sys/darwin.rs` functions, which
+# need a macOS extraction, and 2 `#[cfg(target_arch = "aarch64")]`
+# `src/sys/linux.rs` functions, `bti` and `pac`). Unioning an
+# `aarch64-unknown-linux-gnu` ULLBC (`[bind] ullbcs`) closes both
+# `bti` and `pac` (measured 2027-01-02: 8 `darwin.rs` failures
+# remain, `pac`/`page_size`/`region` being excused by the Aeneas
+# module). Do not flip `guard_unsafe` back on until the remaining
+# `unsafe` fact extraction lands upstream. CI runs this gate as a
+# non-blocking `continue-on-error` step in the `flowlean` job while
+# the macOS extraction is closed out; the gate itself stays
 # fail-closed.
 [bind]
 roots = ["../src"]

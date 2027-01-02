@@ -194,17 +194,24 @@ jobs:
       # step below. `verification/llbc/` is git-ignored, so a standalone
       # bind-check job has no ULLBC to scan; bind-check must run in this
       # job, against this run's real extraction.
-      - uses: eunomia-bpf/flowlean@v0.4.2
+      - uses: eunomia-bpf/flowlean@v0.4.3
         with:
           config: verification/flowlean.toml
           keep-work: true
       # x86_64 asm-check: forbidden mnemonics + .eh_frame CFI only.
-      # `check_stack_balance` is disabled deliberately: flowlean's depth
-      # model does not track `mov rsp, rbp` (ih_entry's epilogue) or
-      # `ret imm` (ih_entry's `ret 0x100`), so it fails closed with
-      # "inconsistent stack depths for ih_entry" on the unmodified,
-      # proof-synced dispatcher. Re-enable once flowlean models those
-      # two forms (repro in the PR record). Zero-size `.text` symbols
+      # `check_stack_balance` stays disabled: v0.4.3 models `mov rsp,
+      # rbp` (frame-pointer certificate) and `ret imm16`, but
+      # `ih_entry`'s epilogue is a two-level unwind -- block 13
+      # (`lea rsp,[rsp-0x80]; ret 0x100`) jumps back to block 11, which
+      # has already popped 10 registers, so the FP propagation reaches
+      # block 11 at depth 10 from block 10 and -16 from block 13
+      # (measured locally against v0.4.3: `frame-pointer stack depths
+      # for ih_entry are inconsistent`). The same dynamic `and rsp,
+      # -64` alignment in block 1 is a no-op delta in the model and
+      # only survives because `mov rsp, rbp` resets the depth. The
+      # `check_stack_balance = false` run passes: 24 kernel checks over
+      # 20 functions. Re-enable once flowlean models the epilogue
+      # re-entry (repro in the PR record). Zero-size `.text` symbols
       # (no `.size` directives) are inferred by flowlean.
       - name: Assemble dispatcher (x86_64)
         run: |
@@ -214,7 +221,7 @@ jobs:
           printf '#![no_std]\ncore::arch::global_asm!(include_str!("%s"));\n' "$RUNNER_TEMP/dispatch.s" > "$RUNNER_TEMP/dispatch.rs"
           rustc --crate-type=lib --emit=obj --target x86_64-unknown-linux-gnu -o "$RUNNER_TEMP/dispatcher.o" "$RUNNER_TEMP/dispatch.rs"
           printf '[asm]\nforbidden = ["ud2", "int3"]\nrequire_cfi = true\ncheck_stack_balance = false\n' > "$RUNNER_TEMP/flowlean_asm.toml"
-      - uses: eunomia-bpf/flowlean@v0.4.2
+      - uses: eunomia-bpf/flowlean@v0.4.3
         with:
           mode: asm-check
           asm-elf: ${{ runner.temp }}/dispatcher.o
@@ -228,11 +235,16 @@ jobs:
       # other `[bind]` paths (`roots`, `aeneas_modules`) keep
       # resolving from `verification/`; the committed config stays
       # the single source for those fields. The gate is fail-closed:
-      # 52 unmodeled functions remain (trait declarations, `extern
-      # "C"` decls, cfg-gated variants, assembly-provided symbols —
-      # see the PR record), so this step stays `continue-on-error`
-      # until those close out; flipping it to blocking is the
-      # follow-up, not a config change.
+      # 11 unmodeled functions remain against the x86_64 ULLBC
+      # alone (9 `src/sys/darwin.rs`, which need a macOS extraction,
+      # and 2 `#[cfg(target_arch = "aarch64")]` `src/sys/linux.rs`
+      # functions, `bti` and `pac`), so this step stays
+      # `continue-on-error` until the macOS extraction closes out;
+      # flipping it to blocking is the follow-up, not a config
+      # change. Unioning an `aarch64-unknown-linux-gnu` ULLBC via
+      # `[bind] ullbcs` closes `bti`/`pac` (measured locally, 8
+      # `darwin.rs` failures remain) but this job does not yet run
+      # that extraction; see the PR record.
       - name: Repoint [bind] ullbc at the kept extraction
         run: |
           set -euo pipefail
@@ -240,7 +252,7 @@ jobs:
           sed 's|^ullbc = .*|ullbc = ".flowlean/crate.ullbc"|' \
             verification/flowlean.toml > verification/flowlean_bind.toml
           grep -q '^ullbc = ".flowlean/crate.ullbc"$' verification/flowlean_bind.toml
-      - uses: eunomia-bpf/flowlean@v0.4.2
+      - uses: eunomia-bpf/flowlean@v0.4.3
         continue-on-error: true
         with:
           mode: bind-check
@@ -253,12 +265,17 @@ jobs:
       - run: rustup toolchain install 1.98.1 --profile minimal --target aarch64-unknown-linux-gnu
       - run: sudo apt-get update && sudo apt-get install -y g++-aarch64-linux-gnu llvm
       # AArch64 asm-check: forbidden mnemonics only (`require_cfi = false`).
-      # flowlean's `_parse_fdes` records the last LOC row of each FDE
-      # (e.g. `sp+0` / `sp+8`) as the CFA, which the kernel's
-      # `cfaAlignment` (16 for AArch64) rejects, so `eh_frame_coverage`
-      # fails on the unmodified dispatcher while the per-function
-      # forbidden-mnemonic theorems pass. Re-enable `require_cfi` once
-      # flowlean parses the frame-pointer CFA row (repro in the PR record).
+      # v0.4.3's `_parse_fdes` now picks the active (last non-`sp+0`)
+      # CFA row, which fixes most FDEs, but `eh_frame_coverage` still
+      # fails closed on the unmodified dispatcher: 4 FDEs (pc 0, 396,
+      # 756, 968) have only `sp+0` rows, so the parser's `cfa_offset`
+      # default of 8 is kept, and 8 % 16 != 0 under the kernel's
+      # AArch64 `cfaAlignment`. The forbidden-mnemonic theorems pass.
+      # Re-enable `require_cfi` once flowlean defaults leaf FDEs to
+      # their observed first row (`sp+0`) instead of 8 (repro in the
+      # PR record). Measured locally against v0.4.3 (2027-01-02):
+      # `require_cfi = true` -> `ehFrameCoverage ... = true` is false
+      # (decide), `require_cfi = false` -> 16 kernel checks pass.
       - name: Assemble dispatcher (AArch64)
         run: |
           set -euo pipefail
@@ -266,7 +283,7 @@ jobs:
           printf '#![no_std]\ncore::arch::global_asm!(include_str!("%s"));\n' "$RUNNER_TEMP/dispatch.s" > "$RUNNER_TEMP/dispatch.rs"
           rustc --crate-type=lib --emit=obj --target aarch64-unknown-linux-gnu -o "$RUNNER_TEMP/dispatcher.o" "$RUNNER_TEMP/dispatch.rs"
           printf '[asm]\nforbidden = ["brk", "udf"]\nrequire_cfi = false\ncheck_stack_balance = false\n' > "$RUNNER_TEMP/flowlean_asm.toml"
-      - uses: eunomia-bpf/flowlean@v0.4.2
+      - uses: eunomia-bpf/flowlean@v0.4.3
         with:
           mode: asm-check
           asm-elf: ${{ runner.temp }}/dispatcher.o

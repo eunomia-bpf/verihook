@@ -19,6 +19,31 @@ targets = ["verihook::quiesce::*", "verihook::ops::*"]
 name = "no-unbounded-lock"
 targets = ["verihook::quiesce::*", "verihook::ops::*"]
 
+# Unsafe asm! dominance: every `asm` fact reachable from the two entry points below
+# sits behind a Charon `Assert` (checked precondition) on every path, or behind a
+# caller-side `Assert` before the call into the unsafe subtree. `unsafe = "asm"` is
+# the fact flowlean@v0.4.1 emits for every `asm!` terminator in the x86_64
+# ULLBC (syscall / flush / restore_rt); `unsafe:raw_deref` is not emitted by
+# Charon 0.1.333 (Deref projections are list-form, see docs/verification.md
+# residual gaps), so no raw_deref rule is wired here — wiring one would be
+# vacuous. `prepare` uses interproc_guard: `flush`'s only in-region caller
+# (`prepare` itself) asserts before the call, and `syscall` is dominated
+# inside itself. This is a dominance fact, not a safety proof of the asm.
+[[rule]]
+name = "syscall_asm_dominated_by_assert"
+kind = "unsafe_dominated"
+fn = "verihook::sys::os::syscall"
+unsafe = "asm"
+guard = "Assert"
+
+[[rule]]
+name = "prepare_asm_dominated_by_assert"
+kind = "unsafe_dominated"
+fn = "verihook::sys::prepare"
+unsafe = "asm"
+guard = "Assert"
+interproc_guard = true
+
 # Quiescence invite: check blocked state, timestamp, and lifecycle action before signaling
 [[rule]]
 name = "quiesce_invite_checks_blocked_before_signal"
@@ -175,6 +200,27 @@ fn = "verihook::quiesce::with_quiesced_threads"
 acquire = "verihook::quiesce::install"
 release = "verihook::quiesce::finish"
 target = "verihook::quiesce::settle"
+# [bind] coverage gate (`flowlean bind-check`). Roots are the production
+# sources only; the x86_64 ULLBC is the checked-in extraction, and
+# `InlineHookCore/Extraction/Funs.lean` is the Aeneas value-proof module.
+# `guard_unsafe = false` is deliberate and recorded, not a relaxation of
+# a working check: flowlean@v0.4.1's extractor emits `unsafe:*` facts for
+# only 3 of 813 functions (the `asm!` sites) because Charon 0.1.333
+# encodes `Deref` projections in list form the extractor does not match,
+# so `guard_unsafe = true` fails on 106 genuine `unsafe {}` blocks that
+# the extractor simply never fact-fires on. With `guard_unsafe = false`
+# the gate still fails closed on every unmodeled production function
+# (measured: 52 against the x86_64 ULLBC alone — trait declarations,
+# `extern "C"` decls, cfg'd-out arch variants and assembly-provided
+# entry points, all enumerated in the PR record). Do not flip
+# `guard_unsafe` back on until the Deref fact extraction lands upstream.
+# CI runs this gate as a non-blocking `continue-on-error` job while the
+# 52 unmodeled functions are closed out; the gate itself stays fail-closed.
+[bind]
+roots = ["../src"]
+ullbc = "llbc/x86_64-unknown-linux-gnu.ullbc"
+aeneas_modules = ["InlineHookCore/Extraction/Funs.lean"]
+guard_unsafe = false
 
 # Hook transactions: validation before reserve, publication after change
 [[rule]]

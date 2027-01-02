@@ -9,7 +9,7 @@ func ih_tls_address
   add rax, qword ptr [rip+ih_tls@gottpoff]
   ret
 #endif
-  endfunc ih_tls_address
+  .cfi_endproc
 // Return PC is four bytes inside the FDE, so PC-1 selects this row.
 // Signal CFI distinguishes this zero-sized frame from its caller during
 // phase two. The carrier points at PC-1 and its predecessor is 224 bytes later.
@@ -28,7 +28,7 @@ func ih_tls_address
   func ih_plain_\name
   caller
   endbr64
-  endfunc ih_plain_\name
+  .cfi_endproc
 #endif
 .endm
 prefix return
@@ -42,7 +42,7 @@ func ih_return
   .cfi_adjust_cfa_offset 8
   mov r11,0
   jmp ENTRY
-  endfunc ih_return
+  .cfi_endproc
 // Entered from `ih_entry` when an entry callback overrides the return value.
 func ih_override
   .cfi_def_cfa rsp,X86_ENTRY_SPILL_CFA
@@ -50,7 +50,7 @@ func ih_override
   lea rsp,[rsp+X86_OVERRIDE_UNWIND]
   .cfi_def_cfa_offset 8
   ret
-  endfunc ih_override
+  .cfi_endproc
 #ifndef __APPLE__
 .hidden IH_XSAVE_MASK
 #endif
@@ -154,12 +154,12 @@ func ih_entry
   lea rsp,[rsp-X86_REDZONE_BYTES]
   .cfi_adjust_cfa_offset X86_REDZONE_BYTES
   ret 256
-  endfunc ih_entry
+  .cfi_endproc
 
 func ih_fast_override
   endbr64
   ret
-  endfunc ih_fast_override
+  .cfi_endproc
 
 .macro fast name,leave,bytes
 func \name
@@ -212,7 +212,7 @@ func \name
   .endif
   .cfi_adjust_cfa_offset -72+56*\leave
   notrack jmp r11
-  endfunc \name
+  .cfi_endproc
 .endm
 fast ih_fast_entry,0,128
 prefix fast_return
@@ -236,12 +236,12 @@ func ih_stack_return
   .cfi_adjust_cfa_offset 8
   mov r11,STACK_RETURN_SENTINEL
   jmp ENTRY
-  endfunc ih_stack_return
+  .cfi_endproc
 func ih_stack_enter
   endbr64
   lea rsp,[rsp-16]
   notrack jmp qword ptr [rsp+128]
-  endfunc ih_stack_enter
+  .cfi_endproc
 .macro stack_fast_return name,lbl,bytes
 func \name
   .cfi_def_cfa rsp,16
@@ -281,7 +281,7 @@ func \name
   lea rsp,[rsp+8]
   .cfi_adjust_cfa_offset -8
   ret
-  endfunc \name
+  .cfi_endproc
 .endm
 .macro stack_fast_enter name,lbl
 func \name
@@ -293,7 +293,7 @@ func \name
   lea rbp,[rsp-8]
   lea rsp,[rsp-16]
   notrack jmp r11
-  endfunc \name
+  .cfi_endproc
 .endm
 stack_fast_return ih_stack_fast_return,Lstack_fast_ret,32
 stack_fast_enter ih_stack_fast_enter,Lstack_fast_ret
@@ -309,7 +309,7 @@ func ih_bridge
   add rsp,8
   .cfi_adjust_cfa_offset -8
   ret
-  endfunc ih_bridge
+  .cfi_endproc
 #ifndef __APPLE__
 // libunwind.so.8 restores signal frames via a kernel signal context.
 // Compare actual providers. Both weak symbols may be absent.
@@ -325,6 +325,6 @@ func ih_return_offset
   xor eax,eax
 8:
   ret
-  endfunc ih_return_offset
+  .cfi_endproc
 .section .note.GNU-stack,"",@progbits
 #endif

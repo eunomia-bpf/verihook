@@ -660,15 +660,15 @@ The fuzz driver is compiled directly with rustc, so it needs its own format chec
 | --- | ---: | ---: |
 | Extraction scope (crate root, architecture, hook and runtime Rust) | 6,069 | 5,362 |
 | Unsafe boundary (`src/sys/*.rs`) | 2,032 | 1,582 |
-| Assembly and macros (`src/arch/*.S`, `src/arch/dispatch.h`) | 667 | 605 |
+| Assembly and macros (`src/arch/*.S`, `src/arch/dispatch.h`) | 660 | 598 |
 | Build script (`build.rs`) | 38 | 36 |
 | Public header (`bindings/c/inline_hook.h`) | 96 | 33 |
-| Total | 8,902 | 7,618 |
-| Extraction share | 68.18% | 70.39% |
+| Total | 8,895 | 7,611 |
+| Extraction share | 68.23% | 70.45% |
 
 Under #40, keep shrinking `unsafe` and extending source-bound proofs across
 every production layer while reporting the current proof boundaries accurately.
-The 7,618-SLOC ceiling includes named transaction, frame and slot adapters,
+The 7,611-SLOC ceiling includes named transaction, frame and slot adapters,
 the public `set_leave_ops` API, the allocation interface and direct calls under guards in
 `route` and `ih_set_leave`. Each method is measured separately, including
 branches introduced by `ensure!`. Keep production SLOC flat or reduce it from this
@@ -686,7 +686,7 @@ zero `spin_loop` / `pthread_atfork` / `print` / stdio / `Mutex` / `RwLock`,
 and maximum FFI function cyclomatic complexity `<= 10`. The four functions
 at 10 are `atomic::commit_text`, `sys::attach`, `HookTx::prepare` and the
 AArch64 `ih_dispatch`. The extraction share floor is the exact fraction
-5,362/7,618 (70.39% rounded). The platform boundary accounts for 2,223
+5,362/7,611 (70.45% rounded). The platform boundary accounts for 2,216
 SLOC including assembly and the build script.
 The theorem audit requires
 at least 322 extracted value functions and direct references to every one.

@@ -353,8 +353,8 @@ Before reclaiming a thunk, exclude all readers that could still use a
 previously loaded slot pointer. A non-null error handle must be retained.
 
 The [verification notes](verification.md) describe the proof boundaries
-and execution assumptions. The audit covers 15,225 declarations and
-2,875 named theorems. Extraction covers 5,362 of 7,611 production SLOC
+and execution assumptions. The audit covers 15,554 declarations and
+2,940 named theorems. Extraction covers 5,362 of 7,611 production SLOC
 (70.45%).
 
 The optional `ih_pointer_replace(void **slot, void *expected, void *replacement)`

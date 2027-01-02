@@ -451,8 +451,8 @@ theorem intel_built_steps (s : X86_64.State) (pc site dispatch target : U64)
   change Isa.read (Isa.write s.mem (s.gpr 4 - 136) 8 (s.gpr 11)) (s.rip+30) 8 = dispatch.bv at dest
   simp [BitVec.sub_eq_add_neg] at dest
   simp [PublicIsa.Intel.entry,PublicX86.eval,PublicX86.Cpu.setRipChecked,
-    PublicX86.Cpu.readOperand,PublicX86.Cpu.readMem,PublicX86.Ea.offset,
-    PublicX86.Cpu.setRip,PublicX86.wellFormed2,PublicX86.Cpu.writeOperand,
+    PublicX86.Cpu.readOperand,PublicX86.Cpu.readMem,PublicX86.Ea.addr,PublicX86.Ea.offset,
+    PublicX86.Cpu.segBase,PublicX86.segBase,PublicX86.Cpu.setRip,PublicX86.wellFormed2,PublicX86.Cpu.writeOperand,
     PublicX86.Cpu.setReg,X86_64.put,valid,dest,f,r,PublicX86.Cpu.push,
     PublicX86.Cpu.regs,X86_64.Reg.rsp,PublicX86.Size.bytes,PublicX86.Cpu.writeMem,BitVec.sub_eq_add_neg,BitVec.add_assoc]
 
@@ -771,8 +771,8 @@ theorem fast_intel_steps (s : X86_64.State) (pc site dispatch target : U64)
   change Isa.read s.mem (s.rip+20) 8 = dispatch.bv at dest
   simp at dest
   simp [PublicIsa.Intel.entry,PublicX86.eval,PublicX86.Cpu.setRipChecked,
-    PublicX86.Cpu.readOperand,PublicX86.Cpu.readMem,PublicX86.Ea.offset,
-    PublicX86.Cpu.setRip,PublicX86.wellFormed2,PublicX86.Cpu.writeOperand,
+    PublicX86.Cpu.readOperand,PublicX86.Cpu.readMem,PublicX86.Ea.addr,PublicX86.Ea.offset,
+    PublicX86.Cpu.segBase,PublicX86.segBase,PublicX86.Cpu.setRip,PublicX86.wellFormed2,PublicX86.Cpu.writeOperand,
     PublicX86.Cpu.setReg,X86_64.put,valid,dest,f,r]
 
 theorem fast_arm_fetch {p : Isa.Addr} {m : Isa.Memory} {b : Slice U8}

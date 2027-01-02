@@ -8,13 +8,22 @@ import InlineHookCore.Isa.AArch64
    adapters supply operands, memory, state access and error representation. -/
 namespace PublicX86
 open Isa X86_64
+-- upstream X86/Basic.lean 453 461
 structure Flags where
-  cf : Bool
-  pf : Bool
-  zf : Bool
-  sf : Bool
-  of : Bool
-  af : Bool
+  cf : Bool := false
+  pf : Bool := false
+  af : Bool := false
+  zf : Bool := false
+  sf : Bool := false
+  of : Bool := false
+  df : Bool := false
+  deriving DecidableEq, Repr, Inhabited, BEq
+-- end upstream
+-- upstream X86/Basic.lean 152 155
+inductive Seg where
+  | fs | gs
+  deriving DecidableEq, Repr, Inhabited, BEq
+-- end upstream
 -- upstream X86/Syntax.lean 1108 1131
 inductive Cc where
   | o | no | b | ae | e | ne | be | a
@@ -49,11 +58,19 @@ def Size.bytes (_ : Size) := 8
 abbrev Val := Addr
 abbrev Cpu := State
 def Cpu.flags (s : Cpu) : Flags :=
-  ⟨s.rflags.getLsbD 0,s.rflags.getLsbD 2,s.rflags.getLsbD 6,s.rflags.getLsbD 7,s.rflags.getLsbD 11,s.rflags.getLsbD 4⟩
+  ⟨s.rflags.getLsbD 0,s.rflags.getLsbD 2,s.rflags.getLsbD 4,
+   s.rflags.getLsbD 6,s.rflags.getLsbD 7,s.rflags.getLsbD 11,s.rflags.getLsbD 10⟩
 structure Regs where
   get : Reg → Addr
 def Cpu.regs (s : Cpu) : Regs := ⟨s.gpr⟩
+def _root_.X86_64.Reg.rax : Reg := 0
+def _root_.X86_64.Reg.rcx : Reg := 1
+def _root_.X86_64.Reg.rdx : Reg := 2
+def _root_.X86_64.Reg.rbx : Reg := 3
 def _root_.X86_64.Reg.rsp : Reg := 4
+def _root_.X86_64.Reg.rbp : Reg := 5
+def _root_.X86_64.Reg.rsi : Reg := 6
+def _root_.X86_64.Reg.rdi : Reg := 7
 def Cpu.setRip (s : Cpu) (p : Addr) : Cpu := {s with rip := p}
 inductive Stop where
   | illegalOperands (msg : String)
@@ -62,11 +79,55 @@ def Cpu.halt (s : Cpu) (_ : Stop) := {s with halted := true}
 def Cpu.setReg (s : Cpu) (_ : Size) (r : Reg) (v : Addr) : Cpu := put s r v
 def Cpu.readMem (s : Cpu) (_ : Size) (p : Addr) := read s.mem p 8
 def Cpu.writeMem (s : Cpu) (_ : Size) (p v : Addr) : Cpu := {s with mem := write s.mem p 8 v}
+-- The two segment bases still added in 64-bit mode. `fsBase` mirrors the
+-- local state's TLS base; `gsBase` is modelled as zero, as the local
+-- decoder never emits a GS: override.
+def Cpu.fsBase (s : Cpu) : Addr := s.fs_base
+def Cpu.gsBase (_ : Cpu) : Addr := 0
+-- upstream X86/State.lean 234 237
+def segBase (s : Cpu) : Option Seg → BitVec 64
+  | none => 0
+  | some .fs => s.fsBase
+  | some .gs => s.gsBase
+-- end upstream
+def Cpu.segBase (s : Cpu) (g : Option Seg) : Addr := _root_.PublicX86.segBase s g
+@[simp] theorem Cpu.segBase_none (s : Cpu) : s.segBase none = 0 := rfl
+@[simp] theorem Cpu.segBase_fs (s : Cpu) : s.segBase (some .fs) = s.fsBase := rfl
+@[simp] theorem Cpu.segBase_gs (s : Cpu) : s.segBase (some .gs) = s.gsBase := rfl
+inductive Scale where
+  | s1 | s2 | s4 | s8
+  deriving DecidableEq, Repr, Inhabited, BEq
+def Scale.toVal : Scale → Addr
+  | .s1 => 1
+  | .s2 => 2
+  | .s4 => 4
+  | .s8 => 8
 structure Ea where
   disp : Addr
   base : Option Reg
-def Ea.offset (a : Ea) (s : Cpu) (nr : Addr) :=
-  (match a.base with | none => nr | some r => s.gpr r) + a.disp
+  index : Option Reg := none
+  scale : Scale := .s1
+  ripRel : Bool := false
+  seg : Option Seg := none
+-- upstream X86/Semantics.lean 57 64
+def Ea.offset (ea : Ea) (s : Cpu) (nextRip : BitVec 64) : Val :=
+  if ea.ripRel then nextRip + ea.disp
+  else
+    let b := match ea.base with | some r => s.regs.get r | none => 0
+    let i := match ea.index with | some r => s.regs.get r * ea.scale.toVal | none => 0
+    b + i + ea.disp
+-- end upstream
+-- upstream X86/Semantics.lean 98 111
+def Ea.addr (ea : Ea) (s : Cpu) (nextRip : BitVec 64) : Val :=
+  match ea.seg with
+  | none => ea.offset s nextRip
+  | some g => s.segBase (some g) + ea.offset s nextRip
+-- end upstream
+-- upstream X86/Semantics.lean 125 127
+theorem Ea.addr_eq_segBase_add (ea : Ea) (s : Cpu) (nr : BitVec 64) :
+    ea.addr s nr = s.segBase ea.seg + ea.offset s nr := by
+  cases h : ea.seg <;> simp [Ea.addr, h]
+-- end upstream
 inductive Operand where
   | reg (r : Reg)
   | mem (ea : Ea)
@@ -76,12 +137,12 @@ def wellFormed2 : Operand → Operand → Bool
   | _, _ => true
 def Cpu.readOperand (s : Cpu) (sz : Size) (nr : Addr) : Operand → Addr
   | .reg r => s.gpr r
-  | .mem a => s.readMem sz (a.offset s nr)
+  | .mem a => s.readMem sz (a.addr s nr)
   | .imm v => v
 def Cpu.writeOperand (s : Cpu) (sz : Size) (nr : Addr) (op : Operand) (v : Addr) : Cpu :=
   match op with
   | .reg r => s.setReg sz r v
-  | .mem a => s.writeMem sz (a.offset s nr) v
+  | .mem a => s.writeMem sz (a.addr s nr) v
   | .imm _ => s.halt (.illegalOperands "immediate destination")
 namespace Cpu
 -- upstream X86/Semantics.lean 172 174
@@ -164,10 +225,40 @@ def sub (sz : Size) (a b : Val) (f : Flags) : Flags :=
 -- end upstream
 end Flags
 def Cpu.setFlags (s : Cpu) (f : Flags) : Cpu :=
-  let v := flag (flag (flag s.rflags 0 f.cf) 2 f.pf) 4 f.af
-  {s with rflags := flag (flag (flag v 6 f.zf) 7 f.sf) 11 f.of}
+  let v := flag (flag (flag (flag s.rflags 0 f.cf) 2 f.pf) 4 f.af) 6 f.zf
+  {s with rflags := flag (flag (flag v 7 f.sf) 10 f.df) 11 f.of}
+def Cpu.getReg (s : Cpu) (_ : Size) (r : Reg) : Addr := s.gpr r
 inductive Bin where
   | add | sub
+-- upstream X86/Syntax.lean 1244 1247
+inductive StringOp where
+  | movs | stos | lods | cmps | scas
+  deriving DecidableEq, Repr, Inhabited, BEq
+-- end upstream
+-- upstream X86/Syntax.lean 1282 1289
+inductive RepPrefix where
+  | rep
+  | repe
+  | repn
+  deriving DecidableEq, Repr, Inhabited, BEq
+-- end upstream
+-- upstream X86/Syntax.lean 1390 1392
+inductive FlagOp where
+  | clc | stc | cmc | cld | std
+  deriving DecidableEq, Repr, Inhabited, BEq
+-- end upstream
+-- upstream X86/Syntax.lean 1323 1326
+def repApplies : RepPrefix → StringOp → Bool
+  | .rep, k => k == .movs || k == .stos || k == .lods
+  | .repe, k => k == .cmps || k == .scas
+  | .repn, k => k == .cmps || k == .scas
+-- end upstream
+-- upstream X86/Syntax.lean 1338 1342
+def RepPrefix.terminates : RepPrefix → Bool → Bool
+  | .rep, _ => false
+  | .repe, zf => !zf
+  | .repn, zf => zf
+-- end upstream
 inductive Instr where
   | bin (k : Bin) (sz : Size) (dst src : Operand)
   | mov (sz : Size) (dst src : Operand)
@@ -180,15 +271,48 @@ inductive Instr where
   | endbr64
   | ret
   | call (t : Target)
+  | flagop (k : FlagOp)
+  | strop (k : StringOp) (sz : Size)
+  | repstrop (r : RepPrefix) (k : StringOp) (sz : Size)
+-- upstream X86/Semantics.lean 280 313
+def stringIter (k : StringOp) (sz : Size) (s : Cpu) : Cpu :=
+  let step : BitVec 64 := BitVec.ofNat 64 sz.bytes
+  let d : BitVec 64 := if s.flags.df then 0 - step else step
+  let si := s.regs.get .rsi
+  let di := s.regs.get .rdi
+  match k with
+  | .movs =>
+      let v := s.readMem sz si
+      let s := s.writeMem sz di v
+      ((s.setReg .q .rsi (si + d)).setReg .q .rdi (di + d))
+  | .stos =>
+      let v := s.getReg sz .rax
+      let s := s.writeMem sz di v
+      s.setReg .q .rdi (di + d)
+  | .lods =>
+      let v := s.readMem sz si
+      let s := s.setReg sz .rax v
+      s.setReg .q .rsi (si + d)
+  | .cmps =>
+      let a := s.readMem sz si
+      let b := s.readMem sz di
+      let s := s.setFlags (Flags.sub sz a b s.flags)
+      ((s.setReg .q .rsi (si + d)).setReg .q .rdi (di + d))
+  | .scas =>
+      let a := s.getReg sz .rax
+      let b := s.readMem sz di
+      let s := s.setFlags (Flags.sub sz a b s.flags)
+      s.setReg .q .rdi (di + d)
+-- end upstream
 def eval (s : Cpu) (nr : Addr) : Instr → Cpu
--- upstream X86/Semantics.lean 4615 4619
+-- upstream X86/Semantics.lean 4650 4654
   | .mov sz dst src =>
       if !wellFormed2 dst src then s.halt (.illegalOperands "mov: two memory operands")
       else
         let v := s.readOperand sz nr src
         (s.writeOperand sz nr dst v).setRip nr
 -- end upstream
--- upstream X86/Semantics.lean 4622 4635
+-- upstream X86/Semantics.lean 4657 4672
   | .bin k sz dst src =>
       if !wellFormed2 dst src then s.halt (.illegalOperands "two memory operands")
       else
@@ -204,7 +328,7 @@ def eval (s : Cpu) (nr : Addr) : Instr → Cpu
             let s := s.setFlags (Flags.sub sz a b s.flags)
             (s.writeOperand sz nr dst res).setRip nr
 -- end upstream
--- upstream X86/Semantics.lean 4809 4832
+-- upstream X86/Semantics.lean 4844 4867
   | .lea sz dst ea =>
       ((s.setReg sz dst (ea.offset s nr)).setRip nr)
 
@@ -222,13 +346,13 @@ def eval (s : Cpu) (nr : Addr) : Instr → Cpu
   | .jcc c d =>
       if c.eval s.flags then s.setRipChecked (nr + d) else s.setRip nr
 -- end upstream
--- upstream X86/Semantics.lean 4996 4996
+-- upstream X86/Semantics.lean 5031 5031
   | .nop _ => s.setRip nr
 -- end upstream
--- upstream X86/Semantics.lean 4998 4998
+-- upstream X86/Semantics.lean 5033 5033
   | .endbr64 => s.setRip nr
 -- end upstream
--- upstream X86/Semantics.lean 5014 5019
+-- upstream X86/Semantics.lean 5055 5060
   | .ret =>
       let sp := s.regs.get .rsp
       let tgt := s.readMem .q sp
@@ -236,7 +360,7 @@ def eval (s : Cpu) (nr : Addr) : Instr → Cpu
         { s.setReg .q .rsp (sp + 8) with rip := tgt }
       else s.halt (.unimplemented "non-canonical return address (#GP(0) in hardware)")
 -- end upstream
--- upstream X86/Semantics.lean 5214 5229
+-- upstream X86/Semantics.lean 5255 5270
   | .call t =>
       match t with
       | .rel d =>
@@ -246,6 +370,31 @@ def eval (s : Cpu) (nr : Addr) : Instr → Cpu
           let tgt := s.readOperand .q nr o
           if canonical tgt then (s.push .q nr).setRip tgt
           else s.halt (.unimplemented "non-canonical branch target (#GP(0) in hardware)")
+-- end upstream
+-- upstream X86/Semantics.lean 5014 5026
+  | .flagop k =>
+      let f := s.flags
+      let f := match k with
+        | .clc => { f with cf := false }
+        | .stc => { f with cf := true }
+        | .cmc => { f with cf := !f.cf }
+        | .cld => { f with df := false }
+        | .std => { f with df := true }
+      (s.setFlags f).setRip nr
+-- end upstream
+-- upstream X86/Semantics.lean 5208 5208
+  | .strop k sz => (stringIter k sz s).setRip nr
+-- end upstream
+-- upstream X86/Semantics.lean 5242 5253
+  | .repstrop r k sz =>
+      if !repApplies r k then
+        s.halt (.unimplemented "repeat prefix not filed for this string op")
+      else
+        let cx := s.regs.get .rcx
+        if cx == 0 then s.setRip nr
+        else
+          let s' := (stringIter k sz s).setReg .q .rcx (cx - 1)
+          s'.setRip (if r.terminates s'.flags.zf then nr else s.rip)
 -- end upstream
 end PublicX86
 

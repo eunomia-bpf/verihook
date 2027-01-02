@@ -14,6 +14,492 @@ theorem exchange_excluded (b : Bytes) (head : b 0 = 0x91) :
 def Agrees (op : Op) (inst : Instr) (s : Cpu) (next : Addr) :=
   execute s op next = eval s next inst
 
+-- ENDBR64 (`F3 0F 1E FA`) is a no-op in both models: the local execute arm
+-- and the upstream `endbr64` arm both advance only RIP.
+theorem endbr_agrees (s : Cpu) (p : Addr) :
+    Agrees .endbr .endbr64 s p := rfl
+
+private theorem flag_ne (f : Addr) (i j : Nat) (hj : j < 64) (hij : i ≠ j)
+    (b : Bool) :
+    (flag f i b).getLsbD j = f.getLsbD j := by
+  have h0 : ((1 : Addr) <<< i).getLsbD j = false := by
+    rw [BitVec.getLsbD_shiftLeft]
+    by_cases hlt : j < i
+    · simp [hlt]
+    · have : j - i ≠ 0 := by omega
+      simp [this]
+  cases b
+  · unfold flag
+    show (f &&& ~~~((1 : Addr) <<< i)).getLsbD j = f.getLsbD j
+    rw [BitVec.getLsbD_and, BitVec.getLsbD_not, h0]; simp [hj]
+  · unfold flag
+    show (f ||| ((1 : Addr) <<< i)).getLsbD j = f.getLsbD j
+    rw [BitVec.getLsbD_or, h0]; simp
+
+-- Writing flag bit `i` sets its value to `b`.
+private theorem flag_self (f : Addr) (i : Nat) (hi : i < 64) (b : Bool) :
+    (flag f i b).getLsbD i = b := by
+  have h1 : ((1 : Addr) <<< i).getLsbD i = true := by
+    rw [BitVec.getLsbD_shiftLeft]; simp [hi]
+  cases b
+  · unfold flag
+    show (f &&& ~~~((1 : Addr) <<< i)).getLsbD i = false
+    rw [BitVec.getLsbD_and, BitVec.getLsbD_not, h1]; simp [hi]
+  · unfold flag
+    show (f ||| ((1 : Addr) <<< i)).getLsbD i = true
+    rw [BitVec.getLsbD_or, h1]; simp
+
+private theorem flagChain_cld (f : Addr) :
+    (flag (flag (flag (flag (flag (flag (flag f 0 (f.getLsbD 0)) 2 (f.getLsbD 2)) 4 (f.getLsbD 4)) 6 (f.getLsbD 6)) 7 (f.getLsbD 7)) 10 false) 11 (f.getLsbD 11)) = flag f 10 false := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro j hj
+  by_cases h0 : j = 0
+  · subst h0
+    simp only [flag_ne _ 11 0 (by decide) (by decide), flag_ne _ 10 0 (by decide) (by decide), flag_ne _ 7 0 (by decide) (by decide), flag_ne _ 6 0 (by decide) (by decide), flag_ne _ 4 0 (by decide) (by decide), flag_ne _ 2 0 (by decide) (by decide), flag_self _ 0 (by decide) (f.getLsbD 0), flag_ne _ 10 0 (by decide) (by decide)]
+  ·
+    by_cases h2 : j = 2
+    · subst h2
+      simp only [flag_ne _ 11 2 (by decide) (by decide), flag_ne _ 10 2 (by decide) (by decide), flag_ne _ 7 2 (by decide) (by decide), flag_ne _ 6 2 (by decide) (by decide), flag_ne _ 4 2 (by decide) (by decide), flag_self _ 2 (by decide) (f.getLsbD 2), flag_ne _ 0 2 (by decide) (by decide), flag_ne _ 10 2 (by decide) (by decide)]
+    ·
+      by_cases h4 : j = 4
+      · subst h4
+        simp only [flag_ne _ 11 4 (by decide) (by decide), flag_ne _ 10 4 (by decide) (by decide), flag_ne _ 7 4 (by decide) (by decide), flag_ne _ 6 4 (by decide) (by decide), flag_self _ 4 (by decide) (f.getLsbD 4), flag_ne _ 2 4 (by decide) (by decide), flag_ne _ 0 4 (by decide) (by decide), flag_ne _ 10 4 (by decide) (by decide)]
+      ·
+        by_cases h6 : j = 6
+        · subst h6
+          simp only [flag_ne _ 11 6 (by decide) (by decide), flag_ne _ 10 6 (by decide) (by decide), flag_ne _ 7 6 (by decide) (by decide), flag_self _ 6 (by decide) (f.getLsbD 6), flag_ne _ 4 6 (by decide) (by decide), flag_ne _ 2 6 (by decide) (by decide), flag_ne _ 0 6 (by decide) (by decide), flag_ne _ 10 6 (by decide) (by decide)]
+        ·
+          by_cases h7 : j = 7
+          · subst h7
+            simp only [flag_ne _ 11 7 (by decide) (by decide), flag_ne _ 10 7 (by decide) (by decide), flag_self _ 7 (by decide) (f.getLsbD 7), flag_ne _ 6 7 (by decide) (by decide), flag_ne _ 4 7 (by decide) (by decide), flag_ne _ 2 7 (by decide) (by decide), flag_ne _ 0 7 (by decide) (by decide), flag_ne _ 10 7 (by decide) (by decide)]
+          ·
+            by_cases h10 : j = 10
+            · subst h10
+              simp only [flag_ne _ 11 10 (by decide) (by decide), flag_self _ 10 (by decide) false, flag_ne _ 7 10 (by decide) (by decide), flag_ne _ 6 10 (by decide) (by decide), flag_ne _ 4 10 (by decide) (by decide), flag_ne _ 2 10 (by decide) (by decide), flag_ne _ 0 10 (by decide) (by decide), flag_self _ 10 (by decide) false]
+            ·
+              by_cases h11 : j = 11
+              · subst h11
+                simp only [flag_self _ 11 (by decide) (f.getLsbD 11), flag_ne _ 10 11 (by decide) (by decide), flag_ne _ 7 11 (by decide) (by decide), flag_ne _ 6 11 (by decide) (by decide), flag_ne _ 4 11 (by decide) (by decide), flag_ne _ 2 11 (by decide) (by decide), flag_ne _ 0 11 (by decide) (by decide), flag_ne _ 10 11 (by decide) (by decide)]
+              ·
+                simp only [flag_ne _ 11 j hj (fun h => h11 h.symm), flag_ne _ 10 j hj (fun h => h10 h.symm), flag_ne _ 7 j hj (fun h => h7 h.symm), flag_ne _ 6 j hj (fun h => h6 h.symm), flag_ne _ 4 j hj (fun h => h4 h.symm), flag_ne _ 2 j hj (fun h => h2 h.symm), flag_ne _ 0 j hj (fun h => h0 h.symm), flag_ne _ 10 j hj (fun h => h10 h.symm)]
+
+private theorem flagChain_arith (f : Addr) (c0 c2 c4 c6 c7 c11 : Bool) :
+    (flag (flag (flag (flag (flag (flag f 0 c0) 2 c2) 4 c4) 6 c6) 7 c7) 11 c11) = (flag (flag (flag (flag (flag (flag (flag f 0 c0) 2 c2) 4 c4) 6 c6) 7 c7) 10 (f.getLsbD 10)) 11 c11) := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro j hj
+  by_cases h0 : j = 0
+  · subst h0
+    simp only [flag_ne _ 11 0 (by decide) (by decide), flag_ne _ 7 0 (by decide) (by decide), flag_ne _ 6 0 (by decide) (by decide), flag_ne _ 4 0 (by decide) (by decide), flag_ne _ 2 0 (by decide) (by decide), flag_self _ 0 (by decide) c0, flag_ne _ 11 0 (by decide) (by decide), flag_ne _ 10 0 (by decide) (by decide), flag_ne _ 7 0 (by decide) (by decide), flag_ne _ 6 0 (by decide) (by decide), flag_ne _ 4 0 (by decide) (by decide), flag_ne _ 2 0 (by decide) (by decide), flag_self _ 0 (by decide) c0]
+  ·
+    by_cases h2 : j = 2
+    · subst h2
+      simp only [flag_ne _ 11 2 (by decide) (by decide), flag_ne _ 7 2 (by decide) (by decide), flag_ne _ 6 2 (by decide) (by decide), flag_ne _ 4 2 (by decide) (by decide), flag_self _ 2 (by decide) c2, flag_ne _ 0 2 (by decide) (by decide), flag_ne _ 11 2 (by decide) (by decide), flag_ne _ 10 2 (by decide) (by decide), flag_ne _ 7 2 (by decide) (by decide), flag_ne _ 6 2 (by decide) (by decide), flag_ne _ 4 2 (by decide) (by decide), flag_self _ 2 (by decide) c2, flag_ne _ 0 2 (by decide) (by decide)]
+    ·
+      by_cases h4 : j = 4
+      · subst h4
+        simp only [flag_ne _ 11 4 (by decide) (by decide), flag_ne _ 7 4 (by decide) (by decide), flag_ne _ 6 4 (by decide) (by decide), flag_self _ 4 (by decide) c4, flag_ne _ 2 4 (by decide) (by decide), flag_ne _ 0 4 (by decide) (by decide), flag_ne _ 11 4 (by decide) (by decide), flag_ne _ 10 4 (by decide) (by decide), flag_ne _ 7 4 (by decide) (by decide), flag_ne _ 6 4 (by decide) (by decide), flag_self _ 4 (by decide) c4, flag_ne _ 2 4 (by decide) (by decide), flag_ne _ 0 4 (by decide) (by decide)]
+      ·
+        by_cases h6 : j = 6
+        · subst h6
+          simp only [flag_ne _ 11 6 (by decide) (by decide), flag_ne _ 7 6 (by decide) (by decide), flag_self _ 6 (by decide) c6, flag_ne _ 4 6 (by decide) (by decide), flag_ne _ 2 6 (by decide) (by decide), flag_ne _ 0 6 (by decide) (by decide), flag_ne _ 11 6 (by decide) (by decide), flag_ne _ 10 6 (by decide) (by decide), flag_ne _ 7 6 (by decide) (by decide), flag_self _ 6 (by decide) c6, flag_ne _ 4 6 (by decide) (by decide), flag_ne _ 2 6 (by decide) (by decide), flag_ne _ 0 6 (by decide) (by decide)]
+        ·
+          by_cases h7 : j = 7
+          · subst h7
+            simp only [flag_ne _ 11 7 (by decide) (by decide), flag_self _ 7 (by decide) c7, flag_ne _ 6 7 (by decide) (by decide), flag_ne _ 4 7 (by decide) (by decide), flag_ne _ 2 7 (by decide) (by decide), flag_ne _ 0 7 (by decide) (by decide), flag_ne _ 11 7 (by decide) (by decide), flag_ne _ 10 7 (by decide) (by decide), flag_self _ 7 (by decide) c7, flag_ne _ 6 7 (by decide) (by decide), flag_ne _ 4 7 (by decide) (by decide), flag_ne _ 2 7 (by decide) (by decide), flag_ne _ 0 7 (by decide) (by decide)]
+          ·
+            by_cases h10 : j = 10
+            · subst h10
+              simp only [flag_ne _ 11 10 (by decide) (by decide), flag_ne _ 7 10 (by decide) (by decide), flag_ne _ 6 10 (by decide) (by decide), flag_ne _ 4 10 (by decide) (by decide), flag_ne _ 2 10 (by decide) (by decide), flag_ne _ 0 10 (by decide) (by decide), flag_ne _ 11 10 (by decide) (by decide), flag_self _ 10 (by decide) (f.getLsbD 10), flag_ne _ 7 10 (by decide) (by decide), flag_ne _ 6 10 (by decide) (by decide), flag_ne _ 4 10 (by decide) (by decide), flag_ne _ 2 10 (by decide) (by decide), flag_ne _ 0 10 (by decide) (by decide)]
+            ·
+              by_cases h11 : j = 11
+              · subst h11
+                simp only [flag_self _ 11 (by decide) c11, flag_ne _ 7 11 (by decide) (by decide), flag_ne _ 6 11 (by decide) (by decide), flag_ne _ 4 11 (by decide) (by decide), flag_ne _ 2 11 (by decide) (by decide), flag_ne _ 0 11 (by decide) (by decide), flag_self _ 11 (by decide) c11, flag_ne _ 10 11 (by decide) (by decide), flag_ne _ 7 11 (by decide) (by decide), flag_ne _ 6 11 (by decide) (by decide), flag_ne _ 4 11 (by decide) (by decide), flag_ne _ 2 11 (by decide) (by decide), flag_ne _ 0 11 (by decide) (by decide)]
+              ·
+                simp only [flag_ne _ 11 j hj (fun h => h11 h.symm), flag_ne _ 7 j hj (fun h => h7 h.symm), flag_ne _ 6 j hj (fun h => h6 h.symm), flag_ne _ 4 j hj (fun h => h4 h.symm), flag_ne _ 2 j hj (fun h => h2 h.symm), flag_ne _ 0 j hj (fun h => h0 h.symm), flag_ne _ 11 j hj (fun h => h11 h.symm), flag_ne _ 10 j hj (fun h => h10 h.symm), flag_ne _ 7 j hj (fun h => h7 h.symm), flag_ne _ 6 j hj (fun h => h6 h.symm), flag_ne _ 4 j hj (fun h => h4 h.symm), flag_ne _ 2 j hj (fun h => h2 h.symm), flag_ne _ 0 j hj (fun h => h0 h.symm)]
+
+-- CLD (`FC`) clears only DF (RFLAGS bit 10) in both models; every other
+-- flag bit is preserved.
+theorem cld_agrees (s : Cpu) (p : Addr) :
+    Agrees .cld (.flagop .cld) s p := by
+  simp only [Agrees, execute, eval, Cpu.setFlags, Cpu.flags, Cpu.setRip, reduceCtorEq]
+  congr 1
+  rw [flagChain_cld s.rflags]
+
+-- FS:-prefixed quadword loads (`64 48 8B ..` / `64 4C 8B ..`) read at
+-- `fs_base + disp`: the local `.tls` arm reads `data s.fs_base`, and the
+-- upstream `mov` arm reads through `Ea.addr`, which adds the FS segment
+-- base to the effective address.
+theorem tls_agrees (s : Cpu) (p : Addr) (r : Reg) :
+    Agrees (.tls r) (.mov .q (.reg r) (.mem ⟨0, none, none, .s1, false, some .fs⟩)) s p := by
+  have add0 : ∀ x : Addr, x + 0 = x := fun x => by simp
+  simp only [Agrees, execute, eval, Cpu.readOperand, Cpu.writeOperand, Cpu.setReg,
+    Cpu.readMem, Ea.addr, Ea.offset, Cpu.regs, Cpu.segBase, segBase, Cpu.fsBase, wellFormed2,
+    Cpu.setRip, add0, reduceCtorEq, ite_false, Bool.not_true, Bool.false_eq_true, put]
+
+-- One upstream `repstrop` step for REP STOSQ (`F3 48 AB`) with RCX = 1:
+-- one quadword of RAX at RDI, RCX becomes 0, RDI advances by 8, and RIP
+-- stays at the instruction (upstream loops back until RCX = 0 is seen on
+-- entry). The result is stated through the local `put` and `write` so the
+-- same shape can be iterated.
+theorem rep_stosq_step (s : Cpu) (p : Addr)
+    (ready : s.gpr 1 = 1) (zero : s.gpr 0 = 0) (forward : !s.rflags.getLsbD 10) :
+    eval s p (.repstrop .rep .stos .q) =
+      put (put { s with mem := write s.mem (s.gpr 7) 8 (s.gpr 0) } 1 0) 7 (s.gpr 7 + 8) := by
+  have rep : repApplies .rep .stos = true := rfl
+  have term : ∀ b : Bool, RepPrefix.terminates .rep b = false := fun _ => rfl
+  have f10 : s.rflags.getLsbD 10 = false := by
+    cases h : s.rflags.getLsbD 10 <;> simp_all
+  have h10 : ((1 : Addr) == 0) = false := rfl
+  unfold eval stringIter Cpu.getReg Cpu.readMem Cpu.writeMem Cpu.setReg Cpu.setRip Cpu.flags
+  simp only [ready, zero, f10, h10, rep, term, Size.bytes, Cpu.regs, Reg.rcx, Reg.rdi, Reg.rax,
+    reduceCtorEq, ite_true, ite_false, beq_self_eq_true, decide_true, decide_false,
+    Bool.false_eq_true, Bool.false_or, Bool.true_or, Bool.not_false, Bool.not_true,
+    show ∀ x : Addr, x + 8#64 = x + 8 from fun _ => rfl,
+    show ((1 : Addr) - 1) = 0 from rfl]
+  congr 1
+  · funext i
+    by_cases h1 : i = 1
+    · subst h1
+      simp [put]
+    · by_cases h7 : i = 7
+      · subst h7
+        simp [put]
+      · simp [put, beq_iff_eq, h1, h7]
+  all_goals rfl
+
+-- Eight upstream `repstrop` steps from RCX = 8 store the same eight
+-- quadwords the local `.stosq` arm unrolls into one 64-byte write; the
+-- upstream count test happens on entry, so after the eighth iteration
+-- RIP is still at the instruction and the ninth step (RCX = 0) advances
+-- it.
+def stosLoop (s : Cpu) (p : Addr) : Nat → Cpu
+  | 0 => s
+  | n + 1 => stosLoop (eval s p (.repstrop .rep .stos .q)) p n
+
+-- `writeBlocks m a n 0` writes `n` consecutive zero quadwords at `a`, `a+8`,
+-- ..., `a + 8*(n-1)`: the memory after `n` REP STOSQ iterations.
+private def writeBlocks (m : Memory) (a : Addr) (v : Addr) : Nat → Memory
+  | 0 => m
+  | n + 1 => writeBlocks (write m a 8 v) (a + 8) v n
+
+theorem stosq_unroll (s : Cpu) (p : Addr)
+    (ready : s.gpr 1 = 8) (zero : s.gpr 0 = 0) (forward : !s.rflags.getLsbD 10) :
+    execute s .stosq p = { stosLoop s p 8 with rip := p } := by
+  have f10 : s.rflags.getLsbD 10 = false := by
+    cases h : s.rflags.getLsbD 10 <;> simp_all
+  have not0 : ∀ k : Nat, 0 < k → k ≤ 8 → ¬(BitVec.ofNat 64 k = 0) := by
+    intro k hk hk8 h0
+    have h1 := congrArg BitVec.toNat h0
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : k < 2 ^ 64),
+      show BitVec.toNat (0 : BitVec 64) = 0 from rfl] at h1
+    omega
+  have ofNat_sub1 : ∀ k : Nat, 1 ≤ k → k ≤ 8 →
+      ((BitVec.ofNat 64 k : Addr) - 1) = BitVec.ofNat 64 (k - 1) := by
+    intro k hk hk8
+    apply BitVec.eq_of_toNat_eq
+    rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+    simp only [show BitVec.toNat (1 : BitVec 64) = 1 from rfl,
+      Nat.mod_eq_of_lt (by omega : k < 2 ^ 64), Nat.mod_eq_of_lt (by omega : k - 1 < 2 ^ 64)]
+    have h1 : 2 ^ 64 - 1 + k = (2 ^ 64) + (k - 1) := by omega
+    rw [h1, Nat.add_mod, Nat.mod_self, Nat.zero_add,
+      Nat.mod_mod_of_dvd _ (by decide : 2 ^ 64 ∣ 2 ^ 64)]
+    exact Nat.mod_eq_of_lt (by omega : k - 1 < 2 ^ 64)
+  have step : ∀ (s : Cpu) (k : Nat) (hk : 0 < k) (hk8 : k ≤ 8)
+      (hrcx : s.gpr 1 = BitVec.ofNat 64 k) (hzero : s.gpr 0 = 0)
+      (hfwd : !s.rflags.getLsbD 10),
+      eval s p (.repstrop .rep .stos .q) =
+        put (put { s with mem := write s.mem (s.gpr 7) 8 (s.gpr 0) } 1
+          (BitVec.ofNat 64 (k - 1))) 7 (s.gpr 7 + 8) := by
+    intro s k hk hk8 hrcx hzero hfwd
+    have f10' : s.rflags.getLsbD 10 = false := by
+      cases h : s.rflags.getLsbD 10 <;> simp_all
+    have rep : repApplies .rep .stos = true := rfl
+    have term : ∀ b : Bool, RepPrefix.terminates .rep b = false := fun _ => rfl
+    have hne : ((BitVec.ofNat 64 k : Addr) == 0) = false := by
+      by_cases h0 : BitVec.ofNat 64 k = 0
+      · exact absurd h0 (not0 k hk hk8)
+      · cases h : (BitVec.ofNat 64 k == 0) with
+        | true => exact absurd (beq_iff_eq.mp h) h0
+        | false => rfl
+    unfold eval stringIter Cpu.getReg Cpu.readMem Cpu.writeMem Cpu.setReg Cpu.setRip Cpu.flags
+    simp only [hrcx, hzero, f10', hne, rep, term, Size.bytes, Cpu.regs, Reg.rcx, Reg.rdi, Reg.rax,
+      reduceCtorEq, ite_true, ite_false, beq_self_eq_true, decide_true, decide_false,
+      Bool.false_eq_true, Bool.false_or, Bool.true_or, Bool.not_false, Bool.not_true,
+      show ∀ x : Addr, x + 8#64 = x + 8 from fun _ => rfl,
+      show ((1 : Addr) - 1) = 0 from rfl, ofNat_sub1 k hk (by omega)]
+    congr 1
+    · funext i
+      by_cases h1 : i = 1
+      · subst h1
+        simp [put]
+      · by_cases h7 : i = 7
+        · subst h7
+          simp [put]
+        · simp [put, beq_iff_eq, h1, h7]
+    all_goals rfl
+  -- After `n` iterations from RCX = k (1 ≤ k ≤ 8), the memory holds the
+  -- first `n` zero quadwords, RCX = k - n and RDI has advanced by 8n.
+  have loop : ∀ (n k : Nat) (s : Cpu), n ≤ k → k ≤ 8 →
+      s.gpr 1 = BitVec.ofNat 64 k → s.gpr 0 = 0 → !s.rflags.getLsbD 10 →
+      stosLoop s p n = put (put { s with mem := writeBlocks s.mem (s.gpr 7) 0 n } 1
+        (BitVec.ofNat 64 (k - n))) 7 (s.gpr 7 + BitVec.ofNat 64 (8 * n)) := by
+    intro n
+    induction n with
+    | zero =>
+      intro k s _ _ hrcx _ _
+      show s = put (put { s with mem := s.mem } 1 (BitVec.ofNat 64 (k - 0))) 7
+        (s.gpr 7 + BitVec.ofNat 64 (8 * 0))
+      have add0 : ∀ x : Addr, x + 0 = x := fun _ => by simp
+      simp only [Nat.sub_zero, Nat.mul_zero,
+        show BitVec.ofNat 64 0 = (0 : Addr) from rfl, add0]
+      obtain ⟨rip, gpr, rflags, mem, fs_base, xsave_state, halted, fault⟩ := s
+      dsimp only at hrcx
+      unfold put
+      congr 1
+      · funext i
+        by_cases h1 : i = 1
+        · subst h1
+          simp [hrcx]
+        · by_cases h7 : i = 7
+          · subst h7
+            simp
+          · simp [beq_iff_eq, h1, h7]
+      all_goals rfl
+    | succ n ih =>
+      intro k s hnk hk8 hrcx hzero hfwd
+      have hk : 0 < k := by omega
+      have hstep := step s k hk hk8 hrcx hzero hfwd
+      rw [show stosLoop s p (n + 1) = stosLoop (eval s p (.repstrop .rep .stos .q)) p n from rfl,
+        hstep]
+      have s1 : put (put { s with mem := write s.mem (s.gpr 7) 8 (s.gpr 0) } 1
+          (BitVec.ofNat 64 (k - 1))) 7 (s.gpr 7 + 8) =
+          { s with mem := write s.mem (s.gpr 7) 8 (s.gpr 0), gpr := fun i => if i == 1 then BitVec.ofNat 64 (k - 1) else if i == 7 then s.gpr 7 + 8 else s.gpr i } := by
+        unfold put
+        congr 1
+        · funext i
+          by_cases h1 : i = 1
+          · subst h1
+            simp
+          · by_cases h7 : i = 7
+            · subst h7
+              simp [beq_iff_eq, h1]
+            · simp [beq_iff_eq, h1, h7]
+        all_goals rfl
+      rw [s1]
+      have hrcx'' : ({ s with mem := write s.mem (s.gpr 7) 8 (s.gpr 0), gpr := fun i => if i == 1 then BitVec.ofNat 64 (k - 1) else if i == 7 then s.gpr 7 + 8 else s.gpr i }).gpr 1 =
+          BitVec.ofNat 64 (k - 1) := by simp
+      have hzero'' : ({ s with mem := write s.mem (s.gpr 7) 8 (s.gpr 0), gpr := fun i => if i == 1 then BitVec.ofNat 64 (k - 1) else if i == 7 then s.gpr 7 + 8 else s.gpr i }).gpr 0 = 0 := by
+        have h1 : (0 : Reg) ≠ 1 := by decide
+        have h7 : (0 : Reg) ≠ 7 := by decide
+        simp [beq_iff_eq, h1, h7, hzero]
+      have hfwd'' : !(({ s with mem := write s.mem (s.gpr 7) 8 (s.gpr 0), gpr := fun i => if i == 1 then BitVec.ofNat 64 (k - 1) else if i == 7 then s.gpr 7 + 8 else s.gpr i }).rflags.getLsbD 10) = true := by
+        show (!s.rflags.getLsbD 10) = true
+        cases h : s.rflags.getLsbD 10 <;> simp_all
+      rw [ih (k - 1) _ (by omega) (by omega) hrcx'' hzero'' hfwd'']
+      -- The IH was applied to the explicit one-line structure; `dsimp only`
+      -- reduces its projections back to `s`'s fields.
+      dsimp only
+      rw [show (if ((7 : Reg) == 1) = true then BitVec.ofNat 64 (k - 1)
+          else if ((7 : Reg) == 7) = true then s.gpr 7 + 8 else s.gpr 7) = s.gpr 7 + 8 from by simp]
+      have hkn : (k - 1) - n = k - (n + 1) := by omega
+      have hmul : 8 * (n + 1) = 8 * n + 8 := by omega
+      rw [hkn, hmul, hzero]
+      have hri : s.gpr 7 + BitVec.ofNat 64 (8 * n + 8) =
+          s.gpr 7 + 8 + BitVec.ofNat 64 (8 * n) := by
+        have h8 : BitVec.toNat (8 : Addr) = 8 := rfl
+        have hn : BitVec.toNat (BitVec.ofNat 64 (8 * n)) = 8 * n % 2 ^ 64 := rfl
+        apply BitVec.eq_of_toNat_eq
+        rw [BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_ofNat, hn, h8]
+        have h1 : 8 * n < 2 ^ 64 := by omega
+        omega
+      rw [hri]
+      unfold put
+      congr 1
+      · funext i
+        by_cases h1 : i = 1
+        · subst h1
+          simp
+        · by_cases h7 : i = 7
+          · subst h7
+            simp
+          · simp [beq_iff_eq, h1, h7]
+  -- Shifting the origin by one quadword decreases the byte offset by 8.
+  have shift8 : ∀ x a : Addr, 8 ≤ (x - a).toNat → (x - (a + 8)).toNat = (x - a).toNat - 8 := by
+    intro x a h
+    have hsub : x - (a + 8) = (x - a) - 8 := by
+      rw [BitVec.sub_eq_add_neg, BitVec.sub_eq_add_neg, BitVec.sub_eq_add_neg,
+        BitVec.neg_add, BitVec.add_assoc, BitVec.sub_eq_add_neg]
+    rw [hsub, BitVec.toNat_sub, show BitVec.toNat (8 : Addr) = 8 from rfl]
+    have h1 : (2 ^ 64 - 8) + (x - a).toNat = 2 ^ 64 + ((x - a).toNat - 8) := by omega
+    have h2 : (x - a).toNat < 2 ^ 64 := by
+      unfold BitVec.toNat
+      simp
+    rw [h1, Nat.add_mod, Nat.mod_self, Nat.zero_add,
+      Nat.mod_mod_of_dvd _ (by decide : 2 ^ 64 ∣ 2 ^ 64)]
+    exact Nat.mod_eq_of_lt (by omega)
+  have extract0 : ∀ (n k : Nat), (0 : BitVec (n * 8)).extractLsb' (k * 8) 8 = 0 := by
+    intro n k
+    simp [BitVec.extractLsb']
+  have wb : ∀ (n : Nat) (m : Memory) (a : Addr), n ≤ 8 →
+      writeBlocks m a 0 n = write m a (8 * n) 0 := by
+    intro n
+    induction n with
+    | zero => intro m a _; rfl
+    | succ n ih =>
+      intro m a hn
+      rw [show writeBlocks m a 0 (n + 1) = writeBlocks (write m a 8 0) (a + 8) 0 n from rfl,
+        ih _ _ (by omega)]
+      funext x
+      -- If the byte offset is below 8, shifting the origin by 8 wraps.
+      have wrap8 : (x - a).toNat < 8 → (x - (a + 8)).toNat = (x - a).toNat + 2 ^ 64 - 8 := by
+        intro hlt
+        have hsub : x - (a + 8) = (x - a) - 8 := by
+          rw [BitVec.sub_eq_add_neg, BitVec.sub_eq_add_neg, BitVec.sub_eq_add_neg,
+            BitVec.neg_add, BitVec.add_assoc, BitVec.sub_eq_add_neg]
+        rw [hsub, BitVec.toNat_sub, show BitVec.toNat (8 : Addr) = 8 from rfl]
+        have h2 : (2 ^ 64 - 8) + (x - a).toNat < 2 ^ 64 := by omega
+        rw [Nat.mod_eq_of_lt h2]
+        omega
+      unfold write
+      by_cases hge : (x - (a + 8)).toNat < 8 * n
+      · rw [if_pos hge]
+        have h8 : 8 ≤ (x - a).toNat := by
+          rcases Nat.lt_or_ge (x - a).toNat 8 with hc | hge8
+          · rw [wrap8 hc] at hge
+            omega
+          · exact hge8
+        have hlt : (x - a).toNat < 8 * (n + 1) := by
+          rw [shift8 x a h8] at hge
+          omega
+        rw [if_pos hlt]
+        simp [BitVec.extractLsb']
+      · rw [if_neg hge]
+        by_cases h8 : (x - a).toNat < 8
+        · rw [if_pos h8, if_pos (by omega : (x - a).toNat < 8 * (n + 1))]
+          simp [BitVec.extractLsb']
+        · rw [if_neg h8]
+          have hlt : ¬((x - a).toNat < 8 * (n + 1)) := by
+            intro hc
+            have hsh := shift8 x a (by omega)
+            omega
+          rw [if_neg hlt]
+  -- Apply the loop invariant at n = 8 from RCX = 8, and identify the local
+  -- `.stosq` arm's 64-byte write with the eight quadword writes.
+  have hloop := loop 8 8 s (by decide) (by decide) ready zero forward
+  rw [wb 8 s.mem (s.gpr 7) (by decide)] at hloop
+  simp only [show (8 : Nat) - 8 = 0 from rfl, show 8 * 8 = 64 from rfl,
+    show BitVec.ofNat 64 0 = (0 : Addr) from rfl,
+    show BitVec.ofNat 64 64 = (64 : Addr) from rfl] at hloop
+  show execute s .stosq p = { stosLoop s p 8 with rip := p }
+  rw [hloop]
+  show (if s.gpr 1 == 8 && s.gpr 0 == 0 && !s.rflags.getLsbD 10 then
+      put (put { { s with rip := p } with mem := write s.mem (s.gpr 7) 64 0 } 1 0) 7
+        (s.gpr 7 + 64) else { s with fault := true }) =
+    { put (put { s with mem := write s.mem (s.gpr 7) 64 0 } 1 0) 7 (s.gpr 7 + 64)
+      with rip := p }
+  rw [show (s.gpr 1 == 8) = true from by rw [ready]; rfl,
+    show (s.gpr 0 == 0) = true from by rw [zero]; rfl,
+    show (!s.rflags.getLsbD 10) = true from forward]
+  simp only [Bool.true_and, ite_true]
+  congr 1
+
+-- The ninth upstream `repstrop` step sees RCX = 0 and only advances RIP,
+-- so the local `.stosq` arm equals nine upstream steps from RCX = 8.
+theorem stosq_nine_steps (s : Cpu) (p : Addr)
+    (ready : s.gpr 1 = 8) (zero : s.gpr 0 = 0) (forward : !s.rflags.getLsbD 10) :
+    execute s .stosq p = stosLoop s p 9 := by
+  have ofNat_sub1 : ∀ k : Nat, 1 ≤ k → k ≤ 8 →
+      ((BitVec.ofNat 64 k : Addr) - 1) = BitVec.ofNat 64 (k - 1) := by
+    intro k hk1 hk8
+    apply BitVec.eq_of_toNat_eq
+    rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+    simp only [show BitVec.toNat (1 : BitVec 64) = 1 from rfl,
+      Nat.mod_eq_of_lt (by omega : k < 2 ^ 64), Nat.mod_eq_of_lt (by omega : k - 1 < 2 ^ 64)]
+    have h1 : 2 ^ 64 - 1 + k = (2 ^ 64) + (k - 1) := by omega
+    rw [h1, Nat.add_mod, Nat.mod_self, Nat.zero_add,
+      Nat.mod_mod_of_dvd _ (by decide : 2 ^ 64 ∣ 2 ^ 64)]
+    exact Nat.mod_eq_of_lt (by omega : k - 1 < 2 ^ 64)
+  -- One upstream `repstrop` step from RCX = k (1 ≤ k ≤ 8) decrements RCX
+  -- and preserves RAX and the forward direction.
+  have hstep : ∀ (t : Cpu) (k : Nat), 0 < k → k ≤ 8 →
+      t.gpr 1 = BitVec.ofNat 64 k → t.gpr 0 = 0 → !t.rflags.getLsbD 10 →
+      (eval t p (.repstrop .rep .stos .q)).gpr 1 = BitVec.ofNat 64 (k - 1) ∧
+      (eval t p (.repstrop .rep .stos .q)).gpr 0 = 0 ∧
+      !((eval t p (.repstrop .rep .stos .q)).rflags.getLsbD 10) = true := by
+    intro t k hk hk8 hrcx hzero hfwd
+    have f10 : t.rflags.getLsbD 10 = false := by
+      cases h : t.rflags.getLsbD 10 <;> simp_all
+    have rep : repApplies .rep .stos = true := rfl
+    have term : ∀ b : Bool, RepPrefix.terminates .rep b = false := fun _ => rfl
+    have hne : ((BitVec.ofNat 64 k : Addr) == 0) = false := by
+      by_cases h0 : BitVec.ofNat 64 k = 0
+      · exfalso
+        have h1 := congrArg BitVec.toNat h0
+        rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : k < 2 ^ 64),
+          show BitVec.toNat (0 : BitVec 64) = 0 from rfl] at h1
+        omega
+      · cases h : (BitVec.ofNat 64 k == 0) with
+        | true => exact absurd (beq_iff_eq.mp h) h0
+        | false => rfl
+    unfold eval stringIter Cpu.getReg Cpu.readMem Cpu.writeMem Cpu.setReg Cpu.setRip Cpu.flags
+    simp only [hrcx, hzero, f10, hne, rep, term, Size.bytes, Cpu.regs, Reg.rcx, Reg.rdi, Reg.rax,
+      reduceCtorEq, ite_true, ite_false, beq_self_eq_true, decide_true, decide_false,
+      Bool.false_eq_true, Bool.false_or, Bool.true_or, Bool.not_false, Bool.not_true,
+      show ∀ x : Addr, x + 8#64 = x + 8 from fun _ => rfl,
+      show ((1 : Addr) - 1) = 0 from rfl, ofNat_sub1 k hk hk8]
+    refine ⟨?_, ?_, ?_⟩
+    · simp [put]
+    · simp [put, show ((0 : Reg) == 1) = false from by decide,
+        show ((0 : Reg) == 7) = false from by decide, hzero]
+    · show (!t.rflags.getLsbD 10) = true
+      exact hfwd
+  -- After `n` iterations from RCX = k, RCX = k - n, RAX is still zero and
+  -- the direction is still forward.
+  have htrack : ∀ n : Nat, ∀ (t : Cpu) (k : Nat), k ≤ 8 →
+      t.gpr 1 = BitVec.ofNat 64 k → t.gpr 0 = 0 → !t.rflags.getLsbD 10 →
+      n ≤ k →
+      (stosLoop t p n).gpr 1 = BitVec.ofNat 64 (k - n) ∧
+      (stosLoop t p n).gpr 0 = 0 ∧
+      !((stosLoop t p n).rflags.getLsbD 10) = true := by
+    intro n
+    induction n with
+    | zero =>
+      intro t k _ hrcx hzero hfwd _
+      refine ⟨?_, hzero, hfwd⟩
+      show t.gpr 1 = BitVec.ofNat 64 (k - 0)
+      rw [Nat.sub_zero]
+      exact hrcx
+    | succ n ih =>
+      intro t k hk hrcx hzero hfwd hn
+      have hk' : 0 < k := by omega
+      have hs := hstep t k hk' hk hrcx hzero hfwd
+      rw [show stosLoop t p (n + 1) = stosLoop (eval t p (.repstrop .rep .stos .q)) p n from rfl]
+      obtain ⟨h1, h2, h3⟩ := ih _ _ (by omega) hs.1 hs.2.1 hs.2.2 (by omega)
+      refine ⟨?_, h2, h3⟩
+      rw [h1]; congr 1; omega
+  -- Iterating `n + 1` times applies the step first or last: both are the
+  -- same `n + 1` compositions of `eval`.
+  have hsucc : ∀ (n : Nat) (t : Cpu),
+      stosLoop t p (n + 1) = eval (stosLoop t p n) p (.repstrop .rep .stos .q) := by
+    intro n
+    induction n with
+    | zero => intro t; rfl
+    | succ n ih =>
+      intro t
+      rw [show stosLoop t p (n + 2) = stosLoop (eval t p (.repstrop .rep .stos .q)) p (n + 1) from rfl,
+        show stosLoop t p (n + 1) = stosLoop (eval t p (.repstrop .rep .stos .q)) p n from rfl]
+      exact ih _
+  have h8 := htrack 8 s 8 (by decide) ready zero forward (by decide)
+  rw [show (8 : Nat) - 8 = 0 from rfl, show BitVec.ofNat 64 0 = (0 : Addr) from rfl] at h8
+  have h9 : stosLoop s p 9 = { stosLoop s p 8 with rip := p } := by
+    rw [hsucc 8 s]
+    have hrep : repApplies .rep .stos = true := rfl
+    unfold eval
+    simp only [hrep, Cpu.regs, Reg.rcx, h8.1, beq_self_eq_true, Bool.not_true, Bool.false_eq_true,
+      ite_true, ite_false, Cpu.setRip]
+  rw [h9]
+  exact stosq_unroll s p ready zero forward
+
 theorem step_agrees (s : Cpu) (b : Bytes) (n : Nat) (op : Op) (inst : Instr)
     (ready : s.halted = false ∧ s.fault = false) (decoded : decode b = (n,op))
     (sem : Agrees op inst s (s.rip + BitVec.ofNat 64 n)) :
@@ -30,11 +516,12 @@ theorem scalar (s : Cpu) (p v : Addr) (r t : Reg) (dst : Option Operand) :
   exact ⟨rfl,rfl,rfl,rfl,rfl⟩
 
 theorem rip (s : Cpu) (p d : Addr) (r : Reg) :
-    Agrees (.rip 0x8b r d true) (.mov .q (.reg r) (.mem ⟨d,none⟩)) s p ∧
-    Agrees (.rip 0x89 r d true) (.mov .q (.mem ⟨d,none⟩) (.reg r)) s p ∧
-    Agrees (.rip 0x8d r d true) (.lea .q r ⟨d,none⟩) s p := by
+    Agrees (.rip 0x8b r d true) (.mov .q (.reg r) (.mem {disp := d, base := none, ripRel := true})) s p ∧
+    Agrees (.rip 0x89 r d true) (.mov .q (.mem {disp := d, base := none, ripRel := true}) (.reg r)) s p ∧
+    Agrees (.rip 0x8d r d true) (.lea .q r {disp := d, base := none, ripRel := true}) s p := by
   have mask (x : Addr) : x &&& ~~~(0 : Addr) = x := BitVec.and_allOnes
-  refine ⟨rfl,?_,?_⟩ <;> unfold Agrees <;> simp only [execute,ite_true,mask] <;> rfl
+  refine ⟨rfl,?_,?_⟩ <;> unfold Agrees <;> simp only [execute,eval,Cpu.readOperand,Cpu.writeOperand,
+    Cpu.readMem,Ea.addr,Ea.offset,Cpu.regs,ite_true,mask] <;> rfl
 
 theorem transfer (s : Cpu) (p d : Addr) (valid : canonical (p+d)) :
     Agrees (.jump true false d) (.call (.rel d)) s p ∧
@@ -79,16 +566,24 @@ theorem arithmetic (s : Cpu) (p imm : Addr) (r : Reg) (sub : Bool) :
     Agrees (.arith sub r imm) (.bin (if sub then .sub else .add) .q (.reg r) (.imm imm)) s p := by
   have sign (a b : Bool) : ((a != b) == false) = (a == b) := by cases a <;> cases b <;> rfl
   cases sub <;>
-    simp only [Agrees,execute,eval,Cpu.readOperand,Cpu.setFlags,wellFormed2,
+    simp only [Agrees,execute,eval,Cpu.readOperand,Cpu.writeOperand,Cpu.setRip,Cpu.setFlags,
+      Cpu.flags,wellFormed2,
       Flags.add,Flags.sub,Flags.addCF,Flags.addOF,Flags.subCF,Flags.subOF,Flags.auxCarry,
       Flags.addResult,Flags.subResult,Flags.fromResult,Value.msb,Value.uval,Value.isZero,
-      Value.trunc,Size.bits,X86_64.flags,ite_true,Bool.false_eq_true,ite_false,
-      Bool.not_true,Bool.not_false,Bool.true_and,parity,carry,sign,show 64 - 1 = (63 : Nat) by rfl] <;> rfl
+      Value.trunc,Size.bits,X86_64.flags,
+      ite_true,Bool.false_eq_true,ite_false,
+      Bool.not_true,Bool.not_false,Bool.true_and,parity,carry,sign,show 64 - 1 = (63 : Nat) by rfl]
+  all_goals
+    simp only [Cpu.setReg, put,
+      show ∀ (a b : Addr), decide (a < b) = decide (BitVec.toNat a < BitVec.toNat b) from fun _ _ => rfl,
+      show ∀ (a b : Bool), ((a != b) == true) = (a != b) from fun a b => by cases a <;> cases b <;> rfl]
+    rw [flagChain_arith s.rflags _ _ _ _ _ _]
+    rfl
 
 theorem ripTransfer (s : Cpu) (p d : Addr) (valid : canonical (read s.mem (p+d) 8)) :
-    Agrees (.jump true true d) (.call (.indirect (.mem ⟨d,none⟩))) s p ∧
-    Agrees (.jump false true d) (.jmp (.indirect (.mem ⟨d,none⟩))) s p := by
-  simp only [Agrees,eval,Cpu.readOperand,Cpu.readMem,Ea.offset,Cpu.setRipChecked,valid,ite_true]
+    Agrees (.jump true true d) (.call (.indirect (.mem {disp := d, base := none, ripRel := true}))) s p ∧
+    Agrees (.jump false true d) (.jmp (.indirect (.mem {disp := d, base := none, ripRel := true}))) s p := by
+  simp only [Agrees,eval,Cpu.readOperand,Cpu.readMem,Ea.addr,Ea.offset,Cpu.setRipChecked,valid,ite_true]
   exact ⟨rfl,rfl⟩
 
 theorem stack_sub_step (s : Cpu) (b : Bytes) (ready : s.halted = false ∧ s.fault = false)
@@ -109,15 +604,30 @@ theorem indirect_step (s : Cpu) (b : Bytes) (ready : s.halted = false ∧ s.faul
 def translate (s : Cpu) (p : Addr) (_n : Nat) :
     (op : Op) → Option {i : Instr // Agrees op i s p}
   | .nop => some ⟨.nop none,rfl⟩
-  | .endbr => some ⟨.endbr64,rfl⟩
-  | .frame 0x89 r b d => some ⟨.mov .q (.mem ⟨d,some b⟩) (.reg r),rfl⟩
-  | .frame 0x8b r b d => some ⟨.mov .q (.reg r) (.mem ⟨d,some b⟩),rfl⟩
-  | .frame 0x8d r b d => some ⟨.lea .q r ⟨d,some b⟩,rfl⟩
+  | .endbr => some ⟨.endbr64,endbr_agrees s p⟩
+  | .cld => some ⟨.flagop .cld,cld_agrees s p⟩
+  | .tls r => some ⟨.mov .q (.reg r) (.mem ⟨0, none, none, .s1, false, some .fs⟩),tls_agrees s p r⟩
+  -- `.stosq` is an eight-step `repstrop` unroll, not a single `eval` step;
+  -- it is covered by `stosq_unroll`, not by a single-step translation.
+  | .stosq => none
+  | .frame 0x89 r b d => some ⟨.mov .q (.mem {disp := d, base := some b}) (.reg r),
+      by (have add0 : ∀ x : Addr, x + 0 = x := (fun x => by simp); simp only [Agrees, execute, eval, Cpu.readOperand, Cpu.writeOperand,
+          Cpu.readMem, Cpu.writeMem, Ea.addr, Ea.offset, Cpu.regs, wellFormed2,
+          Cpu.setRip, add0, reduceCtorEq, beq_self_eq_true, ite_true, ite_false, Bool.not_true, Bool.false_eq_true, put])⟩
+  | .frame 0x8b r b d => some ⟨.mov .q (.reg r) (.mem {disp := d, base := some b}),
+      by (have add0 : ∀ x : Addr, x + 0 = x := (fun x => by simp); simp only [Agrees, execute, eval, Cpu.readOperand, Cpu.writeOperand,
+          Cpu.setReg, Cpu.readMem, Ea.addr, Ea.offset, Cpu.regs, wellFormed2,
+          Cpu.setRip, add0, reduceCtorEq, beq_self_eq_true, ite_true, ite_false, Bool.not_true, Bool.false_eq_true, put])⟩
+  | .frame 0x8d r b d => some ⟨.lea .q r {disp := d, base := some b},
+      by (have add0 : ∀ x : Addr, x + 0 = x := (fun x => by simp); simp only [Agrees, execute, eval, Cpu.setReg, Ea.offset, Cpu.regs,
+          Cpu.setRip, add0, reduceCtorEq, beq_self_eq_true, ite_true, ite_false, Bool.not_true, Bool.false_eq_true, put])⟩
   | .push r => some ⟨.push .q (.reg r),rfl⟩
   | .pop r => some ⟨.pop .q (.reg r),rfl⟩
   | .mov r t => some ⟨.mov .q (.reg r) (.reg t),rfl⟩
   | .imm r v => some ⟨.mov .q (.reg r) (.imm v),rfl⟩
-  | .adjust d => some ⟨.lea .q 4 ⟨d,some 4⟩,rfl⟩
+  | .adjust d => some ⟨.lea .q 4 {disp := d, base := some 4},
+      by (have add0 : ∀ x : Addr, x + 0 = x := (fun x => by simp); simp only [Agrees, execute, eval, Cpu.setReg, Ea.offset, Cpu.regs,
+          Cpu.setRip, add0, reduceCtorEq, beq_self_eq_true, ite_true, ite_false, Bool.not_true, Bool.false_eq_true, put])⟩
   | .arith sub r v => some ⟨_,arithmetic s p v r sub⟩
   | .rip 0x8b r d true => some ⟨_,(rip s p d r).1⟩
   | .rip 0x89 r d true => some ⟨_,(rip s p d r).2.1⟩
@@ -184,9 +694,9 @@ def entry (s : Cpu) (site : Addr) (fast : Bool) : Cpu :=
   let p := s.rip
   let t := eval s (p+4) .endbr64
   let u := if fast then t else
-    eval (eval t (p+12) (.lea .q 4 ⟨-128,some 4⟩)) (p+14) (.push .q (.reg 11))
+    eval (eval t (p+12) (.lea .q 4 {disp := -128, base := some 4})) (p+14) (.push .q (.reg 11))
   let v := eval u (p + (if fast then 14 else 24)) (.mov .q (.reg 11) (.imm site))
-  eval v (p + (if fast then 20 else 30)) (.jmp (.indirect (.mem ⟨0,none⟩)))
+  eval v (p + (if fast then 20 else 30)) (.jmp (.indirect (.mem {disp := 0, base := none, ripRel := true})))
 
 end Intel
 

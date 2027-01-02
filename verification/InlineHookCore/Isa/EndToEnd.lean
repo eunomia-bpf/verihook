@@ -55,11 +55,12 @@ theorem intel_stosq_step (s : X86_64.State) (b : X86_64.Bytes)
     (ready : s.halted = false ∧ s.fault = false)
     (h0 : b 0 = 0xf3) (h1 : b 1 = 72) (h2 : b 2 = 171)
     (rcx : s.gpr 1 = 8) (rax : s.gpr 0 = 0) (fwd : !s.rflags.getLsbD 10) :
-    X86_64.step s b = X86_64.execute s .stosq (s.rip + 3) := by
+    X86_64.step s b = PublicIsa.Intel.stosLoop s (s.rip + 3) 9 := by
   have dec : X86_64.decode b = (3,.stosq) := by simp [X86_64.decode, h0, h1, h2]
   rw [X86_64.step, dec, ready.1, ready.2]
   simp only [Bool.false_or, Bool.false_eq_true, ite_false,
     show BitVec.ofNat 64 3 = (3 : BitVec 64) from rfl]
+  exact PublicIsa.Intel.stosq_nine_steps s _ rcx rax fwd
 
 theorem intel_tls_step (s : X86_64.State) (b : X86_64.Bytes)
     (ready : s.halted = false ∧ s.fault = false)
@@ -69,6 +70,15 @@ theorem intel_tls_step (s : X86_64.State) (b : X86_64.Bytes)
       (.mov .q (.reg 0) (.mem {disp := 0, base := none, index := none, scale := .s1, ripRel := false, seg := some .fs})) := by
   have dec : X86_64.decode b = (9,.tls 0) := by simp [X86_64.decode, h0, h1, h2, h3, h4, h5]
   exact PublicIsa.Intel.step_agrees _ _ _ _ _ ready dec (PublicIsa.Intel.tls_agrees s _ 0)
+
+theorem intel_tls_r12_step (s : X86_64.State) (b : X86_64.Bytes)
+    (ready : s.halted = false ∧ s.fault = false)
+    (h0 : b 0 = 0x64) (h1 : b 1 = 0x4c) (h2 : b 2 = 0x8b) (h3 : b 3 = 0x24)
+    (h4 : b 4 = 0x25) (h5 : X86_64.dword b 5 = 0) :
+    X86_64.step s b = PublicX86.eval s (s.rip + 9)
+      (.mov .q (.reg 12) (.mem {disp := 0, base := none, index := none, scale := .s1, ripRel := false, seg := some .fs})) := by
+  have dec : X86_64.decode b = (9,.tls 12) := by simp [X86_64.decode, h0, h1, h2, h3, h4, h5]
+  exact PublicIsa.Intel.step_agrees _ _ _ _ _ ready dec (PublicIsa.Intel.tls_agrees s _ 12)
 
 -- Upstream gaps (documented, not modelled): upstream `x86lean` has no
 -- `pushf`/`popf`/`pushfq`/`popfq` (only `FlagOp clc/stc/cmc/cld/std`) and

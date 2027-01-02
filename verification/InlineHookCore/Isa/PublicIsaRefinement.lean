@@ -172,7 +172,7 @@ theorem rep_stosq_step (s : Cpu) (p : Addr)
 -- upstream count test happens on entry, so after the eighth iteration
 -- RIP is still at the instruction and the ninth step (RCX = 0) advances
 -- it.
-private def stosLoop (s : Cpu) (p : Addr) : Nat → Cpu
+def stosLoop (s : Cpu) (p : Addr) : Nat → Cpu
   | 0 => s
   | n + 1 => stosLoop (eval s p (.repstrop .rep .stos .q)) p n
 
@@ -271,19 +271,6 @@ theorem stosq_unroll (s : Cpu) (p : Addr)
       have hstep := step s k hk hk8 hrcx hzero hfwd
       rw [show stosLoop s p (n + 1) = stosLoop (eval s p (.repstrop .rep .stos .q)) p n from rfl,
         hstep]
-      have hrcx' : (put (put { s with mem := write s.mem (s.gpr 7) 8 (s.gpr 0) } 1
-          (BitVec.ofNat 64 (k - 1))) 7 (s.gpr 7 + 8)).gpr 1 =
-          BitVec.ofNat 64 (k - 1) := by
-        simp [put, beq_self_eq_true]
-      have hzero' : (put (put { s with mem := write s.mem (s.gpr 7) 8 (s.gpr 0) } 1
-          (BitVec.ofNat 64 (k - 1))) 7 (s.gpr 7 + 8)).gpr 0 = 0 := by
-        have h1 : (1 : Reg) ≠ 0 := by decide
-        have h7 : (7 : Reg) ≠ 0 := by decide
-        simp [put, hzero, beq_iff_eq, h1, h7]
-      have hfwd' : !((put (put { s with mem := write s.mem (s.gpr 7) 8 (s.gpr 0) } 1
-          (BitVec.ofNat 64 (k - 1))) 7 (s.gpr 7 + 8)).rflags.getLsbD 10) = true := by
-        show (!s.rflags.getLsbD 10) = true
-        cases h : s.rflags.getLsbD 10 <;> simp_all
       have s1 : put (put { s with mem := write s.mem (s.gpr 7) 8 (s.gpr 0) } 1
           (BitVec.ofNat 64 (k - 1))) 7 (s.gpr 7 + 8) =
           { s with mem := write s.mem (s.gpr 7) 8 (s.gpr 0), gpr := fun i => if i == 1 then BitVec.ofNat 64 (k - 1) else if i == 7 then s.gpr 7 + 8 else s.gpr i } := by
@@ -415,6 +402,103 @@ theorem stosq_unroll (s : Cpu) (p : Addr)
     show (!s.rflags.getLsbD 10) = true from forward]
   simp only [Bool.true_and, ite_true]
   congr 1
+
+-- The ninth upstream `repstrop` step sees RCX = 0 and only advances RIP,
+-- so the local `.stosq` arm equals nine upstream steps from RCX = 8.
+theorem stosq_nine_steps (s : Cpu) (p : Addr)
+    (ready : s.gpr 1 = 8) (zero : s.gpr 0 = 0) (forward : !s.rflags.getLsbD 10) :
+    execute s .stosq p = stosLoop s p 9 := by
+  have ofNat_sub1 : ∀ k : Nat, 1 ≤ k → k ≤ 8 →
+      ((BitVec.ofNat 64 k : Addr) - 1) = BitVec.ofNat 64 (k - 1) := by
+    intro k hk1 hk8
+    apply BitVec.eq_of_toNat_eq
+    rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+    simp only [show BitVec.toNat (1 : BitVec 64) = 1 from rfl,
+      Nat.mod_eq_of_lt (by omega : k < 2 ^ 64), Nat.mod_eq_of_lt (by omega : k - 1 < 2 ^ 64)]
+    have h1 : 2 ^ 64 - 1 + k = (2 ^ 64) + (k - 1) := by omega
+    rw [h1, Nat.add_mod, Nat.mod_self, Nat.zero_add,
+      Nat.mod_mod_of_dvd _ (by decide : 2 ^ 64 ∣ 2 ^ 64)]
+    exact Nat.mod_eq_of_lt (by omega : k - 1 < 2 ^ 64)
+  -- One upstream `repstrop` step from RCX = k (1 ≤ k ≤ 8) decrements RCX
+  -- and preserves RAX and the forward direction.
+  have hstep : ∀ (t : Cpu) (k : Nat), 0 < k → k ≤ 8 →
+      t.gpr 1 = BitVec.ofNat 64 k → t.gpr 0 = 0 → !t.rflags.getLsbD 10 →
+      (eval t p (.repstrop .rep .stos .q)).gpr 1 = BitVec.ofNat 64 (k - 1) ∧
+      (eval t p (.repstrop .rep .stos .q)).gpr 0 = 0 ∧
+      !((eval t p (.repstrop .rep .stos .q)).rflags.getLsbD 10) = true := by
+    intro t k hk hk8 hrcx hzero hfwd
+    have f10 : t.rflags.getLsbD 10 = false := by
+      cases h : t.rflags.getLsbD 10 <;> simp_all
+    have rep : repApplies .rep .stos = true := rfl
+    have term : ∀ b : Bool, RepPrefix.terminates .rep b = false := fun _ => rfl
+    have hne : ((BitVec.ofNat 64 k : Addr) == 0) = false := by
+      by_cases h0 : BitVec.ofNat 64 k = 0
+      · exfalso
+        have h1 := congrArg BitVec.toNat h0
+        rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : k < 2 ^ 64),
+          show BitVec.toNat (0 : BitVec 64) = 0 from rfl] at h1
+        omega
+      · cases h : (BitVec.ofNat 64 k == 0) with
+        | true => exact absurd (beq_iff_eq.mp h) h0
+        | false => rfl
+    unfold eval stringIter Cpu.getReg Cpu.readMem Cpu.writeMem Cpu.setReg Cpu.setRip Cpu.flags
+    simp only [hrcx, hzero, f10, hne, rep, term, Size.bytes, Cpu.regs, Reg.rcx, Reg.rdi, Reg.rax,
+      reduceCtorEq, ite_true, ite_false, beq_self_eq_true, decide_true, decide_false,
+      Bool.false_eq_true, Bool.false_or, Bool.true_or, Bool.not_false, Bool.not_true,
+      show ∀ x : Addr, x + 8#64 = x + 8 from fun _ => rfl,
+      show ((1 : Addr) - 1) = 0 from rfl, ofNat_sub1 k hk hk8]
+    refine ⟨?_, ?_, ?_⟩
+    · simp [put]
+    · simp [put, show ((0 : Reg) == 1) = false from by decide,
+        show ((0 : Reg) == 7) = false from by decide, hzero]
+    · show (!t.rflags.getLsbD 10) = true
+      exact hfwd
+  -- After `n` iterations from RCX = k, RCX = k - n, RAX is still zero and
+  -- the direction is still forward.
+  have htrack : ∀ n : Nat, ∀ (t : Cpu) (k : Nat), k ≤ 8 →
+      t.gpr 1 = BitVec.ofNat 64 k → t.gpr 0 = 0 → !t.rflags.getLsbD 10 →
+      n ≤ k →
+      (stosLoop t p n).gpr 1 = BitVec.ofNat 64 (k - n) ∧
+      (stosLoop t p n).gpr 0 = 0 ∧
+      !((stosLoop t p n).rflags.getLsbD 10) = true := by
+    intro n
+    induction n with
+    | zero =>
+      intro t k _ hrcx hzero hfwd _
+      refine ⟨?_, hzero, hfwd⟩
+      show t.gpr 1 = BitVec.ofNat 64 (k - 0)
+      rw [Nat.sub_zero]
+      exact hrcx
+    | succ n ih =>
+      intro t k hk hrcx hzero hfwd hn
+      have hk' : 0 < k := by omega
+      have hs := hstep t k hk' hk hrcx hzero hfwd
+      rw [show stosLoop t p (n + 1) = stosLoop (eval t p (.repstrop .rep .stos .q)) p n from rfl]
+      obtain ⟨h1, h2, h3⟩ := ih _ _ (by omega) hs.1 hs.2.1 hs.2.2 (by omega)
+      refine ⟨?_, h2, h3⟩
+      rw [h1]; congr 1; omega
+  -- Iterating `n + 1` times applies the step first or last: both are the
+  -- same `n + 1` compositions of `eval`.
+  have hsucc : ∀ (n : Nat) (t : Cpu),
+      stosLoop t p (n + 1) = eval (stosLoop t p n) p (.repstrop .rep .stos .q) := by
+    intro n
+    induction n with
+    | zero => intro t; rfl
+    | succ n ih =>
+      intro t
+      rw [show stosLoop t p (n + 2) = stosLoop (eval t p (.repstrop .rep .stos .q)) p (n + 1) from rfl,
+        show stosLoop t p (n + 1) = stosLoop (eval t p (.repstrop .rep .stos .q)) p n from rfl]
+      exact ih _
+  have h8 := htrack 8 s 8 (by decide) ready zero forward (by decide)
+  rw [show (8 : Nat) - 8 = 0 from rfl, show BitVec.ofNat 64 0 = (0 : Addr) from rfl] at h8
+  have h9 : stosLoop s p 9 = { stosLoop s p 8 with rip := p } := by
+    rw [hsucc 8 s]
+    have hrep : repApplies .rep .stos = true := rfl
+    unfold eval
+    simp only [hrep, Cpu.regs, Reg.rcx, h8.1, beq_self_eq_true, Bool.not_true, Bool.false_eq_true,
+      ite_true, ite_false, Cpu.setRip]
+  rw [h9]
+  exact stosq_unroll s p ready zero forward
 
 theorem step_agrees (s : Cpu) (b : Bytes) (n : Nat) (op : Op) (inst : Instr)
     (ready : s.halted = false ∧ s.fault = false) (decoded : decode b = (n,op))

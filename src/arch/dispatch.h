@@ -56,6 +56,9 @@ _ih_tls: .quad __tlv_bootstrap, 0, _ih_storage
 _\name:
   .cfi_startproc
 .endm
+.macro endfunc name
+  .cfi_endproc
+.endm
 #else
 #define ENTRY ih_entry
 #define BRIDGE ih_bridge
@@ -74,5 +77,9 @@ ih_tls: .zero TLS_SIZE
   .type \name,%function
 \name:
   .cfi_startproc
+.endm
+.macro endfunc name
+  .cfi_endproc
+  .size \name, .-\name
 .endm
 #endif

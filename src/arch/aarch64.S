@@ -12,7 +12,7 @@ func ih_tls_address
   add x0,x0,x1
   ret
 #endif
-  .cfi_endproc
+  endfunc ih_tls_address
 // Return PC is four bytes inside the FDE, so PC-1 selects this row.
 // Signal CFI distinguishes this zero-sized frame from its caller during
 // phase two. The carrier points at PC-1 and its predecessor is 224 bytes later.
@@ -33,7 +33,7 @@ func ih_return
   str x30,[sp,#16]
   mov x16,xzr
   b ENTRY
-  .cfi_endproc
+  endfunc ih_return
 func ih_override
   .cfi_def_cfa sp,ARM_ENTRY_STUB_BYTES
   hint #38
@@ -41,7 +41,7 @@ func ih_override
   add sp,sp,#ARM_ENTRY_STUB_BYTES
   .cfi_def_cfa_offset 0
   ret
-  .cfi_endproc
+  endfunc ih_override
 // Full-register ABI dispatcher (`ih_entry`, CFA = sp + 800):
 //   [sp + 768..799] : 32-byte stub spill (x16, x17, x30) + FPCR/FPSR
 //   [sp + 256..767] : saved q0..q31 (32 * 16 B = 512 B)
@@ -112,12 +112,12 @@ func ih_entry
   add sp,sp,#ARM_FULL_FRAME_BYTES
   .cfi_def_cfa_offset ARM_ENTRY_STUB_BYTES
   br x16
-  .cfi_endproc
+  endfunc ih_entry
 
 func ih_fast_override
   hint #38
   ret
-  .cfi_endproc
+  endfunc ih_fast_override
 
 .macro spill op,leave,vec
   pairs \op,x,64*\leave*\vec,8,0,1,2,3,4,5,6,7
@@ -156,7 +156,7 @@ func \name
   add sp,sp,#\size
   .cfi_def_cfa_offset 0
   br x16
-  .cfi_endproc
+  endfunc \name
 .endm
 fast ih_fast_entry,0,1,208
 fast ih_fast_return,1,1,128
@@ -180,7 +180,7 @@ func ih_stack_return
   str x30,[sp,#16]
   mov x16,#STACK_RETURN_SENTINEL
   b ENTRY
-  .cfi_endproc
+  endfunc ih_stack_return
 func ih_stack_enter
   hint #38
   sub sp,sp,#16
@@ -193,7 +193,7 @@ func ih_stack_enter
   ldr x17,[sp,#24]
   str x17,[sp,#8]
   br x16
-  .cfi_endproc
+  endfunc ih_stack_enter
 .macro stack_fast_return name,vec,size
 func \name
   .cfi_def_cfa sp,16
@@ -219,7 +219,7 @@ func \name
   add sp,sp,#\size
   .cfi_def_cfa_offset 0
   ret
-  .cfi_endproc
+  endfunc \name
 .endm
 stack_fast_return ih_stack_fast_return,1,144
 stack_fast_return ih_stack_int_return,0,80
@@ -229,7 +229,7 @@ func ih_stack_fast_enter
   mov x29,sp
   mov x30,x9
   br x17
-  .cfi_endproc
+  endfunc ih_stack_fast_enter
 func ih_bridge
   sub sp,sp,#32
   .cfi_def_cfa_offset 32
@@ -246,7 +246,7 @@ func ih_bridge
   add sp,sp,#32
   .cfi_def_cfa_offset 0
   ret
-  .cfi_endproc
+  endfunc ih_bridge
 #ifndef __APPLE__
 .section .note.GNU-stack,"",%progbits
 #endif

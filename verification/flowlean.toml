@@ -1,7 +1,7 @@
 [flowlean]
 cargo_args = ["--locked", "-p", "verihook", "--lib"]
 charon_args = ["--rustc-arg=--cfg=ih_standalone"]
-extends = ["no-panic-exports", "no-std-sync-locks", "no-heap-alloc"]
+extends = ["no-panic-exports", "no-std-sync-locks", "no-heap-alloc", "no-unbounded-lock"]
 
 [[pack]]
 name = "no-panic-exports"
@@ -13,6 +13,10 @@ targets = ["verihook::quiesce::*", "verihook::ops::*"]
 
 [[pack]]
 name = "no-heap-alloc"
+targets = ["verihook::quiesce::*", "verihook::ops::*"]
+
+[[pack]]
+name = "no-unbounded-lock"
 targets = ["verihook::quiesce::*", "verihook::ops::*"]
 
 # Quiescence invite: check blocked state, timestamp, and lifecycle action before signaling
@@ -56,7 +60,7 @@ forbidden = "verihook::sys::os::with_proc"
 name = "quiesce_on_park_excludes_read_proc"
 kind = "excludes"
 fn = "verihook::quiesce::on_park"
-forbidden = "verihook::sys::os::read_proc_once"
+forbidden = "verihook::os_ops::read_proc_once_ops"
 
 [[rule]]
 name = "quiesce_on_park_excludes_each_line"

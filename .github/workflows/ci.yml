@@ -188,6 +188,32 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
-      - uses: eunomia-bpf/flowlean@v0.2.0
+      - uses: eunomia-bpf/flowlean@v0.4.0
         with:
           config: verification/flowlean.toml
+      - name: Assemble dispatcher and run FlowLean asm-check (x86_64)
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.98.1 --profile minimal --target x86_64-unknown-linux-gnu
+          cc -E -P -U__APPLE__ src/arch/x86_64.S -o "$RUNNER_TEMP/dispatch.s"
+          printf '#![no_std]\ncore::arch::global_asm!(include_str!("%s"));\n' "$RUNNER_TEMP/dispatch.s" > "$RUNNER_TEMP/dispatch.rs"
+          rustc --crate-type=lib --emit=obj --target x86_64-unknown-linux-gnu -o "$RUNNER_TEMP/dispatcher.o" "$RUNNER_TEMP/dispatch.rs"
+          printf '[asm]\nforbidden = ["ud2", "int3"]\nrequire_cfi = true\ncheck_stack_balance = true\n' > "$RUNNER_TEMP/flowlean_asm.toml"
+          git clone --quiet --depth 1 --branch v0.4.0 https://github.com/eunomia-bpf/flowlean.git "$RUNNER_TEMP/flowlean"
+          PYTHONPATH="$RUNNER_TEMP/flowlean" python3 -m flowlean asm-check "$RUNNER_TEMP/dispatcher.o" -c "$RUNNER_TEMP/flowlean_asm.toml" --flowlean-pkg "$RUNNER_TEMP/flowlean"
+
+  aarch64-asm-check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - run: rustup toolchain install 1.98.1 --profile minimal --target aarch64-unknown-linux-gnu
+      - run: sudo apt-get update && sudo apt-get install -y g++-aarch64-linux-gnu llvm
+      - name: Assemble dispatcher and run FlowLean asm-check (AArch64)
+        run: |
+          set -euo pipefail
+          cc -E -P -U__APPLE__ src/arch/aarch64.S -o "$RUNNER_TEMP/dispatch.s"
+          printf '#![no_std]\ncore::arch::global_asm!(include_str!("%s"));\n' "$RUNNER_TEMP/dispatch.s" > "$RUNNER_TEMP/dispatch.rs"
+          rustc --crate-type=lib --emit=obj --target aarch64-unknown-linux-gnu -o "$RUNNER_TEMP/dispatcher.o" "$RUNNER_TEMP/dispatch.rs"
+          printf '[asm]\nforbidden = ["brk", "udf"]\nrequire_cfi = true\ncheck_stack_balance = true\n' > "$RUNNER_TEMP/flowlean_asm.toml"
+          git clone --quiet --depth 1 --branch v0.4.0 https://github.com/eunomia-bpf/flowlean.git "$RUNNER_TEMP/flowlean"
+          PYTHONPATH="$RUNNER_TEMP/flowlean" python3 -m flowlean asm-check "$RUNNER_TEMP/dispatcher.o" -c "$RUNNER_TEMP/flowlean_asm.toml" --flowlean-pkg "$RUNNER_TEMP/flowlean"
